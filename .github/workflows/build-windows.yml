@@ -1,5 +1,8 @@
 name: Build Windows desktop app
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main]
@@ -48,4 +51,13 @@ jobs:
         with:
           name: Vitrin-Windows-Portable
           path: dist/Vitrin-Windows-Portable.zip
-          retention-days: 14
+          retention-days: 90
+      - name: Publish tested Windows build to GitHub Releases
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "v0.2.${{ github.run_number }}"
+          name: "Vitrin AI v0.2.${{ github.run_number }} (preview)"
+          prerelease: true
+          generate_release_notes: true
+          files: dist/Vitrin-Windows-Portable.zip
