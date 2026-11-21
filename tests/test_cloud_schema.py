@@ -54,3 +54,25 @@ def test_worker_has_no_outbound_send_endpoint():
     assert '"/api/send"' not in worker
     assert "external_sending:false" in worker
     assert "accessAuthorized(request,env)" in worker
+
+
+def test_business_workflow_has_fifteen_native_stages():
+    base = (ROOT / "migrations" / "0001_init.sql").read_text(encoding="utf-8")
+    workflow = (ROOT / "migrations" / "0002_business_workflow.sql").read_text(encoding="utf-8")
+    connection = sqlite3.connect(":memory:")
+    connection.executescript(base)
+    connection.executescript(workflow)
+    rows = connection.execute(
+        "SELECT stage_id, status FROM business_stages ORDER BY stage_order"
+    ).fetchall()
+    assert len(rows) == 15
+    assert rows[0] == ("S01", "ready")
+    assert rows[-1][0] == "S15"
+
+
+def test_prompt_library_is_not_runtime_engine():
+    worker = (ROOT / "src" / "worker.js").read_text(encoding="utf-8")
+    workflow = (ROOT / "docs" / "BUSINESS_WORKFLOW.md").read_text(encoding="utf-8")
+    assert "/api/prompts" not in worker
+    assert "not an execution-prompt library" in workflow
+    assert '"/api/workflow"' in worker
