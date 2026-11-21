@@ -6,6 +6,12 @@ permissions:
 on:
   push:
     branches: [main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "requirements*.txt"
+      - ".github/workflows/build-windows.yml"
   workflow_dispatch:
 
 jobs:
@@ -53,10 +59,11 @@ jobs:
           path: dist/Vitrin-Windows-Portable.zip
           retention-days: 90
       - name: Publish tested Windows build to GitHub Releases
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: "v0.2.${{ github.run_number }}"
+          target_commitish: "${{ github.sha }}"
           name: "Vitrin AI v0.2.${{ github.run_number }} (preview)"
           prerelease: true
           generate_release_notes: true
