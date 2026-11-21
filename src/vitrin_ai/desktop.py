@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+import queue
+import threading
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
 from pathlib import Path
 
-from .browser import FirefoxProfile, EITAA_WEB, CHATGPT_WEB, app_data_dir
+from .browser import FirefoxProfile, EITAA_WEB, CHATGPT_WEB, GROQ_CONSOLE, app_data_dir
 from .store import Store
 from .workflow import WorkflowEngine, WorkflowError
+from .ai_provider import GroqFreeTierClient, AIProviderError
+from .secret_store import WindowsSecretStore, SecretStoreError
 
 
 BG = "#101a2b"
@@ -28,6 +32,8 @@ class VitrinApp:
         self.browser = FirefoxProfile()
         self._notified_pending = set()
         self._active_approval_popup = None
+        self._ai_test_queue = queue.Queue()
+        self._ai_test_running = False
         self._style()
         self._build()
         self.refresh()
@@ -63,16 +69,19 @@ class VitrinApp:
         self.approvals = ttk.Frame(self.tabs, padding=18)
         self.connections = ttk.Frame(self.tabs, padding=18)
         self.workflow_tab = ttk.Frame(self.tabs, padding=18)
+        self.ai_tab = ttk.Frame(self.tabs, padding=18)
         self.tabs.add(self.home, text="خانه")
         self.tabs.add(self.tasks, text="کارها و پروژه‌ها")
         self.tabs.add(self.approvals, text="تأیید پیام‌ها")
         self.tabs.add(self.connections, text="اتصال‌ها")
         self.tabs.add(self.workflow_tab, text="مسیر تحقق هدف")
+        self.tabs.add(self.ai_tab, text="هوش مصنوعی")
         self._home_tab()
         self._tasks_tab()
         self._approvals_tab()
         self._connections_tab()
         self._workflow_tab()
+        self._ai_tab()
 
     def _home_tab(self):
         ttk.Label(self.home, text="داشبورد ویترین", style="Title.TLabel").pack(anchor="e", pady=(4, 16))
@@ -353,6 +362,159 @@ class VitrinApp:
     def _popup_edit(self, approval_id, window):
         window.destroy()
         self.edit_approval_by_id(approval_id)
+
+    def _ai_tab(self):
+        ttk.Label(self.ai_tab, text="اتصال هوش مصنوعی", style="Title.TLabel").pack(anchor="e", pady=(4, 12))
+        warning = (
+            "گزینه فنی بررسی‌شده: Groq Free Plan؛ هنوز انتخاب یا فعال نشده است.\n"
+            "درخواست‌ها در زیرساخت Groq و مراکز داده آمریکا پردازش می‌شوند. پیش از استفاده باید "
+            "Zero Data Retention را در پنل آن فعال کنی.\n"
+            "حساب باید روی Free بماند؛ ارتقا به Developer و افزودن روش پرداخت می‌تواند هزینه ایجاد کند. "
+            "برنامه هرگز حساب را ارتقا نمی‌دهد و مسیر پولی جایگزین ندارد.\n"
+            "تا زمان تأیید همه موارد و ثبت کلید، هیچ درخواست API ارسال نمی‌شود. در نسخه آزمایشی "
+            "اطلاعات شخصی مشتری یا مکالمات خصوصی نباید به این سرویس فرستاده شوند.\n"
+            "ChatGPT Web فقط برای استفاده دستی در Firefox باز می‌شود و خروجی آن به‌صورت خودکار استخراج نمی‌شود."
+        )
+        ttk.Label(self.ai_tab, text=warning, justify="right", style="Muted.TLabel",
+                  wraplength=850).pack(anchor="e", fill="x", pady=(0, 14))
+        consent_items = [
+            ("groq_owner_authorized", "اجازه استفاده از Groq API را می‌دهم"),
+            ("groq_free_tier_confirmed", "حساب را روی Free نگه می‌دارم و آن را ارتقا نمی‌دهم یا روش پرداخت اضافه نمی‌کنم"),
+            ("groq_zdr_confirmed", "Zero Data Retention را در تنظیمات حساب Groq فعال کرده‌ام"),
+            ("groq_us_processing_accepted", "پردازش درخواست‌ها در مراکز داده آمریکا را می‌پذیرم"),
+        ]
+        self.ai_consent_vars = {}
+        for key, label in consent_items:
+            variable = tk.BooleanVar(value=self.store.get_setting(key, "0") == "1")
+            self.ai_consent_vars[key] = variable
+            ttk.Checkbutton(self.ai_tab, text=label, variable=variable,
+                            command=self.save_ai_consent).pack(anchor="e", pady=4)
+        self.ai_status = ttk.Label(self.ai_tab, text="", style="Muted.TLabel", wraplength=850)
+        self.ai_status.pack(anchor="e", fill="x", pady=14)
+        controls = ttk.Frame(self.ai_tab)
+        controls.pack(anchor="e", pady=8)
+        ttk.Button(controls, text="بازکردن کنسول Groq", command=lambda: self.open_browser(GROQ_CONSOLE)).pack(side="right", padx=4)
+        ttk.Button(controls, text="ثبت کلید API به‌صورت رمزگذاری‌شده", command=self.save_groq_key).pack(side="right", padx=4)
+        ttk.Button(controls, text="آزمایش اتصال", style="Accent.TButton", command=self.test_groq_connection).pack(side="right", padx=4)
+        ttk.Button(controls, text="حذف کلید ذخیره‌شده", command=self.delete_groq_key).pack(side="right", padx=4)
+        self.refresh_ai_status()
+
+    def _groq_client(self):
+        secret_store = WindowsSecretStore()
+        return GroqFreeTierClient(
+            secret_store,
+            owner_authorized=self.store.get_setting("groq_owner_authorized", "0") == "1",
+            free_tier_confirmed=self.store.get_setting("groq_free_tier_confirmed", "0") == "1",
+            zero_data_retention_confirmed=self.store.get_setting("groq_zdr_confirmed", "0") == "1",
+            us_processing_accepted=self.store.get_setting("groq_us_processing_accepted", "0") == "1",
+        )
+
+    def save_ai_consent(self):
+        for key, variable in self.ai_consent_vars.items():
+            self.store.set_setting(key, "1" if variable.get() else "0")
+        self.store.set_setting("groq_connection_tested", "0")
+        self.refresh_ai_status()
+
+    def refresh_ai_status(self):
+        if not hasattr(self, "ai_status"):
+            return
+        keys = {
+            "groq_owner_authorized": "اجازه استفاده",
+            "groq_free_tier_confirmed": "تأیید حساب Free",
+            "groq_zdr_confirmed": "فعال‌سازی ZDR",
+            "groq_us_processing_accepted": "پذیرش پردازش آمریکا",
+        }
+        missing = [label for key, label in keys.items() if self.store.get_setting(key, "0") != "1"]
+        if missing:
+            self.ai_status.configure(text="غیرفعال؛ موارد تأییدنشده: " + "، ".join(missing))
+            return
+        try:
+            client = self._groq_client()
+            if not client.configured():
+                self.ai_status.configure(text="شرایط تأیید شده‌اند؛ کلید API هنوز در مخزن رمزگذاری‌شده ثبت نشده است.")
+            elif self.store.get_setting("groq_connection_tested", "0") == "1":
+                self.ai_status.configure(text="اتصال آزمایشی موفق بوده است؛ هنوز هیچ ورک‌فلو یا داده مشتری به این سرویس متصل نشده.")
+            else:
+                self.ai_status.configure(text="کلید ذخیره شده است؛ اتصال هنوز آزمایش نشده.")
+        except Exception as exc:
+            self.ai_status.configure(text=f"مخزن امن ویندوز در دسترس نیست: {exc}")
+
+    def save_groq_key(self):
+        if any(self.store.get_setting(key, "0") != "1" for key in self.ai_consent_vars):
+            messagebox.showwarning("اتصال غیرفعال", "ابتدا باید همه موارد رضایت و محدودیت هزینه را جداگانه تأیید کنی.", parent=self.root)
+            return
+        value = simpledialog.askstring(
+            "کلید API گروک", "کلید را در این پنجره محلی وارد کن؛ آن را در چت ارسال نکن:",
+            show="*", parent=self.root
+        )
+        if not value:
+            return
+        try:
+            WindowsSecretStore().set("groq_api_key", value)
+            self.store.set_setting("groq_connection_tested", "0")
+            messagebox.showinfo("ذخیره شد", "کلید به‌صورت رمزگذاری‌شده برای حساب ویندوز فعلی ذخیره شد.", parent=self.root)
+        except (SecretStoreError, OSError) as exc:
+            messagebox.showerror("ذخیره کلید ناموفق بود", str(exc), parent=self.root)
+        self.refresh_ai_status()
+
+    def delete_groq_key(self):
+        if not messagebox.askyesno("حذف کلید", "کلید ذخیره‌شده از رایانه حذف شود؟", parent=self.root):
+            return
+        try:
+            WindowsSecretStore().delete("groq_api_key")
+            self.store.set_setting("groq_connection_tested", "0")
+            messagebox.showinfo("حذف شد", "کلید رمزگذاری‌شده حذف شد.", parent=self.root)
+        except (SecretStoreError, OSError) as exc:
+            messagebox.showerror("حذف ناموفق بود", str(exc), parent=self.root)
+        self.refresh_ai_status()
+
+    def test_groq_connection(self):
+        try:
+            client = self._groq_client()
+            if not client.configured():
+                messagebox.showwarning("اتصال آماده نیست", "ابتدا همه موارد رضایت را تأیید و کلید API را ذخیره کن.", parent=self.root)
+                return
+        except Exception as exc:
+            messagebox.showerror("اتصال آماده نیست", str(exc), parent=self.root)
+            return
+        if self._ai_test_running:
+            return
+        if not messagebox.askyesno(
+            "آزمون یک درخواست API",
+            "یک درخواست آزمایشی کوتاه به Groq ارسال می‌شود. اگر حساب به طرح پولی ارتقا یافته باشد، ممکن است هزینه ایجاد شود. فقط در صورت اطمینان از Free بودن حساب ادامه بده.",
+            parent=self.root
+        ):
+            return
+        self._ai_test_running = True
+        self.ai_status.configure(text="در حال آزمایش اتصال؛ لطفاً منتظر بمان…")
+        def worker():
+            try:
+                result = client.complete(
+                    [{"role": "user", "content": "Reply with exactly: VITRIN_CONNECTION_OK"}],
+                    max_tokens=32, temperature=0,
+                )
+                self._ai_test_queue.put((True, result))
+            except Exception as exc:
+                self._ai_test_queue.put((False, str(exc)))
+        threading.Thread(target=worker, daemon=True).start()
+        self.root.after(250, self._poll_ai_test)
+
+    def _poll_ai_test(self):
+        try:
+            success, result = self._ai_test_queue.get_nowait()
+        except queue.Empty:
+            if self.root.winfo_exists():
+                self.root.after(250, self._poll_ai_test)
+            return
+        self._ai_test_running = False
+        if success:
+            self.store.set_setting("groq_connection_tested", "1")
+            self.ai_status.configure(text="اتصال آزمایشی موفق؛ هنوز ورک‌فلوهای کسب‌وکار به ارائه‌دهنده متصل نشده‌اند.")
+            messagebox.showinfo("آزمون موفق", f"پاسخ مدل: {result['text']}\nمدل: {result['model']}", parent=self.root)
+        else:
+            self.store.set_setting("groq_connection_tested", "0")
+            self.ai_status.configure(text=f"آزمون اتصال ناموفق: {result}")
+            messagebox.showerror("آزمون ناموفق", str(result), parent=self.root)
 
     def add_task(self):
         title = simpledialog.askstring("کار جدید", "عنوان کار را وارد کن:", parent=self.root)
