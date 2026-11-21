@@ -33,6 +33,7 @@ The first local desktop foundation now includes:
 - Persian desktop shell and dashboard;
 - local SQLite task records;
 - persistent exact-message approval records and single-use decisions;
+- attachment manifests bound to SHA-256 of file bytes, with payload re-verification before any future transport;
 - edit-as-new-request behavior;
 - Firefox profile registration/launcher for the named Vitrin-AI profile and Eitaa Web / ChatGPT Web;
 - native 15-stage workflow registry, dependency gates, persisted states and audit events;
