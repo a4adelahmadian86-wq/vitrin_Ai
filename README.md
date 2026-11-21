@@ -4,7 +4,7 @@ A private, owner-supervised local automation project for Vitrin.
 
 ## Current status
 
-**Phase 0 — design and safety baseline.** No browser automation is enabled yet. No Eitaa or ChatGPT account has been accessed by this repository, and no messages have been sent.
+**Phase 1 — repository and safety-core scaffold created.** A simulation-only CLI, approval-policy module, tests, Windows setup guide, and security/architecture documents are present. Browser automation is not enabled. No Eitaa or ChatGPT account has been accessed by this repository, and no messages have been sent.
 
 ## Goals
 
