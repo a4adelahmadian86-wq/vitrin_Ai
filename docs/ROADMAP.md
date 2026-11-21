@@ -6,7 +6,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [x] Confirm the problem/needs document as the source of truth.
 - [x] Correct the product direction: the bot/system itself must execute the business workflows; the prompt library is not the runtime engine.
 - [x] Retrieve the approved final `سند ورک‌فلوی متخصص.md` from the project Library (1,469 lines; 15 specialist steps, 15 AI execution steps, prompt specifications and coverage tracker) and mirror it to `docs/reference/سند-ورک‌فلوی-متخصص-و-نقشه-اجرای-هوشمند.md`. Keep the separate architect prompt clearly labelled as its source template.
-- [x] Create first-pass traceable capability map in `docs/REQUIREMENTS_TRACEABILITY.md`; specialist-workflow reconciliation remains open.
+- [x] Create first-pass traceable capability map in `docs/REQUIREMENTS_TRACEABILITY.md`; specialist-workflow reconciliation is now documented and traceable; execution gaps remain.
 - [x] Reconcile W-01–W-15 specialist workflow, W01 A-01–A-15 business stages, and S01–S15 native registry; add per-stage IDs, acceptance criteria, decision gates and owner gates to the registry, with tests. Remaining execution/revision/semantic-QA gaps are explicitly documented in `docs/reference/WORKFLOW_STAGE_CROSSWALK.md`.
 - [ ] Define measurable acceptance criteria for content, leads, offers, orders, project delivery, quality, owner control, costs, and reliability.
 - [ ] Mark unknowns, conflicts, assumptions, and owner decisions explicitly.
