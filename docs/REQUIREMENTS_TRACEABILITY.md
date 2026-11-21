@@ -46,7 +46,7 @@ This document maps business outcomes to native system capabilities and verificat
 - Initial desktop operations workspace supports local entry of market evidence, segments, candidate offers, leads and content drafts; it does not send or publish messages.
 - Verified manual/on-exit SQLite backup snapshots with 20-copy retention: committed; guided restore flow implemented and tested.
 - In-app pending approval popup with exact destination/text/attachment hashes and reject/edit/approve controls: committed; external alert while app is closed remains unavailable.
-- Native 15-stage registry, prerequisite checks, evidence-required completion and stage audit events: committed. Stage rows expose W/A identifiers, specialist acceptance criteria, decision and owner gates; selected-stage details appear in the desktop UI.
+- Native 15-stage registry, prerequisite checks, evidence-required completion and stage audit events: committed. Stage rows expose W/A identifiers, specialist acceptance criteria, decision and owner gates; selected-stage details appear in the desktop UI. Versioned reopening resets dependent stages and preserves prior evidence in the audit history.
 - Attachment byte hashing and payload re-verification: committed.
 - Groq Free Plan client with fixed endpoint/model allowlist, fail-closed rate-limit handling, explicit owner-consent gates, Windows DPAPI secret storage and local setup UI: committed; no API key or provider account is connected.
 - Latest verified CI (run 44931421292): Linux 45 passed, 2 skipped; Windows (run 44931421148): 47 passed. Windows portable package published as Preview v0.2.37.
