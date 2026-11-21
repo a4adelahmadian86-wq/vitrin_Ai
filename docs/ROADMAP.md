@@ -42,7 +42,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 **Exit:** reliable internal runtime in simulation, with no unauthorized external actions.
 
 ## M3 — Business intelligence and planning
-- [ ] Market and competitor research with dated sources and evidence records.
+- [x] Expand W02 desk research with 44 dated evidence records (31 buyer-side project postings across RGB/Karlancer, 5 seller service pages plus one category snapshot from Anjam Midam, and 7 context records).\n- [ ] Complete W02 with buyer-side samples from a third platform, verified project outcomes/payments, normalized unit pricing, deduplication and owner-approved customer interviews.
 - [ ] Customer segments, needs, demand validation, and opportunity ranking.
 - [ ] Business model, initial offer candidates, and measurable assumptions.
 - [ ] Owner-facing decision briefs only where a genuine owner decision is required.
