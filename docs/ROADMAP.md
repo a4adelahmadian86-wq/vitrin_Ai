@@ -43,7 +43,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 
 ## M3 — Business intelligence and planning
 - [x] Expand W02 desk research with 44 dated evidence records (31 buyer-side project postings across RGB/Karlancer, 5 seller service pages plus one category snapshot from Anjam Midam, and 7 context records).
-- [ ] Complete W02 with buyer-side samples from a third platform, verified project outcomes/payments, normalized unit pricing, deduplication and owner-approved customer interviews.
+- [ ] Complete W02 with deduplication and status/date verification, verified project outcomes/payments, normalized unit pricing and owner-approved customer interviews.
 - [ ] Customer segments, needs, demand validation, and opportunity ranking.
 - [ ] Business model, initial offer candidates, and measurable assumptions.
 - [ ] Owner-facing decision briefs only where a genuine owner decision is required.
