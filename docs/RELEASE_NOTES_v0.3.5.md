@@ -14,11 +14,13 @@
 - Added regression coverage proving that a malformed row rejects the entire import without a partial database write.
 - The existing startup import remains idempotent; the owner can trigger a manual re-sync from the business-operations tab.
 - The home dashboard summarizes market evidence, segments, activated offers, leads, orders, projects/tasks, QA, content and KPI records.
+- Added business-planning drafts W03–W06: a customer-segment hypothesis, an interview-based demand-validation plan (no outreach sent), a draft value proposition, and a service-delivery design (no offer or pricing approved).
+- Added W07 capability-test plan and synthetic Persian text sample. W07 remains blocked: local AI runtime, video rendering, time/cost and end-to-end quality have not been tested; the sample is not a customer deliverable and is not publishable.
 
 ## Validation
 
-- Linux CI (run 44938809000): 69 passed, 2 skipped.
-- Windows tests and portable build (run 44938808988): 71 passed.
+- Linux CI (run 44939325147): 69 passed, 2 skipped.
+- Windows tests and portable build (run 44939325151): 71 passed.
 - The packaged Windows executable passed the startup smoke test on the GitHub Windows runner.
 - These checks do not replace testing on the owner's actual Windows machine and Firefox profile.
 

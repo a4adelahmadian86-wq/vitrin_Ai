@@ -33,8 +33,8 @@ The application uses the user's existing Firefox installation and its native pro
 - No outbound Eitaa messages are sent.
 
 ## Verified engineering status
-- Latest verified Linux CI (run 44938809000): 69 passed, 2 skipped.
-- Latest verified Windows test run (run 44938808988): 71 passed.
+- Latest verified Linux CI (run 44939325147): 69 passed, 2 skipped.
+- Latest verified Windows test run (run 44939325151): 71 passed.
 - Windows portable package built successfully; the packaged executable passed the Windows-runner startup smoke test (release ZIP 14,993,706 bytes).
 - These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, and GUI behavior.
 
@@ -75,4 +75,4 @@ The final approved specialist workflow was recovered from the project Library an
 - [W07 capability test plan](docs/reference/W07_AI_Capability_Test_Plan.md) — local AI/video execution is not yet validated.
 - [W07 synthetic content sample](docs/reference/W07_Sample_Content_Package.md) — internal text-only test, not a customer deliverable.
 
-- [Reconstructed specialist workflow v0.1](docs/reference/Specialist_Workflow_v0.1.md) and [intelligent execution map v0.1](docs/reference/Intelligent_Execution_Map_v0.1.md) — new drafts based on project sources, not recovered originals and not yet owner-approved.
+W03–W07 are planning/test drafts only: no owner-selected segment, no customer outreach, no activated offer, no pricing commitment, and W07 is not passed.
