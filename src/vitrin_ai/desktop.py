@@ -348,7 +348,7 @@ class VitrinApp:
         ]
         self.stage_detail.configure(state="normal")
         self.stage_detail.delete("1.0", "end")
-        self.stage_detail.insert("1.0", "\\n".join(lines))
+        self.stage_detail.insert("1.0", "\n".join(lines))
         self.stage_detail.configure(state="disabled")
 
     def _selected_stage(self):
