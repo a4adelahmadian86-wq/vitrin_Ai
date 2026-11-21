@@ -329,6 +329,7 @@ class VitrinApp:
                    style="Accent.TButton").pack(side="right", padx=4)
         ttk.Button(controls, text="ثبت تکمیل با شواهد", command=self.complete_stage).pack(side="right", padx=4)
         ttk.Button(controls, text="نیازمند تصمیم مالک", command=self.escalate_stage).pack(side="right", padx=4)
+        ttk.Button(controls, text="بازگشایی برای بازنگری", command=self.reopen_stage_dialog).pack(side="right", padx=4)
         ttk.Label(self.workflow_tab,
                   text="این بخش فعلاً وضعیت، وابستگی و ثبت شواهد مراحل را مدیریت می‌کند؛ اجرای خودکار وظایف تخصصی و ارزیابی معنایی شواهد هنوز پیاده‌سازی نشده است.",
                   style="Muted.TLabel").pack(anchor="e", pady=4)
@@ -389,6 +390,29 @@ class VitrinApp:
                                      reason="ثبت تکمیل از رابط ویترین")
         except WorkflowError as exc:
             messagebox.showwarning("تکمیل ثبت نشد", str(exc), parent=self.root)
+        self.refresh_workflow()
+
+    def reopen_stage_dialog(self):
+        stage_id = self._selected_stage()
+        if not stage_id:
+            return
+        reason = simpledialog.askstring(
+            "بازگشایی مرحله",
+            "دلیل بازنگری چیست؟ مراحل وابسته‌ای که قبلاً اجرا یا تکمیل شده‌اند نیز برای جلوگیری از استفاده از خروجی قدیمی بازنشانی می‌شوند.",
+            parent=self.root
+        )
+        if not reason or not reason.strip():
+            return
+        if not messagebox.askyesno(
+            "تأیید بازنگری",
+            "بازنگری نسخه جدید آغاز شود؟ شواهد نسخه قبلی در تاریخچه باقی می‌ماند، اما وضعیت مراحل وابسته بازنشانی می‌شود.",
+            parent=self.root
+        ):
+            return
+        try:
+            self.workflow.reopen_stage(stage_id, reason=reason)
+        except WorkflowError as exc:
+            messagebox.showwarning("بازگشایی انجام نشد", str(exc), parent=self.root)
         self.refresh_workflow()
 
     def escalate_stage(self):
