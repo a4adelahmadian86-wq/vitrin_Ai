@@ -1,4 +1,4 @@
-const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
+const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"}});
 const now=()=>new Date().toISOString();
 const id=()=>crypto.randomUUID();
 function decodePart(part){const s=part.replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s.padEnd(Math.ceil(s.length/4)*4,"=")),c=>c.charCodeAt(0));}
@@ -30,6 +30,7 @@ export default {
   const url=new URL(request.url);
   if(url.pathname.startsWith("/api/")){
    if(!(await accessAuthorized(request,env)))return json({error:"برای استفاده از ویترین باید از درگاه ورود امن مالک عبور کنید."},401);
+   if(request.method!=="GET"&&request.headers.get("Origin")!==url.origin)return json({error:"درخواست از مبدأ مجاز پذیرفته نشد."},403);
    if(request.method==="GET"&&url.pathname==="/api/health"){
     const database=await dbHealth(env);
     return json({status:database?"ok":"degraded",database,ai:!!env.AI,external_sending:false,mode:"foundation"});
@@ -57,7 +58,7 @@ export default {
     const message=String(body.message||"").trim();if(!message||message.length>6000)return json({error:"متن درخواست خالی یا بیش از حد طولانی است."},400);
     if(!env.AI)return json({error:"موتور هوش مصنوعی هنوز به این نسخه متصل نشده است. پس از تکمیل اتصال، گفت‌وگو از همین بخش فعال می‌شود."},503);
     try{
-     const result=await env.AI.run(env.AI_MODEL||"@cf/meta/llama-3.1-8b-instruct",{messages:[
+     const result=await env.AI.run(env.AI_MODEL||"@cf/meta/llama-3.1-8b-instruct-fast",{messages:[
       {role:"system",content:"تو دستیار داخلی کسب‌وکار ویترین هستی. فارسی و روشن پاسخ بده. هدف، ساخت کسب‌وکار مستقل و درآمدزای هوش مصنوعی بر پایه کانال ویترین است. هیچ پیام بیرونی، انتشار، تعهد، خرید یا پرداختی انجام نده و ادعا نکن ابزار یا اتصال زنده داری. اگر درخواست نیازمند اقدام بیرونی است، فقط پیش‌نویس و مراحل لازم را توضیح بده. اطلاعات مشتری حساس را درخواست نکن."},
       {role:"user",content:message}
      ]});
@@ -70,6 +71,12 @@ export default {
    }
    return json({error:"مسیر API پیدا نشد."},404);
   }
-  return env.ASSETS.fetch(request);
+  const asset=await env.ASSETS.fetch(request);
+  const headers=new Headers(asset.headers);
+  headers.set("x-content-type-options","nosniff");
+  headers.set("referrer-policy","no-referrer");
+  headers.set("permissions-policy","camera=(), microphone=(), geolocation=()");
+  headers.set("content-security-policy","default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+  return new Response(asset.body,{status:asset.status,statusText:asset.statusText,headers});
  }
 };
