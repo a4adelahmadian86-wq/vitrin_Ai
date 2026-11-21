@@ -3,7 +3,7 @@
 **Source of truth:** «سند جامع مسئله و نیاز» (project reference document in Notion)  
 **Market:** Iran  
 **Current channel:** Eitaa  
-**Status:** first traceability pass; acceptance thresholds that require owner judgment remain open.
+**Status:** updated traceability pass; acceptance thresholds that require owner judgment remain open.
 
 This document maps business outcomes to native system capabilities and verification. It does not treat the execution prompt library as a runtime engine. The S01–S15 identifiers refer to the W01 business-stage baseline.
 
@@ -36,18 +36,18 @@ This document maps business outcomes to native system capabilities and verificat
 2. The original brief wants broad AI autonomy but also zero budget and no external specialist. ChatGPT Web can be opened in Firefox, but current OpenAI Terms do not permit automated programmatic extraction of Output. Without an authorized AI API or a permitted local model (Ollama is excluded), unattended AI execution is not yet established.
 3. Free model APIs may use submitted content to improve provider services and have quotas/availability constraints. Customer personal data and confidential information must not be sent to such a provider without explicit owner authorization and an approved data-handling plan.
 4. Eitaa's published message API currently points to EitaaYar, which is excluded. Eitaa Web interaction remains untested. No message sending or immediate-notification guarantee is currently available.
-5. The exact specialist-workflow attachment is referenced in the Notion source index, but its bytes could not be retrieved through the current connector path. The business-stage map must not be described as a full reconciliation of that specialist document until it is reviewed.
+5. The approved final specialist workflow is now mirrored at `docs/reference/سند-ورک‌فلوی-متخصص-و-نقشه-اجرای-هوشمند.md` and mapped to the native registry in `docs/reference/WORKFLOW_STAGE_CROSSWALK.md`. The separate architect prompt is a template, not the final workflow.
 
 ## Current implementation evidence
 
 - Desktop shell, task/approval persistence and local database: committed.
-- Verified manual/on-exit SQLite backup snapshots with 20-copy retention: committed; restore flow still pending.
+- Verified manual/on-exit SQLite backup snapshots with 20-copy retention: committed; guided restore flow implemented and tested.
 - In-app pending approval popup with exact destination/text/attachment hashes and reject/edit/approve controls: committed; external alert while app is closed remains unavailable.
 - Native 15-stage registry, prerequisite checks, evidence-required completion and stage audit events: committed.
 - Attachment byte hashing and payload re-verification: committed.
 - Groq Free Plan client with fixed endpoint/model allowlist, fail-closed rate-limit handling, explicit owner-consent gates, Windows DPAPI secret storage and local setup UI: committed; no API key or provider account is connected.
-- Windows CI: 40 tests passed, including DPAPI round-trip and desktop-module import smoke test; Linux CI: 38 passed and 2 Windows-only tests skipped.
+- Latest verified CI (run 44931421292): Linux 45 passed, 2 skipped; Windows (run 44931421148): 47 passed. Windows portable package published as Preview v0.2.37.
 - Dedicated Firefox profile registration and visible-site launcher: committed; actual Windows profile launch still requires owner-machine test.
-- Latest Windows CI: 40 tests passed on commit `829a513ba2039a7faf99165aacf8444c58964198`.
+- The workflow registry now exposes W/A/S identifiers, specialist acceptance criteria, decision gates and owner gates; regression coverage verifies all 15 mappings and the nonlinear dependencies.
 - Windows portable build: workflow added; latest artifact build is being validated.
 - Not implemented: autonomous AI task execution, inbound Eitaa, outbound Eitaa, guaranteed external notifications, full customer/order/project workflow, restore UI/crash recovery, scheduled backups, and 24/7 runtime.
