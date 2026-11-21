@@ -1,0 +1,41 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+secrets/
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Browser profiles and sessions
+profiles/
+firefox-profile/
+browser-data/
+cookies*
+*session*
+storage-state*
+*.sqlite
+*.db
+
+# Runtime data and logs
+runtime/
+data/
+logs/
+*.log
+*.jsonl
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
