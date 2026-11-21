@@ -30,7 +30,7 @@ The deployment target is provisionally Cloudflare Pages/Workers with D1 persiste
 7. **محصولات** — candidate and approved digital/AI products; Vitrin/Farast separation must be enforced.
 8. **تأییدها** — exact outbound messages and attachments awaiting approval, with Approve / Reject / Edit.
 9. **گزارش‌ها** — audience, leads, conversion, sales, delivery quality, costs, model usage and operational health.
-10. **تنظیمات و اتصال‌ها** — guided setup and status of AI, Eitaa, storage, notifications, backup and security.
+10. **تنظیمات و اتصال‌ها** — guided setup and status of AI, web research, Eitaa, storage, notifications, backup and security.
 11. **مسیر تحقق هدف** — 15-stage business workflow, current stage, dependencies, evidence and acceptance gates.
 
 ## Approval UX
