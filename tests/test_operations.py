@@ -206,3 +206,50 @@ def test_existing_service_offer_table_migrates_owner_approval_flag(tmp_path: Pat
     assert "owner_approved" in columns
     assert ops.counts()["service_offers"] == 0
     store.close()
+
+
+
+def test_content_qa_requires_complete_checklist_and_passes_only_all_green(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    draft = ops.create_content_draft(
+        title="محتوای آموزشی", body="متن مستند",
+        sources=["https://example.com/primary-source"],
+    )
+    checks = {key: True for key in ops.CONTENT_QA_CHECKS}
+    incomplete = dict(checks)
+    incomplete.pop("platform_policy_checked")
+    with pytest.raises(OperationsError, match="همه معیارهای الزامی"):
+        ops.record_content_qa(draft, incomplete)
+    with pytest.raises(OperationsError, match="چک‌لیست کامل"):
+        ops.set_content_qa(draft, "passed")
+
+    review_id = ops.record_content_qa(
+        draft, checks, notes="همه موارد توسط بازبین بررسی شد"
+    )
+    record = next(x for x in ops.list_records("content_drafts") if x["id"] == draft)
+    review = ops.list_content_qa_reviews(draft)[0]
+    assert record["qa_status"] == "passed"
+    assert review["id"] == review_id
+    assert review["result"] == "passed"
+    assert review["checks"] == checks
+    assert ops.counts()["content_qa_reviews"] == 1
+    store.close()
+
+
+def test_content_qa_blocks_if_any_required_check_fails(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    draft = ops.create_content_draft(
+        title="محتوای دارای نقص", body="متن آزمایشی"
+    )
+    checks = {key: True for key in ops.CONTENT_QA_CHECKS}
+    checks["media_and_font_rights_cleared"] = False
+    review_id = ops.record_content_qa(
+        draft, checks, notes="مجوز موسیقی هنوز مشخص نیست"
+    )
+    record = next(x for x in ops.list_records("content_drafts") if x["id"] == draft)
+    review = ops.list_content_qa_reviews(draft)[0]
+    assert record["qa_status"] == "blocked"
+    assert review["id"] == review_id
+    assert review["result"] == "blocked"
+    assert review["checks"]["media_and_font_rights_cleared"] is False
+    store.close()
