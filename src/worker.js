@@ -50,6 +50,18 @@ export default {
    if(request.method==="GET"&&url.pathname==="/api/workflow"){
     try{const r=await env.DB.prepare("SELECT stage_id,stage_order,title,description,depends_on_json,acceptance_gate,status,updated_at FROM business_stages ORDER BY stage_order").all();return json({stages:r.results||[]});}catch{return json({stages:[],error:"مراحل گردش‌کار هنوز در پایگاه داده ثبت نشده‌اند."},503);}
    }
+   if(request.method==="POST"&&url.pathname==="/api/tasks"){
+    let body;try{body=await request.json();}catch{return json({error:"درخواست نامعتبر است."},400);}
+    const title=String(body.title||"").trim();
+    const description=String(body.description||"").trim();
+    if(!title||title.length>180||description.length>4000)return json({error:"عنوان خالی یا بیش از حد طولانی است."},400);
+    const stamp=now();const taskId=id();
+    try{
+     await env.DB.prepare("INSERT INTO tasks(id,title,description,status,priority,created_at,updated_at) VALUES(?,?,?,'queued',3,?,?)").bind(taskId,title,description,stamp,stamp).run();
+     await env.DB.prepare("INSERT INTO audit_events(id,event_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?)").bind(id(),"task.created",taskId,JSON.stringify({source:"owner_ui"}),stamp).run();
+     return json({task:{id:taskId,title,description,status:"queued",created_at:stamp}},201);
+    }catch{return json({error:"ثبت کار در پایگاه داده انجام نشد."},503);}
+   }
    if(request.method==="GET"&&url.pathname==="/api/tasks"){
     try{const r=await env.DB.prepare("SELECT id,title,description,status,priority,created_at,updated_at FROM tasks ORDER BY created_at DESC LIMIT 100").all();return json({tasks:r.results||[]});}catch{return json({tasks:[]});}
    }
