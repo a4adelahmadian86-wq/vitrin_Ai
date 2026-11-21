@@ -1,0 +1,157 @@
+from pathlib import Path
+
+import pytest
+
+from vitrin_ai.store import Store
+from vitrin_ai.operations import BusinessOperations, OperationsError
+
+
+def setup_ops(tmp_path: Path):
+    store = Store(tmp_path / "ops.sqlite3")
+    return store, BusinessOperations(store)
+
+
+def make_offer(ops, *, sensitive=False):
+    segment = ops.create_segment(
+        name="کسب‌وکار کوچک", problem="نیاز به محتوای مستمر",
+        urgency="متوسط", access_notes="دسترسی عمومی",
+    )
+    offer = ops.create_offer(
+        title="بسته محتوای آزمایشی", customer_outcome="محتوای مستند",
+        scope="سه محتوای آزمایشی", segment_id=segment,
+        sensitive=sensitive,
+    )
+    return segment, offer
+
+
+def pass_offer_tests(ops, offer, *, independent=True):
+    for scenario in ("normal", "incomplete", "edge"):
+        ops.add_capability_test(
+            offer_id=offer, scenario=scenario,
+            expected_result="خروجی مطابق معیار",
+            actual_result="خروجی مطابق معیار", outcome="pass",
+            evidence_ref=f"test-report:{scenario}",
+            independent_review=independent,
+        )
+
+
+def test_business_schema_persists_and_audits_market_and_content(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    evidence = ops.add_market_evidence(
+        problem="تولید محتوا", claim="نشانه تقاضای مشاهده‌شده",
+        source_url="https://example.com/source", observed_at="2026-11-21",
+        confidence=0.7,
+    )
+    draft = ops.create_content_draft(
+        title="پیش‌نویس", body="متن آزمایشی",
+        sources=["https://example.com/source"],
+    )
+    ops.set_content_qa(draft, "needs_review")
+    assert evidence
+    assert ops.counts()["market_evidence"] == 1
+    assert ops.counts()["content_drafts"] == 1
+    assert store.db.execute(
+        "SELECT COUNT(*) FROM events WHERE event_type='content_draft.qa_updated'"
+    ).fetchone()[0] == 1
+    store.close()
+
+
+def test_market_evidence_requires_traceable_public_url_and_valid_confidence(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    with pytest.raises(OperationsError, match="HTTP"):
+        ops.add_market_evidence(
+            problem="x", claim="y", source_url="not-a-url",
+            observed_at="2026-11-21", confidence=0.5,
+        )
+    with pytest.raises(OperationsError, match="اطمینان"):
+        ops.add_market_evidence(
+            problem="x", claim="y", source_url="https://example.com",
+            observed_at="2026-11-21", confidence=1.5,
+        )
+    store.close()
+
+
+def test_offer_is_not_ready_until_all_required_scenarios_pass(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    _, offer = make_offer(ops)
+    ops.add_capability_test(
+        offer_id=offer, scenario="normal", expected_result="A",
+        actual_result="A", outcome="pass", evidence_ref="e1",
+    )
+    assert ops.list_records("service_offers")[0]["capability_status"] == "testing"
+    pass_offer_tests(ops, offer)
+    assert ops.list_records("service_offers")[0]["capability_status"] == "passed"
+    assert ops.list_records("service_offers")[0]["status"] == "ready"
+    store.close()
+
+
+def test_sensitive_offer_requires_independent_review_and_allows_retest(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    _, offer = make_offer(ops, sensitive=True)
+    pass_offer_tests(ops, offer, independent=False)
+    assert ops.list_records("service_offers")[0]["capability_status"] == "testing"
+    # A new independently reviewed result supersedes the prior scenario result for readiness.
+    ops.add_capability_test(
+        offer_id=offer, scenario="normal", expected_result="A",
+        actual_result="A", outcome="pass", evidence_ref="independent:normal",
+        independent_review=True,
+    )
+    ops.add_capability_test(
+        offer_id=offer, scenario="incomplete", expected_result="B",
+        actual_result="B", outcome="pass", evidence_ref="independent:incomplete",
+        independent_review=True,
+    )
+    ops.add_capability_test(
+        offer_id=offer, scenario="edge", expected_result="C",
+        actual_result="C", outcome="pass", evidence_ref="independent:edge",
+        independent_review=True,
+    )
+    assert ops.list_records("service_offers")[0]["capability_status"] == "passed"
+    store.close()
+
+
+def test_order_cannot_be_qualified_without_passed_capability_and_project_requires_customer_acceptance(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    _, offer = make_offer(ops)
+    lead = ops.create_lead(source="manual", need_summary="درخواست آزمایشی")
+    order = ops.create_order(lead_id=lead, offer_id=offer, request_summary="سفارش آزمایشی")
+    with pytest.raises(OperationsError, match="آزمون توان"):
+        ops.assess_order(order, decision="qualified", reason="بررسی اولیه")
+    pass_offer_tests(ops, offer)
+    ops.assess_order(order, decision="qualified", reason="دامنه در توان آزموده است")
+    proposal = ops.create_proposal(
+        order_id=order, amount_minor=250000, currency="IRR",
+        scope="سه محتوای آزمایشی", delivery_window="۵ روز کاری",
+    )
+    ops.set_proposal_ready(proposal)
+    with pytest.raises(OperationsError, match="مدرک پذیرش"):
+        ops.record_customer_acceptance(order, "")
+    ops.record_customer_acceptance(order, "owner-recorded-inbound-acceptance")
+    project = ops.create_project(order_id=order, title="پروژه آزمایشی", scope="سه محتوا")
+    task = ops.add_project_task(project_id=project, title="تهیه پیش‌نویس")
+    report = ops.record_qa(
+        project_id=project, version="v1",
+        criteria=[{"criterion":"صحت منابع","result":"pass"}],
+        result="pass",
+    )
+    assert task and report
+    assert ops.counts()["projects"] == 1
+    assert ops.list_records("projects")[0]["status"] == "qa_passed"
+    store.close()
+
+
+def test_kpi_constraints_and_table_allowlist(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    with pytest.raises(OperationsError, match="ناسازگار"):
+        ops.record_kpi(
+            period_start="2026-11-01", period_end="2026-11-30",
+            leads=2, qualified_leads=3,
+        )
+    with pytest.raises(OperationsError, match="جدول"):
+        ops.list_records("settings; DROP TABLE tasks")
+    snapshot = ops.record_kpi(
+        period_start="2026-11-01", period_end="2026-11-30",
+        audience=100, leads=5, qualified_leads=2,
+    )
+    assert snapshot
+    store.close()
