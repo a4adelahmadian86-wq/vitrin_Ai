@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 import uuid
 from datetime import datetime, timezone
@@ -170,6 +171,34 @@ class Store:
             "INSERT INTO events(event_type,entity_id,detail,created_at) VALUES(?,?,?,?)",
             (event_type, entity_id, detail, utc_now()),
         )
+
+    def backup_snapshot(self, backup_dir: Path, keep: int = 20) -> Path:
+        """Create and verify a consistent SQLite snapshot, then retain recent copies."""
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
+        target = backup_dir / f"vitrin-{stamp}.sqlite3"
+        temporary = target.with_suffix(".tmp")
+        destination = sqlite3.connect(temporary)
+        try:
+            self.db.backup(destination)
+            destination.commit()
+        finally:
+            destination.close()
+        check = sqlite3.connect(temporary)
+        try:
+            result = check.execute("PRAGMA integrity_check").fetchone()[0]
+            if result != "ok":
+                raise RuntimeError(f"نسخه پشتیبان سالم نیست: {result}")
+        finally:
+            check.close()
+        os.replace(temporary, target)
+        backups = sorted(backup_dir.glob("vitrin-*.sqlite3"), key=lambda p: p.stat().st_mtime, reverse=True)
+        for old in backups[keep:]:
+            try:
+                old.unlink()
+            except OSError:
+                pass
+        return target
 
     def close(self) -> None:
         self.db.close()

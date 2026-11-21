@@ -90,6 +90,7 @@ class VitrinApp:
         ttk.Button(actions, text="ثبت کار جدید", command=self.add_task,
                    style="Accent.TButton").pack(side="right", padx=5)
         ttk.Button(actions, text="ساخت درخواست تأیید پیام", command=self.add_approval).pack(side="right", padx=5)
+        ttk.Button(actions, text="پشتیبان‌گیری", command=self.backup_now).pack(side="right", padx=5)
 
     def _tasks_tab(self):
         top = ttk.Frame(self.tasks)
@@ -245,6 +246,13 @@ class VitrinApp:
             text=f'کل مراحل: {summary["total"]} | تکمیل‌شده: {summary["completed"]} | آماده شروع: {summary["effective_ready"]}'
         )
 
+    def backup_now(self):
+        try:
+            path = self.store.backup_snapshot(app_data_dir() / "backups")
+            messagebox.showinfo("پشتیبان‌گیری", f"نسخه پشتیبان سالم ساخته شد.\n{path.name}", parent=self.root)
+        except Exception as exc:
+            messagebox.showerror("خطای پشتیبان‌گیری", str(exc), parent=self.root)
+
     def add_task(self):
         title = simpledialog.askstring("کار جدید", "عنوان کار را وارد کن:", parent=self.root)
         if not title or not title.strip():
@@ -329,6 +337,10 @@ class VitrinApp:
         self.refresh_workflow()
 
     def close(self):
+        try:
+            self.store.backup_snapshot(app_data_dir() / "backups")
+        except Exception as exc:
+            messagebox.showwarning("پشتیبان‌گیری خودکار", f"پشتیبان‌گیری هنگام خروج ناموفق بود: {exc}", parent=self.root)
         self.store.close()
         self.root.destroy()
 

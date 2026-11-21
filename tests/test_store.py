@@ -66,3 +66,15 @@ def test_approval_is_single_decision(tmp_path: Path):
     with pytest.raises(ValueError):
         store.decide_approval(approval_id, "rejected")
     store.close()
+
+
+def test_backup_snapshot_is_consistent_and_restorable(tmp_path: Path):
+    database = tmp_path / "source.sqlite3"
+    store = Store(database)
+    task_id = store.add_task("پشتیبان‌گیری", "آزمون بازیابی")
+    backup = store.backup_snapshot(tmp_path / "backups")
+    assert backup.is_file()
+    restored = Store(backup)
+    assert any(task["id"] == task_id for task in restored.list_tasks())
+    restored.close()
+    store.close()
