@@ -77,7 +77,7 @@ class VitrinApp:
         cards.pack(fill="x")
         self.task_count = ttk.Label(cards, text="کارهای ثبت‌شده: ۰", style="Panel.TLabel")
         self.task_count.pack(side="right", padx=5)
-        self.approval_count = ttk.Label(cards, text="پیام‌های در انتظار: ۰", style="Panel.TFrame", padding=18)
+        self.approval_count = ttk.Label(cards, text="پیام‌های در انتظار: ۰", style="Panel.TLabel")
         self.approval_count.pack(side="right", padx=5)
         intro = (
             "این نسخه، هسته محلی اولیه ویترین است. اطلاعات روی همین رایانه ذخیره می‌شود.\n"
