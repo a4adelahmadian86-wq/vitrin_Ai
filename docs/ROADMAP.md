@@ -56,6 +56,8 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 **Exit:** evidence-based initial business plan and candidate offers, with no unsupported market claims.
 
 ## M4 — Brand and content operations
+- [x] Add manual seven-criterion content QA checklist and review history in the desktop app.
+- [x] Create W07 capability-test plan and synthetic Persian content sample; local AI runtime and video rendering remain blocked, so W07 is not passed.
 - [ ] Finalize brand positioning, voice, visual identity, and character based on source materials and owner decisions.
 - [ ] Build research-to-content workflow with source verification and IP checks.
 - [ ] Create content calendar, drafts, media, and quality checks.

@@ -71,3 +71,6 @@ The final approved specialist workflow was recovered from the project Library an
 - [W03 customer-segment analysis](docs/reference/W03_Customer_Segment_Analysis.md) — prioritizes a narrow hypothesis for validation, not a final business selection.
 - [W04 demand-validation plan](docs/reference/W04_Demand_Validation_Plan.md) — interview plan only; no outreach has been sent.
 - [W05 value proposition draft](docs/reference/W05_Value_Proposition_Draft.md) and [W06 service design](docs/reference/W06_Service_Design_Draft.md) — not approved offers, no pricing or sales promises.
+
+- [W07 capability test plan](docs/reference/W07_AI_Capability_Test_Plan.md) — local AI/video execution is not yet validated.
+- [W07 synthetic content sample](docs/reference/W07_Sample_Content_Package.md) — internal text-only test, not a customer deliverable.
