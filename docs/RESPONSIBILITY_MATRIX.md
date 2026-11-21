@@ -1,48 +1,74 @@
 # Responsibility matrix — Vitrin AI
 
-**Decision status:** Proposed operating model, approved as the default architecture unless the owner changes it.
+**Operating rule:** AI performs and manages internal work autonomously. The owner is interrupted for one reason only: to approve or reject a specific outbound message to the Vitrin audience or an individual recipient.
 
-## Core rule
-The local agent is a lightweight coordinator, not the main intelligence or content factory. ChatGPT is the primary specialist for complex reasoning and deliverables. Smaller models are optional assistants for low-risk, repetitive tasks. The owner remains the final authority.
+## 1. Autonomous AI responsibilities — no owner approval prompt
 
-| Work | Primary owner | Supporting role | Notes |
-|---|---|---|---|
-| Problem framing, strategy, business decisions | ChatGPT | Secondary model critiques assumptions | Owner decides |
-| Market research and competitor analysis | ChatGPT + web research | Small model classifies collected evidence | Cite sources; separate evidence from inference |
-| Channel topic selection and editorial calendar | ChatGPT | Small model clusters ideas | No publication without approval |
-| Channel posts, captions, scripts, content packages | ChatGPT | Secondary model reviews tone/factuality | Owner approves exact final version |
-| Client briefs, proposals, reports, documents | ChatGPT | Local tools create folders and validate files | Never promise untested capability |
-| Client deliverable files and project artifacts | ChatGPT | Local execution tools save, package, render, and test | ChatGPT authors; local runtime handles deterministic file operations |
-| Software/code project generation | ChatGPT | Local Python/test tools execute tests and report errors | Never run unreviewed code against personal files |
-| Incoming message classification | Optional API model after privacy review | ChatGPT for ambiguous/high-impact cases | Minimize data; redact identifiers |
-| Customer response drafting | ChatGPT | Optional second model for independent review | Draft only until owner approval |
-| Order intake and status tracking | Local app + Notion | ChatGPT handles unusual cases | No automatic acceptance or commitment |
-| Quality assurance | ChatGPT + deterministic tests | Secondary model review | Test evidence required |
-| File naming, folder structure, checksums, packaging | Local Python utilities | None required | Deterministic, lightweight |
-| Browser navigation and narrowly scoped Eitaa operations | Local browser adapter | ChatGPT provides instructions/drafts | Read-only first; outbound action blocked by default |
-| Outbound messages, publishing, pricing, terms, delivery commitments | Owner approval gate | Local agent may execute only after exact approval | No silence-as-consent; changed payload needs new approval |
-| Audit, state, backups | Local app + Notion/GitHub | No model required | Redacted logs; no session data in Git |
+| Work | Responsible | Required behavior |
+|---|---|---|
+| Break the main business objective into goals, sub-goals, milestones, and tasks | ChatGPT | Maintain a coherent goal hierarchy and update priorities from evidence |
+| Choose the next task and sequence | ChatGPT | Continue without asking the owner to approve routine internal decisions |
+| Market and competitor research | ChatGPT + web research | Record sources, dates, confidence, and evidence gaps |
+| Select channel topics and editorial direction | ChatGPT | Optimize for the main business objective, audience needs, and evidence |
+| Create content plans, drafts, images, scripts, and content packages | ChatGPT | Prepare complete, quality-checked publication candidates |
+| Design and evaluate service/product opportunities | ChatGPT | Research, prototype, test, and document internally; do not publicly promise untested capabilities |
+| Analyze incoming requests and assess project fit | ChatGPT | Apply the capability and risk criteria in the source workflow |
+| Prepare proposals, estimates, project plans, and customer replies | ChatGPT | Draft internally; no approval prompt merely to create a draft |
+| Produce client files and project deliverables | ChatGPT | Create complete artifacts; local tools save, validate, render, test, and package |
+| Execute tested internal project steps | ChatGPT + local tools | Track inputs, versions, evidence, time, cost, and failures |
+| Quality assurance and revision | ChatGPT + deterministic tools | Iterate until acceptance criteria pass or report a real blocker |
+| File/folder management, checksums, logs, task state | Local Python app | Deterministic local work; no model required |
+| Project tracking and decision history | Notion + local SQLite | Keep traceable records without interrupting the owner |
 
-## ChatGPT integration boundary
-A ChatGPT subscription and OpenAI API usage are billed separately. The local agent must not assume that a ChatGPT web subscription grants API access or API credits. See official billing guidance: https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform
+## 2. The only owner-approval event
 
-For the initial version:
-- ChatGPT is used directly by the owner for complex tasks and deliverable creation.
-- The local app prepares structured task packets and handoff prompts.
-- The owner submits/continues the task in ChatGPT and saves/returns the resulting artifact to the local handoff folder.
-- Do not automate ChatGPT website clicks, scrape its session, or extract cookies/tokens in the first release.
-- A direct API connector may be evaluated later only after explicit cost, privacy, availability, and account-region checks.
+Approval is required only when the system is about to transmit a message externally through the approved Eitaa workflow.
 
-## Secondary model policy
-Gemini API or OpenRouter free models may be tested for low-risk classification, tagging, short summaries, or a second opinion. Free tiers are rate-limited and may have data-use conditions. Do not send confidential customer data or secrets to a third-party model without a documented privacy review and owner approval. Free model availability is not a production SLA.
+This includes:
+- publishing a post or media to the Vitrin channel;
+- sending a direct message to a person;
+- replying to an incoming user/customer;
+- sending an acceptance or rejection message about a project;
+- sending a price, proposal, payment-term, schedule, progress, or delivery message.
 
-## Local model policy
-No local LLM is installed in the first release. Local inference is optional and depends on actual RAM/GPU/storage. It is not needed for file creation or project generation when ChatGPT is doing the heavy work.
+The popup appears at the point of sending and displays the exact destination and exact payload. The owner can Approve, Reject, or Edit. Edit creates a new version and a new approval request.
 
-## Escalation rules
-Send to ChatGPT or owner when:
-- message intent is ambiguous;
-- money, pricing, legal terms, privacy, security, or commitments are involved;
-- a customer complaint or dispute is detected;
-- model confidence is low or outputs disagree;
-- a new service or scope is proposed.
+No separate approval is requested for:
+- choosing a topic or content strategy;
+- researching and selecting opportunities;
+- creating a content calendar or draft;
+- choosing the order of tasks and sub-goals;
+- creating or revising files;
+- internal project assessment and QA;
+- preparing a quote or customer response draft;
+- routine internal decisions within the documented objective and constraints.
+
+## 3. Pending approval behavior
+
+- Show the popup immediately when a message is ready to send.
+- Persist the pending request until the owner responds; no arbitrary short expiry.
+- If the owner is away, keep the message queued and continue unrelated internal work.
+- Silence, timeout, closing the popup, or application restart never means approval.
+- Approval is one-time and tied to the exact message, destination, and attachment hashes.
+- Any edit, changed recipient, changed channel, or changed attachment invalidates the old approval.
+- Log request, owner decision, and actual send result without storing unnecessary private conversation content.
+
+## 4. ChatGPT website boundary
+
+ChatGPT is the main reasoning and artifact-generation engine. The local app prepares task packets and uses a user-driven handoff to ChatGPT's website. Do not scrape the ChatGPT session, read cookies, extract private session data, or automate response extraction. The app may organize files returned by the owner and run local deterministic checks.
+
+No paid API is part of the design. Free APIs are optional experiments only and must not become a dependency or receive confidential customer data without a separate privacy review.
+
+## 5. Technical roles
+
+| Component | Role |
+|---|---|
+| Python 3.14+ | Lightweight local coordinator |
+| SQLite | Persistent tasks, queue, versions, and audit metadata |
+| Tkinter | Windows always-on-top approval popup |
+| ChatGPT web | Main research, reasoning, content, code, and file production |
+| Notion | Human-readable project operations and records |
+| GitHub | Source code, tests, technical documentation |
+| Eitaa | Target channel and direct-message transport; integration must be validated before activation |
+
+No Ollama or local LLM is planned. The first release remains simulation-only until the local tests, popup, Eitaa permissions, and message-specific approval gate are verified.
