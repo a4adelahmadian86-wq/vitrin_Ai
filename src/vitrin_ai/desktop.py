@@ -1,0 +1,235 @@
+from __future__ import annotations
+
+import tkinter as tk
+from tkinter import ttk, messagebox, simpledialog
+from pathlib import Path
+
+from .browser import FirefoxProfile, EITAA_WEB, CHATGPT_WEB, app_data_dir
+from .store import Store
+
+
+BG = "#101a2b"
+PANEL = "#18263b"
+ACCENT = "#29c6c8"
+TEXT = "#edf4f7"
+MUTED = "#a9b9c8"
+
+
+class VitrinApp:
+    def __init__(self, root: tk.Tk):
+        self.root = root
+        self.root.title("ویترین | دستیار هوشمند کسب‌وکار")
+        self.root.geometry("1120x760")
+        self.root.minsize(900, 620)
+        self.root.configure(bg=BG)
+        self.store = Store(app_data_dir() / "data" / "vitrin.sqlite3")
+        self.browser = FirefoxProfile()
+        self._style()
+        self._build()
+        self.refresh()
+
+    def _style(self):
+        style = ttk.Style()
+        style.theme_use("clam")
+        style.configure("TFrame", background=BG)
+        style.configure("Panel.TFrame", background=PANEL)
+        style.configure("TLabel", background=BG, foreground=TEXT, font=("Segoe UI", 10))
+        style.configure("Title.TLabel", font=("Segoe UI", 20, "bold"), foreground=TEXT)
+        style.configure("Muted.TLabel", foreground=MUTED)
+        style.configure("TButton", font=("Segoe UI", 10), padding=8)
+        style.configure("Accent.TButton", background=ACCENT, foreground="#071923", padding=9)
+        style.configure("Treeview", rowheight=30, font=("Segoe UI", 10))
+        style.configure("Treeview.Heading", font=("Segoe UI", 10, "bold"))
+
+    def _build(self):
+        header = ttk.Frame(self.root, padding=(22, 18))
+        header.pack(fill="x")
+        ttk.Label(header, text="ویترین", style="Title.TLabel").pack(side="right")
+        ttk.Label(header, text="سامانه مدیریت و اجرای کسب‌وکار هوشمند",
+                  style="Muted.TLabel").pack(side="right", padx=18)
+        self.health = ttk.Label(header, text="در حال بررسی وضعیت…", style="Muted.TLabel")
+        self.health.pack(side="left")
+
+        self.tabs = ttk.Notebook(self.root)
+        self.tabs.pack(fill="both", expand=True, padx=18, pady=(0, 18))
+        self.home = ttk.Frame(self.tabs, padding=18)
+        self.tasks = ttk.Frame(self.tabs, padding=18)
+        self.approvals = ttk.Frame(self.tabs, padding=18)
+        self.connections = ttk.Frame(self.tabs, padding=18)
+        self.tabs.add(self.home, text="خانه")
+        self.tabs.add(self.tasks, text="کارها و پروژه‌ها")
+        self.tabs.add(self.approvals, text="تأیید پیام‌ها")
+        self.tabs.add(self.connections, text="اتصال‌ها")
+        self._home_tab()
+        self._tasks_tab()
+        self._approvals_tab()
+        self._connections_tab()
+
+    def _home_tab(self):
+        ttk.Label(self.home, text="داشبورد ویترین", style="Title.TLabel").pack(anchor="e", pady=(4, 16))
+        cards = ttk.Frame(self.home)
+        cards.pack(fill="x")
+        self.task_count = ttk.Label(cards, text="کارهای ثبت‌شده: ۰", style="Panel.TFrame", padding=18)
+        self.task_count.pack(side="right", padx=5)
+        self.approval_count = ttk.Label(cards, text="پیام‌های در انتظار: ۰", style="Panel.TFrame", padding=18)
+        self.approval_count.pack(side="right", padx=5)
+        intro = (
+            "این نسخه، هسته محلی اولیه ویترین است. اطلاعات روی همین رایانه ذخیره می‌شود.\n"
+            "کارهای داخلی و مدیریت درخواست‌ها در حال توسعه‌اند؛ ارسال واقعی ایتا هنوز فعال نیست.\n"
+            "هیچ قابلیت آزمایش‌نشده‌ای در این صفحه عملیاتی معرفی نمی‌شود."
+        )
+        ttk.Label(self.home, text=intro, justify="right", style="Muted.TLabel").pack(anchor="e", pady=24)
+        actions = ttk.Frame(self.home)
+        actions.pack(anchor="e")
+        ttk.Button(actions, text="ثبت کار جدید", command=self.add_task,
+                   style="Accent.TButton").pack(side="right", padx=5)
+        ttk.Button(actions, text="ساخت درخواست تأیید پیام", command=self.add_approval).pack(side="right", padx=5)
+
+    def _tasks_tab(self):
+        top = ttk.Frame(self.tasks)
+        top.pack(fill="x", pady=(0, 12))
+        ttk.Label(top, text="کارها و پروژه‌ها", style="Title.TLabel").pack(side="right")
+        ttk.Button(top, text="کار جدید +", command=self.add_task,
+                   style="Accent.TButton").pack(side="left")
+        self.task_tree = ttk.Treeview(self.tasks, columns=("status", "created", "details"),
+                                      show="headings")
+        for key, title, width in [("status", "وضعیت", 100), ("created", "زمان ثبت", 170),
+                                  ("details", "شرح", 500)]:
+            self.task_tree.heading(key, text=title)
+            self.task_tree.column(key, width=width, anchor="e")
+        self.task_tree.pack(fill="both", expand=True)
+
+    def _approvals_tab(self):
+        top = ttk.Frame(self.approvals)
+        top.pack(fill="x", pady=(0, 12))
+        ttk.Label(top, text="درخواست‌های ارسال پیام", style="Title.TLabel").pack(side="right")
+        ttk.Button(top, text="درخواست جدید +", command=self.add_approval,
+                   style="Accent.TButton").pack(side="left")
+        self.approval_tree = ttk.Treeview(
+            self.approvals, columns=("status", "destination", "message"),
+            show="headings", height=12
+        )
+        for key, title, width in [("status", "وضعیت", 110), ("destination", "مقصد", 230),
+                                  ("message", "متن پیام", 600)]:
+            self.approval_tree.heading(key, text=title)
+            self.approval_tree.column(key, width=width, anchor="e")
+        self.approval_tree.pack(fill="both", expand=True)
+        buttons = ttk.Frame(self.approvals)
+        buttons.pack(fill="x", pady=12)
+        ttk.Button(buttons, text="تأیید", command=lambda: self.decide("approved")).pack(side="right", padx=4)
+        ttk.Button(buttons, text="رد", command=lambda: self.decide("rejected")).pack(side="right", padx=4)
+        ttk.Button(buttons, text="ویرایش", command=self.edit_approval).pack(side="right", padx=4)
+        ttk.Label(self.approvals,
+                  text="تأیید فقط برای همان متن و مقصد ثبت می‌شود؛ در این نسخه هیچ پیامی ارسال نمی‌شود.",
+                  style="Muted.TLabel").pack(anchor="e", pady=6)
+
+    def _connections_tab(self):
+        ttk.Label(self.connections, text="اتصال‌های مرورگری", style="Title.TLabel").pack(anchor="e", pady=(4, 16))
+        ttk.Label(self.connections,
+                  text="Firefox با نمایه اختصاصی Vitrin-AI باز می‌شود. ورود به حساب‌ها را خودت در مرورگر انجام بده.\n"
+                       "این برنامه به کوکی‌ها، رمزها یا توکن‌های مرورگر دسترسی نمی‌گیرد.",
+                  justify="right", style="Muted.TLabel").pack(anchor="e", pady=8)
+        row = ttk.Frame(self.connections)
+        row.pack(anchor="e", pady=10)
+        ttk.Button(row, text="باز کردن ایتا وب", command=lambda: self.open_browser(EITAA_WEB),
+                   style="Accent.TButton").pack(side="right", padx=5)
+        ttk.Button(row, text="باز کردن ChatGPT", command=lambda: self.open_browser(CHATGPT_WEB)).pack(side="right", padx=5)
+        ttk.Label(self.connections, text=f"محل نمایه ثابت: {self.browser.profile_dir}",
+                  style="Muted.TLabel").pack(anchor="e", pady=10)
+
+    def add_task(self):
+        title = simpledialog.askstring("کار جدید", "عنوان کار را وارد کن:", parent=self.root)
+        if not title or not title.strip():
+            return
+        details = simpledialog.askstring("شرح کار", "توضیحات (اختیاری):", parent=self.root) or ""
+        self.store.add_task(title, details)
+        self.refresh()
+
+    def add_approval(self):
+        destination = simpledialog.askstring("درخواست پیام", "مقصد دقیق (کانال یا مخاطب):", parent=self.root)
+        if not destination:
+            return
+        message = simpledialog.askstring("متن پیام", "متن کامل پیام:", parent=self.root)
+        if not message:
+            return
+        try:
+            self.store.add_approval(destination, message)
+        except ValueError as exc:
+            messagebox.showerror("خطا", str(exc), parent=self.root)
+        self.refresh()
+
+    def _selected_approval(self):
+        selected = self.approval_tree.selection()
+        if not selected:
+            messagebox.showinfo("انتخاب درخواست", "ابتدا یک درخواست را انتخاب کن.", parent=self.root)
+            return None
+        return selected[0]
+
+    def decide(self, decision: str):
+        approval_id = self._selected_approval()
+        if not approval_id:
+            return
+        item = next((x for x in self.store.list_approvals() if x["id"] == approval_id), None)
+        if item is None or item["status"] != "pending":
+            messagebox.showwarning("وضعیت درخواست", "این درخواست دیگر در انتظار تصمیم نیست.", parent=self.root)
+            return
+        label = "تأیید" if decision == "approved" else "رد"
+        if not messagebox.askyesno(label, f"مقصد:\n{item['destination']}\n\nمتن کامل:\n{item['message']}\n\n{label} شود؟",
+                                   parent=self.root):
+            return
+        self.store.decide_approval(approval_id, decision)
+        if decision == "approved":
+            messagebox.showinfo("ثبت شد", "تأیید ثبت شد؛ اما ارسال واقعی در این نسخه غیرفعال است.", parent=self.root)
+        self.refresh()
+
+    def edit_approval(self):
+        approval_id = self._selected_approval()
+        if not approval_id:
+            return
+        item = next((x for x in self.store.list_approvals() if x["id"] == approval_id), None)
+        if item is None or item["status"] != "pending":
+            return
+        destination = simpledialog.askstring("ویرایش مقصد", "مقصد:", initialvalue=item["destination"], parent=self.root)
+        if not destination:
+            return
+        message = simpledialog.askstring("ویرایش متن", "متن کامل پیام:", initialvalue=item["message"], parent=self.root)
+        if not message:
+            return
+        self.store.edit_approval(approval_id, destination, message)
+        self.refresh()
+
+    def open_browser(self, url: str):
+        if not self.browser.open(url):
+            messagebox.showerror("Firefox پیدا نشد",
+                                 "Firefox در مسیرهای معمول پیدا نشد. لطفاً نصب Firefox را بررسی کن.",
+                                 parent=self.root)
+
+    def refresh(self):
+        tasks = self.store.list_tasks()
+        approvals = self.store.list_approvals()
+        self.task_count.configure(text=f"کارهای ثبت‌شده: {len(tasks)}")
+        self.approval_count.configure(text=f"پیام‌های در انتظار: {sum(x['status']=='pending' for x in approvals)}")
+        for tree in (self.task_tree, self.approval_tree):
+            for item in tree.get_children():
+                tree.delete(item)
+        for task in tasks:
+            self.task_tree.insert("", "end", iid=task["id"],
+                                  values=(task["status"], task["created_at"][:16], task["title"] + " — " + task["details"]))
+        for approval in approvals:
+            self.approval_tree.insert("", "end", iid=approval["id"],
+                                      values=(approval["status"], approval["destination"], approval["message"]))
+
+    def close(self):
+        self.store.close()
+        self.root.destroy()
+
+
+def main():
+    root = tk.Tk()
+    app = VitrinApp(root)
+    root.protocol("WM_DELETE_WINDOW", app.close)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
