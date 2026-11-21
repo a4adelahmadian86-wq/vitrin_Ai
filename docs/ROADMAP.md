@@ -34,7 +34,8 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [x] Implement persistent pending approval queue and in-app popup while the desktop app is open; exact attachment byte hashes and payload verification are implemented.
 - [ ] Implement external alert delivery while the app is closed and verify its latency/reliability.
 - [x] Implement consistent SQLite backup snapshots, integrity verification, and 20-copy retention.
-- [ ] Implement guided restore, crash recovery, and scheduled backup tests.
+- [x] Implement guided restore with pre-restore safety snapshot and validation of SQLite integrity/schema.
+- [ ] Implement crash recovery and scheduled backup tests.
 **Exit:** reliable internal runtime in simulation, with no unauthorized external actions.
 
 ## M3 — Business intelligence and planning
@@ -83,4 +84,4 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 **Exit:** stable, measurable business operations and a justified expansion plan.
 
 ## Current status
-The local desktop foundation, named Firefox profile registration adapter, native 15-stage workflow engine, exact attachment hashing and requirements traceability are committed. Linux CI passed 38 tests (2 Windows-only tests skipped), and Windows CI passed 40 tests including DPAPI and desktop-import checks on commit 829a513ba2039a7faf99165aacf8444c58964198. The portable Windows package built successfully. This validates Python logic and packaging, not the owner-machine GUI behavior, real Firefox profile creation, live AI-provider access, Eitaa connectivity, or external notifications. The local runtime also cannot satisfy the original 24/7 preference while the PC is off. The application is not yet the completed autonomous business robot.
+The local desktop foundation, named Firefox profile registration adapter, native 15-stage workflow engine, exact attachment hashing, verified backup/restore path, and requirements traceability are committed. Linux CI passed 38 tests (2 Windows-only tests skipped), and Windows CI passed 40 tests including DPAPI and desktop-import checks on commit 829a513ba2039a7faf99165aacf8444c58964198. The portable Windows package built successfully. This validates Python logic and packaging, not the owner-machine GUI behavior, real Firefox profile creation, live AI-provider access, Eitaa connectivity, or external notifications. The local runtime also cannot satisfy the original 24/7 preference while the PC is off. The application is not yet the completed autonomous business robot.
