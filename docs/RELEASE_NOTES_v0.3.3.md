@@ -15,8 +15,8 @@
 
 ## Validation
 
-- Linux CI: 63 passed, 2 skipped (Windows-only tests).
-- Windows tests: 65 passed.
+- Linux CI (run 44937887777): 63 passed, 2 skipped (Windows-only tests).
+- Windows tests and portable build (run 44937887831): 65 passed.
 - Windows portable package built successfully and passed the packaged-executable startup smoke test on the GitHub Windows runner.
 - These checks do not replace testing on the owner's actual Windows machine and Firefox profile.
 
