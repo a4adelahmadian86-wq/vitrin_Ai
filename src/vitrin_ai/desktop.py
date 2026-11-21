@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .browser import FirefoxProfile, EITAA_WEB, CHATGPT_WEB, GROQ_CONSOLE, PROFILE_NAME, app_data_dir
 from .store import Store
+from . import __version__
 from .workflow import WorkflowEngine, WorkflowError
 from .operations import BusinessOperations, OperationsError
 from .ai_provider import GroqFreeTierClient, AIProviderError
@@ -24,7 +25,7 @@ MUTED = "#a9b9c8"
 class VitrinApp:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title("ویترین | دستیار هوشمند کسب‌وکار")
+        self.root.title(f"ویترین | دستیار هوشمند کسب‌وکار — {__version__}")
         self.root.geometry("1280x820")
         self.root.minsize(1024, 700)
         self.root.configure(bg=BG)
@@ -87,7 +88,7 @@ class VitrinApp:
         ttk.Label(header, text="سامانه مدیریت و اجرای کسب‌وکار هوشمند",
                   style="Muted.TLabel").pack(side="right", padx=18)
         self.health = ttk.Label(header, text="در حال بررسی وضعیت…", style="Muted.TLabel")
-        self.health.configure(text="نسخه آزمایشی | اتصال‌ها هنوز روی رایانه مالک آزموده نشده‌اند")
+        self.health.configure(text=f"نسخه {__version__} آزمایشی | اتصال‌ها هنوز روی رایانه مالک آزموده نشده‌اند")
         self.health.pack(side="left")
 
         self.tabs = ttk.Notebook(self.root)
