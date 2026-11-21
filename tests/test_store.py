@@ -89,3 +89,13 @@ def test_local_settings_persist_across_reopen(tmp_path: Path):
     assert reopened.get_setting("groq_free_tier_confirmed") == "1"
     assert reopened.get_setting("missing_setting", "0") == "0"
     reopened.close()
+
+
+def test_setting_changes_are_audited(tmp_path: Path):
+    store = Store(tmp_path / "settings-audit.sqlite3")
+    store.set_setting("groq_owner_authorized", "1")
+    event = store.db.execute(
+        "SELECT event_type,entity_id,detail FROM events ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    assert tuple(event) == ("setting.updated", "groq_owner_authorized", "1")
+    store.close()

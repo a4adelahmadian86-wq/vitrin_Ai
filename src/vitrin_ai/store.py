@@ -95,6 +95,7 @@ class Store:
             ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at""",
             (key, value, utc_now()),
         )
+        self._event("setting.updated", key, value)
         self.db.commit()
 
     def add_task(self, title: str, details: str = "") -> str:
