@@ -1,74 +1,66 @@
-# Responsibility matrix — Vitrin AI
+# Responsibility matrix — Vitrin autonomous AI business system
 
-**Operating rule:** AI performs and manages internal work autonomously. The owner is interrupted for one reason only: to approve or reject a specific outbound message to the Vitrin audience or an individual recipient.
+**Mission:** achieve the business outcomes in «سند جامع شناخت مسئله و نیاز». The system should perform internal business operations autonomously within verified capabilities and owner-approved constraints. The owner should not need to manage technical implementation or routine internal work.
 
-## 1. Autonomous AI responsibilities — no owner approval prompt
+## 1. System responsibilities
 
-| Work | Responsible | Required behavior |
+| Capability | Primary responsibility | Required behavior |
 |---|---|---|
-| Break the main business objective into goals, sub-goals, milestones, and tasks | ChatGPT | Maintain a coherent goal hierarchy and update priorities from evidence |
-| Choose the next task and sequence | ChatGPT | Continue without asking the owner to approve routine internal decisions |
-| Market and competitor research | ChatGPT + web research | Record sources, dates, confidence, and evidence gaps |
-| Select channel topics and editorial direction | ChatGPT | Optimize for the main business objective, audience needs, and evidence |
-| Create content plans, drafts, images, scripts, and content packages | ChatGPT | Prepare complete, quality-checked publication candidates |
-| Design and evaluate service/product opportunities | ChatGPT | Research, prototype, test, and document internally; do not publicly promise untested capabilities |
-| Analyze incoming requests and assess project fit | ChatGPT | Apply the capability and risk criteria in the source workflow |
-| Prepare proposals, estimates, project plans, and customer replies | ChatGPT | Draft internally; no approval prompt merely to create a draft |
-| Produce client files and project deliverables | ChatGPT | Create complete artifacts; local tools save, validate, render, test, and package |
-| Execute tested internal project steps | ChatGPT + local tools | Track inputs, versions, evidence, time, cost, and failures |
-| Quality assurance and revision | ChatGPT + deterministic tools | Iterate until acceptance criteria pass or report a real blocker |
-| File/folder management, checksums, logs, task state | Local Python app | Deterministic local work; no model required |
-| Project tracking and decision history | Notion + local SQLite | Keep traceable records without interrupting the owner |
+| Goal and task orchestration | Vitrin system | Decompose the business objective, prioritize work, maintain dependencies, and continue safe internal tasks |
+| Market intelligence | AI research services + deterministic evidence store | Research customers, competitors, demand, and opportunities; retain dated sources and confidence |
+| Brand and content | AI content services + content QA | Plan, draft, fact-check, prepare media, and maintain consistent brand voice |
+| Audience and lead operations | Approved channel adapters + AI classification | Capture only permitted inbound information, classify leads, and prepare follow-ups |
+| Offer/catalog management | AI analysis + capability registry | Propose new offers; publish only owner-approved offers backed by demonstrated capability |
+| Order assessment | AI analysis + rules | Extract requirements, assess fit, scope, risks, and feasibility before commitments |
+| Project execution | AI agent/tool runtime + deterministic tools | Execute only validated tasks, preserve artifacts, test outputs, and report blockers |
+| Quality assurance | Deterministic tests + independent AI review where appropriate | Check acceptance criteria, evidence, correctness, and reproducibility |
+| Customer communication | AI drafting + approval gate + permitted transport | Prepare exact messages; transmit only after owner approval |
+| Analytics and optimization | System analytics | Track audience, leads, conversion, revenue, costs, delivery quality, and owner effort |
+| Persistence and recovery | Local/cloud infrastructure selected after feasibility | Preserve tasks, artifacts, approvals, and audit history across restart/failure |
 
-## 2. The only owner-approval event
+## 2. Owner responsibilities
 
-Approval is required only when the system is about to transmit a message externally through the approved Eitaa workflow.
+The owner:
+- sets business boundaries and final priorities when a genuine strategic choice is required;
+- approves or rejects exact outbound messages immediately before transmission;
+- decides whether to incur any cost (the default budget is zero);
+- approves adding new services/products to the public catalog;
+- reviews exceptional risks, unresolved quality issues, and irreversible commitments.
 
-This includes:
-- publishing a post or media to the Vitrin channel;
-- sending a direct message to a person;
-- replying to an incoming user/customer;
-- sending an acceptance or rejection message about a project;
-- sending a price, proposal, payment-term, schedule, progress, or delivery message.
+The owner is not expected to choose frameworks, model providers, databases, hosting, or implementation details. The project lead/assistant makes those technical decisions based on evidence and reports material trade-offs.
 
-The popup appears at the point of sending and displays the exact destination and exact payload. The owner can Approve, Reject, or Edit. Edit creates a new version and a new approval request.
+## 3. Approval policy
 
-No separate approval is requested for:
-- choosing a topic or content strategy;
-- researching and selecting opportunities;
-- creating a content calendar or draft;
-- choosing the order of tasks and sub-goals;
-- creating or revising files;
-- internal project assessment and QA;
-- preparing a quote or customer response draft;
-- routine internal decisions within the documented objective and constraints.
+No external message or publication may be sent without explicit owner approval of the exact destination, message, and attachments immediately before transmission.
 
-## 3. Pending approval behavior
+This covers channel posts, direct messages, replies, project acceptance/rejection, prices/proposals, schedules, progress updates, and delivery messages.
 
-- Show the popup immediately when a message is ready to send.
-- Persist the pending request until the owner responds; no arbitrary short expiry.
-- If the owner is away, keep the message queued and continue unrelated internal work.
-- Silence, timeout, closing the popup, or application restart never means approval.
-- Approval is one-time and tied to the exact message, destination, and attachment hashes.
-- Any edit, changed recipient, changed channel, or changed attachment invalidates the old approval.
-- Log request, owner decision, and actual send result without storing unnecessary private conversation content.
+- Preview must show destination, complete text, and exact attachments.
+- Choices: Approve / Reject / Edit.
+- Silence, popup closure, delay, or restart never counts as approval.
+- Pending approvals persist until the owner responds.
+- Approval is single-use and bound to the exact payload and destination; any change requires a new approval.
+- Internal research, planning, drafting, file creation, QA, and routine prioritization do not require owner approval.
+- No payment, transfer, or irreversible financial action is authorized in the initial scope.
 
-## 4. ChatGPT website boundary
+## 4. AI runtime and integration boundaries
 
-ChatGPT is the main reasoning and artifact-generation engine. The local app prepares task packets and uses a user-driven handoff to ChatGPT's website. Do not scrape the ChatGPT session, read cookies, extract private session data, or automate response extraction. The app may organize files returned by the owner and run local deterministic checks.
+The AI execution runtime is a design decision still subject to feasibility. The system must not assume a paid API, local LLM, or ChatGPT website automation. Never scrape ChatGPT web sessions or access cookies, tokens, or private browser storage.
 
-No paid API is part of the design. Free APIs are optional experiments only and must not become a dependency or receive confidential customer data without a separate privacy review.
+Only integrations with documented permissions, acceptable privacy, and verified behavior may be enabled. Eitaa is the initial target channel, but receiving/sending permissions and actual operational feasibility must be verified for the owner's account before activation.
 
-## 5. Technical roles
+## 5. Technical ownership
 
-| Component | Role |
-|---|---|
-| Python 3.14+ | Lightweight local coordinator |
-| SQLite | Persistent tasks, queue, versions, and audit metadata |
-| Tkinter | Windows always-on-top approval popup |
-| ChatGPT web | Main research, reasoning, content, code, and file production |
-| Notion | Human-readable project operations and records |
-| GitHub | Source code, tests, technical documentation |
-| Eitaa | Target channel and direct-message transport; integration must be validated before activation |
+The project lead selects and validates:
+- orchestration and agent runtime;
+- AI model/provider adapters;
+- durable storage and backups;
+- tool/integration adapters;
+- owner dashboard and notification path;
+- deterministic policy, QA, and audit components.
 
-No Ollama or local LLM is planned. The first release remains simulation-only until the local tests, popup, Eitaa permissions, and message-specific approval gate are verified.
+Selection criteria: actual availability, zero-budget fit unless explicitly approved, Persian quality, reliability, privacy, security, legal/platform terms, maintainability, and ability to meet the source document's acceptance criteria.
+
+## 6. Release boundary
+
+The current repository is an early Python scaffold and policy tests only. It is not yet the autonomous Vitrin system. No live AI execution, Eitaa messaging, customer inbox, or production operations should be claimed until implemented and tested.
