@@ -147,7 +147,7 @@ class WorkflowEngine:
         if new_status not in VALID_STATES:
             raise WorkflowError("وضعیت مرحله نامعتبر است.")
         row = self.db.execute(
-            "SELECT status FROM workflow_stages WHERE stage_id=?", (stage_id,)
+            "SELECT status,revision,evidence FROM workflow_stages WHERE stage_id=?", (stage_id,)
         ).fetchone()
         if row is None:
             raise WorkflowError(f"مرحله {stage_id} شناخته‌شده نیست.")
