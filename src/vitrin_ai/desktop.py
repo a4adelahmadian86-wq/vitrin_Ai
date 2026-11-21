@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
 from pathlib import Path
 
-from .browser import FirefoxProfile, EITAA_WEB, CHATGPT_WEB, GROQ_CONSOLE, app_data_dir
+from .browser import FirefoxProfile, EITAA_WEB, CHATGPT_WEB, GROQ_CONSOLE, PROFILE_NAME, app_data_dir
 from .store import Store
 from .workflow import WorkflowEngine, WorkflowError
 from .ai_provider import GroqFreeTierClient, AIProviderError
@@ -24,12 +24,12 @@ class VitrinApp:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.root.title("ویترین | دستیار هوشمند کسب‌وکار")
-        self.root.geometry("1120x760")
-        self.root.minsize(900, 620)
+        self.root.geometry("1280x820")
+        self.root.minsize(1024, 700)
         self.root.configure(bg=BG)
         self.store = Store(app_data_dir() / "data" / "vitrin.sqlite3")
         self.workflow = WorkflowEngine(self.store)
-        self.browser = FirefoxProfile()
+        self.browser = FirefoxProfile(self.store.get_setting("firefox_profile_name", PROFILE_NAME))
         self._notified_pending = set()
         self._active_approval_popup = None
         self._ai_test_queue = queue.Queue()
@@ -43,15 +43,36 @@ class VitrinApp:
         style = ttk.Style()
         style.theme_use("clam")
         style.configure("TFrame", background=BG)
-        style.configure("Panel.TLabel", background=PANEL, foreground=TEXT, padding=18)
         style.configure("TLabel", background=BG, foreground=TEXT, font=("Segoe UI", 10))
-        style.configure("Title.TLabel", font=("Segoe UI", 20, "bold"), foreground=TEXT)
-        style.configure("Muted.TLabel", foreground=MUTED)
-        style.configure("TButton", font=("Segoe UI", 10), padding=8)
-        style.configure("Accent.TButton", background=ACCENT, foreground="#071923", padding=9)
-        style.configure("Treeview", rowheight=30, font=("Segoe UI", 10))
-        style.configure("Treeview.Heading", font=("Segoe UI", 10, "bold"))
-
+        style.configure("Title.TLabel", font=("Segoe UI", 23, "bold"), foreground=TEXT)
+        style.configure("Section.TLabel", font=("Segoe UI", 14, "bold"), foreground=TEXT)
+        style.configure("Muted.TLabel", foreground=MUTED, font=("Segoe UI", 9))
+        style.configure("Panel.TLabel", background=PANEL, foreground=TEXT, padding=20,
+                        font=("Segoe UI", 11, "bold"))
+        style.configure("TButton", font=("Segoe UI", 10), padding=(13, 9),
+                        background="#243650", foreground=TEXT, borderwidth=0)
+        style.map("TButton", background=[("active", "#304765"), ("pressed", "#1b2a40")])
+        style.configure("Accent.TButton", font=("Segoe UI", 10, "bold"),
+                        background=ACCENT, foreground="#071923", padding=(15, 10), borderwidth=0)
+        style.map("Accent.TButton", background=[("active", "#58d9d8"), ("pressed", "#20aeb2")])
+        style.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(3, 5, 3, 0))
+        style.configure("TNotebook.Tab", background=PANEL, foreground=MUTED,
+                        padding=(17, 12), font=("Segoe UI", 10, "bold"), borderwidth=0)
+        style.map("TNotebook.Tab",
+                  background=[("selected", ACCENT), ("active", "#263b56")],
+                  foreground=[("selected", "#071923"), ("active", TEXT)])
+        style.configure("Treeview", rowheight=36, font=("Segoe UI", 10),
+                        background=PANEL, fieldbackground=PANEL, foreground=TEXT,
+                        borderwidth=0)
+        style.map("Treeview", background=[("selected", "#245b68")],
+                  foreground=[("selected", "#ffffff")])
+        style.configure("Treeview.Heading", font=("Segoe UI", 10, "bold"),
+                        background="#22344d", foreground=TEXT, padding=(10, 9), borderwidth=0)
+        style.map("Treeview.Heading", background=[("active", "#2b4564")])
+        style.configure("TCombobox", padding=8, fieldbackground=PANEL, background=PANEL,
+                        foreground=TEXT, arrowcolor=ACCENT)
+        style.map("TCombobox", fieldbackground=[("readonly", PANEL)],
+                  foreground=[("readonly", TEXT)])
     def _build(self):
         header = ttk.Frame(self.root, padding=(22, 18))
         header.pack(fill="x")
@@ -145,19 +166,99 @@ class VitrinApp:
                   style="Muted.TLabel").pack(anchor="e", pady=6)
 
     def _connections_tab(self):
-        ttk.Label(self.connections, text="اتصال‌های مرورگری", style="Title.TLabel").pack(anchor="e", pady=(4, 16))
-        ttk.Label(self.connections,
-                  text="Firefox با نمایه اختصاصی Vitrin-AI باز می‌شود. ورود به حساب‌ها را خودت در مرورگر انجام بده.\n"
-                       "این برنامه به کوکی‌ها، رمزها یا توکن‌های مرورگر دسترسی نمی‌گیرد.",
-                  justify="right", style="Muted.TLabel").pack(anchor="e", pady=8)
+        ttk.Label(self.connections, text="اتصال‌های مرورگری", style="Title.TLabel").pack(anchor="e", pady=(4, 8))
+        ttk.Label(
+            self.connections,
+            text="ویترین از همان نصب Firefox ویندوز استفاده می‌کند؛ نمایه‌ها فقط نشست و اطلاعات مرورگر را از هم جدا می‌کنند.\n"
+                 "برای حفظ حریم خصوصی، پیشنهاد می‌شود یک نمایه مستقل به نام Vitrin-AI در Firefox خودتان داشته باشید.\n"
+                 "ویترین هیچ Firefox دیگری نصب نمی‌کند و به کوکی‌ها، رمزها یا توکن‌های مرورگر دسترسی نمی‌گیرد.",
+            justify="right", style="Muted.TLabel", wraplength=900
+        ).pack(anchor="e", fill="x", pady=(0, 18))
+
+        profile_card = ttk.Frame(self.connections, padding=18, style="TFrame")
+        profile_card.pack(fill="x", pady=6)
+        ttk.Label(profile_card, text="نمایه مورد استفاده ویترین", style="Section.TLabel").pack(anchor="e")
+        self.profile_choice = tk.StringVar(value=self.browser.profile_name)
+        profile_row = ttk.Frame(profile_card)
+        profile_row.pack(fill="x", pady=(12, 4))
+        self.profile_combo = ttk.Combobox(profile_row, textvariable=self.profile_choice,
+                                          state="readonly", width=34, justify="right")
+        self.profile_combo.pack(side="right", padx=5)
+        ttk.Button(profile_row, text="ثبت نمایه انتخاب‌شده", command=self._save_firefox_profile,
+                   style="Accent.TButton").pack(side="right", padx=5)
+        ttk.Button(profile_row, text="به‌روزرسانی فهرست", command=self._refresh_firefox_profiles).pack(side="right", padx=5)
+        manager_row = ttk.Frame(profile_card)
+        manager_row.pack(fill="x", pady=(10, 0))
+        ttk.Button(manager_row, text="باز کردن مدیر نمایه‌های Firefox",
+                   command=self._open_firefox_profile_manager).pack(side="right", padx=5)
+        self.profile_status = ttk.Label(profile_card, text="", style="Muted.TLabel",
+                                         justify="right", wraplength=900)
+        self.profile_status.pack(anchor="e", fill="x", pady=(12, 0))
+
+        ttk.Label(self.connections, text="سرویس‌ها", style="Section.TLabel").pack(anchor="e", pady=(24, 8))
         row = ttk.Frame(self.connections)
-        row.pack(anchor="e", pady=10)
+        row.pack(anchor="e", pady=8)
         ttk.Button(row, text="باز کردن ایتا وب", command=lambda: self.open_browser(EITAA_WEB),
                    style="Accent.TButton").pack(side="right", padx=5)
         ttk.Button(row, text="باز کردن ChatGPT", command=lambda: self.open_browser(CHATGPT_WEB)).pack(side="right", padx=5)
-        ttk.Label(self.connections, text=f"محل نمایه ثابت: {self.browser.profile_dir}",
-                  style="Muted.TLabel").pack(anchor="e", pady=10)
+        self._refresh_firefox_profiles()
 
+    def _refresh_firefox_profiles(self):
+        profiles = self.browser.refresh_profiles()
+        names = [profile.name for profile in profiles]
+        self.profile_combo["values"] = names
+        if self.browser.profile_name in names:
+            self.profile_choice.set(self.browser.profile_name)
+        elif PROFILE_NAME in names:
+            self.profile_choice.set(PROFILE_NAME)
+        elif names:
+            self.profile_choice.set("")
+        else:
+            self.profile_choice.set("")
+        if names:
+            selected = self.profile_choice.get()
+            details = next((p for p in profiles if p.name == selected), None)
+            if details:
+                self.profile_status.configure(
+                    text=f"Firefox شناسایی شد. نمایه انتخابی: {details.name}\nمسیر نمایه: {details.path}\n"
+                         "اگر این همان نمایه اختصاصی شماست، «ثبت نمایه انتخاب‌شده» را بزنید."
+                )
+            else:
+                self.profile_status.configure(
+                    text="Firefox شناسایی شد، اما هنوز نمایه اختصاصی Vitrin-AI انتخاب نشده است. "
+                         "از مدیر نمایه‌های Firefox آن را بسازید یا یک نمایه موجود را انتخاب کنید."
+                )
+        else:
+            self.profile_status.configure(
+                text="هیچ نمایه‌ای از نصب فعلی Firefox پیدا نشد. مدیر نمایه‌ها را باز کنید و پس از ساخت/انتخاب، فهرست را تازه‌سازی کنید."
+            )
+
+    def _open_firefox_profile_manager(self):
+        if self.browser.open_profile_manager():
+            messagebox.showinfo(
+                "مدیر نمایه‌های Firefox",
+                "مدیر نمایه‌های همان Firefox نصب‌شده باز شد.\n\n"
+                "برای ساخت نمایه اختصاصی: Create Profile را انتخاب کنید، نام Vitrin-AI را وارد کنید و مراحل را تا پایان ادامه دهید.\n"
+                "Firefox را ببندید یا پنجره مدیر نمایه را تمام کنید؛ سپس به ویترین برگردید و «به‌روزرسانی فهرست» را بزنید.\n"
+                "نمایه شخصی فعلی خود را حذف یا تغییر ندهید.",
+                parent=self.root,
+            )
+        else:
+            messagebox.showerror("Firefox در دسترس نیست", self.browser.last_error, parent=self.root)
+
+    def _save_firefox_profile(self):
+        name = self.profile_choice.get().strip()
+        if not name:
+            messagebox.showwarning("نمایه انتخاب نشده", "ابتدا یک نمایه از فهرست انتخاب کنید.", parent=self.root)
+            return
+        if not self.browser.set_profile(name):
+            messagebox.showerror("نمایه معتبر نیست", self.browser.last_error, parent=self.root)
+            return
+        self.store.set_setting("firefox_profile_name", name)
+        self.profile_status.configure(
+            text=f"نمایه «{name}» برای ویترین ثبت شد.\nمسیر: {self.browser.profile_dir}\n"
+                 "از این پس دکمه‌های ایتا و ChatGPT از همین نمایه استفاده می‌کنند."
+        )
     def _workflow_tab(self):
         top = ttk.Frame(self.workflow_tab)
         top.pack(fill="x", pady=(0, 12))
@@ -589,9 +690,17 @@ class VitrinApp:
 
     def open_browser(self, url: str):
         if not self.browser.open(url):
-            messagebox.showerror("اتصال Firefox برقرار نشد",
-                                 self.browser.last_error or "Firefox نتوانست نمایه Vitrin-AI را باز کند.",
-                                 parent=self.root)
+            if "ثبت نشده است" in self.browser.last_error:
+                if messagebox.askyesno(
+                    "نمایه Firefox آماده نیست",
+                    self.browser.last_error + "\n\nآیا مدیر نمایه‌های Firefox باز شود؟",
+                    parent=self.root,
+                ):
+                    self._open_firefox_profile_manager()
+            else:
+                messagebox.showerror("اتصال Firefox برقرار نشد",
+                                     self.browser.last_error or "Firefox نتوانست نمایه انتخاب‌شده را باز کند.",
+                                     parent=self.root)
 
     def refresh(self):
         tasks = self.store.list_tasks()
