@@ -298,3 +298,56 @@ def test_w02_csv_import_is_versioned_idempotent_and_refreshable(tmp_path: Path):
     assert evidence["confidence"] == pytest.approx(0.65)
     assert ops.counts()["market_evidence"] == 1
     store.close()
+
+
+
+def test_w02_repository_csv_imports_all_records_once(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    source = Path(__file__).resolve().parents[1] / "docs" / "reference" / "W02_Market_Evidence.csv"
+    assert source.is_file()
+    imported = ops.import_market_evidence_csv(source, version="w02-0.3")
+    assert imported == 63
+    assert ops.counts()["market_evidence"] == 63
+    assert ops.import_market_evidence_csv(source, version="w02-0.3") == 0
+    assert store.get_setting("w02_evidence_version") == "w02-0.3"
+    store.close()
+
+
+def test_w02_import_rejects_bad_row_without_partial_commit(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    path = tmp_path / "bad-w02.csv"
+    headers = [
+        "evidence_id", "date_observed", "market", "customer_group", "problem",
+        "source_name", "source_url", "source_type", "evidence_summary",
+        "signal_type", "payment_signal", "competitor_or_alternative",
+        "confidence", "limitations", "follow_up",
+    ]
+    rows = [
+        {
+            "evidence_id": "E-TEST-001", "date_observed": "2026-11-21",
+            "market": "Iran", "customer_group": "کسب‌وکار", "problem": "نیاز اول",
+            "source_name": "منبع", "source_url": "https://example.com/1",
+            "source_type": "صفحه پروژه", "evidence_summary": "شاهد اول",
+            "signal_type": "تقاضا", "payment_signal": "نامشخص",
+            "competitor_or_alternative": "جایگزین", "confidence": "متوسط",
+            "limitations": "محدودیت", "follow_up": "پیگیری",
+        },
+        {
+            "evidence_id": "E-TEST-002", "date_observed": "2026-11-21",
+            "market": "Iran", "customer_group": "کسب‌وکار", "problem": "نیاز دوم",
+            "source_name": "منبع", "source_url": "invalid-url",
+            "source_type": "صفحه پروژه", "evidence_summary": "شاهد دوم",
+            "signal_type": "تقاضا", "payment_signal": "نامشخص",
+            "competitor_or_alternative": "جایگزین", "confidence": "کم",
+            "limitations": "محدودیت", "follow_up": "پیگیری",
+        },
+    ]
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=headers)
+        writer.writeheader()
+        writer.writerows(rows)
+    with pytest.raises(OperationsError, match="ردیف 3"):
+        ops.import_market_evidence_csv(path, version="bad")
+    assert ops.counts()["market_evidence"] == 0
+    assert store.get_setting("w02_evidence_version") == ""
+    store.close()
