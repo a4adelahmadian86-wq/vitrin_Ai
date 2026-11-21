@@ -99,3 +99,35 @@ def test_setting_changes_are_audited(tmp_path: Path):
     ).fetchone()
     assert tuple(event) == ("setting.updated", "groq_owner_authorized", "1")
     store.close()
+
+
+def test_restore_snapshot_replaces_current_data_after_validation(tmp_path: Path):
+    source = Store(tmp_path / "source.sqlite3")
+    source.add_task("کار موجود در نسخه پشتیبان")
+    backup = source.backup_snapshot(tmp_path / "backups")
+    source.close()
+
+    target = Store(tmp_path / "target.sqlite3")
+    target.add_task("کار جدیدتر که باید با بازیابی جایگزین شود")
+    target.restore_snapshot(backup)
+    titles = [item["title"] for item in target.list_tasks()]
+    assert titles == ["کار موجود در نسخه پشتیبان"]
+    event = target.db.execute(
+        "SELECT event_type FROM events ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    assert event["event_type"] == "database.restored"
+    target.close()
+
+
+def test_restore_rejects_unrelated_or_corrupt_database_without_mutation(tmp_path: Path):
+    target = Store(tmp_path / "target.sqlite3")
+    task_id = target.add_task("نباید حذف شود")
+    unrelated = tmp_path / "unrelated.sqlite3"
+    db = __import__("sqlite3").connect(unrelated)
+    db.execute("CREATE TABLE unrelated (value TEXT)")
+    db.commit()
+    db.close()
+    with pytest.raises(ValueError):
+        target.restore_snapshot(unrelated)
+    assert any(item["id"] == task_id for item in target.list_tasks())
+    target.close()
