@@ -41,6 +41,10 @@ Official sources:
 
 ### Rejected as primary always-on backend
 
+Floot was also evaluated as a chat-driven full-stack app builder. Its Free plan provides a one-time $3 hosting credit and no recurring hosting allowance; scheduled jobs run only on paid plans. It may be useful for a disposable preview, but it does not satisfy the zero-budget autonomous runtime requirement and is not selected as the production host. Sources: https://floot.com/pricing and https://floot.com/docs/platform/reliability-and-limits.
+
+
+
 Render Free web services spin down after 15 minutes without inbound traffic, have ephemeral local filesystems, and may restart. Supabase Free projects can pause after a week of low activity. These are not suitable as the primary durable scheduler/runtime without workarounds or paid upgrades.
 
 Sources:
