@@ -34,7 +34,7 @@ class VitrinApp:
         style = ttk.Style()
         style.theme_use("clam")
         style.configure("TFrame", background=BG)
-        style.configure("Panel.TFrame", background=PANEL)
+        style.configure("Panel.TLabel", background=PANEL, foreground=TEXT, padding=18)
         style.configure("TLabel", background=BG, foreground=TEXT, font=("Segoe UI", 10))
         style.configure("Title.TLabel", font=("Segoe UI", 20, "bold"), foreground=TEXT)
         style.configure("Muted.TLabel", foreground=MUTED)
@@ -50,6 +50,7 @@ class VitrinApp:
         ttk.Label(header, text="سامانه مدیریت و اجرای کسب‌وکار هوشمند",
                   style="Muted.TLabel").pack(side="right", padx=18)
         self.health = ttk.Label(header, text="در حال بررسی وضعیت…", style="Muted.TLabel")
+        self.health.configure(text="نسخه آزمایشی | اتصال‌ها هنوز روی رایانه مالک آزموده نشده‌اند")
         self.health.pack(side="left")
 
         self.tabs = ttk.Notebook(self.root)
@@ -74,7 +75,7 @@ class VitrinApp:
         ttk.Label(self.home, text="داشبورد ویترین", style="Title.TLabel").pack(anchor="e", pady=(4, 16))
         cards = ttk.Frame(self.home)
         cards.pack(fill="x")
-        self.task_count = ttk.Label(cards, text="کارهای ثبت‌شده: ۰", style="Panel.TFrame", padding=18)
+        self.task_count = ttk.Label(cards, text="کارهای ثبت‌شده: ۰", style="Panel.TLabel")
         self.task_count.pack(side="right", padx=5)
         self.approval_count = ttk.Label(cards, text="پیام‌های در انتظار: ۰", style="Panel.TFrame", padding=18)
         self.approval_count.pack(side="right", padx=5)
