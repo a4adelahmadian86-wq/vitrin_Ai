@@ -169,6 +169,11 @@ class VitrinApp:
         self.backup_status.pack(side="right", padx=4)
         ttk.Button(backup_row, text="فعال/غیرفعال‌سازی زمان‌بندی", command=self.toggle_scheduled_backup).pack(side="left", padx=4)
         ttk.Button(backup_row, text="تغییر فاصله", command=self.set_backup_interval_dialog).pack(side="left", padx=4)
+        ttk.Label(
+            self.home,
+            text="زمان‌بندی فقط هنگام بازبودن ویترین اجرا می‌شود؛ پشتیبان‌گیری دستی و هنگام خروج عادی نیز فعال است.",
+            style="Muted.TLabel", justify="right", wraplength=1000,
+        ).pack(anchor="e", fill="x", pady=(0, 6))
 
         ttk.Label(
             self.home,
@@ -994,7 +999,7 @@ class VitrinApp:
             last_text = "هنوز ثبت نشده"
         state = "فعال" if enabled else "غیرفعال"
         self.backup_status.configure(
-            text=f"پشتیبان‌گیری خودکار: {state} | هر {interval} ساعت | آخرین نسخه: {last_text}"
+            text=f"پشتیبان‌گیری زمان‌بندی‌شده: {state} | هر {interval} ساعت هنگام بازبودن برنامه | آخرین نسخه: {last_text}"
         )
 
     def toggle_scheduled_backup(self):
