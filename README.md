@@ -1,8 +1,8 @@
 # Vitrin AI — local business operations system
 
-## Latest Preview — v0.3.2
+## Latest Preview — v0.3.3
 
-[Download Vitrin-Windows-Portable.zip](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.2/Vitrin-Windows-Portable.zip) · [Release notes](docs/RELEASE_NOTES_v0.3.2.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.2)
+[Download Vitrin-Windows-Portable.zip](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.3/Vitrin-Windows-Portable.zip) · [Release notes](docs/RELEASE_NOTES_v0.3.3.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.3)
 
 
 ## Mission
@@ -26,7 +26,7 @@ The application uses the user's existing Firefox installation and its native pro
 - Exact-message approval records; editing creates a new pending request.
 - In-app approval popup while Vitrin is open; closing it is not approval and the request remains pending.
 - Attachment payloads bind to SHA-256 hashes of file bytes and can be re-verified before a future send.
-- Verified SQLite backups are created manually, on normal exit and on a configurable schedule while Vitrin is open (default 24 hours); latest 20 are retained. The schedule can be toggled and set from 1 to 720 hours.
+- Verified SQLite backups are created manually, on normal exit and on a configurable schedule while Vitrin is open (default 24 hours); latest 20 are retained. On startup, an integrity failure triggers an owner-selected, validated snapshot recovery path that preserves the corrupt database and its WAL/SHM sidecars. The schedule can be toggled and set from 1 to 720 hours.
 - Firefox profile discovery, native Profile Manager launch, owner-selected profile persistence, and launcher for Eitaa Web and ChatGPT Web.
 - Groq Free Plan setup screen is present but disabled until the owner authorizes the provider, confirms Free tier, enables ZDR, accepts U.S. processing, and stores an API key locally using Windows DPAPI.
 - W02 desk research contains 63 evidence records, including 50 buyer-side project records across RGB, Karlancer and ParsCoders; this is not proof of payment or field-validated demand.
@@ -39,7 +39,7 @@ The application uses the user's existing Firefox installation and its native pro
 - These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, and GUI behavior.
 
 ## Not yet operational
-Autonomous AI task execution, automated market research, browser task automation, Eitaa inbound reading/sending, external notifications while the app is closed, autonomous customer/order/project execution, independent automated QA, crash recovery and unattended scheduling remain to be built and tested. The new task lifecycle is a manual workflow control, not an AI scheduler or autonomous task runner. The current order-to-project workflow is manual and does not execute customer work autonomously. Scheduled backups run only while Vitrin is open. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
+Autonomous AI task execution, automated market research, browser task automation, Eitaa inbound reading/sending, external notifications while the app is closed, autonomous customer/order/project execution, independent automated QA, unattended scheduling and automated AI execution remain to be built and tested. The new task lifecycle is a manual workflow control, not an AI scheduler or autonomous task runner. The current order-to-project workflow is manual and does not execute customer work autonomously. Scheduled backups run only while Vitrin is open. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
 
 ## Constraints
 - Windows 10 64-bit; Python 3.14.10 is already installed.

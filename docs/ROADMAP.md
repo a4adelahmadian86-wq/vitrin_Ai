@@ -40,7 +40,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [x] Implement consistent SQLite backup snapshots, integrity verification, and 20-copy retention.
 - [x] Implement guided restore with pre-restore safety snapshot and validation of SQLite integrity/schema.
 - [x] Implement configurable scheduled SQLite backups while the app is open (default 24 hours, owner toggle, 1–720 hour interval, integrity checks and 20-copy retention); manual and normal-exit backups remain available.
-- [ ] Implement crash recovery and startup recovery from the latest valid snapshot with explicit owner confirmation.
+- [x] Implement startup integrity checks and owner-confirmed recovery from a validated snapshot; preserve the corrupt DB and WAL/SHM sidecars, and record an audit event.
 **Exit:** reliable internal runtime in simulation, with no unauthorized external actions.
 
 ## M3 — Business intelligence and planning
