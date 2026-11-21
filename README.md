@@ -30,7 +30,7 @@ The application uses the user's existing Firefox installation and its native pro
 - These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, and GUI behavior.
 
 ## Not yet operational
-Autonomous AI task execution, business research execution, browser task automation, Eitaa inbound reading/sending, external notifications while the app is closed, customer/order/project workflows, restore UI, crash recovery, scheduled backups and unattended scheduling remain to be built and tested. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
+Autonomous AI task execution, business research execution, browser task automation, Eitaa inbound reading/sending, external notifications while the app is closed, customer/order/project workflows, crash recovery, scheduled backups and unattended scheduling remain to be built and tested. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
 
 ## Constraints
 - Windows 10 64-bit; Python 3.14.10 is already installed.
