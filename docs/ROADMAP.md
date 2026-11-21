@@ -3,6 +3,7 @@
 This roadmap is governed by «سند جامع شناخت مسئله و نیاز». Milestones describe validated progress toward the business outcome, not merely completion of local app features. Do not mark a capability complete until its acceptance tests and evidence exist.
 
 ## M0 — Re-baseline the product and requirements
+- [x] Reconstruct a new draft specialist workflow and intelligent execution map from the problem/needs source, W01, W02 and explicit owner decisions. These are new v0.1 drafts, not the missing original Notion deliverable; owner review remains pending.
 - [x] Confirm the problem/needs document as the source of truth.
 - [x] Correct the product direction: the bot/system itself must execute the business workflows; the prompt library is not the runtime engine.
 - [x] Retrieve the approved final `سند ورک‌فلوی متخصص.md` from the project Library (1,469 lines; 15 specialist steps, 15 AI execution steps, prompt specifications and coverage tracker) and mirror it to `docs/reference/سند-ورک‌فلوی-متخصص-و-نقشه-اجرای-هوشمند.md`. Keep the separate architect prompt clearly labelled as its source template.

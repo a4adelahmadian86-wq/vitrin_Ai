@@ -74,3 +74,5 @@ The final approved specialist workflow was recovered from the project Library an
 
 - [W07 capability test plan](docs/reference/W07_AI_Capability_Test_Plan.md) — local AI/video execution is not yet validated.
 - [W07 synthetic content sample](docs/reference/W07_Sample_Content_Package.md) — internal text-only test, not a customer deliverable.
+
+- [Reconstructed specialist workflow v0.1](docs/reference/Specialist_Workflow_v0.1.md) and [intelligent execution map v0.1](docs/reference/Intelligent_Execution_Map_v0.1.md) — new drafts based on project sources, not recovered originals and not yet owner-approved.
