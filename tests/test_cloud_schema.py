@@ -90,3 +90,9 @@ def test_pwa_manifest_and_cloud_config_are_valid_json():
     assert config["ai"]["binding"] == "AI"
     assert config["d1_databases"][0]["binding"] == "DB"
     assert config["vars"]["AI_MODEL"].endswith("-fast")
+
+def test_task_creation_api_is_owner_authenticated_and_audited():
+    worker = (ROOT / "src" / "worker.js").read_text(encoding="utf-8")
+    assert 'request.method==="POST"&&url.pathname==="/api/tasks"' in worker
+    assert "task.created" in worker
+    assert "accessAuthorized(request,env)" in worker
