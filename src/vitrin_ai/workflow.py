@@ -78,15 +78,22 @@ class WorkflowEngine:
             stage_id TEXT PRIMARY KEY, title TEXT NOT NULL, purpose TEXT NOT NULL,
             output TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'not_started',
             evidence TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '',
-            updated_at TEXT NOT NULL
+            revision INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS workflow_events (
             id INTEGER PRIMARY KEY AUTOINCREMENT, stage_id TEXT NOT NULL,
             old_status TEXT NOT NULL, new_status TEXT NOT NULL,
             evidence TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '',
-            created_at TEXT NOT NULL
+            revision INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL
         );
         """)
+        # Add revision counters to existing local databases without resetting user data.
+        for table in ("workflow_stages", "workflow_events"):
+            columns = {row["name"] for row in self.db.execute(f"PRAGMA table_info({table})")}
+            if "revision" not in columns:
+                self.db.execute(
+                    f"ALTER TABLE {table} ADD COLUMN revision INTEGER NOT NULL DEFAULT 1"
+                )
         self.db.commit()
 
     def _seed(self) -> None:
@@ -103,14 +110,15 @@ class WorkflowEngine:
             self.db.execute(
                 """UPDATE workflow_stages
                 SET title=?, purpose=?, output=?, updated_at=?
-                WHERE stage_id=?""",
-                (stage.title, stage.purpose, stage.output, utc_now(), stage.id),
+                WHERE stage_id=? AND (title<>? OR purpose<>? OR output<>?)""",
+                (stage.title, stage.purpose, stage.output, utc_now(), stage.id,
+                 stage.title, stage.purpose, stage.output),
             )
         self.db.commit()
 
     def _status(self, stage_id: str) -> str:
         row = self.db.execute(
-            "SELECT status FROM workflow_stages WHERE stage_id=?", (stage_id,)
+            "SELECT status,revision,evidence FROM workflow_stages WHERE stage_id=?", (stage_id,)
         ).fetchone()
         if row is None:
             raise WorkflowError(f"مرحله {stage_id} شناخته‌شده نیست.")
@@ -161,10 +169,71 @@ class WorkflowEngine:
             (new_status, evidence.strip(), reason.strip(), utc_now(), stage_id),
         )
         self.db.execute(
-            """INSERT INTO workflow_events(stage_id,old_status,new_status,evidence,reason,created_at)
-            VALUES(?,?,?,?,?,?)""",
-            (stage_id, old_status, new_status, evidence.strip(), reason.strip(), utc_now()),
+            """INSERT INTO workflow_events(stage_id,old_status,new_status,evidence,reason,revision,created_at)
+            VALUES(?,?,?,?,?,?,?)""",
+            (stage_id, old_status, new_status, evidence.strip(), reason.strip(), row["revision"], utc_now()),
         )
+        self.db.commit()
+
+
+    def reopen_stage(self, stage_id: str, *, reason: str) -> None:
+        """Open a new audited revision and reset every dependent stage.
+
+        Prior evidence remains in workflow_events; current evidence is cleared.
+        This supports specialist feedback loops without silently editing a
+        completed stage or leaving downstream completions attached to stale inputs.
+        """
+        from .store import utc_now
+
+        reason = reason.strip()
+        if not reason:
+            raise WorkflowError("برای بازگشایی مرحله، دلیل بازنگری الزامی است.")
+        known = {stage.id for stage in STAGES}
+        if stage_id not in known:
+            raise WorkflowError(f"مرحله {stage_id} شناخته‌شده نیست.")
+
+        descendants: set[str] = set()
+        changed = True
+        while changed:
+            changed = False
+            for stage in STAGES:
+                if stage.id == stage_id or stage.id in descendants:
+                    continue
+                if any(dep == stage_id or dep in descendants for dep in stage.dependencies):
+                    descendants.add(stage.id)
+                    changed = True
+
+        targets = [stage_id] + [s.id for s in STAGES if s.id in descendants]
+        now = utc_now()
+        for target in targets:
+            row = self.db.execute(
+                "SELECT status,evidence,revision FROM workflow_stages WHERE stage_id=?",
+                (target,),
+            ).fetchone()
+            if row is None:
+                continue
+            old_status = row["status"]
+            if target == stage_id:
+                new_revision = row["revision"] + 1
+                event_reason = f"بازگشایی نسخه {new_revision}: {reason}"
+            else:
+                new_revision = row["revision"] + (1 if old_status != "not_started" else 0)
+                event_reason = f"بازنشانی وابسته به بازنگری {stage_id}: {reason}"
+            if target != stage_id and old_status == "not_started":
+                continue
+            self.db.execute(
+                """UPDATE workflow_stages
+                SET status='not_started',evidence='',reason=?,revision=?,updated_at=?
+                WHERE stage_id=?""",
+                (event_reason, new_revision, now, target),
+            )
+            self.db.execute(
+                """INSERT INTO workflow_events
+                (stage_id,old_status,new_status,evidence,reason,revision,created_at)
+                VALUES(?,?,?,?,?,?,?)""",
+                (target, old_status, "not_started", row["evidence"],
+                 event_reason, new_revision, now),
+            )
         self.db.commit()
 
     def summary(self) -> dict[str, int]:
