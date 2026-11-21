@@ -76,3 +76,17 @@ def test_prompt_library_is_not_runtime_engine():
     assert "/api/prompts" not in worker
     assert "not an execution-prompt library" in workflow
     assert '"/api/workflow"' in worker
+
+
+def test_pwa_manifest_and_cloud_config_are_valid_json():
+    import json
+
+    manifest = json.loads((ROOT / "public" / "manifest.webmanifest").read_text(encoding="utf-8"))
+    config = json.loads((ROOT / "wrangler.jsonc").read_text(encoding="utf-8"))
+    assert manifest["dir"] == "rtl"
+    assert manifest["display"] == "standalone"
+    assert manifest["icons"]
+    assert config["assets"]["binding"] == "ASSETS"
+    assert config["ai"]["binding"] == "AI"
+    assert config["d1_databases"][0]["binding"] == "DB"
+    assert config["vars"]["AI_MODEL"].endswith("-fast")
