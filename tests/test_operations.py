@@ -143,6 +143,15 @@ def test_order_cannot_be_qualified_without_passed_capability_and_project_require
     ops.record_customer_acceptance(order, "owner-recorded-inbound-acceptance")
     project = ops.create_project(order_id=order, title="پروژه آزمایشی", scope="سه محتوا")
     task = ops.add_project_task(project_id=project, title="تهیه پیش‌نویس")
+    with pytest.raises(OperationsError, match="تکمیل همه وظایف"):
+        ops.record_qa(
+            project_id=project, version="v1",
+            criteria=[{"criterion":"صحت منابع","result":"pass"}],
+            result="pass",
+        )
+    with pytest.raises(OperationsError, match="مرجع خروجی"):
+        ops.update_project_task(task, status="done")
+    ops.update_project_task(task, status="done", output_ref="artifact:content-draft-v1")
     report = ops.record_qa(
         project_id=project, version="v1",
         criteria=[{"criterion":"صحت منابع","result":"pass"}],
