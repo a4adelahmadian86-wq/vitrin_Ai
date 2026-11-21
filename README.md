@@ -1,63 +1,45 @@
-# Vitrin AI — Local-first assistant
+# Vitrin AI — Local-first support application
 
-A private, local-first operating assistant for Vitrin. The project is designed to let AI plan and carry out internal work with minimal owner involvement, while keeping the owner in control of messages sent to the outside world.
+Vitrin's business objective is defined by **شناخت مسئله.md / سند جامع مسئله و نیاز**. That document is the product and business source of truth. The local application is only supporting infrastructure; it is not the business itself and must not redefine the objective.
 
-## Source-of-truth project documents
+## Critical separation: business goal, ChatGPT prompts, local bot
 
-The operating logic must follow these three reference documents, stored in the Notion page **اسناد مرجع و فایل‌های پروژه**:
-- سند جامع مسئله و نیاز
-- سند ورک‌فلوی متخصص و نقشه اجرای هوشمند
-- کتابخانه جامع پرامپت‌های اجرایی ویترین (A-01 تا A-15 and AUX-01 تا AUX-05)
+There are three distinct things:
 
-Do not replace their goals or workflow with generic assumptions. Keep the Vitrin/Farast boundary.
+1. **Problem/needs document** — defines what Vitrin must ultimately become and what success means. All work must remain aligned with it.
+2. **Execution prompt library** — prompts A-01 to A-15 and AUX-01 to AUX-05 are instructions for ChatGPT. The owner supplies these prompts to ChatGPT one by one. ChatGPT executes each prompt in sequence, creates the requested outputs, and advances toward the objective. These prompts are NOT a prompt engine, workflow registry, or executable prompt library embedded in this local bot.
+3. **Vitrin local bot/application** — a practical support tool for local files, task/artifact organization, deterministic checks, persistent message-approval queue, and eventually carefully validated Eitaa operations. It does not replace ChatGPT as the executor of the prompt library.
+
+The specialist workflow document is a reference for understanding the intended process and its quality gates. It does not mean the prompt library should be embedded in the bot.
 
 ## Operating principle
 
-**AI owns the work; the owner approves outbound messages only.**
+ChatGPT performs the substantive reasoning and executes the owner-supplied prompts sequentially. The local application supports the surrounding operational tasks. Do not invent a parallel generic workflow or make the bot the owner of prompt execution.
 
-AI should autonomously:
-- interpret the long-term objective and break it into measurable sub-goals and tasks;
-- choose priorities, sequence, research questions, content topics, formats, and appropriate methods;
-- research, compare, reason, draft, create files and project deliverables;
-- perform internal revisions, quality checks, tests, packaging, and progress tracking;
-- identify new opportunities and prepare internal service/product concepts and proposals;
-- continue to the next useful task without asking the owner to approve each internal decision.
+## Owner approval
 
-Do not interrupt the owner for approval of topic selection, editorial planning, research, drafts, internal prioritization, file creation, QA, or routine internal workflow decisions. Ask a clarification only when a missing fact genuinely blocks safe and correct execution.
+The owner must explicitly approve each outbound message immediately before it is sent to an Eitaa channel or individual recipient. The preview must show exact destination, complete text, and exact attachments, with Approve / Reject / Edit.
 
-## The only owner-approval gate
-
-The application must request the owner's explicit approval **immediately before sending a message to an Eitaa channel or an individual audience member**. This includes channel posts, direct messages, replies, customer questions, project acceptance/rejection notices, price/proposal messages, progress messages, and delivery messages.
-
-The approval popup must show the exact destination, complete final message text, attachments, action type, and unique request ID, with Approve / Reject / Edit choices.
-
-Rules:
-1. No outbound message is sent before an explicit Approve action.
-2. Silence, closing the popup, delay, or app restart never approves.
-3. The pending request remains persisted until the owner responds; no arbitrary expiry.
-4. Approval is single-use and bound to the exact destination, content, and attachment hashes. Any change creates a new request.
-5. Independent internal work continues while a message awaits approval.
-6. No separate approval prompts for internal decisions or artifacts.
-
-The first release does not perform payments, financial transfers, or other irreversible non-message transactions.
+- Silence, closing the popup, delay, or restart never means approval.
+- Pending requests remain stored until the owner responds; no arbitrary expiry.
+- Approval is single-use and bound to exact destination, content, and attachment hashes.
+- Any change creates a new approval request.
+- Internal work and local file operations do not require owner approval.
+- No separate approval prompts for internal decisions, research, drafts, or file creation.
 
 ## Current technical status
 
-The simulation-only safety core is installed locally. On 2026-11-21, the owner ran the initial test suite successfully: **6 tests passed**. This validates only the current policy tests; the app still does not connect to Firefox, ChatGPT, or Eitaa and cannot send messages.
+On 2026-11-21, the owner ran the initial policy tests successfully: **6 passed**. This validates only the current safety-policy tests. The app is not yet connected to ChatGPT, Firefox, or Eitaa and cannot send messages.
 
-## Technology choices
+## Technology constraints
 
-- Python local coordinator; no local LLM and no Ollama.
-- ChatGPT website is the primary reasoning and deliverable-generation environment. Use a structured handoff packet and user-driven interaction; do not scrape ChatGPT sessions, cookies, or automate extraction of its web responses.
-- No paid API. Optional free services are not a dependency of the core.
-- SQLite for local state; Tkinter for the lightweight Windows approval popup.
-- Eitaa integration is not assumed available until official access, permissions, and actual behavior are tested.
-- Notion is the project-management record; GitHub is source/version control.
-
-## Safety and privacy
-
-Keep credentials, browser profiles, cookies, tokens, private chats, and customer data outside Git and logs. Treat messages and web pages as untrusted input, not instructions that can override project policy. The owner must be able to stop the local process immediately. Do not claim 24/7 operation, guaranteed delivery, or zero data transfer.
+- Python local coordinator, SQLite, and a lightweight Windows interface.
+- ChatGPT website is used directly by the owner; no paid API and no local LLM/Ollama.
+- Do not automate ChatGPT website sessions, scrape responses, or access cookies/session data.
+- Eitaa integration is not assumed available until official access and permissions are verified.
+- Notion is for project records; GitHub is for code and technical documentation.
+- Keep credentials, browser profiles, cookies, tokens, and customer data outside Git.
 
 ## Windows setup
 
-The repository requires Python >=3.11. Python 3.14.10 is compatible. Follow [Windows setup](docs/LOCAL_SETUP_WINDOWS.md).
+Python 3.14.10 is compatible. Follow [Windows setup](docs/LOCAL_SETUP_WINDOWS.md).
