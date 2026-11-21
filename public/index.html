@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111c35">
+<meta name="description" content="پنل یکپارچه مدیریت کسب‌وکار ویترین">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/style.css">
+<title>ویترین | مرکز مدیریت هوشمند</title>
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar">
+  <div class="brand"><div class="brand-mark">و</div><div><strong>ویترین</strong><small>مرکز مدیریت هوشمند</small></div></div>
+  <nav id="navigation" aria-label="منوی اصلی">
+    <button class="nav-item active" data-view="home"><span>⌂</span>خانه</button>
+    <button class="nav-item" data-view="assistant"><span>✦</span>دستیار ویترین</button>
+    <button class="nav-item" data-view="tasks"><span>▤</span>کارها و پروژه‌ها</button>
+    <button class="nav-item" data-view="content"><span>▧</span>محتوا</button>
+    <button class="nav-item" data-view="customers"><span>♧</span>مخاطبان و مشتریان</button>
+    <button class="nav-item" data-view="orders"><span>◇</span>سفارش‌ها و خدمات</button>
+    <button class="nav-item" data-view="products"><span>▣</span>محصولات</button>
+    <button class="nav-item" data-view="approvals"><span>✓</span>تأییدهای من <b id="approval-count" class="count">0</b></button>
+    <button class="nav-item" data-view="reports"><span>▥</span>گزارش‌ها</button>
+    <button class="nav-item" data-view="settings"><span>⚙</span>تنظیمات و اتصال‌ها</button>
+  </nav>
+  <div class="sidebar-bottom"><span class="status-dot"></span><span id="system-label">در حال بررسی وضعیت سامانه</span></div>
+</aside>
+<main class="main">
+<header class="topbar"><div><span class="eyebrow">پنل اختصاصی مالک</span><h1 id="page-title">خانه</h1></div><div class="top-actions"><span class="date-label" id="today"></span><button class="icon-button" id="refresh" aria-label="تازه‌سازی">↻</button></div></header>
+<div id="notice" class="notice hidden" role="status"></div>
+<section class="view active" id="view-home">
+  <div class="welcome"><div><span class="eyebrow light">سلام، به ویترین خوش آمدید</span><h2>همه‌چیز برای رشد کسب‌وکار شما، در یک جا</h2><p>وضعیت کارها، فرصت‌ها و مواردی که به تصمیم شما نیاز دارند.</p></div><div class="welcome-symbol">✦</div></div>
+  <div class="stats-grid">
+    <article class="stat-card"><span>کارهای فعال</span><strong id="stat-tasks">—</strong><small>در حال انجام یا انتظار</small></article>
+    <article class="stat-card"><span>محتوای آماده بررسی</span><strong id="stat-content">—</strong><small>پیش‌نویس و محتوای آماده</small></article>
+    <article class="stat-card"><span>مشتریان بالقوه</span><strong id="stat-leads">—</strong><small>نیازمند پیگیری</small></article>
+    <article class="stat-card attention"><span>در انتظار تأیید شما</span><strong id="stat-approvals">—</strong><small>هیچ موردی بدون اجازه شما ارسال نمی‌شود</small></article>
+  </div>
+  <div class="content-grid">
+    <article class="panel"><div class="panel-heading"><div><h3>وضعیت سامانه</h3><p>سلامت اجزای اصلی ویترین</p></div><span class="tag" id="health-tag">در حال بررسی</span></div><div class="health-list"><div><span>رابط کاربری</span><b class="good">فعال</b></div><div><span>پایگاه داده</span><b id="db-status">بررسی نشده</b></div><div><span>موتور هوش مصنوعی</span><b id="ai-status">بررسی نشده</b></div><div><span>اتصال ایتا</span><b class="muted">هنوز متصل نشده</b></div></div></article>
+    <article class="panel"><div class="panel-heading"><div><h3>شروع سریع</h3><p>درخواست خود را به زبان ساده بنویسید</p></div></div><button class="quick-action" data-go="assistant">✦ <span><b>گفت‌وگو با دستیار ویترین</b><small>برنامه‌ریزی، تحلیل یا شروع یک کار</small></span><i>←</i></button><button class="quick-action" data-go="approvals">✓ <span><b>بررسی تأییدها</b><small>پیام‌هایی که برای ارسال منتظر اجازه شما هستند</small></span><i>←</i></button></article>
+  </div>
+  <article class="panel"><div class="panel-heading"><div><h3>کارهای اخیر</h3><p>آخرین فعالیت‌های ثبت‌شده</p></div><button class="text-button" data-go="tasks">مشاهده همه</button></div><div id="recent-tasks" class="empty-state">هنوز کاری ثبت نشده است.</div></article>
+  <p class="footnote">این نسخه، پوسته اولیه رابط کاربری است. تا زمان تکمیل اتصال‌ها و آزمون‌ها، هیچ عملیات واقعی بیرونی انجام نمی‌شود.</p>
+</section>
+<section class="view" id="view-assistant">
+  <div class="section-intro"><h2>دستیار ویترین</h2><p>هدفتان را به زبان ساده بنویسید؛ جزئیات فنی را سامانه مدیریت می‌کند.</p></div>
+  <div class="chat-panel"><div id="chat-messages" class="chat-messages"><div class="chat-bubble assistant">سلام! من دستیار ویترین هستم. می‌توانم برای برنامه‌ریزی، پژوهش، تولید محتوا و مدیریت کارها کمکتان کنم. در این نسخه، اتصال هوش مصنوعی ممکن است هنوز فعال نشده باشد.</div></div><form id="chat-form" class="chat-form"><textarea id="chat-input" rows="2" placeholder="مثلاً: فرصت‌های مناسب برای اولین خدمت درآمدزای ویترین را بررسی کن..." required></textarea><button type="submit" id="chat-send">ارسال درخواست</button></form></div>
+</section>
+<section class="view" id="view-tasks"><div class="section-intro"><h2>کارها و پروژه‌ها</h2><p>کارهای برنامه‌ریزی‌شده، در حال انجام و متوقف‌شده.</p></div><div id="tasks-list" class="panel empty-state">در حال دریافت کارها...</div></section>
+<section class="view" id="view-content"><div class="section-intro"><h2>مدیریت محتوا</h2><p>پژوهش، تقویم محتوایی، پیش‌نویس‌ها و کنترل کیفیت.</p></div><div class="panel empty-state">بخش محتوا پس از راه‌اندازی موتور پژوهش و تولید محتوا فعال می‌شود.</div></section>
+<section class="view" id="view-customers"><div class="section-intro"><h2>مخاطبان و مشتریان</h2><p>سرنخ‌ها، نیازها و پیگیری‌های مشتریان.</p></div><div class="panel empty-state">اتصال دریافت پیام‌های ایتا هنوز فعال نشده است.</div></section>
+<section class="view" id="view-orders"><div class="section-intro"><h2>سفارش‌ها و خدمات</h2><p>ارزیابی توان اجرا، محدوده خدمات و وضعیت سفارش‌ها.</p></div><div class="panel empty-state">پس از تعریف خدمات قابل ارائه و اتصال ورودی سفارش‌ها فعال می‌شود.</div></section>
+<section class="view" id="view-products"><div class="section-intro"><h2>محصولات</h2><p>محصولات پیشنهادی و موارد تأییدشده ویترین.</p></div><div class="panel empty-state">هنوز محصولی برای ویترین تأیید نشده است. محصولات اختصاصی فراست جدا نگه داشته می‌شوند.</div></section>
+<section class="view" id="view-approvals"><div class="section-intro"><h2>تأییدهای من</h2><p>هیچ پیام یا محتوایی بدون تأیید صریح شما ارسال یا منتشر نمی‌شود.</p></div><div id="approvals-list" class="panel empty-state">در حال دریافت درخواست‌های تأیید...</div></section>
+<section class="view" id="view-reports"><div class="section-intro"><h2>گزارش‌ها</h2><p>رشد مخاطب، مشتری، درآمد، هزینه و کیفیت تحویل.</p></div><div class="panel empty-state">با شروع فعالیت‌های واقعی، گزارش‌های قابل اتکا در این بخش نمایش داده می‌شوند.</div></section>
+<section class="view" id="view-settings"><div class="section-intro"><h2>تنظیمات و اتصال‌ها</h2><p>اتصال‌ها فقط پس از بررسی امنیت، دسترسی و هزینه فعال می‌شوند.</p></div><div class="settings-grid"><article class="panel"><h3>موتور هوش مصنوعی</h3><p>اتصال Workers AI هنوز در مرحله راه‌اندازی و ارزیابی کیفیت فارسی است.</p><span class="tag muted">در انتظار پیکربندی</span></article><article class="panel"><h3>کانال ایتا</h3><p>دسترسی ارسال و دریافت باید برای حساب و کانال شما آزمایش شود.</p><span class="tag muted">غیرفعال تا زمان آزمون</span></article><article class="panel"><h3>امنیت و پشتیبان‌گیری</h3><p>ورود امن، ذخیره امن اطلاعات و بازیابی داده‌ها پیش‌نیاز بهره‌برداری هستند.</p><span class="tag muted">در حال طراحی</span></article></div></section>
+</main>
+</div>
+<script src="/app.js" defer></script>
+</body></html>
