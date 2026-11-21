@@ -10,7 +10,7 @@ async function accessAuthorized(request,env){
   if(!head||!payload||!signature)return false;
   const h=JSON.parse(new TextDecoder().decode(decodePart(head)));
   const p=JSON.parse(new TextDecoder().decode(decodePart(payload)));
-  const domain=String(env.CF_ACCESS_TEAM_DOMAIN).replace(/^https?:\\/\\//,"").replace(/\\/$/,"");
+  const domain=String(env.CF_ACCESS_TEAM_DOMAIN).replace(/^https?:\/\//,"").replace(/\/$/,"");
   const issuer="https://"+domain;
   if(p.iss!==issuer||!(Array.isArray(p.aud)?p.aud.includes(env.CF_ACCESS_AUD):p.aud===env.CF_ACCESS_AUD))return false;
   const seconds=Math.floor(Date.now()/1000);
