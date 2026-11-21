@@ -68,7 +68,7 @@ The UI is not accepted until the owner can, without a terminal or developer dash
 - see system health and current work;
 - instruct the assistant in Persian;
 - inspect tasks, artifacts and QA;
-- review and approve/reject/edit an exact outbound message;
+- review and approve/reject/edit an exact outbound message, with edits creating a new approval request;
 - manage content drafts and customer/order records;
 - configure and test an AI provider through a guided screen;
 - connect Eitaa through a guided screen, where the provider permits it;
