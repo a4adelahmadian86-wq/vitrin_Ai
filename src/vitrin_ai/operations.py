@@ -434,10 +434,48 @@ class BusinessOperations:
         self._event("project_task.created", task_id, project_id)
         return task_id
 
+    def update_project_task(self, task_id: str, *, status: str,
+                            output_ref: str = "") -> None:
+        if status not in {"queued", "running", "done", "blocked"}:
+            raise OperationsError("وضعیت وظیفه پروژه نامعتبر است.")
+        row = self.db.execute(
+            "SELECT project_id FROM project_tasks WHERE id=?", (task_id,)
+        ).fetchone()
+        if not row:
+            raise OperationsError("وظیفه پروژه وجود ندارد.")
+        if status == "done" and not output_ref.strip():
+            raise OperationsError("تکمیل وظیفه نیازمند مرجع خروجی است.")
+        project_id = row["project_id"]
+        self.db.execute(
+            "UPDATE project_tasks SET status=?,output_ref=?,updated_at=? WHERE id=?",
+            (status, output_ref.strip(), utc_now(), task_id),
+        )
+        states = [r["status"] for r in self.db.execute(
+            "SELECT status FROM project_tasks WHERE project_id=?", (project_id,)
+        ).fetchall()]
+        if any(state == "blocked" for state in states):
+            project_status = "blocked"
+        elif states and all(state == "done" for state in states):
+            project_status = "qa_pending"
+        elif any(state in {"running", "done"} for state in states):
+            project_status = "in_progress"
+        else:
+            project_status = "planned"
+        self.db.execute(
+            "UPDATE projects SET status=?,updated_at=? WHERE id=?",
+            (project_status, utc_now(), project_id),
+        )
+        self._event("project_task.updated", task_id, status)
+
     def record_qa(self, *, project_id: str, version: str,
                   criteria: list[dict[str, Any]], result: str, notes: str = "") -> str:
         if not self.db.execute("SELECT 1 FROM projects WHERE id=?", (project_id,)).fetchone():
             raise OperationsError("پروژه موردنظر وجود ندارد.")
+        tasks = self.db.execute(
+            "SELECT status FROM project_tasks WHERE project_id=?", (project_id,)
+        ).fetchall()
+        if not tasks or any(task["status"] != "done" for task in tasks):
+            raise OperationsError("QA فقط پس از تکمیل همه وظایف و ثبت مرجع خروجی مجاز است.")
         if result not in {"pass", "fail"}:
             raise OperationsError("نتیجه QA باید pass یا fail باشد.")
         if not criteria or any(not item.get("criterion") or not item.get("result") for item in criteria):
