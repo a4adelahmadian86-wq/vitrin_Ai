@@ -23,7 +23,7 @@ ChatGPT Web is available only as a visible, human-operated browser surface. Curr
 
 ## Runtime topology
 1. Desktop UI — Python/Tkinter owner application; Persian RTL, no terminal needed for routine use.
-2. Local coordinator — lightweight Python modules for task state, scheduling, policy, persistence and integrations.
+2. Local coordinator — lightweight Python modules for task/workflow state, policy, persistence and integrations. A production scheduler and autonomous task runner are not yet implemented.
 3. Firefox adapter — registers/uses the named Vitrin-AI profile through Firefox's documented profile command-line options and opens Eitaa Web / ChatGPT Web. Browser automation beyond opening visible pages remains disabled pending platform/terms verification; never inspect browser secrets or private storage.
 4. AI execution adapters — a Groq Free Plan client, Windows DPAPI secret store and owner-facing setup screen exist in code, but are disabled until the owner explicitly authorizes Groq, confirms the account remains Free, enables Zero Data Retention, accepts U.S. processing, and adds a key through the local UI. The UI is implemented; owner consent and live account setup are pending. No API request has been made. ChatGPT Web remains human-operated only, not an API entitlement.
 5. Eitaa adapter — unresolved. Eitaa Web is the selected target; EitaaYar is excluded. Receiving, sending, channel permissions, UI behavior, session reliability and platform terms must be tested before enabling any external action.
@@ -32,7 +32,7 @@ ChatGPT Web is available only as a visible, human-operated browser surface. Curr
 ## Outbound approval policy
 No real outbound message or publication may be sent without explicit owner approval of the exact destination, complete text and attachments. Approval is single-use, hash-bound, and invalidated by any edit. Silence, delay, closing the approval window, or restart is never approval. Pending requests persist. Internal research, planning, drafting, file creation, QA and routine prioritization do not require approval. Financial payments/transfers and other irreversible financial actions are outside the first release.
 
-The current desktop foundation can create and persist tasks and exact-payload approval records. The native 15-stage S01–S15 workflow engine stores stage state, dependencies, acceptance evidence and an audit trail; deterministic code blocks execution/completion when dependencies or evidence are missing. Approving a message record does not send it; the Eitaa transport remains disabled until a separate tested adapter is accepted.
+The current desktop foundation can create and persist tasks, exact-payload approval records, and structured business records. The native 15-stage S01–S15 workflow engine stores stage state, dependencies, acceptance evidence and an audit trail. A separate manual operations layer records market evidence, customer segments, capability tests, owner-activated service offers, leads, orders, feasibility decisions, proposal drafts, customer-acceptance evidence, projects/tasks, output references, QA and KPI snapshots. Deterministic gates block order qualification without a tested/owner-activated offer, project creation without customer acceptance, and QA completion without completed tasks and output references. These workflows are manually operated; they do not perform autonomous AI work. Approving a message record does not send it; the Eitaa transport remains disabled until a separate tested adapter is accepted.
 
 ## Status
 The first local desktop foundation now includes:
@@ -46,9 +46,10 @@ The first local desktop foundation now includes:
 - native 15-stage workflow registry, dependency gates, persisted states and audit events;
 - UI screen for viewing workflow stages and recording stage transitions with evidence;
 - AI-provider setup screen with four explicit consent flags, masked API-key entry, DPAPI encryption and a manually triggered test request;
-- a double-click Windows launcher.
+- a double-click Windows launcher;
+- local business operations records and a manual, audited lead-to-project/QA workflow.
 
-Not yet implemented: AI task execution (the Groq adapter is disabled pending owner consent), permitted browser interaction beyond launching visible pages, research execution, content pipeline, inbound Eitaa reading, Eitaa sending, customer/order/project modules, attachment-selection/review UI enhancements, crash recovery, scheduled backups, external push notifications while the app is closed, and unattended scheduling. The 15-stage engine is a state/dependency foundation, not an autonomous AI orchestrator. The cloud Worker/PWA scaffold is legacy exploration and is not the selected runtime.
+Not yet implemented: autonomous AI task execution (the Groq adapter is disabled pending owner consent), permitted browser interaction beyond launching visible pages, automated market research, the end-to-end content pipeline, inbound Eitaa reading, Eitaa sending, autonomous lead/order/project execution, independent automated QA, artifact versioning, attachment-selection/review UI enhancements, crash recovery, scheduled backups, external push notifications while the app is closed, and unattended scheduling. The 15-stage engine plus manual operations layer is not an autonomous AI orchestrator. The cloud Worker/PWA scaffold is legacy exploration and is not the selected runtime.
 
 ## Security and reliability
 - Browser profile, session, cache and local database are outside Git.
