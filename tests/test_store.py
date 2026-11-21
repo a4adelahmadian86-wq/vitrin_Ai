@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from vitrin_ai.store import Store, payload_hash
+from vitrin_ai.store import Store, payload_hash, DatabaseIntegrityError
 
 
 def test_task_persists_after_reopen(tmp_path: Path):
