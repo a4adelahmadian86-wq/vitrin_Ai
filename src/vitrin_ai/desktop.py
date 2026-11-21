@@ -543,7 +543,7 @@ class VitrinApp:
             status = item.get("status") or item.get("capability_status") or ""
             lines.append(f'{item["id"][:12]} | {name} | {status}')
         choice = simpledialog.askstring(
-            title, label + "\\n" + "\\n".join(lines) + "\\nکد ابتدای شناسه را وارد کن:",
+            title, label + "\n" + "\n".join(lines) + "\nکد ابتدای شناسه را وارد کن:",
             parent=self.root
         )
         if not choice:
