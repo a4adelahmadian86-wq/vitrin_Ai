@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk, messagebox, simpledialog
+from tkinter import ttk, messagebox, simpledialog, filedialog
 from pathlib import Path
 
 from .browser import FirefoxProfile, EITAA_WEB, CHATGPT_WEB, app_data_dir
@@ -26,9 +26,12 @@ class VitrinApp:
         self.store = Store(app_data_dir() / "data" / "vitrin.sqlite3")
         self.workflow = WorkflowEngine(self.store)
         self.browser = FirefoxProfile()
+        self._notified_pending = set()
+        self._active_approval_popup = None
         self._style()
         self._build()
         self.refresh()
+        self.root.after(1000, self._poll_pending_approvals)
 
     def _style(self):
         style = ttk.Style()
@@ -126,6 +129,7 @@ class VitrinApp:
         ttk.Button(buttons, text="تأیید", command=lambda: self.decide("approved")).pack(side="right", padx=4)
         ttk.Button(buttons, text="رد", command=lambda: self.decide("rejected")).pack(side="right", padx=4)
         ttk.Button(buttons, text="ویرایش", command=self.edit_approval).pack(side="right", padx=4)
+        ttk.Button(buttons, text="نمایش درخواست", command=self.show_selected_approval).pack(side="right", padx=4)
         ttk.Label(self.approvals,
                   text="تأیید فقط برای همان متن و مقصد ثبت می‌شود؛ در این نسخه هیچ پیامی ارسال نمی‌شود.",
                   style="Muted.TLabel").pack(anchor="e", pady=6)
@@ -253,6 +257,100 @@ class VitrinApp:
         except Exception as exc:
             messagebox.showerror("خطای پشتیبان‌گیری", str(exc), parent=self.root)
 
+    def _poll_pending_approvals(self):
+        try:
+            if self._active_approval_popup is None or not self._active_approval_popup.winfo_exists():
+                self._active_approval_popup = None
+                pending = self.store.list_approvals("pending")
+                next_item = next((x for x in pending if x["id"] not in self._notified_pending), None)
+                if next_item:
+                    self._notified_pending.add(next_item["id"])
+                    self._show_approval_popup(next_item)
+        finally:
+            if self.root.winfo_exists():
+                self.root.after(1000, self._poll_pending_approvals)
+
+    def show_selected_approval(self):
+        approval_id = self._selected_approval()
+        if not approval_id:
+            return
+        item = next((x for x in self.store.list_approvals() if x["id"] == approval_id), None)
+        if item is None:
+            return
+        self._show_approval_popup(item)
+
+    def _show_approval_popup(self, item):
+        if self._active_approval_popup is not None and self._active_approval_popup.winfo_exists():
+            return
+        window = tk.Toplevel(self.root)
+        self._active_approval_popup = window
+        window.title("درخواست نیازمند تصمیم مالک")
+        window.geometry("760x620")
+        window.minsize(600, 460)
+        window.configure(bg=BG)
+        window.transient(self.root)
+        body = ttk.Frame(window, padding=18)
+        body.pack(fill="both", expand=True)
+        ttk.Label(body, text="درخواست تأیید پیام بیرونی", style="Title.TLabel").pack(anchor="e", pady=(0, 12))
+        ttk.Label(body, text=f"مقصد دقیق: {item['destination']}", wraplength=700).pack(anchor="e", fill="x", pady=5)
+        ttk.Label(body, text=f"شناسه درخواست: {item['id']}", style="Muted.TLabel").pack(anchor="e", pady=3)
+        ttk.Label(body, text="متن کامل پیام:", style="Muted.TLabel").pack(anchor="e", pady=(12, 4))
+        message_box = tk.Text(body, height=12, wrap="word", font=("Segoe UI", 10),
+                              bg="#0d1727", fg=TEXT, insertbackground=TEXT,
+                              relief="flat", padx=10, pady=10)
+        message_box.pack(fill="both", expand=True)
+        message_box.insert("1.0", item["message"])
+        message_box.configure(state="disabled")
+        attachments = item.get("attachments", [])
+        if attachments:
+            names = "\n".join(
+                f"- {a.get('name', 'فایل')} | {a.get('size', 0)} بایت | SHA-256: {a.get('sha256', '')[:16]}…"
+                for a in attachments
+            )
+        else:
+            names = "بدون پیوست"
+        ttk.Label(body, text=f"پیوست‌ها:\n{names}", justify="right",
+                  style="Muted.TLabel", wraplength=700).pack(anchor="e", fill="x", pady=10)
+        ttk.Label(body, text="تأیید فقط ثبت اجازه برای همین مقصد، متن و هش پیوست‌هاست؛ در این نسخه ارسال واقعی غیرفعال است.",
+                  style="Muted.TLabel", wraplength=700).pack(anchor="e", fill="x", pady=5)
+        controls = ttk.Frame(body)
+        controls.pack(fill="x", pady=(12, 0))
+        ttk.Button(controls, text="تأیید همین محتوا", style="Accent.TButton",
+                   command=lambda: self._popup_decide(item["id"], "approved", window)).pack(side="right", padx=4)
+        ttk.Button(controls, text="رد درخواست",
+                   command=lambda: self._popup_decide(item["id"], "rejected", window)).pack(side="right", padx=4)
+        ttk.Button(controls, text="ویرایش",
+                   command=lambda: self._popup_edit(item["id"], window)).pack(side="right", padx=4)
+        ttk.Button(controls, text="بستن؛ بدون تأیید",
+                   command=window.destroy).pack(side="left", padx=4)
+        window.protocol("WM_DELETE_WINDOW", window.destroy)
+        window.lift()
+        window.focus_force()
+
+    def _popup_decide(self, approval_id, decision, window):
+        item = next((x for x in self.store.list_approvals() if x["id"] == approval_id), None)
+        if item is None or item["status"] != "pending":
+            messagebox.showwarning("درخواست دیگر فعال نیست",
+                                   "این درخواست دیگر در وضعیت انتظار نیست.", parent=window)
+            window.destroy()
+            self.refresh()
+            return
+        label = "تأیید" if decision == "approved" else "رد"
+        if not messagebox.askyesno(label, f"مقصد:\n{item['destination']}\n\nمتن کامل:\n{item['message']}\n\n{label} شود؟",
+                                   parent=window):
+            return
+        self.store.decide_approval(approval_id, decision)
+        window.destroy()
+        if decision == "approved":
+            messagebox.showinfo("تأیید ثبت شد",
+                                "تأیید برای همین نسخه ثبت شد؛ ارسال واقعی هنوز غیرفعال است.",
+                                parent=self.root)
+        self.refresh()
+
+    def _popup_edit(self, approval_id, window):
+        window.destroy()
+        self.edit_approval_by_id(approval_id)
+
     def add_task(self):
         title = simpledialog.askstring("کار جدید", "عنوان کار را وارد کن:", parent=self.root)
         if not title or not title.strip():
@@ -300,8 +398,10 @@ class VitrinApp:
 
     def edit_approval(self):
         approval_id = self._selected_approval()
-        if not approval_id:
-            return
+        if approval_id:
+            self.edit_approval_by_id(approval_id)
+
+    def edit_approval_by_id(self, approval_id):
         item = next((x for x in self.store.list_approvals() if x["id"] == approval_id), None)
         if item is None or item["status"] != "pending":
             return
@@ -311,7 +411,11 @@ class VitrinApp:
         message = simpledialog.askstring("ویرایش متن", "متن کامل پیام:", initialvalue=item["message"], parent=self.root)
         if not message:
             return
-        self.store.edit_approval(approval_id, destination, message)
+        paths = [a["path"] for a in item.get("attachments", []) if a.get("path")]
+        try:
+            self.store.edit_approval(approval_id, destination, message, paths)
+        except ValueError as exc:
+            messagebox.showerror("ویرایش ناموفق", str(exc), parent=self.root)
         self.refresh()
 
     def open_browser(self, url: str):
