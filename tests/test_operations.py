@@ -73,7 +73,7 @@ def test_market_evidence_requires_traceable_public_url_and_valid_confidence(tmp_
 
 def test_offer_is_not_ready_until_all_required_scenarios_pass(tmp_path: Path):
     store, ops = setup_ops(tmp_path)
-    _, offer = make_offer(ops)
+    segment, offer = make_offer(ops)
     ops.add_capability_test(
         offer_id=offer, scenario="normal", expected_result="A",
         actual_result="A", outcome="pass", evidence_ref="e1",
@@ -81,13 +81,18 @@ def test_offer_is_not_ready_until_all_required_scenarios_pass(tmp_path: Path):
     assert ops.list_records("service_offers")[0]["capability_status"] == "testing"
     pass_offer_tests(ops, offer)
     assert ops.list_records("service_offers")[0]["capability_status"] == "passed"
+    assert ops.list_records("service_offers")[0]["status"] == "candidate"
+    with pytest.raises(OperationsError, match="تصمیم صریح"):
+        ops.decide_segment(segment, decision="selected")
+    ops.decide_segment(segment, decision="selected", owner_confirmed=True)
+    ops.approve_offer(offer, owner_confirmed=True)
     assert ops.list_records("service_offers")[0]["status"] == "ready"
     store.close()
 
 
 def test_sensitive_offer_requires_independent_review_and_allows_retest(tmp_path: Path):
     store, ops = setup_ops(tmp_path)
-    _, offer = make_offer(ops, sensitive=True)
+    segment, offer = make_offer(ops, sensitive=True)
     pass_offer_tests(ops, offer, independent=False)
     assert ops.list_records("service_offers")[0]["capability_status"] == "testing"
     # A new independently reviewed result supersedes the prior scenario result for readiness.
@@ -107,17 +112,26 @@ def test_sensitive_offer_requires_independent_review_and_allows_retest(tmp_path:
         independent_review=True,
     )
     assert ops.list_records("service_offers")[0]["capability_status"] == "passed"
+    with pytest.raises(OperationsError, match="تصمیم صریح"):
+        ops.approve_offer(offer, owner_confirmed=False)
+    ops.decide_segment(segment, decision="selected", owner_confirmed=True)
+    ops.approve_offer(offer, owner_confirmed=True)
+    assert ops.list_records("service_offers")[0]["status"] == "ready"
     store.close()
 
 
 def test_order_cannot_be_qualified_without_passed_capability_and_project_requires_customer_acceptance(tmp_path: Path):
     store, ops = setup_ops(tmp_path)
-    _, offer = make_offer(ops)
+    segment, offer = make_offer(ops)
     lead = ops.create_lead(source="manual", need_summary="درخواست آزمایشی")
     order = ops.create_order(lead_id=lead, offer_id=offer, request_summary="سفارش آزمایشی")
     with pytest.raises(OperationsError, match="آزمون توان"):
         ops.assess_order(order, decision="qualified", reason="بررسی اولیه")
     pass_offer_tests(ops, offer)
+    with pytest.raises(OperationsError, match="مالک آن را فعال"):
+        ops.assess_order(order, decision="qualified", reason="دامنه در توان آزموده است")
+    ops.decide_segment(segment, decision="selected", owner_confirmed=True)
+    ops.approve_offer(offer, owner_confirmed=True)
     ops.assess_order(order, decision="qualified", reason="دامنه در توان آزموده است")
     proposal = ops.create_proposal(
         order_id=order, amount_minor=250000, currency="IRR",
