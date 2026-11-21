@@ -47,6 +47,9 @@ export default {
      return json({active_tasks:tasks.n,pending_content:content.n,open_leads:leads.n,pending_approvals:approvals.n,recent_tasks:recent.results||[]});
     }catch{return json({error:"پایگاه داده هنوز آماده نیست."},503);}
    }
+   if(request.method==="GET"&&url.pathname==="/api/workflow"){
+    try{const r=await env.DB.prepare("SELECT stage_id,stage_order,title,description,depends_on_json,acceptance_gate,status,updated_at FROM business_stages ORDER BY stage_order").all();return json({stages:r.results||[]});}catch{return json({stages:[],error:"مراحل گردش‌کار هنوز در پایگاه داده ثبت نشده‌اند."},503);}
+   }
    if(request.method==="GET"&&url.pathname==="/api/tasks"){
     try{const r=await env.DB.prepare("SELECT id,title,description,status,priority,created_at,updated_at FROM tasks ORDER BY created_at DESC LIMIT 100").all();return json({tasks:r.results||[]});}catch{return json({tasks:[]});}
    }
