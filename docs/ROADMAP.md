@@ -5,9 +5,9 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 ## M0 — Re-baseline the product and requirements
 - [x] Confirm the problem/needs document as the source of truth.
 - [x] Correct the product direction: the bot/system itself must execute the business workflows; the prompt library is not the runtime engine.
-- [x] Retrieve and inspect the exact Markdown attachment linked as «سند ورک‌فلوی متخصص» in Notion. The attachment bytes are available in the Library; inspection shows it is the workflow-architect prompt/template, not the final expert-workflow deliverable.
+- [x] Retrieve the approved final `سند ورک‌فلوی متخصص.md` from the project Library (1,469 lines; 15 specialist steps, 15 AI execution steps, prompt specifications and coverage tracker) and mirror it to `docs/reference/سند-ورک‌فلوی-متخصص-و-نقشه-اجرای-هوشمند.md`. Keep the separate architect prompt clearly labelled as its source template.
 - [x] Create first-pass traceable capability map in `docs/REQUIREMENTS_TRACEABILITY.md`; specialist-workflow reconciliation remains open.
-- [ ] Reconcile the full final specialist-workflow deliverable with the native business stages. The available Notion attachment is only the architect prompt/template; the actual final workflow output is not present among the retrieved reference files. The native S01–S15 registry has been cross-checked against W01 A-01–A-15 and its nonlinear dependencies; see `docs/reference/WORKFLOW_STAGE_CROSSWALK.md`.
+- [x] Reconcile W-01–W-15 specialist workflow, W01 A-01–A-15 business stages, and S01–S15 native registry; add per-stage IDs, acceptance criteria, decision gates and owner gates to the registry, with tests. Remaining execution/revision/semantic-QA gaps are explicitly documented in `docs/reference/WORKFLOW_STAGE_CROSSWALK.md`.
 - [ ] Define measurable acceptance criteria for content, leads, offers, orders, project delivery, quality, owner control, costs, and reliability.
 - [ ] Mark unknowns, conflicts, assumptions, and owner decisions explicitly.
 **Exit:** approved requirements baseline and traceability map.
@@ -87,7 +87,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [x] Mirror the six reference files linked from the Notion reference page into `docs/reference/`.
 - [x] Add `docs/reference/README.md` with source, versioning, and document-role rules.
 - [x] Verify all seven committed files by fetching them back from the private GitHub repository.
-- [x] Add an explicit A-01–A-15 ↔ S01–S15 stage crosswalk. The final specialist-workflow deliverable remains a documented gap; do not treat its architect prompt as the workflow itself.
+- [x] Add an explicit W-01–W-15 ↔ A-01–A-15 ↔ S01–S15 crosswalk, including dependencies, loops, acceptance criteria, owner gates and implementation gaps.
 
 ## Current status
 The local desktop foundation, named Firefox profile registration adapter, native 15-stage workflow engine, exact attachment hashing, verified backup/restore path, and requirements traceability are committed. On commit 0557178ae6a09b20b997a96dca68e337ac11c53a, CI completed successfully, including Python compilation, automated tests, and JavaScript syntax checks; the Windows portable packaging workflow also completed successfully and published preview release v0.2.37 (published successfully in workflow run 44931421148). These checks validate CI logic and packaging, not the owner's actual Windows GUI behavior, Firefox profile creation, live AI-provider access, Eitaa connectivity, or external notifications. The local runtime cannot operate while the PC is off or asleep. The application is not yet the completed autonomous business robot.
