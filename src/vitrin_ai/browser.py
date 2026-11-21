@@ -35,15 +35,13 @@ class FirefoxProfile:
     """
 
     def __init__(self):
-        self.profile_dir = app_data_dir() / "FirefoxProfile"
+        self.profile_dir = app_data_dir() / "Vitrin-AI"
         self.profile_dir.mkdir(parents=True, exist_ok=True)
         self.executable = firefox_executable()
 
     def open(self, url: str) -> bool:
         if self.executable is None:
             return False
-        # Passing the same explicit profile path makes Firefox reuse this profile.
-        # The profile is separate from the owner's normal Firefox profile.
         subprocess.Popen(
             [str(self.executable), "-profile", str(self.profile_dir), "-new-tab", url],
             stdout=subprocess.DEVNULL,
