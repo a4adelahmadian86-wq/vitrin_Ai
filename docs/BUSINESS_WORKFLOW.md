@@ -4,7 +4,7 @@ Status: derived process baseline. This is a native system workflow, not an execu
 
 ## Design rule
 
-The bot executes this workflow internally through its orchestrator and approved tools. It does not ask the owner to copy/paste prompts or run stages manually. The stages below are based on the project baseline W01, which in turn references the specialist workflow. The prompt files A-01..A-15 are not embedded or used as runtime instructions.
+The intended bot executes this workflow internally through its orchestrator and approved tools; the owner must not copy/paste prompts or run stages manually. The S01–S15 business-stage mapping is derived from W01's A-01–A-15 business roadmap. It is not a claim that the separate specialist-workflow document has been fully reconciled: that attachment is referenced in the Notion source index, but its file bytes were not retrievable through the current connector path during this review. The prompt files A-01..A-15 are not embedded or used as runtime instructions.
 
 ## Stages
 
@@ -52,3 +52,10 @@ W02 is an initial desktop research report, not a market validation. It records l
 ## Runtime state model
 
 Each stage has: not_started, ready, running, blocked, needs_owner_decision, qa_pending, completed, failed, or superseded. Every transition stores actor, timestamp, evidence, input versions, output artifact references, and reason. Stage completion requires its gate to pass. Dependencies must be checked by deterministic code; AI cannot self-declare a stage complete without gate evidence.
+
+
+## Implemented local workflow engine
+
+The Python module `src/vitrin_ai/workflow.py` seeds the 15 native business stages into local SQLite. It enforces prerequisite completion before a stage can start, requires acceptance evidence before completion, prevents direct edits to completed/superseded stages, and records every transition in `workflow_events`. The desktop UI exposes a stage list and controls for start, evidence-backed completion, and escalation to an owner decision.
+
+This is deterministic workflow-state management only. It does not yet execute the business research, content, customer or project tasks autonomously. The specialist workflow source attachment must be reviewed before claiming complete fidelity to the human specialist method.

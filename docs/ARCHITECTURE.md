@@ -18,7 +18,7 @@ The execution prompt library A-01..A-15/AUX is not the runtime engine. The bot's
 ## Runtime topology
 1. Desktop UI — Python/Tkinter owner application; Persian RTL, no terminal needed for routine use.
 2. Local coordinator — lightweight Python modules for task state, scheduling, policy, persistence and integrations.
-3. Firefox adapter — opens the dedicated Vitrin-AI profile and the requested Eitaa Web / ChatGPT web destinations. Browser automation beyond opening visible pages must be added only with explicit, testable interaction boundaries; never inspect browser secrets or private storage.
+3. Firefox adapter — registers/uses the named Vitrin-AI profile through Firefox's documented profile command-line options and opens Eitaa Web / ChatGPT Web. Browser automation beyond opening visible pages remains disabled pending platform/terms verification; never inspect browser secrets or private storage.
 4. AI execution adapters — unresolved. No model/API has been selected or represented as operational. The system must first establish a legitimate, zero-cost and sufficiently reliable execution path under the owner's constraints. The ChatGPT website is a user-authenticated browser surface, not an API entitlement.
 5. Eitaa adapter — unresolved. Eitaa Web is the selected target; EitaaYar is excluded. Receiving, sending, channel permissions, UI behavior, session reliability and platform terms must be tested before enabling any external action.
 6. Local durable state — SQLite, plus managed files under %LOCALAPPDATA%\\VitrinAI. Backups and recovery remain to be implemented.
@@ -26,7 +26,7 @@ The execution prompt library A-01..A-15/AUX is not the runtime engine. The bot's
 ## Outbound approval policy
 No real outbound message or publication may be sent without explicit owner approval of the exact destination, complete text and attachments. Approval is single-use, hash-bound, and invalidated by any edit. Silence, delay, closing the approval window, or restart is never approval. Pending requests persist. Internal research, planning, drafting, file creation, QA and routine prioritization do not require approval. Financial payments/transfers and other irreversible financial actions are outside the first release.
 
-The current desktop foundation can create and persist tasks and approval records. Approving a record does not send it; the Eitaa transport remains disabled until a separate tested adapter is accepted.
+The current desktop foundation can create and persist tasks and exact-payload approval records. The native 15-stage S01–S15 workflow engine stores stage state, dependencies, acceptance evidence and an audit trail; deterministic code blocks execution/completion when dependencies or evidence are missing. Approving a message record does not send it; the Eitaa transport remains disabled until a separate tested adapter is accepted.
 
 ## Status
 The first local desktop foundation now includes:
@@ -34,10 +34,12 @@ The first local desktop foundation now includes:
 - local SQLite task records;
 - persistent exact-message approval records and single-use decisions;
 - edit-as-new-request behavior;
-- dedicated Firefox profile launcher for Eitaa Web and ChatGPT web;
+- Firefox profile registration/launcher for the named Vitrin-AI profile and Eitaa Web / ChatGPT Web;
+- native 15-stage workflow registry, dependency gates, persisted states and audit events;
+- UI screen for viewing workflow stages and recording stage transitions with evidence;
 - a double-click Windows launcher.
 
-Not yet implemented: AI task execution, browser interaction beyond launching the persistent profile, research, content pipeline, inbound Eitaa reading, Eitaa sending, customer/order/project modules, attachments, backup/restore, and unattended scheduling. The cloud Worker/PWA scaffold is legacy exploration and is not the selected runtime.
+Not yet implemented: AI task execution, permitted browser interaction beyond launching visible pages, research execution, content pipeline, inbound Eitaa reading, Eitaa sending, customer/order/project modules, attachment byte hashing, independent push notifications, backup/restore, and unattended scheduling. The 15-stage engine is a state/dependency foundation, not an autonomous AI orchestrator. The cloud Worker/PWA scaffold is legacy exploration and is not the selected runtime.
 
 ## Security and reliability
 - Browser profile, session, cache and local database are outside Git.

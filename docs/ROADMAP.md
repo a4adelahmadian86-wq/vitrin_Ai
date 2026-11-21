@@ -5,9 +5,9 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 ## M0 — Re-baseline the product and requirements
 - [x] Confirm the problem/needs document as the source of truth.
 - [x] Correct the product direction: the bot/system itself must execute the business workflows; the prompt library is not the runtime engine.
-- [ ] Inspect the specialist workflow and extract process stages, roles, dependencies, and quality gates.
+- [ ] Inspect the exact specialist-workflow attachment in Notion and extract process stages, roles, dependencies, and quality gates (the reference page was found, but the attachment bytes were not retrievable through the current connector path).
 - [ ] Translate all problem/needs requirements into a traceable capability map.
-- [ ] Reconcile the full specialist workflow document with the native business stages (actual attachment still needs direct retrieval).
+- [ ] Reconcile the full specialist workflow document with the native business stages after the exact attachment is readable.
 - [ ] Define measurable acceptance criteria for content, leads, offers, orders, project delivery, quality, owner control, costs, and reliability.
 - [ ] Mark unknowns, conflicts, assumptions, and owner decisions explicitly.
 **Exit:** approved requirements baseline and traceability map.
@@ -28,7 +28,8 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [x] Implement local SQLite task and approval persistence.
 - [x] Implement exact-message approval records and edit-as-new-request behavior.
 - [x] Add dedicated persistent Firefox profile launcher for Eitaa Web and ChatGPT web.
-- [ ] Implement orchestration, native business workflow, capability/tool registry, permission checks, and safe task execution.
+- [x] Implement the native 15-stage business workflow registry, SQLite state, deterministic dependency gates, acceptance-evidence checks, and audit events.
+- [ ] Implement the autonomous orchestrator, capability/tool registry, permission checks, and safe task execution.
 - [ ] Implement persistent approval popup/notification and exact attachment hashes.
 - [ ] Implement backup/restore and restart/recovery tests.
 **Exit:** reliable internal runtime in simulation, with no unauthorized external actions.
@@ -79,4 +80,4 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 **Exit:** stable, measurable business operations and a justified expansion plan.
 
 ## Current status
-The first local desktop foundation is committed. CI has passed its Python test and JavaScript syntax steps for the current commit; the workflow run is completing its final cleanup. This validates only the automated checks, not Windows GUI behavior, Firefox profile behavior, AI execution, or Eitaa connectivity. The application is not yet the completed autonomous business robot.
+The local desktop foundation, named Firefox profile registration adapter, and native 15-stage workflow engine are committed. CI passed 29 Python tests on commit cd41ead9cfb391e45b8635233b773da5e63d4f49. This validates Python logic only, not Windows GUI behavior, real Firefox profile creation, AI execution, Eitaa connectivity, or external notifications. The application is not yet the completed autonomous business robot.

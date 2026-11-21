@@ -1,6 +1,6 @@
 # Owner Interface Specification — Vitrin
 
-Status: product requirement baseline, implementation pending.
+Status: target UI requirements. The earlier PWA/Cloudflare deployment proposal is superseded by the owner's later explicit decision for a local Windows desktop product using Python and the persistent Firefox profile Vitrin-AI. The requirements below remain product goals where compatible.
 
 ## Non-negotiable product rule
 
@@ -10,14 +10,16 @@ Technical services and integrations belong behind the application. One-time acco
 
 ## Application form
 
-A Progressive Web App (PWA) is the preferred initial UI:
-- Persian-first, RTL, desktop-first but responsive on mobile.
-- Installable from a supported browser as an app-like window.
-- One owner dashboard and one consistent navigation system.
-- Cloud-hosted backend so normal business workflows do not depend on the owner's PC being powered on.
-- Backend and provider integrations must be replaceable without changing the owner-facing workflow.
+The selected first product form is a lightweight local Windows desktop application:
+- Persian-first, right-to-left interface.
+- Python local coordinator and local SQLite persistence.
+- Installed Firefox with the dedicated persistent profile named Vitrin-AI.
+- Eitaa Web and ChatGPT Web are opened in that same Firefox profile.
+- The owner signs in directly in Firefox; the application never reads cookies, passwords, tokens or private browser storage.
+- Routine work is managed from the Vitrin application itself; no CMD, PowerShell, GitHub, Notion or provider dashboard is required.
+- Keep integrations replaceable behind local adapters.
 
-The deployment target is provisionally Cloudflare Pages/Workers with D1 persistence and Workers AI, subject to the feasibility gates in ADR-001. The exact hosting topology remains conditional on account eligibility, model quality, security and deployment tests.
+Cloud hosting/PWA is not the selected first-release architecture. Reconsidering it requires a new explicit owner decision.
 
 ## Main navigation
 
@@ -73,6 +75,6 @@ The UI is not accepted until the owner can, without a terminal or developer dash
 - configure and test an AI provider through a guided screen;
 - connect Eitaa through a guided screen, where the provider permits it;
 - see errors, usage limits, backups and recovery status;
-- use the app from a normal browser or installed PWA.
+- use the local Windows desktop app without opening a terminal or developer dashboard.
 
 The app must not expose hidden developer configuration or require the owner to manipulate code, database records, environment variables, API payloads or shell commands.

@@ -1,8 +1,12 @@
 # ADR-001 — Owner interface and zero-budget cloud direction
 
-- Status: **Provisional decision — feasibility validation required**
+- Status: **SUPERSEDED — historical proposal only**
 - Date: 2026-11-21
 - Decision owner: Project engineering lead; owner retains business and cost authority.
+
+## Superseding owner decision (2026-11-21)
+
+The owner later explicitly reaffirmed the already-agreed local architecture: Windows 10, local Python coordinator, a Persian desktop UI, and the installed Firefox using one persistent profile named Vitrin-AI for both Eitaa Web and ChatGPT Web. The owner rejected a parallel Cloudflare/PWA product. Therefore none of the Cloudflare/PWA choices below is an active implementation instruction. This ADR is retained only as decision history and evidence about previously considered cloud options. The current architecture is documented in `docs/ARCHITECTURE.md`.
 
 ## Context
 
