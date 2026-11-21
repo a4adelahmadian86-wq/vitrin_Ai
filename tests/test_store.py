@@ -15,6 +15,56 @@ def test_task_persists_after_reopen(tmp_path: Path):
     reopened.close()
 
 
+def test_task_lifecycle_requires_evidence_and_records_history(tmp_path: Path):
+    store = Store(tmp_path / "task-lifecycle.sqlite3")
+    task_id = store.add_task("تحقیق", "بررسی شواهد")
+    with pytest.raises(ValueError, match="نتیجه/دلیل"):
+        store.update_task_status(task_id, "done")
+    store.update_task_status(task_id, "active")
+    store.update_task_status(task_id, "blocked", note="نیازمند منبع مستقیم")
+    task = next(item for item in store.list_tasks() if item["id"] == task_id)
+    assert task["status"] == "blocked"
+    assert task["blocked_reason"] == "نیازمند منبع مستقیم"
+    with pytest.raises(ValueError, match="دلیل بازگشایی"):
+        store.update_task_status(task_id, "queued")
+    store.update_task_status(task_id, "queued", note="منبع پیدا شد")
+    store.update_task_status(task_id, "active")
+    store.update_task_status(task_id, "done", note="گزارش و پیوند منبع ثبت شد")
+    task = next(item for item in store.list_tasks() if item["id"] == task_id)
+    assert task["status"] == "done"
+    assert task["completed_at"]
+    assert task["result"] == "گزارش و پیوند منبع ثبت شد"
+    events = store.db.execute(
+        "SELECT COUNT(*) FROM events WHERE entity_id=? AND event_type='task.status_changed'",
+        (task_id,),
+    ).fetchone()[0]
+    assert events == 5
+    store.close()
+
+
+def test_task_lifecycle_migrates_existing_task_table(tmp_path: Path):
+    import sqlite3
+
+    path = tmp_path / "legacy.sqlite3"
+    db = sqlite3.connect(path)
+    db.execute(
+        "CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'queued', created_at TEXT NOT NULL)"
+    )
+    db.execute(
+        "INSERT INTO tasks(id,title,details,status,created_at) VALUES('old','کار قدیمی','شرح','queued','2026-01-01T00:00:00+00:00')"
+    )
+    db.commit()
+    db.close()
+
+    store = Store(path)
+    task = next(item for item in store.list_tasks() if item["id"] == "old")
+    assert task["updated_at"] == task["created_at"]
+    assert task["completed_at"] is None
+    assert task["result"] == ""
+    store.update_task_status("old", "active")
+    store.close()
+
+
 def test_approval_is_bound_to_exact_destination_and_message():
     first = payload_hash("کانال ویترین", "متن اول")
     changed_text = payload_hash("کانال ویترین", "متن دوم")
