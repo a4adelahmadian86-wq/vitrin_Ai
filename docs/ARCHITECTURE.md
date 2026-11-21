@@ -38,7 +38,7 @@ The current desktop foundation can create and persist tasks and exact-payload ap
 The first local desktop foundation now includes:
 - Persian desktop shell and dashboard;
 - local SQLite task records;
-- persistent exact-message approval records and single-use decisions;
+- persistent exact-message approval records, single-use decisions, and an in-app approval popup polled while the desktop app is open;
 - attachment manifests bound to SHA-256 of file bytes, with payload re-verification before any future transport;
 - verified local SQLite backup snapshots on demand and normal exit, retaining the latest 20 copies;
 - edit-as-new-request behavior;
@@ -47,7 +47,7 @@ The first local desktop foundation now includes:
 - UI screen for viewing workflow stages and recording stage transitions with evidence;
 - a double-click Windows launcher.
 
-Not yet implemented: AI task execution, permitted browser interaction beyond launching visible pages, research execution, content pipeline, inbound Eitaa reading, Eitaa sending, customer/order/project modules, attachment byte hashing, independent push notifications, backup/restore, and unattended scheduling. The 15-stage engine is a state/dependency foundation, not an autonomous AI orchestrator. The cloud Worker/PWA scaffold is legacy exploration and is not the selected runtime.
+Not yet implemented: AI task execution, permitted browser interaction beyond launching visible pages, research execution, content pipeline, inbound Eitaa reading, Eitaa sending, customer/order/project modules, attachment byte hashing, external push notifications while the app is closed, backup/restore, and unattended scheduling. The 15-stage engine is a state/dependency foundation, not an autonomous AI orchestrator. The cloud Worker/PWA scaffold is legacy exploration and is not the selected runtime.
 
 ## Security and reliability
 - Browser profile, session, cache and local database are outside Git.

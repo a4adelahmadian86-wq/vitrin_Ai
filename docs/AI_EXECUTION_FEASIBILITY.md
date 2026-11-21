@@ -58,8 +58,9 @@ Official reference:
 
 ## Notification channel
 
-- The local app can persist pending approvals and display them when it is open.
-- No independent push-notification channel has been verified or authorized. A persistent in-app queue is not equivalent to a guaranteed immediate notification while the app is closed.
+- The local app persists pending approvals and polls for new requests every second while its desktop UI is open; a new request opens a non-modal popup with exact destination, message and attachment hashes. Closing the popup is not approval.
+- If the app is closed or the PC is off/asleep, this in-app popup cannot reach the owner.
+- No independent push-notification channel has been verified or authorized. The in-app popup is not equivalent to a guaranteed immediate notification while the app is closed.
 - This gap must be resolved before claiming that approval requests will reach the owner immediately regardless of when they open Vitrin.
 
 ## Current integration status
