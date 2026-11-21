@@ -150,8 +150,10 @@ class BusinessOperations:
         claim = self._required(claim, "ادعای شواهد")
         source_url = self._required(source_url, "نشانی منبع")
         observed_at = self._required(observed_at, "تاریخ مشاهده")
-        if not 0 <= confidence <= 1:
-            raise OperationsError("اطمینان باید بین صفر و یک باشد.")
+        if not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+            raise OperationsError("اطمینان باید عددی بین صفر و یک باشد.")
+        if not source_url.startswith(("https://", "http://")):
+            raise OperationsError("منبع بازار باید نشانی HTTP یا HTTPS قابل ردیابی داشته باشد.")
         evidence_id = str(uuid.uuid4())
         self.db.execute(
             """INSERT INTO market_evidence
@@ -223,12 +225,24 @@ class BusinessOperations:
              int(independent_review), self._required(evidence_ref, "مرجع شواهد"), utc_now()),
         )
         rows = self.db.execute(
-            "SELECT scenario,outcome,independent_review FROM capability_tests WHERE offer_id=?",
-            (offer_id,),
+            """SELECT scenario,outcome,independent_review FROM capability_tests
+            WHERE offer_id=? ORDER BY created_at DESC""", (offer_id,)
         ).fetchall()
-        scenarios_passed = {r["scenario"] for r in rows if r["outcome"] == "pass"}
-        has_failure = any(r["outcome"] != "pass" for r in rows)
-        independent_ok = not offer["sensitive"] or all(r["independent_review"] for r in rows)
+        # Keep every attempt as evidence, but evaluate the latest result per scenario.
+        latest_by_scenario = {}
+        for row in rows:
+            latest_by_scenario.setdefault(row["scenario"], row)
+        scenarios_passed = {
+            scenario for scenario, row in latest_by_scenario.items()
+            if row["outcome"] == "pass"
+        }
+        has_failure = any(row["outcome"] != "pass" for row in latest_by_scenario.values())
+        independent_ok = (
+            not offer["sensitive"]
+            or all(latest_by_scenario[s]["independent_review"]
+                   for s in self.REQUIRED_TEST_SCENARIOS
+                   if s in latest_by_scenario)
+        )
         if has_failure:
             capability_status = "failed"
         elif self.REQUIRED_TEST_SCENARIOS.issubset(scenarios_passed) and independent_ok:
@@ -297,8 +311,8 @@ class BusinessOperations:
         ).fetchone()
         if not order or order["status"] != "qualified":
             raise OperationsError("پیشنهاد فقط برای سفارش ارزیابی‌شده قابل تهیه است.")
-        if amount_minor < 0:
-            raise OperationsError("مبلغ نمی‌تواند منفی باشد.")
+        if not isinstance(amount_minor, int) or amount_minor < 0:
+            raise OperationsError("مبلغ باید عدد صحیح نامنفی در کوچک‌ترین واحد پول باشد.")
         version = self.db.execute(
             "SELECT COALESCE(MAX(version),0)+1 FROM proposals WHERE order_id=?",
             (order_id,),
