@@ -29,7 +29,10 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [x] Implement local SQLite task and approval persistence.
 - [x] Implement exact-message approval records and edit-as-new-request behavior.
 - [x] Add dedicated persistent Firefox profile launcher for Eitaa Web and ChatGPT web.
-- [x] Implement the native 15-stage business workflow registry, SQLite state, deterministic dependency gates, acceptance-evidence checks, and audit events.\n- [x] Map each S01–S15 stage to approved W-01–W-15 and A-01–A-15 IDs, specialist acceptance criteria, decision gates and owner gates; display the selected stage's detail in the desktop UI.\n- [x] Add local business records for market evidence, customer segments, service offers, capability tests, leads, orders, proposals, projects/tasks, content drafts, QA reports and KPI snapshots, with validation and audit events.\n- [x] Add an initial desktop business-operations workspace for recording market evidence, customer segments, candidate offers, leads and content drafts.
+- [x] Implement the native 15-stage business workflow registry, SQLite state, deterministic dependency gates, acceptance-evidence checks, and audit events.
+- [x] Map each S01–S15 stage to approved W-01–W-15 and A-01–A-15 IDs, specialist acceptance criteria, decision gates and owner gates; display the selected stage's detail in the desktop UI.
+- [x] Add local business records for market evidence, customer segments, service offers, capability tests, leads, orders, proposals, projects/tasks, content drafts, QA reports and KPI snapshots, with validation and audit events.
+- [x] Add an initial desktop business-operations workspace for recording market evidence, customer segments, candidate offers, leads and content drafts.
 - [ ] Implement the autonomous orchestrator, capability/tool registry, permission checks, and safe task execution. The deterministic business-record layer is now present but does not itself execute AI tasks. The deterministic business-record layer is now present but does not itself execute AI tasks.
 - [x] Implement persistent pending approval queue and in-app popup while the desktop app is open; exact attachment byte hashes and payload verification are implemented.
 - [ ] Implement external alert delivery while the app is closed and verify its latency/reliability.
