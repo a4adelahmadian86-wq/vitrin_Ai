@@ -151,6 +151,7 @@ class VitrinApp:
                    style="Accent.TButton").pack(side="right", padx=5)
         ttk.Button(actions, text="ساخت درخواست تأیید پیام", command=self.add_approval).pack(side="right", padx=5)
         ttk.Button(actions, text="پشتیبان‌گیری", command=self.backup_now).pack(side="right", padx=5)
+        ttk.Button(actions, text="بازیابی نسخه پشتیبان", command=self.restore_backup).pack(side="right", padx=5)
 
         ttk.Label(
             self.home,
@@ -400,6 +401,32 @@ class VitrinApp:
         except Exception as exc:
             messagebox.showerror("خطای پشتیبان‌گیری", str(exc), parent=self.root)
 
+    def restore_backup(self):
+        source = filedialog.askopenfilename(
+            parent=self.root,
+            title="انتخاب نسخه پشتیبان ویترین",
+            initialdir=str(app_data_dir() / "backups"),
+            filetypes=[("SQLite backup", "*.sqlite3"), ("All files", "*.*")],
+        )
+        if not source:
+            return
+        if not messagebox.askyesno(
+            "تأیید بازیابی",
+            "بازیابی، اطلاعات فعلی را با محتوای نسخه انتخاب‌شده جایگزین می‌کند. "
+            "ابتدا از وضعیت فعلی یک نسخه پشتیبان ساخته می‌شود. ادامه می‌دهید؟",
+            parent=self.root,
+        ):
+            return
+        try:
+            safety = self.store.backup_snapshot(app_data_dir() / "backups")
+            self.store.restore_snapshot(Path(source))
+            self._notified_pending.clear()
+            self.refresh()
+            messagebox.showinfo("بازیابی انجام شد",
+                                f"اطلاعات بازیابی شد. نسخه قبل از بازیابی محفوظ است: {safety.name}",
+                                parent=self.root)
+        except Exception as exc:
+            messagebox.showerror("بازیابی ناموفق", str(exc), parent=self.root)
     def _poll_pending_approvals(self):
         try:
             if self._active_approval_popup is None or not self._active_approval_popup.winfo_exists():
