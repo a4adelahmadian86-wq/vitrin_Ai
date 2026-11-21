@@ -311,6 +311,13 @@ class VitrinApp:
         self.stage_tree.column("dependencies", width=120, anchor="center")
         self.stage_tree.column("output", width=470, anchor="e")
         self.stage_tree.pack(fill="both", expand=True)
+        self.stage_tree.bind("<<TreeviewSelect>>", self.show_stage_detail)
+        self.stage_detail = tk.Text(
+            self.workflow_tab, height=6, wrap="word", bg=PANEL, fg=TEXT,
+            insertbackground=TEXT, relief="flat", padx=10, pady=8,
+            font=("Segoe UI", 9), state="disabled"
+        )
+        self.stage_detail.pack(fill="x", pady=(8, 4))
         controls = ttk.Frame(self.workflow_tab)
         controls.pack(fill="x", pady=10)
         ttk.Button(controls, text="شروع مرحله", command=self.start_stage,
@@ -318,8 +325,31 @@ class VitrinApp:
         ttk.Button(controls, text="ثبت تکمیل با شواهد", command=self.complete_stage).pack(side="right", padx=4)
         ttk.Button(controls, text="نیازمند تصمیم مالک", command=self.escalate_stage).pack(side="right", padx=4)
         ttk.Label(self.workflow_tab,
-                  text="تکمیل هر مرحله بدون شواهد پذیرش و تکمیل پیش‌نیازها ممکن نیست. وضعیت‌ها و تغییرات در پایگاه محلی ثبت می‌شوند.",
+                  text="این بخش فعلاً وضعیت، وابستگی و ثبت شواهد مراحل را مدیریت می‌کند؛ اجرای خودکار وظایف تخصصی و ارزیابی معنایی شواهد هنوز پیاده‌سازی نشده است.",
                   style="Muted.TLabel").pack(anchor="e", pady=4)
+
+
+    def show_stage_detail(self, _event=None):
+        selected = self.stage_tree.selection()
+        if not selected or not hasattr(self, "stage_detail"):
+            return
+        stage_id = selected[0]
+        item = next((row for row in self.workflow.list_stages()
+                     if row["stage_id"] == stage_id), None)
+        if item is None:
+            return
+        lines = [
+            f'گام متخصص: {item.get("workflow_id", "—")} | مرحله کسب‌وکار: {item.get("business_stage_id", "—")}',
+            f'عنوان متخصص: {item.get("specialist_title", item["title"])}',
+            f'معیار پذیرش: {item.get("acceptance", "در سند مرجع تعریف شده است.")}',
+            f'گیت تصمیم: {item.get("decision", "—")}',
+            f'نقطه تصمیم مالک: {item.get("owner_gate", "—")}',
+            "توجه: ثبت متن شواهد به‌تنهایی اعتبار یا کفایت آن را اثبات نمی‌کند."
+        ]
+        self.stage_detail.configure(state="normal")
+        self.stage_detail.delete("1.0", "end")
+        self.stage_detail.insert("1.0", "\\n".join(lines))
+        self.stage_detail.configure(state="disabled")
 
     def _selected_stage(self):
         selected = self.stage_tree.selection()
@@ -385,7 +415,7 @@ class VitrinApp:
         for item in rows:
             self.stage_tree.insert(
                 "", "end", iid=item["stage_id"],
-                text=f'{item["stage_id"]} | {item["title"]}',
+                text=f'{item["stage_id"]} | {item.get("workflow_id", "")} | {item["title"]}',
                 values=(status_labels.get(item["effective_status"], item["effective_status"]),
                         "، ".join(item["dependencies"]) or "—", item["output"])
             )
