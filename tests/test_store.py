@@ -78,3 +78,14 @@ def test_backup_snapshot_is_consistent_and_restorable(tmp_path: Path):
     assert any(task["id"] == task_id for task in restored.list_tasks())
     restored.close()
     store.close()
+
+
+def test_local_settings_persist_across_reopen(tmp_path: Path):
+    path = tmp_path / "settings.sqlite3"
+    store = Store(path)
+    store.set_setting("groq_free_tier_confirmed", "1")
+    store.close()
+    reopened = Store(path)
+    assert reopened.get_setting("groq_free_tier_confirmed") == "1"
+    assert reopened.get_setting("missing_setting", "0") == "0"
+    reopened.close()
