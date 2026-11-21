@@ -109,6 +109,14 @@ class BusinessOperations:
                 CHECK(qa_status IN ('draft','needs_review','passed','blocked')),
             created_at TEXT NOT NULL, updated_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS content_qa_reviews (
+            id TEXT PRIMARY KEY,
+            content_id TEXT NOT NULL REFERENCES content_drafts(id),
+            checks_json TEXT NOT NULL,
+            result TEXT NOT NULL CHECK(result IN ('passed','blocked')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS qa_reports (
             id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id),
             version TEXT NOT NULL, criteria_json TEXT NOT NULL,
@@ -528,9 +536,19 @@ class BusinessOperations:
         self._event("content_draft.created", content_id, channel)
         return content_id
 
+    CONTENT_QA_CHECKS = (
+        "sources_and_claims_verified",
+        "facts_and_numbers_checked",
+        "media_and_font_rights_cleared",
+        "privacy_and_consent_checked",
+        "brand_voice_checked",
+        "proofread_and_formatted",
+        "platform_policy_checked",
+    )
+
     def set_content_qa(self, content_id: str, status: str) -> None:
-        if status not in {"needs_review", "passed", "blocked"}:
-            raise OperationsError("وضعیت QA محتوا نامعتبر است.")
+        if status not in {"needs_review", "blocked"}:
+            raise OperationsError("وضعیت QA محتوا فقط از طریق چک‌لیست کامل قابل عبور به «گذرانده» است.")
         row = self.db.execute("SELECT id FROM content_drafts WHERE id=?", (content_id,)).fetchone()
         if not row:
             raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
@@ -539,6 +557,52 @@ class BusinessOperations:
             (status, utc_now(), content_id),
         )
         self._event("content_draft.qa_updated", content_id, status)
+
+    def record_content_qa(
+        self, content_id: str, checks: dict[str, bool], *, notes: str = ""
+    ) -> str:
+        if set(checks) != set(self.CONTENT_QA_CHECKS):
+            raise OperationsError("چک‌لیست QA محتوا باید همه معیارهای الزامی را داشته باشد.")
+        if any(type(checks[key]) is not bool for key in self.CONTENT_QA_CHECKS):
+            raise OperationsError("نتیجه هر معیار QA باید درست/نادرست باشد.")
+        row = self.db.execute(
+            "SELECT id FROM content_drafts WHERE id=?", (content_id,)
+        ).fetchone()
+        if not row:
+            raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
+        result = "passed" if all(checks.values()) else "blocked"
+        review_id = str(uuid.uuid4())
+        now = utc_now()
+        self.db.execute(
+            """INSERT INTO content_qa_reviews
+               (id,content_id,checks_json,result,notes,created_at)
+               VALUES(?,?,?,?,?,?)""",
+            (review_id, content_id,
+             json.dumps(checks, ensure_ascii=False, sort_keys=True),
+             result, notes.strip(), now),
+        )
+        self.db.execute(
+            "UPDATE content_drafts SET qa_status=?,updated_at=? WHERE id=?",
+            (result, now, content_id),
+        )
+        self._event(
+            "content_draft.qa_reviewed", content_id,
+            json.dumps({"review_id": review_id, "result": result,
+                        "checks": checks}, ensure_ascii=False, sort_keys=True),
+        )
+        return review_id
+
+    def list_content_qa_reviews(self, content_id: str) -> list[dict[str, Any]]:
+        rows = self.db.execute(
+            "SELECT * FROM content_qa_reviews WHERE content_id=? ORDER BY created_at DESC",
+            (content_id,),
+        )
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["checks"] = json.loads(item.pop("checks_json"))
+            result.append(item)
+        return result
 
     def record_kpi(self, *, period_start: str, period_end: str,
                    audience: int = 0, leads: int = 0, qualified_leads: int = 0,
@@ -564,16 +628,16 @@ class BusinessOperations:
     def counts(self) -> dict[str, int]:
         tables = ("market_evidence", "customer_segments", "service_offers",
                   "capability_tests", "leads", "orders", "proposals",
-                  "projects", "project_tasks", "content_drafts", "qa_reports",
-                  "kpi_snapshots")
+                  "projects", "project_tasks", "content_drafts", "content_qa_reviews",
+                  "qa_reports", "kpi_snapshots")
         return {table: self.db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
                 for table in tables}
 
     def list_records(self, table: str) -> list[dict[str, Any]]:
         allowed = {"market_evidence", "customer_segments", "service_offers",
                    "capability_tests", "leads", "orders", "proposals",
-                   "projects", "project_tasks", "content_drafts", "qa_reports",
-                   "kpi_snapshots"}
+                   "projects", "project_tasks", "content_drafts", "content_qa_reviews",
+                   "qa_reports", "kpi_snapshots"}
         if table not in allowed:
             raise OperationsError("نام جدول مجاز نیست.")
         return [dict(row) for row in self.db.execute(f"SELECT * FROM {table} ORDER BY created_at DESC")]
