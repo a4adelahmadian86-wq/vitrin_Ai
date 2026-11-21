@@ -12,6 +12,16 @@ The execution prompt library (A-01..A-15 and AUX prompts) is **not** the runtime
 
 The specialist workflow may be used as a process and quality reference after it is inspected. It does not override the business source of truth or dictate a specific technical architecture.
 
+## Final owner experience: one Vitrin interface
+
+The finished product must be operated through the Vitrin application's own Persian RTL interface only. Routine use must not require CMD, PowerShell, Python commands, GitHub, Notion, database consoles, provider dashboards, or manual file management.
+
+The preferred owner experience is an installable Progressive Web App (PWA), accessible from a normal browser and installable as an app-like window. It will contain the dashboard, conversational assistant, tasks/projects, content, leads/customers, orders/services, products, approvals, reports, and guided settings/connections. Technical services remain behind the interface. See docs/OWNER_UI_SPEC.md.
+
+## Provisional cloud direction
+
+Initial feasibility research makes Cloudflare Pages/Workers + D1 + Workers AI the leading zero-budget candidate for a cloud-hosted PWA and backend. This is not yet approved for production: account eligibility, Persian model quality, privacy, free quotas, scheduled reliability, backup/restore, and deployment must pass tests. See docs/ADR-001-CLOUD-AND-UI.md. Free quotas are not an uptime guarantee.
+
 ## Product direction
 
 The intended system is an autonomous coordinator with replaceable AI and service adapters. Its eventual functional areas include:
