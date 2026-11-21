@@ -1,11 +1,35 @@
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 const now=()=>new Date().toISOString();
 const id=()=>crypto.randomUUID();
+function decodePart(part){const s=part.replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s.padEnd(Math.ceil(s.length/4)*4,"=")),c=>c.charCodeAt(0));}
+async function accessAuthorized(request,env){
+ try{
+  const token=request.headers.get("CF-Access-Jwt-Assertion");
+  if(!token||!env.CF_ACCESS_TEAM_DOMAIN||!env.CF_ACCESS_AUD)return false;
+  const [head,payload,signature]=token.split(".");
+  if(!head||!payload||!signature)return false;
+  const h=JSON.parse(new TextDecoder().decode(decodePart(head)));
+  const p=JSON.parse(new TextDecoder().decode(decodePart(payload)));
+  const domain=String(env.CF_ACCESS_TEAM_DOMAIN).replace(/^https?:\\/\\//,"").replace(/\\/$/,"");
+  const issuer="https://"+domain;
+  if(p.iss!==issuer||!(Array.isArray(p.aud)?p.aud.includes(env.CF_ACCESS_AUD):p.aud===env.CF_ACCESS_AUD))return false;
+  const seconds=Math.floor(Date.now()/1000);
+  if(typeof p.exp!=="number"||p.exp<=seconds||(typeof p.nbf==="number"&&p.nbf>seconds))return false;
+  const response=await fetch(issuer+"/cdn-cgi/access/certs",{cf:{cacheTtl:300}});
+  if(!response.ok)return false;
+  const keys=(await response.json()).keys||[];
+  const jwk=keys.find(k=>k.kid===h.kid&&k.kty==="RSA");
+  if(!jwk||h.alg!=="RS256")return false;
+  const key=await crypto.subtle.importKey("jwk",jwk,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
+  return await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,decodePart(signature),new TextEncoder().encode(head+"."+payload));
+ }catch{return false;}
+}
 async function dbHealth(env){try{await env.DB.prepare("SELECT 1 AS ok").first();return true;}catch{return false;}}
 export default {
  async fetch(request,env,ctx){
   const url=new URL(request.url);
   if(url.pathname.startsWith("/api/")){
+   if(!(await accessAuthorized(request,env)))return json({error:"برای استفاده از ویترین باید از درگاه ورود امن مالک عبور کنید."},401);
    if(request.method==="GET"&&url.pathname==="/api/health"){
     const database=await dbHealth(env);
     return json({status:database?"ok":"degraded",database,ai:!!env.AI,external_sending:false,mode:"foundation"});
