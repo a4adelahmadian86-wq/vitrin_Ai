@@ -29,6 +29,19 @@ class WindowsSecretStore:
         self.directory.mkdir(parents=True, exist_ok=True)
         self._crypt32 = ctypes.WinDLL("Crypt32.dll", use_last_error=True)
         self._kernel32 = ctypes.WinDLL("Kernel32.dll", use_last_error=True)
+        self._crypt32.CryptProtectData.argtypes = [
+            ctypes.POINTER(_DataBlob), wintypes.LPCWSTR, ctypes.POINTER(_DataBlob),
+            wintypes.LPVOID, wintypes.LPVOID, wintypes.DWORD, ctypes.POINTER(_DataBlob),
+        ]
+        self._crypt32.CryptProtectData.restype = wintypes.BOOL
+        self._crypt32.CryptUnprotectData.argtypes = [
+            ctypes.POINTER(_DataBlob), ctypes.POINTER(wintypes.LPWSTR),
+            ctypes.POINTER(_DataBlob), wintypes.LPVOID, wintypes.LPVOID,
+            wintypes.DWORD, ctypes.POINTER(_DataBlob),
+        ]
+        self._crypt32.CryptUnprotectData.restype = wintypes.BOOL
+        self._kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+        self._kernel32.LocalFree.restype = ctypes.c_void_p
 
     def _path(self, name: str) -> Path:
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,48}", name):
@@ -53,7 +66,7 @@ class WindowsSecretStore:
         try:
             return ctypes.string_at(target.pbData, target.cbData)
         finally:
-            self._kernel32.LocalFree(target.pbData)
+            self._kernel32.LocalFree(ctypes.cast(target.pbData, ctypes.c_void_p))
 
     def _unprotect(self, data: bytes) -> bytes:
         source, keepalive = self._blob(data)
