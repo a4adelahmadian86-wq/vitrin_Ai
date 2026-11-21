@@ -14,7 +14,9 @@ The application uses the user's existing Firefox installation and its native pro
 - Portable Windows desktop app: extract the ZIP and double-click `Vitrin/Vitrin.exe`.
 - Persian desktop shell with dashboard, tasks, approvals, workflow, AI-provider setup and browser connections.
 - Local SQLite persistence under `%LOCALAPPDATA%\VitrinAI`, outside the repository.
-- Native 15-stage S01–S15 workflow state engine with dependency and evidence gates, mapped to the approved W/A workflow and specialist acceptance criteria.\n- Local business record layer for market evidence, customer segments, candidate services, capability tests, leads, orders, proposals, projects/tasks, content drafts, QA reports and KPI snapshots.\n- Initial business-operations workspace for recording market evidence, segments, candidate offers, leads and content drafts; capability and order gates prevent untested offers from qualifying orders.
+- Native 15-stage S01–S15 workflow state engine with dependency and evidence gates, mapped to the approved W/A workflow and specialist acceptance criteria.
+- Local business record layer for market evidence, customer segments, candidate services, capability tests, leads, orders, proposals, projects/tasks, content drafts, QA reports and KPI snapshots.
+- Initial business-operations workspace for recording market evidence, segments, candidate offers, leads and content drafts; capability and order gates prevent untested offers from qualifying orders.
 - Exact-message approval records; editing creates a new pending request.
 - In-app approval popup while Vitrin is open; closing it is not approval and the request remains pending.
 - Attachment payloads bind to SHA-256 hashes of file bytes and can be re-verified before a future send.
@@ -46,7 +48,9 @@ Python >=3.11. Run tests with `python -m pytest`. The source launcher is `start_
 
 ## Reference documents
 The mirrored project source documents are maintained in [docs/reference](docs/reference/README.md):
-- [Problem and needs](docs/reference/شناخت-مسئله.md)\n- [Approved specialist workflow and AI execution blueprint](docs/reference/سند-ورک‌فلوی-متخصص-و-نقشه-اجرای-هوشمند.md)\n- [W01 project baseline](docs/reference/W01_Project_Baseline.md)
+- [Problem and needs](docs/reference/شناخت-مسئله.md)
+- [Approved specialist workflow and AI execution blueprint](docs/reference/سند-ورک‌فلوی-متخصص-و-نقشه-اجرای-هوشمند.md)
+- [W01 project baseline](docs/reference/W01_Project_Baseline.md)
 - [W02 market research](docs/reference/W02_Market_Research.md)
 - [W02 evidence dataset](docs/reference/W02_Market_Evidence.csv)
 - [Workflow stage crosswalk](docs/reference/WORKFLOW_STAGE_CROSSWALK.md)
