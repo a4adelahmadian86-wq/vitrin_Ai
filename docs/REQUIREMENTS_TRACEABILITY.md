@@ -49,8 +49,8 @@ This document maps business outcomes to native system capabilities and verificat
 - Native 15-stage registry, prerequisite checks, evidence-required completion and stage audit events: committed. Stage rows expose W/A identifiers, specialist acceptance criteria, decision and owner gates; selected-stage details appear in the desktop UI. Versioned reopening resets dependent stages and preserves prior evidence in the audit history.
 - Attachment byte hashing and payload re-verification: committed.
 - Groq Free Plan client with fixed endpoint/model allowlist, fail-closed rate-limit handling, explicit owner-consent gates, Windows DPAPI secret storage and local setup UI: committed; no API key or provider account is connected.
-- Latest verified CI for Preview v0.3.4 (run 44938400846): Linux 65 passed, 2 skipped; Windows (run 44938400859): 65 passed. The packaged Windows executable passed its startup smoke test; Preview v0.3.4 is published from the explicit release commit.
+- Latest verified CI for Preview v0.3.4 (run 44938581084): Linux 66 passed, 2 skipped; Windows (run 44938581085): 65 passed. The packaged Windows executable passed its startup smoke test; Preview v0.3.4 is published from the explicit release commit.
 - Dedicated Firefox profile registration and visible-site launcher: committed; actual Windows profile launch still requires owner-machine test.
 - The workflow registry now exposes W/A/S identifiers, specialist acceptance criteria, decision gates and owner gates; regression coverage verifies all 15 mappings and the nonlinear dependencies.
-- Windows portable build: latest build and packaged-executable startup smoke test succeeded (run 44938400859).
+- Windows portable build: latest build and packaged-executable startup smoke test succeeded (run 44938581085).
 - Not implemented: autonomous AI task execution, automated market research, browser task automation, inbound/outbound Eitaa, guaranteed external notifications, full autonomous customer/order/project execution (manual records and gates only), independent automated QA, unattended execution while the app is closed, and 24/7 runtime.
