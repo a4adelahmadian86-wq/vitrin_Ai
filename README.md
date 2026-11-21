@@ -33,8 +33,8 @@ The application uses the user's existing Firefox installation and its native pro
 - No outbound Eitaa messages are sent.
 
 ## Verified engineering status
-- Latest verified Linux CI (run 44938581084): 66 passed, 2 skipped.
-- Latest verified Windows test run (run 44938581085): 68 passed.
+- Latest verified Linux CI (run 44938809000): 69 passed, 2 skipped.
+- Latest verified Windows test run (run 44938808988): 71 passed.
 - Windows portable package built successfully; the packaged executable passed the Windows-runner startup smoke test (release ZIP 14,993,706 bytes).
 - These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, and GUI behavior.
 

@@ -9,7 +9,16 @@ This optional checklist verifies the portable build on the owner's actual Window
 3. Open the extracted `Vitrin` folder and double-click `Vitrin.exe`.
 4. Confirm the Persian interface opens and these tabs can be selected: خانه، کارها و پروژه‌ها، تأیید پیام‌ها، اتصال‌ها، مسیر تحقق هدف، عملیات کسب‌وکار، هوش مصنوعی.
 
-## 2. Local task lifecycle
+## 2. W02 market evidence
+
+1. Open the business-operations tab.
+2. Confirm the local market-evidence count is 63 on the dashboard/operations summary.
+3. Use «همگام‌سازی شواهد W02» once. It should report 63 imported/updated rows and the total should remain 63, not double.
+4. Confirm the W02 evidence rows appear in the operations list.
+
+The imported data is desk research with source links and limitations. It is not proof of payment or field-validated demand.
+
+## 3. Local task lifecycle
 
 Create a harmless test task, then try these transitions:
 
@@ -30,7 +39,7 @@ These are local records only; no customer message is sent.
 4. Repeat with one criterion answered no; confirm the draft becomes **blocked**.
 5. Confirm both reviews appear in the operations records. Do not publish or send the draft.
 
-## 3. Local backup
+## 4. Local backup
 
 1. On the home tab, confirm the scheduled-backup status is visible and says it runs while Vitrin is open.
 2. Use the manual backup action once and confirm the success message.
@@ -39,14 +48,14 @@ These are local records only; no customer message is sent.
 
 Scheduled backups run only while Vitrin is open. Closing the app or putting the PC to sleep/off stops the schedule.
 
-## 4. Startup database recovery
+## 5. Startup database recovery
 
 - Do **not** intentionally corrupt the actual working database for this smoke test; automated tests already cover corruption detection and recovery.
 - If Vitrin naturally reports a database-integrity problem, select a known valid Vitrin snapshot and review the warning about losing changes made after that snapshot before confirming.
 - The corrupt database and any WAL/SHM sidecars are preserved under separate names. If no valid snapshot exists, Vitrin stops rather than silently resetting the database.
 - A destructive recovery simulation should only be performed in a disposable Windows account or isolated test environment, never against the working profile.
 
-## 5. Firefox profile
+## 6. Firefox profile
 
 1. Open the connections tab.
 2. Use the Firefox Profile Manager action to create/select the dedicated profile named `Vitrin-AI` in the existing Firefox installation.
@@ -55,7 +64,7 @@ Scheduled backups run only while Vitrin is open. Closing the app or putting the 
 
 Vitrin must not read Firefox cookies, passwords, tokens or private browser storage. ChatGPT Web is a visible, human-operated browser surface; it is not an automated API connection.
 
-## 6. Approval and safety checks
+## 7. Approval and safety checks
 
 1. Create a dummy approval request using a clearly fake destination and harmless test text.
 2. Confirm the approval popup shows the exact destination and full text.
@@ -64,13 +73,13 @@ Vitrin must not read Firefox cookies, passwords, tokens or private browser stora
 
 No real Eitaa message is sent in this release, even if an approval record is marked approved. Do not use a real customer or channel message for this smoke test.
 
-## 7. AI-provider safety
+## 8. AI-provider safety
 
 - Leave Groq authorization and all provider consent controls unchanged unless a separate decision has been made.
 - Do not paste an API key into chat or into GitHub.
 - No AI-provider request is required for this smoke test.
 
-## 8. Report back
+## 9. Report back
 
 If something fails, report only:
 - which numbered step failed;
