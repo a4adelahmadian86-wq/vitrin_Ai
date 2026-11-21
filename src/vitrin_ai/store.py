@@ -65,7 +65,9 @@ class Store:
         self.db.executescript("""
         CREATE TABLE IF NOT EXISTS tasks (
             id TEXT PRIMARY KEY, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '',
-            status TEXT NOT NULL DEFAULT 'queued', created_at TEXT NOT NULL
+            status TEXT NOT NULL DEFAULT 'queued', created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL DEFAULT '', completed_at TEXT,
+            result TEXT NOT NULL DEFAULT '', blocked_reason TEXT NOT NULL DEFAULT ''
         );
         CREATE TABLE IF NOT EXISTS approvals (
             id TEXT PRIMARY KEY, destination TEXT NOT NULL, message TEXT NOT NULL,
@@ -81,6 +83,17 @@ class Store:
             key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL
         );
         """)
+        # Add lifecycle fields to existing local task databases without losing records.
+        task_columns = {row["name"] for row in self.db.execute("PRAGMA table_info(tasks)")}
+        for name, definition in (
+            ("updated_at", "TEXT NOT NULL DEFAULT ''"),
+            ("completed_at", "TEXT"),
+            ("result", "TEXT NOT NULL DEFAULT ''"),
+            ("blocked_reason", "TEXT NOT NULL DEFAULT ''"),
+        ):
+            if name not in task_columns:
+                self.db.execute(f"ALTER TABLE tasks ADD COLUMN {name} {definition}")
+        self.db.execute("UPDATE tasks SET updated_at=created_at WHERE updated_at=''")
         self.db.commit()
 
     def get_setting(self, key: str, default: str = "") -> str:
@@ -102,17 +115,61 @@ class Store:
         if not title.strip():
             raise ValueError("عنوان کار نباید خالی باشد.")
         task_id = str(uuid.uuid4())
+        now = utc_now()
         self.db.execute(
-            "INSERT INTO tasks(id,title,details,created_at) VALUES(?,?,?,?)",
-            (task_id, title.strip(), details.strip(), utc_now()),
+            "INSERT INTO tasks(id,title,details,created_at,updated_at) VALUES(?,?,?,?,?)",
+            (task_id, title.strip(), details.strip(), now, now),
         )
         self._event("task.created", task_id, title.strip())
         self.db.commit()
         return task_id
 
+    def update_task_status(self, task_id: str, status: str, *, note: str = "") -> None:
+        """Apply an audited manual task transition; completion/block/reopen require evidence."""
+        allowed = {"queued", "active", "blocked", "done", "cancelled"}
+        if status not in allowed:
+            raise ValueError("وضعیت کار نامعتبر است.")
+        row = self.db.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
+        if row is None:
+            raise ValueError("کار موردنظر پیدا نشد.")
+        old = row["status"]
+        if old == status:
+            raise ValueError("کار از قبل همین وضعیت را دارد.")
+        transitions = {
+            "queued": {"active", "blocked", "cancelled"},
+            "active": {"queued", "blocked", "done", "cancelled"},
+            "blocked": {"queued", "cancelled"},
+            "done": {"queued"},
+            "cancelled": {"queued"},
+        }
+        if status not in transitions.get(old, set()):
+            raise ValueError("تغییر وضعیت درخواستی مجاز نیست.")
+        note = note.strip()
+        if status in {"done", "blocked", "cancelled"} and not note:
+            raise ValueError("برای تکمیل، مسدود یا لغو کردن کار باید نتیجه/دلیل ثبت شود.")
+        if old in {"done", "cancelled", "blocked"} and status == "queued" and not note:
+            raise ValueError("برای بازگشایی کار باید دلیل ثبت شود.")
+        now = utc_now()
+        completed_at = now if status == "done" else None
+        result = note if status == "done" else ("" if status == "queued" else row["result"])
+        blocked_reason = note if status == "blocked" else ("" if status != "blocked" else row["blocked_reason"])
+        self.db.execute(
+            """UPDATE tasks SET status=?,updated_at=?,completed_at=?,result=?,blocked_reason=?
+               WHERE id=?""",
+            (status, now, completed_at, result, blocked_reason, task_id),
+        )
+        self._event(
+            "task.status_changed", task_id,
+            json.dumps({"from": old, "to": status, "note": note}, ensure_ascii=False, sort_keys=True),
+        )
+        self.db.commit()
+
     def list_tasks(self) -> list[dict[str, Any]]:
         return [dict(r) for r in self.db.execute(
-            "SELECT * FROM tasks ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'queued' THEN 1 ELSE 2 END, created_at DESC"
+            """SELECT * FROM tasks
+               ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'queued' THEN 1
+                    WHEN 'blocked' THEN 2 WHEN 'done' THEN 3 ELSE 4 END,
+                    updated_at DESC"""
         )]
 
     def add_approval(self, destination: str, message: str,
