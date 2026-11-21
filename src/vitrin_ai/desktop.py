@@ -546,6 +546,7 @@ class VitrinApp:
         ttk.Button(actions, text="فعال‌سازی خدمت آزموده", command=self.approve_offer_dialog).pack(side="right", padx=4)
         ttk.Button(actions, text="ثبت سرنخ", command=self.add_lead_dialog).pack(side="right", padx=4)
         ttk.Button(actions, text="پیش‌نویس محتوا", command=self.add_content_draft_dialog).pack(side="right", padx=4)
+        ttk.Button(actions, text="بازبینی QA محتوا", command=self.record_content_qa_dialog).pack(side="right", padx=4)
         ttk.Button(actions, text="به‌روزرسانی", command=self.refresh_operations).pack(side="left", padx=4)
         actions2 = ttk.Frame(self.operations_tab)
         actions2.pack(fill="x", pady=(0, 6))
@@ -577,7 +578,8 @@ class VitrinApp:
                   f'خدمت: {counts["service_offers"]} | سرنخ: {counts["leads"]} | '
                   f'سفارش: {counts["orders"]} | پیشنهاد: {counts["proposals"]} | '
                   f'پروژه: {counts["projects"]} | وظیفه: {counts["project_tasks"]} | '
-                  f'QA: {counts["qa_reports"]} | پیش‌نویس محتوا: {counts["content_drafts"]}')
+                  f'QA پروژه: {counts["qa_reports"]} | پیش‌نویس محتوا: {counts["content_drafts"]} | '
+                  f'بازبینی QA محتوا: {counts["content_qa_reviews"]}')
         )
         for item in self.operations_tree.get_children():
             self.operations_tree.delete(item)
@@ -593,6 +595,7 @@ class VitrinApp:
             ("project_tasks", "وظیفه پروژه", "title", "status"),
             ("qa_reports", "گزارش QA", "version", "result"),
             ("content_drafts", "پیش‌نویس محتوا", "title", "qa_status"),
+            ("content_qa_reviews", "بازبینی QA محتوا", "notes", "result"),
             ("kpi_snapshots", "گزارش KPI", "period_start", "period_end"),
         ]
         rows = []
@@ -985,6 +988,52 @@ class VitrinApp:
             self.refresh_operations()
         except (ValueError, OperationsError) as exc:
             messagebox.showerror("ثبت KPI", str(exc), parent=self.root)
+
+    def record_content_qa_dialog(self):
+        content_id = self._choose_operation_record(
+            "content_drafts", "بازبینی QA محتوا", "شناسه پیش‌نویس:"
+        )
+        if not content_id:
+            return
+        criteria = [
+            ("sources_and_claims_verified", "منابع و ادعاهای factual بررسی و راستی‌آزمایی شده‌اند؟"),
+            ("facts_and_numbers_checked", "اعداد، تاریخ‌ها و اطلاعات با منبع اولیه تطبیق داده شده‌اند؟"),
+            ("media_and_font_rights_cleared", "حق استفاده از تصویر، ویدئو، موسیقی و فونت روشن است؟"),
+            ("privacy_and_consent_checked", "حریم خصوصی و رضایت اشخاص/مشتری رعایت شده است؟"),
+            ("brand_voice_checked", "محتوا با هویت و لحن برند سازگار است؟"),
+            ("proofread_and_formatted", "املاء، نگارش و قالب‌بندی بازبینی شده است؟"),
+            ("platform_policy_checked", "قواعد پلتفرم و محدودیت‌های ضداسپم بررسی شده‌اند؟"),
+        ]
+        checks = {}
+        for key, question in criteria:
+            checks[key] = messagebox.askyesno(
+                "چک‌لیست QA محتوا", question + "\n\n«خیر» این پیش‌نویس را مسدود می‌کند.",
+                parent=self.root,
+            )
+        notes = simpledialog.askstring(
+            "یادداشت QA محتوا", "نقص‌ها یا توضیحات بازبینی (اختیاری):",
+            parent=self.root,
+        ) or ""
+        try:
+            review_id = self.operations.record_content_qa(
+                content_id, checks, notes=notes
+            )
+            result = "passed" if all(checks.values()) else "blocked"
+            if result == "passed":
+                messagebox.showinfo(
+                    "QA محتوا گذرانده شد",
+                    f"همه معیارها تأیید شدند. شناسه بازبینی: {review_id[:12]}",
+                    parent=self.root,
+                )
+            else:
+                messagebox.showwarning(
+                    "پیش‌نویس مسدود شد",
+                    "حداقل یک معیار QA تأیید نشد. انتشار یا ارسال بیرونی همچنان غیرفعال است.",
+                    parent=self.root,
+                )
+            self.refresh_operations()
+        except OperationsError as exc:
+            messagebox.showerror("ثبت QA محتوا", str(exc), parent=self.root)
 
     def add_content_draft_dialog(self):
         window = tk.Toplevel(self.root)
