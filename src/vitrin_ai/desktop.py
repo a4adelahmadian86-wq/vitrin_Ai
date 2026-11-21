@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .browser import FirefoxProfile, EITAA_WEB, CHATGPT_WEB, app_data_dir
 from .store import Store
+from .workflow import WorkflowEngine, WorkflowError
 
 
 BG = "#101a2b"
@@ -23,6 +24,7 @@ class VitrinApp:
         self.root.minsize(900, 620)
         self.root.configure(bg=BG)
         self.store = Store(app_data_dir() / "data" / "vitrin.sqlite3")
+        self.workflow = WorkflowEngine(self.store)
         self.browser = FirefoxProfile()
         self._style()
         self._build()
@@ -56,14 +58,17 @@ class VitrinApp:
         self.tasks = ttk.Frame(self.tabs, padding=18)
         self.approvals = ttk.Frame(self.tabs, padding=18)
         self.connections = ttk.Frame(self.tabs, padding=18)
+        self.workflow_tab = ttk.Frame(self.tabs, padding=18)
         self.tabs.add(self.home, text="خانه")
         self.tabs.add(self.tasks, text="کارها و پروژه‌ها")
         self.tabs.add(self.approvals, text="تأیید پیام‌ها")
         self.tabs.add(self.connections, text="اتصال‌ها")
+        self.tabs.add(self.workflow_tab, text="مسیر تحقق هدف")
         self._home_tab()
         self._tasks_tab()
         self._approvals_tab()
         self._connections_tab()
+        self._workflow_tab()
 
     def _home_tab(self):
         ttk.Label(self.home, text="داشبورد ویترین", style="Title.TLabel").pack(anchor="e", pady=(4, 16))
@@ -136,6 +141,108 @@ class VitrinApp:
         ttk.Button(row, text="باز کردن ChatGPT", command=lambda: self.open_browser(CHATGPT_WEB)).pack(side="right", padx=5)
         ttk.Label(self.connections, text=f"محل نمایه ثابت: {self.browser.profile_dir}",
                   style="Muted.TLabel").pack(anchor="e", pady=10)
+
+    def _workflow_tab(self):
+        top = ttk.Frame(self.workflow_tab)
+        top.pack(fill="x", pady=(0, 12))
+        ttk.Label(top, text="مسیر تحقق هدف ویترین", style="Title.TLabel").pack(side="right")
+        self.workflow_summary = ttk.Label(top, text="", style="Muted.TLabel")
+        self.workflow_summary.pack(side="left")
+        self.stage_tree = ttk.Treeview(
+            self.workflow_tab, columns=("status", "dependencies", "output"),
+            show="tree headings", height=15
+        )
+        self.stage_tree.heading("#0", text="مرحله")
+        self.stage_tree.heading("status", text="وضعیت")
+        self.stage_tree.heading("dependencies", text="پیش‌نیازها")
+        self.stage_tree.heading("output", text="خروجی مورد انتظار")
+        self.stage_tree.column("#0", width=230, anchor="e")
+        self.stage_tree.column("status", width=150, anchor="center")
+        self.stage_tree.column("dependencies", width=120, anchor="center")
+        self.stage_tree.column("output", width=470, anchor="e")
+        self.stage_tree.pack(fill="both", expand=True)
+        controls = ttk.Frame(self.workflow_tab)
+        controls.pack(fill="x", pady=10)
+        ttk.Button(controls, text="شروع مرحله", command=self.start_stage,
+                   style="Accent.TButton").pack(side="right", padx=4)
+        ttk.Button(controls, text="ثبت تکمیل با شواهد", command=self.complete_stage).pack(side="right", padx=4)
+        ttk.Button(controls, text="نیازمند تصمیم مالک", command=self.escalate_stage).pack(side="right", padx=4)
+        ttk.Label(self.workflow_tab,
+                  text="تکمیل هر مرحله بدون شواهد پذیرش و تکمیل پیش‌نیازها ممکن نیست. وضعیت‌ها و تغییرات در پایگاه محلی ثبت می‌شوند.",
+                  style="Muted.TLabel").pack(anchor="e", pady=4)
+
+    def _selected_stage(self):
+        selected = self.stage_tree.selection()
+        if not selected:
+            messagebox.showinfo("انتخاب مرحله", "ابتدا یک مرحله را انتخاب کن.", parent=self.root)
+            return None
+        return selected[0]
+
+    def start_stage(self):
+        stage_id = self._selected_stage()
+        if not stage_id:
+            return
+        try:
+            self.workflow.transition(stage_id, "running", reason="شروع از رابط ویترین")
+        except WorkflowError as exc:
+            messagebox.showwarning("امکان شروع نیست", str(exc), parent=self.root)
+        self.refresh_workflow()
+
+    def complete_stage(self):
+        stage_id = self._selected_stage()
+        if not stage_id:
+            return
+        evidence = simpledialog.askstring(
+            "شواهد تکمیل مرحله",
+            "شناسه یا توضیح شواهدی را وارد کن که معیار پذیرش این مرحله را اثبات می‌کند:",
+            parent=self.root
+        )
+        if not evidence or not evidence.strip():
+            return
+        try:
+            self.workflow.transition(stage_id, "completed", evidence=evidence,
+                                     reason="ثبت تکمیل از رابط ویترین")
+        except WorkflowError as exc:
+            messagebox.showwarning("تکمیل ثبت نشد", str(exc), parent=self.root)
+        self.refresh_workflow()
+
+    def escalate_stage(self):
+        stage_id = self._selected_stage()
+        if not stage_id:
+            return
+        reason = simpledialog.askstring("نیازمند تصمیم مالک", "چه تصمیمی لازم است؟", parent=self.root)
+        if not reason:
+            return
+        try:
+            self.workflow.transition(stage_id, "needs_owner_decision", reason=reason)
+        except WorkflowError as exc:
+            messagebox.showwarning("ثبت نشد", str(exc), parent=self.root)
+        self.refresh_workflow()
+
+    def refresh_workflow(self):
+        if not hasattr(self, "stage_tree"):
+            return
+        for item in self.stage_tree.get_children():
+            self.stage_tree.delete(item)
+        status_labels = {
+            "not_started": "شروع‌نشده", "ready": "آماده شروع",
+            "running": "در حال اجرا", "blocked": "مسدود؛ پیش‌نیاز",
+            "needs_owner_decision": "نیازمند تصمیم مالک",
+            "qa_pending": "در انتظار کنترل کیفیت", "completed": "تکمیل‌شده",
+            "failed": "ناموفق", "superseded": "جایگزین‌شده",
+        }
+        rows = self.workflow.list_stages()
+        for item in rows:
+            self.stage_tree.insert(
+                "", "end", iid=item["stage_id"],
+                text=f'{item["stage_id"]} | {item["title"]}',
+                values=(status_labels.get(item["effective_status"], item["effective_status"]),
+                        "، ".join(item["dependencies"]) or "—", item["output"])
+            )
+        summary = self.workflow.summary()
+        self.workflow_summary.configure(
+            text=f'کل مراحل: {summary["total"]} | تکمیل‌شده: {summary["completed"]} | آماده شروع: {summary["effective_ready"]}'
+        )
 
     def add_task(self):
         title = simpledialog.askstring("کار جدید", "عنوان کار را وارد کن:", parent=self.root)
@@ -218,6 +325,7 @@ class VitrinApp:
         for approval in approvals:
             self.approval_tree.insert("", "end", iid=approval["id"],
                                       values=(approval["status"], approval["destination"], approval["message"]))
+        self.refresh_workflow()
 
     def close(self):
         self.store.close()
