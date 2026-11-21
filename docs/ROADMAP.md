@@ -1,69 +1,56 @@
 # Implementation roadmap
 
 ## M0 — Requirements and environment
-- [x] Confirm Python availability/version (Python 3.14.10; project requires >=3.11).
-- [x] Confirm Windows desktop project location: `%USERPROFILE%\\Desktop\\vitrin\\vitrin_Ai`.
+- [x] Confirm Python 3.14.10 and local repository path.
 - [ ] Confirm Windows edition/build and architecture.
-- [ ] Confirm Firefox installation/version and whether it is available.
-- [ ] Confirm runtime data and backup location under the parent `vitrin` folder.
-- [ ] Reconcile all technical behavior with the three source documents and the owner's final approval rule.
+- [ ] Confirm local workspace and backup paths under the parent `vitrin` folder.
+- [ ] Treat `شناخت مسئله.md` as the business/product source of truth.
+- [ ] Record the separation: owner gives execution prompts to ChatGPT one by one; ChatGPT executes them; the local app does not embed or run the prompt library.
 
-**Exit:** environment and source-of-truth requirements are mapped; no account access performed.
+**Exit:** scope and boundaries are explicit; no account access performed.
 
-## M1 — Local application foundation
-- [ ] Persistent SQLite task and approval-request storage.
-- [ ] Approval queue survives application restart; pending requests have no arbitrary expiry.
-- [ ] Exact-content/destination/attachment hash binding and single-use decision records.
+## M1 — Local support application foundation
+- [ ] Persistent SQLite storage for local tasks, artifact references, and approval requests.
+- [ ] Approval queue survives application restart and has no arbitrary expiry.
+- [ ] Exact destination/content/attachment hash binding and single-use decision records.
 - [ ] Windows approval popup with Approve / Reject / Edit.
-- [ ] Kill switch and redacted local audit log.
+- [ ] Kill switch and privacy-conscious local audit log.
 - [ ] Unit and restart/recovery tests.
 - [ ] Runtime files and private data stored outside Git.
 
-**Exit:** approval queue and UI work locally in simulation mode; no outbound transport exists.
+**Exit:** local support app and approval queue work in simulation mode; no outbound transport exists.
 
-## M2 — Workflow and ChatGPT handoff
-- [ ] Map the specialist workflow and prompt library A-01 to A-15 plus AUX prompts into machine-readable stage definitions.
-- [ ] Preserve required inputs, outputs, dependencies, QA gates, and status transitions.
-- [ ] Generate structured task packets for ChatGPT web.
-- [ ] Provide an owner-driven return/import path for generated artifacts.
-- [ ] Run local validation, naming, versioning, packaging, and QA helpers.
-- [ ] Continue independent internal tasks while an outbound message awaits owner response.
+## M2 — Workspace and ChatGPT-assisted execution support
+- [ ] Create a clean local workspace structure for outputs of ChatGPT prompt runs.
+- [ ] Provide simple manual import/organization of files returned by ChatGPT.
+- [ ] Track which user-supplied prompt/run produced each artifact, without embedding the prompt library as executable workflow logic.
+- [ ] Add deterministic file validation, naming, versioning, checksums, packaging, and QA helpers.
+- [ ] Ensure local support tasks do not interfere with ChatGPT's sequential prompt execution.
 
-**Exit:** one complete internal workflow can be run end-to-end with manual ChatGPT web handoff and no outbound send.
+**Exit:** ChatGPT can execute the user's prompts sequentially while the local application safely organizes and validates the resulting artifacts.
 
-## M3 — Browser isolation and read-only prototype
-- [ ] Owner creates a dedicated Firefox profile named `Vitrin-AI` (if Firefox is installed and selected).
-- [ ] Verify profile path and launch behavior; no personal profile import.
-- [ ] Document manual sign-in to Eitaa and ChatGPT.
-- [ ] Configure exact origin allowlist and redirect checks.
-- [ ] Read-only navigation to an explicitly selected harmless page.
-- [ ] No broad scraping, automatic downloads, or screenshots by default.
+## M3 — Eitaa feasibility and read-only prototype
+- [ ] Verify current official Eitaa documentation, account eligibility, permissions, channel/DM support, rate limits, and terms.
+- [ ] Determine whether an official supported integration is available for the owner's account.
+- [ ] If browser interaction is required, use a dedicated isolated profile and explicit origin allowlist.
+- [ ] Read-only navigation to an explicitly selected harmless context; no broad scraping or automatic downloads.
 
-**Exit:** reproducible read-only demonstration without accessing unrelated chats or personal browser data.
+**Exit:** a reproducible read-only feasibility result exists; no outbound send.
 
-## M4 — Vitrin workflow trial
-- [ ] Run one source-defined workflow against a selected Eitaa context, read-only.
-- [ ] Read only the minimum content needed.
-- [ ] Produce and QA a draft without sending.
-- [ ] Verify usefulness, correctness, privacy, and workflow coverage.
-
-**Exit:** draft quality and data minimization validated; no external action.
-
-## M5 — Approval-gated action simulation
+## M4 — Message approval simulation
 - [ ] Generate exact send preview with destination and attachments.
 - [ ] Approve, reject, and edit through the Windows popup.
 - [ ] Verify payload hash immediately before simulated execution.
-- [ ] Test changed text, changed destination, changed attachment, restart, silence, rejection, and double-use.
+- [ ] Test changed text, destination, attachment, restart, silence, rejection, and double-use.
 - [ ] Verify no action occurs unless explicit approval is recorded.
 
-**Exit:** all safety tests pass. Actual Eitaa sending remains disabled.
+**Exit:** safety tests pass; actual Eitaa sending remains disabled.
 
-## M6 — Eitaa feasibility and controlled pilot
-- [ ] Verify current official Eitaa documentation, account eligibility, permissions, channel/DM support, rate limits, and terms.
-- [ ] Determine whether the owner's account can use an official supported integration.
-- [ ] Verify whether notification delivery is actually available; do not promise instant alerts without measurement.
-- [ ] If permitted, prepare one self-directed test message with exact preview and explicit approval.
-- [ ] Separately measure message delivery, device notification, latency, cost, and reliability.
-- [ ] Complete a written risk review before enabling any live adapter.
+## M5 — Controlled Eitaa pilot (only if officially supported)
+- [ ] Complete written legal, technical, account-permission, privacy, and security review.
+- [ ] Verify actual message delivery and notification behavior; do not promise instant alerts without measurement.
+- [ ] If permitted, run a narrowly scoped self-directed test with exact preview and explicit approval.
+- [ ] Measure delivery, latency, cost, and reliability.
+- [ ] Keep one-message-at-a-time approval; no bulk or unattended sending.
 
-**Exit:** only a narrowly scoped, one-message-at-a-time pilot may be considered. No bulk or unattended sending.
+**Exit:** live sending may be considered only after the owner reviews the evidence and explicitly enables the pilot.
