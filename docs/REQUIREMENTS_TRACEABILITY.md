@@ -40,7 +40,10 @@ This document maps business outcomes to native system capabilities and verificat
 
 ## Current implementation evidence
 
-- Desktop shell, task/approval persistence and local database: committed.\n- Local business operations repository: market evidence, customer segments, candidate offers, capability scenarios, leads, order qualification, proposal drafts, customer-acceptance evidence, projects/tasks, QA reports, content drafts and KPI snapshots; writes are validated and audited.\n- Capability readiness requires passing normal, incomplete and edge scenarios; sensitive offers additionally require independent review. Orders cannot be qualified unless the linked offer has passed capability tests. Projects require recorded customer-acceptance evidence.\n- Initial desktop operations workspace supports local entry of market evidence, segments, candidate offers, leads and content drafts; it does not send or publish messages.
+- Desktop shell, task/approval persistence and local database: committed.
+- Local business operations repository: market evidence, customer segments, candidate offers, capability scenarios, leads, order qualification, proposal drafts, customer-acceptance evidence, projects/tasks, QA reports, content drafts and KPI snapshots; writes are validated and audited.
+- Capability readiness requires passing normal, incomplete and edge scenarios; sensitive offers additionally require independent review. Orders cannot be qualified unless the linked offer has passed capability tests. Projects require recorded customer-acceptance evidence.
+- Initial desktop operations workspace supports local entry of market evidence, segments, candidate offers, leads and content drafts; it does not send or publish messages.
 - Verified manual/on-exit SQLite backup snapshots with 20-copy retention: committed; guided restore flow implemented and tested.
 - In-app pending approval popup with exact destination/text/attachment hashes and reject/edit/approve controls: committed; external alert while app is closed remains unavailable.
 - Native 15-stage registry, prerequisite checks, evidence-required completion and stage audit events: committed. Stage rows expose W/A identifiers, specialist acceptance criteria, decision and owner gates; selected-stage details appear in the desktop UI.
