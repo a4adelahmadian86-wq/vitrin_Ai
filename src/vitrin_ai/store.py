@@ -77,7 +77,24 @@ class Store:
             id INTEGER PRIMARY KEY AUTOINCREMENT, event_type TEXT NOT NULL,
             entity_id TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
         """)
+        self.db.commit()
+
+    def get_setting(self, key: str, default: str = "") -> str:
+        row = self.db.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return row["value"] if row else default
+
+    def set_setting(self, key: str, value: str) -> None:
+        if not key or len(key) > 100:
+            raise ValueError("شناسه تنظیم نامعتبر است.")
+        self.db.execute(
+            """INSERT INTO settings(key,value,updated_at) VALUES(?,?,?)
+            ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at""",
+            (key, value, utc_now()),
+        )
         self.db.commit()
 
     def add_task(self, title: str, details: str = "") -> str:
