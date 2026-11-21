@@ -5,9 +5,11 @@ import threading
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
 from pathlib import Path
+from datetime import datetime
 
 from .browser import FirefoxProfile, EITAA_WEB, CHATGPT_WEB, GROQ_CONSOLE, PROFILE_NAME, app_data_dir
 from .store import Store
+from .backup import BackupScheduler
 from . import __version__
 from .workflow import WorkflowEngine, WorkflowError
 from .operations import BusinessOperations, OperationsError
@@ -30,6 +32,8 @@ class VitrinApp:
         self.root.minsize(1024, 700)
         self.root.configure(bg=BG)
         self.store = Store(app_data_dir() / "data" / "vitrin.sqlite3")
+        self.backup_scheduler = BackupScheduler(self.store, app_data_dir() / "backups")
+        self._backup_error_shown = False
         self.workflow = WorkflowEngine(self.store)
         self.operations = BusinessOperations(self.store)
         self.browser = FirefoxProfile(self.store.get_setting("firefox_profile_name", PROFILE_NAME))
@@ -41,6 +45,7 @@ class VitrinApp:
         self._build()
         self.refresh()
         self.root.after(1000, self._poll_pending_approvals)
+        self.root.after(5000, self._scheduled_backup_tick)
 
     def _style(self):
         style = ttk.Style()
@@ -158,6 +163,12 @@ class VitrinApp:
         ttk.Button(actions, text="ساخت درخواست تأیید پیام", command=self.add_approval).pack(side="right", padx=5)
         ttk.Button(actions, text="پشتیبان‌گیری", command=self.backup_now).pack(side="right", padx=5)
         ttk.Button(actions, text="بازیابی نسخه پشتیبان", command=self.restore_backup).pack(side="right", padx=5)
+        backup_row = ttk.Frame(self.home)
+        backup_row.pack(fill="x", pady=(4, 4))
+        self.backup_status = ttk.Label(backup_row, text="", style="Muted.TLabel")
+        self.backup_status.pack(side="right", padx=4)
+        ttk.Button(backup_row, text="فعال/غیرفعال‌سازی زمان‌بندی", command=self.toggle_scheduled_backup).pack(side="left", padx=4)
+        ttk.Button(backup_row, text="تغییر فاصله", command=self.set_backup_interval_dialog).pack(side="left", padx=4)
 
         ttk.Label(
             self.home,
@@ -958,9 +969,63 @@ class VitrinApp:
         ttk.Button(window, text="ذخیره پیش‌نویس داخلی", command=save_draft,
                    style="Accent.TButton").pack(pady=12)
 
+    def refresh_backup_status(self):
+        enabled = self.backup_scheduler.enabled
+        interval = self.backup_scheduler.interval_hours
+        last = self.backup_scheduler.last_backup_at
+        if last:
+            try:
+                last_text = datetime.fromisoformat(last).astimezone().strftime("%Y-%m-%d %H:%M")
+            except ValueError:
+                last_text = "نامشخص"
+        else:
+            last_text = "هنوز ثبت نشده"
+        state = "فعال" if enabled else "غیرفعال"
+        self.backup_status.configure(
+            text=f"پشتیبان‌گیری خودکار: {state} | هر {interval} ساعت | آخرین نسخه: {last_text}"
+        )
+
+    def toggle_scheduled_backup(self):
+        self.backup_scheduler.set_enabled(not self.backup_scheduler.enabled)
+        self.refresh_backup_status()
+
+    def set_backup_interval_dialog(self):
+        hours = simpledialog.askinteger(
+            "فاصله پشتیبان‌گیری",
+            "فاصله بین نسخه‌های خودکار (۱ تا ۷۲۰ ساعت):",
+            initialvalue=self.backup_scheduler.interval_hours,
+            minvalue=1, maxvalue=720, parent=self.root,
+        )
+        if hours is None:
+            return
+        try:
+            self.backup_scheduler.set_interval_hours(hours)
+            self.refresh_backup_status()
+        except ValueError as exc:
+            messagebox.showerror("تنظیم پشتیبان‌گیری", str(exc), parent=self.root)
+
+    def _scheduled_backup_tick(self):
+        try:
+            path = self.backup_scheduler.run_if_due()
+            if path:
+                self.refresh_backup_status()
+        except Exception as exc:
+            if not self._backup_error_shown:
+                self._backup_error_shown = True
+                messagebox.showwarning(
+                    "پشتیبان‌گیری زمان‌بندی‌شده",
+                    f"ساخت نسخه پشتیبان خودکار ناموفق بود: {exc}",
+                    parent=self.root,
+                )
+        finally:
+            if self.root.winfo_exists():
+                self.root.after(60 * 60 * 1000, self._scheduled_backup_tick)
+
     def backup_now(self):
         try:
             path = self.store.backup_snapshot(app_data_dir() / "backups")
+            self.backup_scheduler.mark_completed(path)
+            self.refresh_backup_status()
             messagebox.showinfo("پشتیبان‌گیری", f"نسخه پشتیبان سالم ساخته شد.\n{path.name}", parent=self.root)
         except Exception as exc:
             messagebox.showerror("خطای پشتیبان‌گیری", str(exc), parent=self.root)
@@ -984,6 +1049,7 @@ class VitrinApp:
         try:
             safety = self.store.backup_snapshot(app_data_dir() / "backups")
             self.store.restore_snapshot(Path(source))
+            self.backup_scheduler.mark_completed(safety)
             self._notified_pending.clear()
             self.refresh()
             messagebox.showinfo("بازیابی انجام شد",
@@ -1340,10 +1406,12 @@ class VitrinApp:
             self.approval_tree.insert("", "end", iid=approval["id"],
                                       values=(approval["status"], approval["destination"], approval["message"]))
         self.refresh_workflow()
+        self.refresh_backup_status()
 
     def close(self):
         try:
-            self.store.backup_snapshot(app_data_dir() / "backups")
+            path = self.store.backup_snapshot(app_data_dir() / "backups")
+            self.backup_scheduler.mark_completed(path)
         except Exception as exc:
             messagebox.showwarning("پشتیبان‌گیری خودکار", f"پشتیبان‌گیری هنگام خروج ناموفق بود: {exc}", parent=self.root)
         self.store.close()
