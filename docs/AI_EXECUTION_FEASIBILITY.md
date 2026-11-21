@@ -32,9 +32,46 @@ Official documentation repository references:
 - https://github.com/eitaa/Documentation/blob/main/docs/Develop/SendMassage.md
 - https://github.com/eitaa/Documentation/blob/main/docs/QuickStart.mdx
 
+## GroqCloud Free Plan — strongest current candidate, not enabled
+
+Groq's official documentation currently exposes a Free Plan Limits view and a Developer plan. The Free plan is quota-limited; exact limits are account/model-specific and may change. Current documentation lists model families including `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, and `qwen/qwen3.8-27b`. The OpenAI-compatible chat-completions API is technically suitable for a local Python adapter.
+
+Data handling:
+- Groq says inference inputs/outputs are not retained by default, except for reliability/abuse monitoring and features that require storage.
+- Groq documents Zero Data Retention (ZDR) as available to all customers through Data Controls. If enabled, it disables retention for reliability/abuse monitoring.
+- Groq states its customer-data storage location is Google Cloud Platform buckets in the United States. ZDR does not mean the request is processed locally; the model inference still runs on Groq infrastructure.
+- Groq says customer inputs/outputs are not used to train models unless explicitly authorized.
+- The current Services Agreement is for developers, businesses and enterprise organizations, and permits integration into a Customer Application. It is not a consumer service.
+
+Cost:
+- A Free plan exists. Upgrading to the Developer plan requires a valid payment method and changes the account to usage-based billing.
+- The local adapter is deliberately disabled by default and requires separate owner confirmations: authorization to use Groq, confirmation the account remains on Free, confirmation ZDR is enabled, and acceptance of U.S. processing.
+- The code never upgrades the account, configures billing, or falls back to a paid provider. However, it cannot remotely verify the account's billing tier; if the owner later upgrades the Groq account, requests to the same API may become billable. The owner must not add a payment method or upgrade if the zero-budget constraint remains.
+- A 429/rate-limit response fails closed. The app does not retry via a paid plan or another provider.
+
+Privacy decision:
+- Until the owner explicitly accepts U.S. processing and the provider terms, no data is sent.
+- Even with ZDR, customer PII and confidential information should be minimized or redacted; no raw customer conversation should be sent in the initial pilot.
+- Groq is a candidate for public research, anonymized tasks and draft generation only after approval and Persian quality benchmarking. It is not yet selected as the production brain.
+
+Official references:
+- https://console.groq.com/docs/rate-limits
+- https://console.groq.com/docs/your-data
+- https://console.groq.com/docs/legal/services-agreement
+- https://console.groq.com/docs/billing-faqs
+- https://console.groq.com/docs/models
+
+## Local implementation status
+
+- Added a standard-library OpenAI-compatible Groq client with a fixed endpoint and limited model allowlist.
+- Added Windows DPAPI encryption for the API key under the local user's profile; plaintext keys are not written to Git or chat.
+- The adapter is disabled unless all four owner confirmations and a local API key are present.
+- No provider account has been created or connected, and no API request has been made.
+- The adapter has mock-based tests only; live Persian quality, rate limits, account eligibility and ZDR configuration remain untested.
+
 ## Zero-cost AI provider research
 
-### Gemini Developer API — candidate only, not selected
+### Gemini Developer API — lower-priority candidate, not selected
 
 Google's current official pricing page states that its Free tier provides free input/output tokens for limited models, but submitted content may be used to improve Google's products. The Paid tier has higher limits and states content is not used to improve products. Therefore:
 - This is not equivalent to a privacy-preserving or production-grade free tier.
