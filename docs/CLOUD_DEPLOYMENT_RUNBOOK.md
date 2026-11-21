@@ -9,8 +9,8 @@ The Worker rejects every API request unless it receives a valid Cloudflare Acces
 Before the app can be used:
 1. Create the Cloudflare account and enable Workers, Pages/Assets, D1 and Workers AI on the Free plan.
 2. Create a D1 database named vitrin-ai and record its database ID.
-3. Configure Cloudflare Access for the Vitrin application hostname. Use an allow policy for the owner's chosen email address and email one-time PIN or another secure identity provider. Do not allow public access.
-4. Set CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD to the exact values from the Access setup.
+3. Deploy the Worker to its workers.dev URL, then enable Cloudflare Access for that Worker from Workers & Pages > select Worker > Access (or Settings > Domains & Routes for the workers.dev URL). Cloudflare supports one-click Access protection for workers.dev; configure an allow policy for the owner's chosen email address. Use an allow policy for the owner's chosen email address and email one-time PIN or another secure identity provider. Do not allow public access.
+4. Set CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD to the exact values from the Access setup. The Worker verifies the signed JWT; merely adding a header is not sufficient.
 5. Apply migrations/0001_init.sql to the D1 database.
 6. Deploy the Worker and static assets.
 7. Verify an unauthenticated API request returns 401 and an authenticated owner request succeeds.
