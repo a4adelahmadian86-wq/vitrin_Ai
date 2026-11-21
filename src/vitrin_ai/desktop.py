@@ -344,7 +344,7 @@ class VitrinApp:
         if item is None:
             return
         lines = [
-            f'گام متخصص: {item.get("workflow_id", "—")} | مرحله کسب‌وکار: {item.get("business_stage_id", "—")}',
+            f'گام متخصص: {item.get("workflow_id", "—")} | مرحله کسب‌وکار: {item.get("business_stage_id", "—")} | نسخه: {item.get("revision", 1)}',
             f'عنوان متخصص: {item.get("specialist_title", item["title"])}',
             f'معیار پذیرش: {item.get("acceptance", "در سند مرجع تعریف شده است.")}',
             f'گیت تصمیم: {item.get("decision", "—")}',
