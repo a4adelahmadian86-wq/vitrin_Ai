@@ -12,6 +12,7 @@ on:
       - "pyproject.toml"
       - "requirements*.txt"
       - ".github/workflows/build-windows.yml"
+      - "docs/**"
   workflow_dispatch:
 
 jobs:
@@ -58,13 +59,21 @@ jobs:
           name: Vitrin-Windows-Portable
           path: dist/Vitrin-Windows-Portable.zip
           retention-days: 90
+      - name: Read package version
+        id: version
+        shell: pwsh
+        run: |
+          $match = Select-String -Path pyproject.toml -Pattern '^version = "([^"]+)"'
+          if (-not $match) { throw "Project version not found in pyproject.toml." }
+          $version = $match.Matches[0].Groups[1].Value
+          "version=$version" >> $env:GITHUB_OUTPUT
       - name: Publish tested Windows build to GitHub Releases
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: "v0.2.${{ github.run_number }}"
+          tag_name: "v${{ steps.version.outputs.version }}"
           target_commitish: "${{ github.sha }}"
-          name: "Vitrin AI v0.2.${{ github.run_number }} (preview)"
+          name: "Vitrin AI v${{ steps.version.outputs.version }} (preview)"
           prerelease: true
           generate_release_notes: true
           files: dist/Vitrin-Windows-Portable.zip
