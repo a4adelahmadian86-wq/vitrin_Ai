@@ -181,3 +181,37 @@ def test_restore_rejects_unrelated_or_corrupt_database_without_mutation(tmp_path
         target.restore_snapshot(unrelated)
     assert any(item["id"] == task_id for item in target.list_tasks())
     target.close()
+
+
+def test_corrupt_database_requires_recovery_and_preserves_original(tmp_path: Path):
+    path = tmp_path / "data" / "vitrin.sqlite3"
+    store = Store(path)
+    task_id = store.add_task("کار قبل از خرابی")
+    snapshot = store.backup_snapshot(tmp_path / "backups")
+    store.close()
+
+    path.write_bytes(b"this is not a sqlite database")
+    valid, _ = Store.inspect_database(path)
+    assert not valid
+    with pytest.raises(DatabaseIntegrityError):
+        Store(path)
+
+    recovered, preserved = Store.recover_from_snapshot(path, snapshot)
+    assert preserved.is_file()
+    assert preserved.read_bytes() == b"this is not a sqlite database"
+    assert any(task["id"] == task_id for task in recovered.list_tasks())
+    events = [row["event_type"] for row in recovered.db.execute("SELECT event_type FROM events")]
+    assert "database.crash_recovered" in events
+    recovered.close()
+
+
+def test_recovery_rejects_invalid_snapshot_without_touching_corrupt_database(tmp_path: Path):
+    path = tmp_path / "vitrin.sqlite3"
+    path.write_bytes(b"broken database bytes")
+    invalid = tmp_path / "invalid.sqlite3"
+    invalid.write_bytes(b"not a snapshot")
+    original = path.read_bytes()
+
+    with pytest.raises(ValueError, match="سلامت فایل پشتیبان"):
+        Store.recover_from_snapshot(path, invalid)
+    assert path.read_bytes() == original
