@@ -25,7 +25,7 @@ def test_task_lifecycle_requires_evidence_and_records_history(tmp_path: Path):
     task = next(item for item in store.list_tasks() if item["id"] == task_id)
     assert task["status"] == "blocked"
     assert task["blocked_reason"] == "نیازمند منبع مستقیم"
-    with pytest.raises(ValueError, match="دلیل بازگشایی"):
+    with pytest.raises(ValueError, match="بازگشایی کار باید دلیل"):
         store.update_task_status(task_id, "queued")
     store.update_task_status(task_id, "queued", note="منبع پیدا شد")
     store.update_task_status(task_id, "active")
