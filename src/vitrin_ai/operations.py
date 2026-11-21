@@ -1,0 +1,460 @@
+from __future__ import annotations
+
+import json
+import sqlite3
+import uuid
+from typing import Any
+
+from .store import utc_now
+
+
+class OperationsError(ValueError):
+    """Raised when a business record violates a workflow or safety gate."""
+
+
+class BusinessOperations:
+    """Local-first business records; this module never sends external messages."""
+
+    REQUIRED_TEST_SCENARIOS = {"normal", "incomplete", "edge"}
+
+    def __init__(self, store):
+        self.store = store
+        self.db: sqlite3.Connection = store.db
+        self._schema()
+
+    def _schema(self) -> None:
+        self.db.executescript("""
+        CREATE TABLE IF NOT EXISTS market_evidence (
+            id TEXT PRIMARY KEY, segment_hint TEXT NOT NULL DEFAULT '',
+            problem TEXT NOT NULL, claim TEXT NOT NULL, source_url TEXT NOT NULL,
+            source_type TEXT NOT NULL DEFAULT 'public', observed_at TEXT NOT NULL,
+            confidence REAL NOT NULL CHECK(confidence >= 0 AND confidence <= 1),
+            notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS customer_segments (
+            id TEXT PRIMARY KEY, name TEXT NOT NULL, problem TEXT NOT NULL,
+            urgency TEXT NOT NULL DEFAULT '', access_notes TEXT NOT NULL DEFAULT '',
+            payment_signals TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'candidate'
+                CHECK(status IN ('candidate','shortlisted','selected','rejected')),
+            decision_note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS service_offers (
+            id TEXT PRIMARY KEY, title TEXT NOT NULL,
+            segment_id TEXT REFERENCES customer_segments(id),
+            customer_outcome TEXT NOT NULL, scope TEXT NOT NULL,
+            exclusions TEXT NOT NULL DEFAULT '', cost_notes TEXT NOT NULL DEFAULT '',
+            sensitive INTEGER NOT NULL DEFAULT 0 CHECK(sensitive IN (0,1)),
+            capability_status TEXT NOT NULL DEFAULT 'untested'
+                CHECK(capability_status IN ('untested','testing','passed','failed')),
+            status TEXT NOT NULL DEFAULT 'candidate'
+                CHECK(status IN ('candidate','ready','paused','retired')),
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS capability_tests (
+            id TEXT PRIMARY KEY, offer_id TEXT NOT NULL REFERENCES service_offers(id),
+            scenario TEXT NOT NULL CHECK(scenario IN ('normal','incomplete','edge','custom')),
+            expected_result TEXT NOT NULL, actual_result TEXT NOT NULL,
+            outcome TEXT NOT NULL CHECK(outcome IN ('pass','fail','blocked')),
+            independent_review INTEGER NOT NULL DEFAULT 0 CHECK(independent_review IN (0,1)),
+            evidence_ref TEXT NOT NULL, created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS leads (
+            id TEXT PRIMARY KEY, source TEXT NOT NULL, customer_label TEXT NOT NULL DEFAULT '',
+            need_summary TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new'
+                CHECK(status IN ('new','qualified','unqualified','converted')),
+            notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS orders (
+            id TEXT PRIMARY KEY, lead_id TEXT NOT NULL REFERENCES leads(id),
+            offer_id TEXT NOT NULL REFERENCES service_offers(id),
+            request_summary TEXT NOT NULL, assessment TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'pending_assessment'
+                CHECK(status IN ('pending_assessment','declined','qualified','customer_accepted','cancelled')),
+            acceptance_evidence TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS proposals (
+            id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id),
+            version INTEGER NOT NULL, amount_minor INTEGER NOT NULL CHECK(amount_minor >= 0),
+            currency TEXT NOT NULL, scope TEXT NOT NULL, delivery_window TEXT NOT NULL,
+            assumptions TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK(status IN ('draft','ready','withdrawn')),
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+            UNIQUE(order_id, version)
+        );
+        CREATE TABLE IF NOT EXISTS projects (
+            id TEXT PRIMARY KEY, order_id TEXT NOT NULL UNIQUE REFERENCES orders(id),
+            title TEXT NOT NULL, scope TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK(status IN ('planned','in_progress','qa_pending','blocked','qa_passed','closed')),
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS project_tasks (
+            id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id),
+            title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'queued'
+                CHECK(status IN ('queued','running','done','blocked')),
+            output_ref TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS content_drafts (
+            id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL,
+            channel TEXT NOT NULL DEFAULT 'eitaa',
+            sources_json TEXT NOT NULL DEFAULT '[]',
+            qa_status TEXT NOT NULL DEFAULT 'draft'
+                CHECK(qa_status IN ('draft','needs_review','passed','blocked')),
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS qa_reports (
+            id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id),
+            version TEXT NOT NULL, criteria_json TEXT NOT NULL,
+            result TEXT NOT NULL CHECK(result IN ('pass','fail')),
+            notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS kpi_snapshots (
+            id TEXT PRIMARY KEY, period_start TEXT NOT NULL, period_end TEXT NOT NULL,
+            audience INTEGER NOT NULL DEFAULT 0 CHECK(audience >= 0),
+            leads INTEGER NOT NULL DEFAULT 0 CHECK(leads >= 0),
+            qualified_leads INTEGER NOT NULL DEFAULT 0 CHECK(qualified_leads >= 0),
+            orders INTEGER NOT NULL DEFAULT 0 CHECK(orders >= 0),
+            revenue_minor INTEGER NOT NULL DEFAULT 0 CHECK(revenue_minor >= 0),
+            cost_minor INTEGER NOT NULL DEFAULT 0 CHECK(cost_minor >= 0),
+            deliveries INTEGER NOT NULL DEFAULT 0 CHECK(deliveries >= 0),
+            accepted_deliveries INTEGER NOT NULL DEFAULT 0 CHECK(accepted_deliveries >= 0),
+            notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL,
+            CHECK(period_end >= period_start),
+            CHECK(qualified_leads <= leads),
+            CHECK(accepted_deliveries <= deliveries)
+        );
+        """)
+        self.db.commit()
+
+    def _event(self, event: str, entity_id: str, detail: str = "") -> None:
+        self.store._event(event, entity_id, detail)
+        self.db.commit()
+
+    @staticmethod
+    def _required(value: str, label: str) -> str:
+        if not isinstance(value, str) or not value.strip():
+            raise OperationsError(f"{label} نباید خالی باشد.")
+        return value.strip()
+
+    def add_market_evidence(self, *, problem: str, claim: str, source_url: str,
+                            observed_at: str, confidence: float,
+                            segment_hint: str = "", source_type: str = "public",
+                            notes: str = "") -> str:
+        problem = self._required(problem, "مسئله")
+        claim = self._required(claim, "ادعای شواهد")
+        source_url = self._required(source_url, "نشانی منبع")
+        observed_at = self._required(observed_at, "تاریخ مشاهده")
+        if not 0 <= confidence <= 1:
+            raise OperationsError("اطمینان باید بین صفر و یک باشد.")
+        evidence_id = str(uuid.uuid4())
+        self.db.execute(
+            """INSERT INTO market_evidence
+            (id,segment_hint,problem,claim,source_url,source_type,observed_at,confidence,notes,created_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (evidence_id, segment_hint.strip(), problem, claim, source_url,
+             source_type.strip(), observed_at, confidence, notes.strip(), utc_now()),
+        )
+        self._event("market_evidence.created", evidence_id, source_url)
+        return evidence_id
+
+    def create_segment(self, *, name: str, problem: str, urgency: str = "",
+                       access_notes: str = "", payment_signals: str = "") -> str:
+        segment_id = str(uuid.uuid4())
+        now = utc_now()
+        self.db.execute(
+            """INSERT INTO customer_segments
+            (id,name,problem,urgency,access_notes,payment_signals,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,?)""",
+            (segment_id, self._required(name, "نام بخش مشتری"),
+             self._required(problem, "مسئله مشتری"), urgency.strip(),
+             access_notes.strip(), payment_signals.strip(), now, now),
+        )
+        self._event("customer_segment.created", segment_id, name.strip())
+        return segment_id
+
+    def create_offer(self, *, title: str, customer_outcome: str, scope: str,
+                     segment_id: str | None = None, exclusions: str = "",
+                     cost_notes: str = "", sensitive: bool = False) -> str:
+        if segment_id and not self.db.execute(
+            "SELECT 1 FROM customer_segments WHERE id=?", (segment_id,)
+        ).fetchone():
+            raise OperationsError("بخش مشتری انتخاب‌شده وجود ندارد.")
+        offer_id = str(uuid.uuid4())
+        now = utc_now()
+        self.db.execute(
+            """INSERT INTO service_offers
+            (id,title,segment_id,customer_outcome,scope,exclusions,cost_notes,sensitive,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (offer_id, self._required(title, "عنوان خدمت"),
+             segment_id, self._required(customer_outcome, "نتیجه مشتری"),
+             self._required(scope, "دامنه خدمت"), exclusions.strip(),
+             cost_notes.strip(), int(sensitive), now, now),
+        )
+        self._event("service_offer.created", offer_id, title.strip())
+        return offer_id
+
+    def add_capability_test(self, *, offer_id: str, scenario: str,
+                            expected_result: str, actual_result: str,
+                            outcome: str, evidence_ref: str,
+                            independent_review: bool = False) -> str:
+        if scenario not in {"normal", "incomplete", "edge", "custom"}:
+            raise OperationsError("نوع سناریوی آزمون نامعتبر است.")
+        if outcome not in {"pass", "fail", "blocked"}:
+            raise OperationsError("نتیجه آزمون نامعتبر است.")
+        offer = self.db.execute(
+            "SELECT sensitive FROM service_offers WHERE id=?", (offer_id,)
+        ).fetchone()
+        if not offer:
+            raise OperationsError("خدمت موردنظر وجود ندارد.")
+        test_id = str(uuid.uuid4())
+        self.db.execute(
+            """INSERT INTO capability_tests
+            (id,offer_id,scenario,expected_result,actual_result,outcome,independent_review,evidence_ref,created_at)
+            VALUES(?,?,?,?,?,?,?,?,?)""",
+            (test_id, offer_id, scenario,
+             self._required(expected_result, "نتیجه مورد انتظار"),
+             self._required(actual_result, "نتیجه واقعی"), outcome,
+             int(independent_review), self._required(evidence_ref, "مرجع شواهد"), utc_now()),
+        )
+        rows = self.db.execute(
+            "SELECT scenario,outcome,independent_review FROM capability_tests WHERE offer_id=?",
+            (offer_id,),
+        ).fetchall()
+        scenarios_passed = {r["scenario"] for r in rows if r["outcome"] == "pass"}
+        has_failure = any(r["outcome"] != "pass" for r in rows)
+        independent_ok = not offer["sensitive"] or all(r["independent_review"] for r in rows)
+        if has_failure:
+            capability_status = "failed"
+        elif self.REQUIRED_TEST_SCENARIOS.issubset(scenarios_passed) and independent_ok:
+            capability_status = "passed"
+        else:
+            capability_status = "testing"
+        self.db.execute(
+            "UPDATE service_offers SET capability_status=?,status=?,updated_at=? WHERE id=?",
+            (capability_status, "ready" if capability_status == "passed" else "candidate",
+             utc_now(), offer_id),
+        )
+        self._event("capability_test.recorded", test_id, f"{offer_id}:{scenario}:{outcome}")
+        return test_id
+
+    def create_lead(self, *, source: str, need_summary: str,
+                    customer_label: str = "", notes: str = "") -> str:
+        lead_id = str(uuid.uuid4())
+        now = utc_now()
+        self.db.execute(
+            """INSERT INTO leads(id,source,customer_label,need_summary,notes,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?)""",
+            (lead_id, self._required(source, "منبع سرنخ"),
+             customer_label.strip(), self._required(need_summary, "نیاز مشتری"),
+             notes.strip(), now, now),
+        )
+        self._event("lead.created", lead_id, source.strip())
+        return lead_id
+
+    def create_order(self, *, lead_id: str, offer_id: str, request_summary: str) -> str:
+        if not self.db.execute("SELECT 1 FROM leads WHERE id=?", (lead_id,)).fetchone():
+            raise OperationsError("سرنخ موردنظر وجود ندارد.")
+        if not self.db.execute("SELECT 1 FROM service_offers WHERE id=?", (offer_id,)).fetchone():
+            raise OperationsError("خدمت موردنظر وجود ندارد.")
+        order_id = str(uuid.uuid4())
+        now = utc_now()
+        self.db.execute(
+            """INSERT INTO orders(id,lead_id,offer_id,request_summary,created_at,updated_at)
+            VALUES(?,?,?,?,?,?)""",
+            (order_id, lead_id, offer_id,
+             self._required(request_summary, "شرح درخواست"), now, now),
+        )
+        self._event("order.created", order_id, offer_id)
+        return order_id
+
+    def assess_order(self, order_id: str, *, decision: str, reason: str) -> None:
+        if decision not in {"qualified", "declined"}:
+            raise OperationsError("تصمیم ارزیابی سفارش نامعتبر است.")
+        row = self.db.execute(
+            """SELECT o.status, s.capability_status FROM orders o
+            JOIN service_offers s ON s.id=o.offer_id WHERE o.id=?""", (order_id,)
+        ).fetchone()
+        if not row or row["status"] != "pending_assessment":
+            raise OperationsError("سفارش در وضعیت ارزیابی نیست.")
+        if decision == "qualified" and row["capability_status"] != "passed":
+            raise OperationsError("سفارش تا قبولی آزمون توان خدمت قابل تأیید نیست.")
+        self.db.execute(
+            "UPDATE orders SET status=?,assessment=?,updated_at=? WHERE id=?",
+            (decision, self._required(reason, "دلیل ارزیابی"), utc_now(), order_id),
+        )
+        self._event(f"order.{decision}", order_id, reason.strip())
+
+    def create_proposal(self, *, order_id: str, amount_minor: int, currency: str,
+                        scope: str, delivery_window: str, assumptions: str = "") -> str:
+        order = self.db.execute(
+            "SELECT status FROM orders WHERE id=?", (order_id,)
+        ).fetchone()
+        if not order or order["status"] != "qualified":
+            raise OperationsError("پیشنهاد فقط برای سفارش ارزیابی‌شده قابل تهیه است.")
+        if amount_minor < 0:
+            raise OperationsError("مبلغ نمی‌تواند منفی باشد.")
+        version = self.db.execute(
+            "SELECT COALESCE(MAX(version),0)+1 FROM proposals WHERE order_id=?",
+            (order_id,),
+        ).fetchone()[0]
+        proposal_id = str(uuid.uuid4())
+        now = utc_now()
+        self.db.execute(
+            """INSERT INTO proposals
+            (id,order_id,version,amount_minor,currency,scope,delivery_window,assumptions,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (proposal_id, order_id, version, amount_minor,
+             self._required(currency, "واحد پول"),
+             self._required(scope, "دامنه پیشنهاد"),
+             self._required(delivery_window, "زمان تحویل"),
+             assumptions.strip(), now, now),
+        )
+        self._event("proposal.drafted", proposal_id, f"{order_id}:v{version}")
+        return proposal_id
+
+    def set_proposal_ready(self, proposal_id: str) -> None:
+        row = self.db.execute(
+            "SELECT status FROM proposals WHERE id=?", (proposal_id,)
+        ).fetchone()
+        if not row or row["status"] != "draft":
+            raise OperationsError("فقط پیش‌نویس پیشنهاد قابل آماده‌سازی است.")
+        self.db.execute(
+            "UPDATE proposals SET status='ready',updated_at=? WHERE id=?",
+            (utc_now(), proposal_id),
+        )
+        self._event("proposal.ready", proposal_id)
+
+    def record_customer_acceptance(self, order_id: str, evidence_ref: str) -> None:
+        row = self.db.execute(
+            """SELECT o.status, p.status AS proposal_status FROM orders o
+            JOIN proposals p ON p.order_id=o.id WHERE o.id=?
+            ORDER BY p.version DESC LIMIT 1""", (order_id,)
+        ).fetchone()
+        if not row or row["status"] != "qualified" or row["proposal_status"] != "ready":
+            raise OperationsError("پذیرش مشتری فقط پس از آماده‌شدن پیشنهاد قابل ثبت است.")
+        evidence_ref = self._required(evidence_ref, "مدرک پذیرش مشتری")
+        self.db.execute(
+            "UPDATE orders SET status='customer_accepted',acceptance_evidence=?,updated_at=? WHERE id=?",
+            (evidence_ref, utc_now(), order_id),
+        )
+        self._event("order.customer_accepted", order_id, evidence_ref)
+
+    def create_project(self, *, order_id: str, title: str, scope: str) -> str:
+        row = self.db.execute(
+            "SELECT status FROM orders WHERE id=?", (order_id,)
+        ).fetchone()
+        if not row or row["status"] != "customer_accepted":
+            raise OperationsError("پروژه فقط پس از ثبت شواهد پذیرش مشتری ایجاد می‌شود.")
+        project_id = str(uuid.uuid4())
+        now = utc_now()
+        self.db.execute(
+            "INSERT INTO projects(id,order_id,title,scope,created_at,updated_at) VALUES(?,?,?,?,?,?)",
+            (project_id, order_id, self._required(title, "عنوان پروژه"),
+             self._required(scope, "دامنه پروژه"), now, now),
+        )
+        self._event("project.created", project_id, order_id)
+        return project_id
+
+    def add_project_task(self, *, project_id: str, title: str, details: str = "") -> str:
+        if not self.db.execute("SELECT 1 FROM projects WHERE id=?", (project_id,)).fetchone():
+            raise OperationsError("پروژه موردنظر وجود ندارد.")
+        task_id = str(uuid.uuid4())
+        now = utc_now()
+        self.db.execute(
+            "INSERT INTO project_tasks(id,project_id,title,details,created_at,updated_at) VALUES(?,?,?,?,?,?)",
+            (task_id, project_id, self._required(title, "عنوان وظیفه"),
+             details.strip(), now, now),
+        )
+        self._event("project_task.created", task_id, project_id)
+        return task_id
+
+    def record_qa(self, *, project_id: str, version: str,
+                  criteria: list[dict[str, Any]], result: str, notes: str = "") -> str:
+        if not self.db.execute("SELECT 1 FROM projects WHERE id=?", (project_id,)).fetchone():
+            raise OperationsError("پروژه موردنظر وجود ندارد.")
+        if result not in {"pass", "fail"}:
+            raise OperationsError("نتیجه QA باید pass یا fail باشد.")
+        if not criteria or any(not item.get("criterion") or not item.get("result") for item in criteria):
+            raise OperationsError("هر معیار QA باید عنوان و نتیجه ثبت‌شده داشته باشد.")
+        report_id = str(uuid.uuid4())
+        self.db.execute(
+            "INSERT INTO qa_reports(id,project_id,version,criteria_json,result,notes,created_at) VALUES(?,?,?,?,?,?,?)",
+            (report_id, project_id, self._required(version, "نسخه خروجی"),
+             json.dumps(criteria, ensure_ascii=False, sort_keys=True),
+             result, notes.strip(), utc_now()),
+        )
+        self.db.execute(
+            "UPDATE projects SET status=?,updated_at=? WHERE id=?",
+            ("qa_passed" if result == "pass" else "in_progress", utc_now(), project_id),
+        )
+        self._event("project.qa_recorded", report_id, f"{project_id}:{result}")
+        return report_id
+
+    def create_content_draft(self, *, title: str, body: str, channel: str = "eitaa",
+                             sources: list[str] | None = None) -> str:
+        content_id = str(uuid.uuid4())
+        now = utc_now()
+        self.db.execute(
+            "INSERT INTO content_drafts(id,title,body,channel,sources_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+            (content_id, self._required(title, "عنوان محتوا"),
+             self._required(body, "متن محتوا"), channel.strip(),
+             json.dumps(sources or [], ensure_ascii=False), now, now),
+        )
+        self._event("content_draft.created", content_id, channel)
+        return content_id
+
+    def set_content_qa(self, content_id: str, status: str) -> None:
+        if status not in {"needs_review", "passed", "blocked"}:
+            raise OperationsError("وضعیت QA محتوا نامعتبر است.")
+        row = self.db.execute("SELECT id FROM content_drafts WHERE id=?", (content_id,)).fetchone()
+        if not row:
+            raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
+        self.db.execute(
+            "UPDATE content_drafts SET qa_status=?,updated_at=? WHERE id=?",
+            (status, utc_now(), content_id),
+        )
+        self._event("content_draft.qa_updated", content_id, status)
+
+    def record_kpi(self, *, period_start: str, period_end: str,
+                   audience: int = 0, leads: int = 0, qualified_leads: int = 0,
+                   orders: int = 0, revenue_minor: int = 0, cost_minor: int = 0,
+                   deliveries: int = 0, accepted_deliveries: int = 0,
+                   notes: str = "") -> str:
+        values = [audience, leads, qualified_leads, orders, revenue_minor,
+                  cost_minor, deliveries, accepted_deliveries]
+        if any(v < 0 for v in values):
+            raise OperationsError("مقادیر KPI نمی‌توانند منفی باشند.")
+        if period_end < period_start or qualified_leads > leads or accepted_deliveries > deliveries:
+            raise OperationsError("بازه یا نسبت‌های KPI ناسازگار است.")
+        snapshot_id = str(uuid.uuid4())
+        self.db.execute(
+            """INSERT INTO kpi_snapshots
+            (id,period_start,period_end,audience,leads,qualified_leads,orders,revenue_minor,cost_minor,deliveries,accepted_deliveries,notes,created_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (snapshot_id, period_start, period_end, *values, notes.strip(), utc_now()),
+        )
+        self._event("kpi_snapshot.created", snapshot_id, f"{period_start}:{period_end}")
+        return snapshot_id
+
+    def counts(self) -> dict[str, int]:
+        tables = ("market_evidence", "customer_segments", "service_offers",
+                  "capability_tests", "leads", "orders", "proposals",
+                  "projects", "project_tasks", "content_drafts", "qa_reports",
+                  "kpi_snapshots")
+        return {table: self.db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+                for table in tables}
+
+    def list_records(self, table: str) -> list[dict[str, Any]]:
+        allowed = {"market_evidence", "customer_segments", "service_offers",
+                   "capability_tests", "leads", "orders", "proposals",
+                   "projects", "project_tasks", "content_drafts", "qa_reports",
+                   "kpi_snapshots"}
+        if table not in allowed:
+            raise OperationsError("نام جدول مجاز نیست.")
+        return [dict(row) for row in self.db.execute(f"SELECT * FROM {table} ORDER BY created_at DESC")]
