@@ -22,6 +22,10 @@ The preferred owner experience is an installable Progressive Web App (PWA), acce
 
 Initial feasibility research makes Cloudflare Pages/Workers + D1 + Workers AI the leading zero-budget candidate for a cloud-hosted PWA and backend. This is not yet approved for production: account eligibility, Persian model quality, privacy, free quotas, scheduled reliability, backup/restore, and deployment must pass tests. See docs/ADR-001-CLOUD-AND-UI.md. Free quotas are not an uptime guarantee.
 
+## Native business workflow
+
+The bot's own workflow is defined in docs/BUSINESS_WORKFLOW.md using 15 business stages derived from the project baseline. These are native workflow states, not prompt templates; the bot orchestrates them internally and tracks gates, dependencies and evidence. The old prompt library is not part of runtime execution.
+
 ## Product direction
 
 The intended system is an autonomous coordinator with replaceable AI and service adapters. Its eventual functional areas include:
