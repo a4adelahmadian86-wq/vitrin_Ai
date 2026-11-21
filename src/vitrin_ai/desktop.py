@@ -9,6 +9,7 @@ from pathlib import Path
 from .browser import FirefoxProfile, EITAA_WEB, CHATGPT_WEB, GROQ_CONSOLE, PROFILE_NAME, app_data_dir
 from .store import Store
 from .workflow import WorkflowEngine, WorkflowError
+from .operations import BusinessOperations, OperationsError
 from .ai_provider import GroqFreeTierClient, AIProviderError
 from .secret_store import WindowsSecretStore, SecretStoreError
 
@@ -29,6 +30,7 @@ class VitrinApp:
         self.root.configure(bg=BG)
         self.store = Store(app_data_dir() / "data" / "vitrin.sqlite3")
         self.workflow = WorkflowEngine(self.store)
+        self.operations = BusinessOperations(self.store)
         self.browser = FirefoxProfile(self.store.get_setting("firefox_profile_name", PROFILE_NAME))
         self._notified_pending = set()
         self._active_approval_popup = None
@@ -95,18 +97,21 @@ class VitrinApp:
         self.approvals = ttk.Frame(self.tabs, padding=18)
         self.connections = ttk.Frame(self.tabs, padding=18)
         self.workflow_tab = ttk.Frame(self.tabs, padding=18)
+        self.operations_tab = ttk.Frame(self.tabs, padding=18)
         self.ai_tab = ttk.Frame(self.tabs, padding=18)
         self.tabs.add(self.home, text="خانه")
         self.tabs.add(self.tasks, text="کارها و پروژه‌ها")
         self.tabs.add(self.approvals, text="تأیید پیام‌ها")
         self.tabs.add(self.connections, text="اتصال‌ها")
         self.tabs.add(self.workflow_tab, text="مسیر تحقق هدف")
+        self.tabs.add(self.operations_tab, text="عملیات کسب‌وکار")
         self.tabs.add(self.ai_tab, text="هوش مصنوعی")
         self._home_tab()
         self._tasks_tab()
         self._approvals_tab()
         self._connections_tab()
         self._workflow_tab()
+        self._operations_tab()
         self._ai_tab()
 
     def _home_tab(self):
@@ -423,6 +428,176 @@ class VitrinApp:
         self.workflow_summary.configure(
             text=f'کل مراحل: {summary["total"]} | تکمیل‌شده: {summary["completed"]} | آماده شروع: {summary["effective_ready"]}'
         )
+
+
+    def _operations_tab(self):
+        ttk.Label(self.operations_tab, text="داده‌ها و عملیات داخلی کسب‌وکار",
+                  style="Title.TLabel").pack(anchor="e", pady=(0, 5))
+        ttk.Label(
+            self.operations_tab,
+            text="ثبت داخلی شواهد بازار، بخش مشتری، خدمت، سرنخ و پیش‌نویس محتوا؛ این بخش هیچ پیام یا انتشار بیرونی انجام نمی‌دهد.",
+            style="Muted.TLabel", wraplength=1050, justify="right"
+        ).pack(anchor="e", pady=(0, 10))
+        self.operations_summary = ttk.Label(self.operations_tab, text="", style="Muted.TLabel")
+        self.operations_summary.pack(anchor="e", pady=(0, 8))
+        self.operations_tree = ttk.Treeview(
+            self.operations_tab, columns=("kind", "status", "detail"),
+            show="tree headings", height=13
+        )
+        self.operations_tree.heading("#0", text="شناسه")
+        self.operations_tree.heading("kind", text="نوع رکورد")
+        self.operations_tree.heading("status", text="وضعیت")
+        self.operations_tree.heading("detail", text="شرح")
+        self.operations_tree.column("#0", width=210, anchor="center")
+        self.operations_tree.column("kind", width=160, anchor="e")
+        self.operations_tree.column("status", width=150, anchor="center")
+        self.operations_tree.column("detail", width=600, anchor="e")
+        self.operations_tree.pack(fill="both", expand=True)
+        actions = ttk.Frame(self.operations_tab)
+        actions.pack(fill="x", pady=10)
+        ttk.Button(actions, text="ثبت شاهد بازار", command=self.add_market_evidence_dialog,
+                   style="Accent.TButton").pack(side="right", padx=4)
+        ttk.Button(actions, text="ثبت بخش مشتری", command=self.add_segment_dialog).pack(side="right", padx=4)
+        ttk.Button(actions, text="تعریف خدمت پیشنهادی", command=self.add_offer_dialog).pack(side="right", padx=4)
+        ttk.Button(actions, text="ثبت سرنخ", command=self.add_lead_dialog).pack(side="right", padx=4)
+        ttk.Button(actions, text="پیش‌نویس محتوا", command=self.add_content_draft_dialog).pack(side="right", padx=4)
+        ttk.Button(actions, text="به‌روزرسانی", command=self.refresh_operations).pack(side="left", padx=4)
+        ttk.Label(
+            self.operations_tab,
+            text="محدودیت ایمنی: تعریف خدمت به معنی تأیید توان نیست. هر خدمت تا قبولی آزمون سناریوهای عادی، ناقص و مرزی قابل عرضه محسوب نمی‌شود.",
+            style="Muted.TLabel", wraplength=1050, justify="right"
+        ).pack(anchor="e")
+        self.refresh_operations()
+
+    def refresh_operations(self):
+        if not hasattr(self, "operations_tree"):
+            return
+        counts = self.operations.counts()
+        self.operations_summary.configure(
+            text=(f'شواهد بازار: {counts["market_evidence"]} | بخش مشتری: {counts["customer_segments"]} | '
+                  f'خدمت: {counts["service_offers"]} | سرنخ: {counts["leads"]} | '
+                  f'سفارش: {counts["orders"]} | پروژه: {counts["projects"]} | '
+                  f'پیش‌نویس محتوا: {counts["content_drafts"]}')
+        )
+        for item in self.operations_tree.get_children():
+            self.operations_tree.delete(item)
+        specs = [
+            ("market_evidence", "شاهد بازار", "problem", "confidence"),
+            ("customer_segments", "بخش مشتری", "name", "status"),
+            ("service_offers", "خدمت پیشنهادی", "title", "capability_status"),
+            ("leads", "سرنخ", "need_summary", "status"),
+            ("orders", "سفارش", "request_summary", "status"),
+            ("projects", "پروژه", "title", "status"),
+            ("content_drafts", "پیش‌نویس محتوا", "title", "qa_status"),
+            ("kpi_snapshots", "گزارش KPI", "period_start", "period_end"),
+        ]
+        rows = []
+        for table, label, detail_key, status_key in specs:
+            for record in self.operations.list_records(table)[:10]:
+                status = record.get(status_key, "")
+                if status_key == "confidence":
+                    status = f'اطمینان {status:.0%}'
+                elif status_key == "period_end":
+                    status = f'تا {status}'
+                rows.append((record["id"], label, str(status), str(record.get(detail_key, ""))))
+        for record_id, kind, status, detail in rows[:100]:
+            self.operations_tree.insert("", "end", iid=record_id,
+                                        text=record_id[:12],
+                                        values=(kind, status, detail[:240]))
+
+    def add_market_evidence_dialog(self):
+        problem = simpledialog.askstring("شاهد بازار", "مسئله بازار چیست؟", parent=self.root)
+        if not problem:
+            return
+        claim = simpledialog.askstring("شاهد بازار", "این منبع چه ادعایی را پشتیبانی می‌کند؟", parent=self.root)
+        url = simpledialog.askstring("منبع", "نشانی عمومی HTTP/HTTPS منبع:", parent=self.root)
+        observed = simpledialog.askstring("تاریخ مشاهده", "تاریخ مشاهده (YYYY-MM-DD):", parent=self.root)
+        confidence = simpledialog.askstring("اطمینان", "سطح اطمینان از 0 تا 1 (مثلاً 0.7):", parent=self.root)
+        if not all((claim, url, observed, confidence)):
+            return
+        try:
+            self.operations.add_market_evidence(
+                problem=problem, claim=claim, source_url=url,
+                observed_at=observed, confidence=float(confidence),
+            )
+            self.refresh_operations()
+        except (ValueError, OperationsError) as exc:
+            messagebox.showerror("ثبت شاهد بازار", str(exc), parent=self.root)
+
+    def add_segment_dialog(self):
+        name = simpledialog.askstring("بخش مشتری", "نام بخش مشتری:", parent=self.root)
+        if not name:
+            return
+        problem = simpledialog.askstring("مسئله مشتری", "مسئله اصلی این بخش:", parent=self.root)
+        if not problem:
+            return
+        try:
+            self.operations.create_segment(name=name, problem=problem)
+            self.refresh_operations()
+        except OperationsError as exc:
+            messagebox.showerror("ثبت بخش مشتری", str(exc), parent=self.root)
+
+    def add_offer_dialog(self):
+        title = simpledialog.askstring("خدمت پیشنهادی", "عنوان خدمت:", parent=self.root)
+        if not title:
+            return
+        outcome = simpledialog.askstring("نتیجه مشتری", "نتیجه مورد انتظار برای مشتری:", parent=self.root)
+        scope = simpledialog.askstring("دامنه خدمت", "دامنه محدود و قابل آزمون:", parent=self.root)
+        if not outcome or not scope:
+            return
+        try:
+            self.operations.create_offer(title=title, customer_outcome=outcome, scope=scope)
+            self.refresh_operations()
+            messagebox.showinfo(
+                "خدمت ثبت شد",
+                "این فقط یک گزینه پیشنهادی است؛ تا ثبت و قبولی آزمون‌های توان، وضعیت قابل عرضه ندارد.",
+                parent=self.root,
+            )
+        except OperationsError as exc:
+            messagebox.showerror("ثبت خدمت", str(exc), parent=self.root)
+
+    def add_lead_dialog(self):
+        source = simpledialog.askstring("سرنخ", "منبع سرنخ:", parent=self.root)
+        if not source:
+            return
+        need = simpledialog.askstring("نیاز مشتری", "خلاصه نیاز (بدون اطلاعات حساس):", parent=self.root)
+        if not need:
+            return
+        label = simpledialog.askstring("شناسه مشتری", "برچسب مستعار مشتری (اختیاری؛ بدون شماره/اطلاعات شخصی):", parent=self.root) or ""
+        try:
+            self.operations.create_lead(source=source, need_summary=need, customer_label=label)
+            self.refresh_operations()
+        except OperationsError as exc:
+            messagebox.showerror("ثبت سرنخ", str(exc), parent=self.root)
+
+    def add_content_draft_dialog(self):
+        window = tk.Toplevel(self.root)
+        window.title("پیش‌نویس محتوای ویترین")
+        window.geometry("720x560")
+        window.configure(bg=BG)
+        ttk.Label(window, text="عنوان محتوا").pack(anchor="e", padx=12, pady=(12, 4))
+        title_var = tk.StringVar()
+        ttk.Entry(window, textvariable=title_var, justify="right").pack(fill="x", padx=12)
+        ttk.Label(window, text="متن پیش‌نویس").pack(anchor="e", padx=12, pady=(10, 4))
+        body = tk.Text(window, height=16, wrap="word", bg=PANEL, fg=TEXT,
+                       insertbackground=TEXT, font=("Segoe UI", 10))
+        body.pack(fill="both", expand=True, padx=12)
+        ttk.Label(window, text="منابع (هر نشانی در یک خط)").pack(anchor="e", padx=12, pady=(10, 4))
+        sources = tk.Text(window, height=4, wrap="word", bg=PANEL, fg=TEXT,
+                          insertbackground=TEXT, font=("Segoe UI", 9))
+        sources.pack(fill="x", padx=12)
+        def save_draft():
+            try:
+                self.operations.create_content_draft(
+                    title=title_var.get(), body=body.get("1.0", "end").strip(),
+                    sources=[x.strip() for x in sources.get("1.0", "end").splitlines() if x.strip()],
+                )
+                window.destroy()
+                self.refresh_operations()
+            except OperationsError as exc:
+                messagebox.showerror("ذخیره پیش‌نویس", str(exc), parent=window)
+        ttk.Button(window, text="ذخیره پیش‌نویس داخلی", command=save_draft,
+                   style="Accent.TButton").pack(pady=12)
 
     def backup_now(self):
         try:
