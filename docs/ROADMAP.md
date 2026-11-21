@@ -43,7 +43,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 
 ## M3 — Business intelligence and planning
 - [x] Expand W02 desk research with 63 dated evidence records (50 buyer-side project records across RGB/Karlancer/ParsCoders, five seller service pages plus one category snapshot from Anjam Midam, and seven context records).
-- [ ] Complete W02 with deduplication and status/date verification, verified project outcomes/payments, normalized unit pricing and owner-approved customer interviews.
+- [ ] Complete W02 with full project-identity deduplication and status/date verification, verified project outcomes/payments, normalized unit pricing and owner-approved customer interviews. A first source audit corrected E-001/E-003/E-005/E-007/E-014/E-028 and the CSV now has 63 unique IDs and URL strings; E-002/E-004 and other historical/search-page records still need direct-source verification.
 - [ ] Customer segments, needs, demand validation, and opportunity ranking.
 - [ ] Business model, initial offer candidates, and measurable assumptions.
 - [ ] Owner-facing decision briefs only where a genuine owner decision is required.
