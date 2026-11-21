@@ -152,6 +152,12 @@ def test_order_cannot_be_qualified_without_passed_capability_and_project_require
     with pytest.raises(OperationsError, match="مرجع خروجی"):
         ops.update_project_task(task, status="done")
     ops.update_project_task(task, status="done", output_ref="artifact:content-draft-v1")
+    with pytest.raises(OperationsError, match="وجود معیار ناموفق"):
+        ops.record_qa(
+            project_id=project, version="v1",
+            criteria=[{"criterion":"صحت منابع","result":"fail"}],
+            result="pass",
+        )
     report = ops.record_qa(
         project_id=project, version="v1",
         criteria=[{"criterion":"صحت منابع","result":"pass"}],
@@ -160,6 +166,7 @@ def test_order_cannot_be_qualified_without_passed_capability_and_project_require
     assert task and report
     assert ops.counts()["projects"] == 1
     assert ops.list_records("projects")[0]["status"] == "qa_passed"
+    assert ops.list_records("leads")[0]["status"] == "converted"
     store.close()
 
 
