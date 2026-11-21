@@ -46,7 +46,8 @@ This document maps business outcomes to native system capabilities and verificat
 - Native 15-stage registry, prerequisite checks, evidence-required completion and stage audit events: committed.
 - Attachment byte hashing and payload re-verification: committed.
 - Groq Free Plan client with fixed endpoint/model allowlist, fail-closed rate-limit handling, explicit owner-consent gates, Windows DPAPI secret storage and local setup UI: committed; no API key or provider account is connected.
+- Windows CI: 40 tests passed, including DPAPI round-trip and desktop-module import smoke test; Linux CI: 38 passed and 2 Windows-only tests skipped.
 - Dedicated Firefox profile registration and visible-site launcher: committed; actual Windows profile launch still requires owner-machine test.
-- Python CI: 31 tests passed on commit `900f991cb61eef79b923af70b695d2ad02ece893`.
+- Latest Windows CI: 40 tests passed on commit `829a513ba2039a7faf99165aacf8444c58964198`.
 - Windows portable build: workflow added; latest artifact build is being validated.
-- Not implemented: autonomous AI task execution, inbound Eitaa, outbound Eitaa, guaranteed external notifications, full customer/order/project workflow, backup/restore, and 24/7 runtime.
+- Not implemented: autonomous AI task execution, inbound Eitaa, outbound Eitaa, guaranteed external notifications, full customer/order/project workflow, restore UI/crash recovery, scheduled backups, and 24/7 runtime.

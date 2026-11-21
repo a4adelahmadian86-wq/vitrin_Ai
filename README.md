@@ -8,21 +8,29 @@ The problem/needs document is the business source of truth. Vitrin remains indep
 ## Owner experience
 The target product is a Persian RTL Windows desktop application. Routine use happens inside Vitrin; the owner should not need CMD, PowerShell, Python commands, GitHub, Notion, a database console or provider dashboards.
 
-The application uses the installed Firefox with one persistent dedicated profile named Vitrin-AI. Eitaa is accessed through Eitaa Web (https://web.eitaa.com/), not EitaaYar. ChatGPT web can be opened in the same profile after the owner signs in. The application does not read cookies, passwords, tokens or private browser storage.
+The application uses the installed Firefox with one persistent dedicated profile named **Vitrin-AI**. Eitaa is accessed through Eitaa Web (https://web.eitaa.com/), not EitaaYar. ChatGPT Web and (if later approved) Groq Console open in the same profile. The application does not read cookies, passwords, tokens or private browser storage.
 
 ## Current local foundation
-- Double-click launcher: start_vitrin.bat
-- Persian desktop shell with dashboard, tasks, approvals and browser connections.
-- Local SQLite persistence under %LOCALAPPDATA%\\VitrinAI, outside the repository.
+- Portable Windows desktop app: extract the ZIP and double-click `Vitrin/Vitrin.exe`.
+- Persian desktop shell with dashboard, tasks, approvals, workflow, AI-provider setup and browser connections.
+- Local SQLite persistence under `%LOCALAPPDATA%\VitrinAI`, outside the repository.
+- Native 15-stage S01–S15 workflow state engine with dependency and evidence gates.
 - Exact-message approval records; editing creates a new pending request.
-- Firefox profile launcher for Eitaa Web and ChatGPT.
-- No outbound messages are sent in this foundation. Approvals are recorded only.
+- In-app approval popup while Vitrin is open; closing it is not approval and the request remains pending.
+- Attachment payloads bind to SHA-256 hashes of file bytes and can be re-verified before a future send.
+- Verified SQLite backup snapshots are created manually or on normal exit; latest 20 are retained.
+- Firefox profile registration/launcher for Eitaa Web and ChatGPT Web.
+- Groq Free Plan setup screen is present but disabled until the owner authorizes the provider, confirms Free tier, enables ZDR, accepts U.S. processing, and stores an API key locally using Windows DPAPI.
+- No outbound Eitaa messages are sent.
 
-## Current verified engineering status\n- Native 15-stage workflow state engine with dependency and evidence gates.\n- Approval payloads bind to SHA-256 hashes of attachment bytes; payload re-verification is available before any future send adapter.
-- Verified SQLite snapshots are created manually or on normal exit, with the latest 20 retained.
-- New pending approval requests raise an in-app popup while Vitrin is open; closing the popup is not approval and the request stays pending.\n- Latest Python CI: 31 tests passed.\n- A Groq Free Plan setup screen with four explicit consent gates, masked key entry, Windows DPAPI encryption and a manually triggered connection test is implemented; no provider account is connected or authorized.
-- A Windows portable build workflow has been added; this does not replace the required owner-machine smoke test.\n\n## Not yet operational
-Autonomous AI execution (owner authorization and provider account setup pending), business research execution, browser task automation, Eitaa inbound reading/sending, external notifications, customer/order/project workflows, restore UI, crash-recovery workflow, scheduled backups, external alerts while the app is closed and unattended scheduling remain to be built and tested. Local operation cannot be 24/7 while the owner's PC is off or asleep. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
+## Verified engineering status
+- Latest Linux CI: 38 passed, 2 Windows-only tests skipped.
+- Latest Windows test run: 40 passed, including DPAPI round-trip and desktop-module import checks.
+- Windows portable package built successfully.
+- These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, and GUI behavior.
+
+## Not yet operational
+Autonomous AI task execution, business research execution, browser task automation, Eitaa inbound reading/sending, external notifications while the app is closed, customer/order/project workflows, restore UI, crash recovery, scheduled backups and unattended scheduling remain to be built and tested. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
 
 ## Constraints
 - Windows 10 64-bit; Python 3.14.10 is already installed.
@@ -34,4 +42,4 @@ Autonomous AI execution (owner authorization and provider account setup pending)
 - Never store browser profiles, credentials, customer conversations or runtime state in Git.
 
 ## Development
-Python >=3.11. Run tests with python -m pytest. The application itself is started by double-clicking start_vitrin.bat; routine operation does not require a terminal.
+Python >=3.11. Run tests with `python -m pytest`. The source launcher is `start_vitrin.bat`; routine owner use is through the portable desktop app, not a terminal.

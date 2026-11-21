@@ -45,9 +45,10 @@ The first local desktop foundation now includes:
 - Firefox profile registration/launcher for the named Vitrin-AI profile and Eitaa Web / ChatGPT Web;
 - native 15-stage workflow registry, dependency gates, persisted states and audit events;
 - UI screen for viewing workflow stages and recording stage transitions with evidence;
+- AI-provider setup screen with four explicit consent flags, masked API-key entry, DPAPI encryption and a manually triggered test request;
 - a double-click Windows launcher.
 
-Not yet implemented: AI task execution (the Groq adapter is disabled pending owner consent), permitted browser interaction beyond launching visible pages, research execution, content pipeline, inbound Eitaa reading, Eitaa sending, customer/order/project modules, attachment byte hashing, external push notifications while the app is closed, backup/restore, and unattended scheduling. The 15-stage engine is a state/dependency foundation, not an autonomous AI orchestrator. The cloud Worker/PWA scaffold is legacy exploration and is not the selected runtime.
+Not yet implemented: AI task execution (the Groq adapter is disabled pending owner consent), permitted browser interaction beyond launching visible pages, research execution, content pipeline, inbound Eitaa reading, Eitaa sending, customer/order/project modules, attachment-selection/review UI enhancements, restore UI, crash recovery, scheduled backups, external push notifications while the app is closed, and unattended scheduling. The 15-stage engine is a state/dependency foundation, not an autonomous AI orchestrator. The cloud Worker/PWA scaffold is legacy exploration and is not the selected runtime.
 
 ## Security and reliability
 - Browser profile, session, cache and local database are outside Git.
