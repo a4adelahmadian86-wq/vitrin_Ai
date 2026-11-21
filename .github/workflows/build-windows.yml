@@ -38,7 +38,7 @@ jobs:
       - name: Build portable desktop application
         shell: pwsh
         run: |
-          pyinstaller --noconfirm --clean --windowed --onedir --name Vitrin --paths src src/vitrin_launcher.py
+          pyinstaller --noconfirm --clean --windowed --onedir --name Vitrin --paths src --add-data "docs/reference/W02_Market_Evidence.csv;docs/reference" src/vitrin_launcher.py
           @'
           ویترین — نسخه آزمایشی دسکتاپ ویندوز
 

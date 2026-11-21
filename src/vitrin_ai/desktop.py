@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import queue
+import sys
 import threading
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
@@ -15,6 +16,11 @@ from .workflow import WorkflowEngine, WorkflowError
 from .operations import BusinessOperations, OperationsError
 from .ai_provider import GroqFreeTierClient, AIProviderError
 from .secret_store import WindowsSecretStore, SecretStoreError
+
+
+def resource_path(relative: str) -> Path:
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
+    return base / relative
 
 
 BG = "#101a2b"
@@ -65,6 +71,15 @@ class VitrinApp:
         self._backup_error_shown = False
         self.workflow = WorkflowEngine(self.store)
         self.operations = BusinessOperations(self.store)
+        self.w02_evidence_path = resource_path("docs/reference/W02_Market_Evidence.csv")
+        self.w02_import_error = ""
+        try:
+            self.w02_imported_count = self.operations.import_market_evidence_csv(
+                self.w02_evidence_path, version="0.3"
+            )
+        except OperationsError as exc:
+            self.w02_imported_count = 0
+            self.w02_import_error = str(exc)
         self.browser = FirefoxProfile(self.store.get_setting("firefox_profile_name", PROFILE_NAME))
         self._notified_pending = set()
         self._active_approval_popup = None
@@ -73,6 +88,8 @@ class VitrinApp:
         self._style()
         self._build()
         self.refresh()
+        if self.w02_import_error:
+            messagebox.showwarning("ورود شواهد W02", self.w02_import_error, parent=self.root)
         self.root.after(1000, self._poll_pending_approvals)
         self.root.after(5000, self._scheduled_backup_tick)
 
@@ -174,6 +191,15 @@ class VitrinApp:
         self.task_count = metric_card(2, "کارهای ثبت‌شده", "۰", "وظایف و پیگیری‌های داخلی")
         self.approval_count = metric_card(1, "در انتظار تأیید شما", "۰", "هیچ پیام بیرونی بدون اجازه ارسال نمی‌شود")
         self.system_status = metric_card(0, "وضعیت اجرا", "محلی", "تا زمان خاموشی یا Sleep رایانه", "MetricAccent.TLabel")
+
+        business_panel = ttk.Frame(self.home, style="Panel.TFrame", padding=16)
+        business_panel.pack(fill="x", pady=(0, 14))
+        ttk.Label(business_panel, text="نمای کلی داده‌های ثبت‌شده کسب‌وکار", style="Section.TLabel").pack(anchor="e")
+        self.business_summary = ttk.Label(
+            business_panel, text="در حال بارگذاری...", style="Muted.TLabel",
+            justify="right", wraplength=1050,
+        )
+        self.business_summary.pack(anchor="e", fill="x", pady=(8, 0))
 
         mission = ttk.Frame(self.home, style="Panel.TFrame", padding=22)
         mission.pack(fill="x", pady=(4, 14))
@@ -547,6 +573,7 @@ class VitrinApp:
         ttk.Button(actions, text="ثبت سرنخ", command=self.add_lead_dialog).pack(side="right", padx=4)
         ttk.Button(actions, text="پیش‌نویس محتوا", command=self.add_content_draft_dialog).pack(side="right", padx=4)
         ttk.Button(actions, text="بازبینی QA محتوا", command=self.record_content_qa_dialog).pack(side="right", padx=4)
+        ttk.Button(actions, text="همگام‌سازی شواهد W02", command=self.import_w02_evidence_dialog).pack(side="left", padx=4)
         ttk.Button(actions, text="به‌روزرسانی", command=self.refresh_operations).pack(side="left", padx=4)
         actions2 = ttk.Frame(self.operations_tab)
         actions2.pack(fill="x", pady=(0, 6))
@@ -568,6 +595,53 @@ class VitrinApp:
             style="Muted.TLabel", wraplength=1050, justify="right"
         ).pack(anchor="e")
         self.refresh_operations()
+
+
+    def import_w02_evidence_dialog(self):
+        source = self.w02_evidence_path
+        if not source.is_file():
+            selected = filedialog.askopenfilename(
+                title="انتخاب فایل شواهد W02",
+                filetypes=[("CSV", "*.csv"), ("All files", "*.*")],
+                parent=self.root,
+            )
+            if not selected:
+                return
+            source = Path(selected)
+        try:
+            count = self.operations.import_market_evidence_csv(
+                source, version="0.3", force=True
+            )
+            messagebox.showinfo(
+                "همگام‌سازی W02",
+                f"{count} رکورد شواهد W02 وارد/به‌روزرسانی شد؛ شناسه‌های تکراری رکورد جدید نمی‌سازند.",
+                parent=self.root,
+            )
+            self.refresh_operations()
+        except (OperationsError, OSError) as exc:
+            messagebox.showerror("همگام‌سازی W02", str(exc), parent=self.root)
+
+    def refresh_business_summary(self):
+        if not hasattr(self, "business_summary"):
+            return
+        counts = self.operations.counts()
+        ready_offers = self.operations.db.execute(
+            "SELECT COUNT(*) FROM service_offers "
+            "WHERE status='ready' AND capability_status='passed' AND owner_approved=1"
+        ).fetchone()[0]
+        blocked_tasks = self.operations.db.execute(
+            "SELECT COUNT(*) FROM project_tasks WHERE status='blocked'"
+        ).fetchone()[0]
+        self.business_summary.configure(
+            text=(
+                f'شواهد بازار: {counts["market_evidence"]} | بخش مشتری: {counts["customer_segments"]} | '
+                f'خدمات آماده و تأییدشده مالک: {ready_offers} از {counts["service_offers"]} | '
+                f'سرنخ: {counts["leads"]} | سفارش: {counts["orders"]} | پیشنهاد: {counts["proposals"]} | '
+                f'پروژه: {counts["projects"]} | وظایف پروژه: {counts["project_tasks"]} (مسدود: {blocked_tasks}) | '
+                f'QA پروژه: {counts["qa_reports"]} | پیش‌نویس محتوا: {counts["content_drafts"]} | '
+                f'بازبینی QA محتوا: {counts["content_qa_reviews"]} | KPI: {counts["kpi_snapshots"]}'
+            )
+        )
 
     def refresh_operations(self):
         if not hasattr(self, "operations_tree"):
@@ -613,6 +687,7 @@ class VitrinApp:
             self.operations_tree.insert("", "end", iid=record_id,
                                         text=record_id[:12],
                                         values=(kind, status, detail[:240]))
+        self.refresh_business_summary()
 
     def _choose_operation_record(self, table: str, title: str, label: str):
         records = self.operations.list_records(table)
@@ -1543,6 +1618,7 @@ class VitrinApp:
                                       values=(approval["status"], approval["destination"], approval["message"]))
         self.refresh_workflow()
         self.refresh_backup_status()
+        self.refresh_business_summary()
 
     def close(self):
         try:

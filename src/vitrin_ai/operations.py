@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import csv
 import json
 import sqlite3
 import uuid
+from pathlib import Path
 from typing import Any
 
 from .store import utc_now
@@ -155,6 +157,91 @@ class BusinessOperations:
         if not isinstance(value, str) or not value.strip():
             raise OperationsError(f"{label} نباید خالی باشد.")
         return value.strip()
+
+
+    def import_market_evidence_csv(
+        self, path: Path, *, version: str = "0.3", force: bool = False
+    ) -> int:
+        """Idempotently import the versioned W02 reference CSV into local evidence records."""
+        path = Path(path)
+        if not path.is_file():
+            return 0
+        if not force and self.store.get_setting("w02_evidence_version", "") == version:
+            return 0
+        required = {
+            "evidence_id", "date_observed", "market", "customer_group", "problem",
+            "source_name", "source_url", "source_type", "evidence_summary",
+            "signal_type", "payment_signal", "competitor_or_alternative",
+            "confidence", "limitations", "follow_up",
+        }
+        processed = 0
+        with path.open("r", encoding="utf-8-sig", newline="") as handle:
+            reader = csv.DictReader(handle)
+            missing = required - set(reader.fieldnames or [])
+            if missing:
+                raise OperationsError(
+                    "ستون‌های لازم در CSV شواهد W02 وجود ندارند: " + ", ".join(sorted(missing))
+                )
+            for row in reader:
+                evidence_id = (row.get("evidence_id") or "").strip()
+                source_url = (row.get("source_url") or "").strip()
+                problem = (row.get("problem") or "").strip()
+                if not evidence_id.startswith("E-") or not problem:
+                    continue
+                if not source_url.startswith(("https://", "http://")):
+                    continue
+                confidence_text = (row.get("confidence") or "").strip()
+                if any(token in confidence_text for token in ("زیاد", "بالا")):
+                    confidence = 0.85
+                elif "متوسط" in confidence_text:
+                    confidence = 0.65
+                elif any(token in confidence_text for token in ("کم", "پایین")):
+                    confidence = 0.35
+                else:
+                    confidence = 0.5
+                claim = (row.get("evidence_summary") or row.get("signal_type") or "").strip()
+                notes = "\n".join(
+                    f"{label}: {(row.get(key) or '').strip()}"
+                    for key, label in (
+                        ("market", "بازار"),
+                        ("source_name", "نام منبع"),
+                        ("signal_type", "نوع سیگنال"),
+                        ("payment_signal", "نشانه پرداخت"),
+                        ("competitor_or_alternative", "رقیب/جایگزین"),
+                        ("limitations", "محدودیت"),
+                        ("follow_up", "پیگیری"),
+                        ("confidence", "اطمینان منبع"),
+                    )
+                    if (row.get(key) or "").strip()
+                )
+                self.db.execute(
+                    """INSERT INTO market_evidence
+                       (id,segment_hint,problem,claim,source_url,source_type,
+                        observed_at,confidence,notes,created_at)
+                       VALUES(?,?,?,?,?,?,?,?,?,?)
+                       ON CONFLICT(id) DO UPDATE SET
+                         segment_hint=excluded.segment_hint,
+                         problem=excluded.problem,
+                         claim=excluded.claim,
+                         source_url=excluded.source_url,
+                         source_type=excluded.source_type,
+                         observed_at=excluded.observed_at,
+                         confidence=excluded.confidence,
+                         notes=excluded.notes""",
+                    (
+                        evidence_id, (row.get("customer_group") or "").strip(),
+                        problem, claim or problem, source_url,
+                        (row.get("source_type") or "public").strip(),
+                        (row.get("date_observed") or utc_now()[:10]).strip(),
+                        confidence, notes, utc_now(),
+                    ),
+                )
+                processed += 1
+        if processed == 0:
+            raise OperationsError("هیچ ردیف معتبر شواهدی از فایل W02 خوانده نشد.")
+        self.store.set_setting("w02_evidence_version", version)
+        self._event("market_evidence.w02_imported", "W02", f"version={version}; rows={processed}")
+        return processed
 
     def add_market_evidence(self, *, problem: str, claim: str, source_url: str,
                             observed_at: str, confidence: float,

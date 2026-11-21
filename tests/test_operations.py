@@ -1,4 +1,5 @@
 from pathlib import Path
+import csv
 
 import pytest
 
@@ -254,4 +255,46 @@ def test_content_qa_blocks_if_any_required_check_fails(tmp_path: Path):
     assert review["id"] == review_id
     assert review["result"] == "blocked"
     assert review["checks"]["media_and_font_rights_cleared"] is False
+    store.close()
+
+
+def test_w02_csv_import_is_versioned_idempotent_and_refreshable(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    path = tmp_path / "w02.csv"
+    headers = [
+        "index", "evidence_id", "date_observed", "market", "customer_group",
+        "problem", "source_name", "source_url", "source_type", "evidence_summary",
+        "signal_type", "payment_signal", "competitor_or_alternative", "confidence",
+        "limitations", "follow_up",
+    ]
+    row = {
+        "index": "0", "evidence_id": "E-TEST-001", "date_observed": "2026-11-21",
+        "market": "Iran", "customer_group": "کسب‌وکار کوچک",
+        "problem": "نیاز به ویدئوی آموزشی", "source_name": "منبع آزمایشی",
+        "source_url": "https://example.com/project/1", "source_type": "صفحه پروژه",
+        "evidence_summary": "بودجه و موعد در صفحه درج شده است.",
+        "signal_type": "تقاضای پروژه", "payment_signal": "بودجه اعلامی؛ پرداخت تأیید نشده",
+        "competitor_or_alternative": "تدوینگر ویدئو", "confidence": "متوسط",
+        "limitations": "نمونه آزمایشی", "follow_up": "بررسی نمونه‌های بیشتر",
+    }
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=headers)
+        writer.writeheader()
+        writer.writerow(row)
+
+    assert ops.import_market_evidence_csv(path, version="0.3") == 1
+    assert ops.counts()["market_evidence"] == 1
+    assert ops.import_market_evidence_csv(path, version="0.3") == 0
+
+    row["evidence_summary"] = "شرح به‌روزشده پروژه"
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=headers)
+        writer.writeheader()
+        writer.writerow(row)
+    assert ops.import_market_evidence_csv(path, version="0.3", force=True) == 1
+    evidence = ops.list_records("market_evidence")[0]
+    assert evidence["id"] == "E-TEST-001"
+    assert evidence["claim"] == "شرح به‌روزشده پروژه"
+    assert evidence["confidence"] == pytest.approx(0.65)
+    assert ops.counts()["market_evidence"] == 1
     store.close()
