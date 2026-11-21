@@ -133,6 +133,7 @@ def test_order_cannot_be_qualified_without_passed_capability_and_project_require
     ops.decide_segment(segment, decision="selected", owner_confirmed=True)
     ops.approve_offer(offer, owner_confirmed=True)
     ops.assess_order(order, decision="qualified", reason="دامنه در توان آزموده است")
+    assert ops.list_records("leads")[0]["status"] == "qualified"
     proposal = ops.create_proposal(
         order_id=order, amount_minor=250000, currency="IRR",
         scope="سه محتوای آزمایشی", delivery_window="۵ روز کاری",
