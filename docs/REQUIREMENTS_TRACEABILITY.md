@@ -41,6 +41,7 @@ This document maps business outcomes to native system capabilities and verificat
 ## Current implementation evidence
 
 - Desktop shell, task/approval persistence and local database: committed.
+- Verified manual/on-exit SQLite backup snapshots with 20-copy retention: committed; restore flow still pending.
 - Native 15-stage registry, prerequisite checks, evidence-required completion and stage audit events: committed.
 - Attachment byte hashing and payload re-verification: committed.
 - Dedicated Firefox profile registration and visible-site launcher: committed; actual Windows profile launch still requires owner-machine test.

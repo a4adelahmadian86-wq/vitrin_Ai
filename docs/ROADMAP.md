@@ -31,7 +31,8 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [x] Implement the native 15-stage business workflow registry, SQLite state, deterministic dependency gates, acceptance-evidence checks, and audit events.
 - [ ] Implement the autonomous orchestrator, capability/tool registry, permission checks, and safe task execution.
 - [ ] Implement persistent approval popup/notification and external alert delivery; exact attachment byte hashes and payload verification are implemented.
-- [ ] Implement backup/restore and restart/recovery tests.
+- [x] Implement consistent SQLite backup snapshots, integrity verification, and 20-copy retention.
+- [ ] Implement guided restore, crash recovery, and scheduled backup tests.
 **Exit:** reliable internal runtime in simulation, with no unauthorized external actions.
 
 ## M3 — Business intelligence and planning
