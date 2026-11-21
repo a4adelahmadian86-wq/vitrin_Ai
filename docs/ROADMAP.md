@@ -1,59 +1,69 @@
 # Implementation roadmap
 
 ## M0 — Requirements and environment
-- [ ] Confirm OS edition/version and architecture.
-- [ ] Confirm Firefox version and install path.
-- [ ] Confirm Python availability/version.
-- [ ] Decide whether a separate Windows user account is feasible.
-- [ ] Confirm local storage path and backup expectations.
-- [ ] Define exact first workflow (read-only).
+- [x] Confirm Python availability/version (Python 3.14.10; project requires >=3.11).
+- [x] Confirm Windows desktop project location: `%USERPROFILE%\\Desktop\\vitrin\\vitrin_Ai`.
+- [ ] Confirm Windows edition/build and architecture.
+- [ ] Confirm Firefox installation/version and whether it is available.
+- [ ] Confirm runtime data and backup location under the parent `vitrin` folder.
+- [ ] Reconcile all technical behavior with the three source documents and the owner's final approval rule.
 
-**Exit:** environment is known; no account access performed by agent.
+**Exit:** environment and source-of-truth requirements are mapped; no account access performed.
 
-## M1 — Firefox isolation
-- [ ] Owner creates a dedicated Firefox profile named `Vitrin-AI`.
-- [ ] Verify profile path and launch behavior.
-- [ ] Confirm no personal profile data was imported.
-- [ ] Document manual login to Eitaa and ChatGPT.
-- [ ] Confirm exact domains to allowlist.
+## M1 — Local application foundation
+- [ ] Persistent SQLite task and approval-request storage.
+- [ ] Approval queue survives application restart; pending requests have no arbitrary expiry.
+- [ ] Exact-content/destination/attachment hash binding and single-use decision records.
+- [ ] Windows approval popup with Approve / Reject / Edit.
+- [ ] Kill switch and redacted local audit log.
+- [ ] Unit and restart/recovery tests.
+- [ ] Runtime files and private data stored outside Git.
 
-**Exit:** agent launches only the dedicated profile and cannot use personal profile.
+**Exit:** approval queue and UI work locally in simulation mode; no outbound transport exists.
 
-## M2 — Local safety core
-- [ ] Configuration schema and validation.
-- [ ] Fail-closed policy engine.
-- [ ] Kill switch.
-- [ ] One-time approval records with exact destination and payload hash.
-- [ ] Redacted local audit log.
-- [ ] Unit tests for denied actions and stale approvals.
+## M2 — Workflow and ChatGPT handoff
+- [ ] Map the specialist workflow and prompt library A-01 to A-15 plus AUX prompts into machine-readable stage definitions.
+- [ ] Preserve required inputs, outputs, dependencies, QA gates, and status transitions.
+- [ ] Generate structured task packets for ChatGPT web.
+- [ ] Provide an owner-driven return/import path for generated artifacts.
+- [ ] Run local validation, naming, versioning, packaging, and QA helpers.
+- [ ] Continue independent internal tasks while an outbound message awaits owner response.
 
-**Exit:** all outbound actions are blocked by tests unless exact approval is valid; initial app still runs in simulation mode.
+**Exit:** one complete internal workflow can be run end-to-end with manual ChatGPT web handoff and no outbound send.
 
-## M3 — Read-only browser prototype
-- [ ] Browser adapter using a reviewed Firefox-compatible driver.
-- [ ] Domain allowlist and redirect checks.
-- [ ] Read-only navigation to a harmless test page.
-- [ ] No broad page scraping, downloads, or screenshots by default.
-- [ ] Browser disconnect and unexpected-page tests.
+## M3 — Browser isolation and read-only prototype
+- [ ] Owner creates a dedicated Firefox profile named `Vitrin-AI` (if Firefox is installed and selected).
+- [ ] Verify profile path and launch behavior; no personal profile import.
+- [ ] Document manual sign-in to Eitaa and ChatGPT.
+- [ ] Configure exact origin allowlist and redirect checks.
+- [ ] Read-only navigation to an explicitly selected harmless page.
+- [ ] No broad scraping, automatic downloads, or screenshots by default.
 
-**Exit:** reproducible read-only demonstration.
+**Exit:** reproducible read-only demonstration without accessing unrelated chats or personal browser data.
 
 ## M4 — Vitrin workflow trial
-- [ ] Owner chooses one specific Eitaa page/chat.
+- [ ] Run one source-defined workflow against a selected Eitaa context, read-only.
 - [ ] Read only the minimum content needed.
-- [ ] Produce a draft without sending.
-- [ ] Owner reviews data minimization and correctness.
+- [ ] Produce and QA a draft without sending.
+- [ ] Verify usefulness, correctness, privacy, and workflow coverage.
 
-**Exit:** useful draft quality validated; no external action.
+**Exit:** draft quality and data minimization validated; no external action.
 
 ## M5 — Approval-gated action simulation
-- [ ] Generate exact send preview.
-- [ ] Owner approves exact payload.
-- [ ] Verify payload hash and destination.
-- [ ] Simulate action; do not click Send.
-- [ ] Test changed text, changed destination, expiry, restart, and double-use.
+- [ ] Generate exact send preview with destination and attachments.
+- [ ] Approve, reject, and edit through the Windows popup.
+- [ ] Verify payload hash immediately before simulated execution.
+- [ ] Test changed text, changed destination, changed attachment, restart, silence, rejection, and double-use.
+- [ ] Verify no action occurs unless explicit approval is recorded.
 
-**Exit:** safety tests pass. Actual sending remains disabled pending separate review.
+**Exit:** all safety tests pass. Actual Eitaa sending remains disabled.
 
-## M6 — Controlled live pilot
-Only considered after owner approval of a written risk review, service terms review, and a successful simulation test suite. One action at a time, no bulk operations, no unattended execution.
+## M6 — Eitaa feasibility and controlled pilot
+- [ ] Verify current official Eitaa documentation, account eligibility, permissions, channel/DM support, rate limits, and terms.
+- [ ] Determine whether the owner's account can use an official supported integration.
+- [ ] Verify whether notification delivery is actually available; do not promise instant alerts without measurement.
+- [ ] If permitted, prepare one self-directed test message with exact preview and explicit approval.
+- [ ] Separately measure message delivery, device notification, latency, cost, and reliability.
+- [ ] Complete a written risk review before enabling any live adapter.
+
+**Exit:** only a narrowly scoped, one-message-at-a-time pilot may be considered. No bulk or unattended sending.
