@@ -8,7 +8,7 @@ from pathlib import Path
 from datetime import datetime
 
 from .browser import FirefoxProfile, EITAA_WEB, CHATGPT_WEB, GROQ_CONSOLE, PROFILE_NAME, app_data_dir
-from .store import Store
+from .store import Store, DatabaseIntegrityError
 from .backup import BackupScheduler
 from . import __version__
 from .workflow import WorkflowEngine, WorkflowError
@@ -31,7 +31,36 @@ class VitrinApp:
         self.root.geometry("1280x820")
         self.root.minsize(1024, 700)
         self.root.configure(bg=BG)
-        self.store = Store(app_data_dir() / "data" / "vitrin.sqlite3")
+        database_path = app_data_dir() / "data" / "vitrin.sqlite3"
+        try:
+            self.store = Store(database_path)
+        except DatabaseIntegrityError as exc:
+            messagebox.showwarning(
+                "پایگاه داده نیازمند بازیابی",
+                f"{exc}\nیک نسخه پشتیبان سالم انتخاب کن. نسخه خراب قبل از بازیابی حفظ می‌شود.",
+                parent=self.root,
+            )
+            source = filedialog.askopenfilename(
+                title="انتخاب نسخه پشتیبان سالم ویترین",
+                initialdir=str(app_data_dir() / "backups"),
+                filetypes=[("Vitrin SQLite backups", "*.sqlite3"), ("All files", "*.*")],
+                parent=self.root,
+            )
+            if not source:
+                raise DatabaseIntegrityError("بازیابی لغو شد؛ فایل پایگاه داده خراب حفظ شده است.") from exc
+            if not messagebox.askyesno(
+                "تأیید بازیابی",
+                "داده‌های ثبت‌شده پس از زمان این نسخه پشتیبان ممکن است از دست بروند. "
+                "فایل پایگاه داده خراب با نام جداگانه حفظ می‌شود. آیا بازیابی انجام شود؟",
+                parent=self.root,
+            ):
+                raise DatabaseIntegrityError("بازیابی به درخواست مالک لغو شد؛ فایل خراب حفظ شده است.") from exc
+            self.store, preserved = Store.recover_from_snapshot(database_path, Path(source))
+            messagebox.showinfo(
+                "بازیابی انجام شد",
+                f"پایگاه داده از نسخه انتخاب‌شده بازیابی شد.\nنسخه خراب حفظ‌شده: {preserved.name}",
+                parent=self.root,
+            )
         self.backup_scheduler = BackupScheduler(self.store, app_data_dir() / "backups")
         self._backup_error_shown = False
         self.workflow = WorkflowEngine(self.store)
@@ -1478,7 +1507,12 @@ class VitrinApp:
 
 def main():
     root = tk.Tk()
-    app = VitrinApp(root)
+    try:
+        app = VitrinApp(root)
+    except (DatabaseIntegrityError, ValueError) as exc:
+        messagebox.showerror("راه‌اندازی ویترین", str(exc), parent=root)
+        root.destroy()
+        return
     root.protocol("WM_DELETE_WINDOW", app.close)
     root.mainloop()
 
