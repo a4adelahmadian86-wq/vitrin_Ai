@@ -8,7 +8,7 @@ The problem/needs document is the business source of truth. Vitrin remains indep
 ## Owner experience
 The target product is a Persian RTL Windows desktop application. Routine use happens inside Vitrin; the owner should not need CMD, PowerShell, Python commands, GitHub, Notion, a database console or provider dashboards.
 
-The application uses the installed Firefox with one persistent dedicated profile named **Vitrin-AI**. Eitaa is accessed through Eitaa Web (https://web.eitaa.com/), not EitaaYar. ChatGPT Web and (if later approved) Groq Console open in the same profile. The application does not read cookies, passwords, tokens or private browser storage.
+The application uses the user's existing Firefox installation and its native profile registry (`profiles.ini`). The owner can open Firefox Profile Manager, create or select a profile (recommended name: **Vitrin-AI**), and register that choice in Vitrin. Vitrin does not install another Firefox copy or silently create an unregistered profile. The selected profile is persisted locally and reused. Eitaa is accessed through Eitaa Web (https://web.eitaa.com/), not EitaaYar. ChatGPT Web and (if later approved) Groq Console open in the selected profile. The application does not read cookies, passwords, tokens or private browser storage.
 
 ## Current local foundation
 - Portable Windows desktop app: extract the ZIP and double-click `Vitrin/Vitrin.exe`.
@@ -19,7 +19,7 @@ The application uses the installed Firefox with one persistent dedicated profile
 - In-app approval popup while Vitrin is open; closing it is not approval and the request remains pending.
 - Attachment payloads bind to SHA-256 hashes of file bytes and can be re-verified before a future send.
 - Verified SQLite backup snapshots are created manually or on normal exit; latest 20 are retained.
-- Firefox profile registration/launcher for Eitaa Web and ChatGPT Web.
+- Firefox profile discovery, native Profile Manager launch, owner-selected profile persistence, and launcher for Eitaa Web and ChatGPT Web.
 - Groq Free Plan setup screen is present but disabled until the owner authorizes the provider, confirms Free tier, enables ZDR, accepts U.S. processing, and stores an API key locally using Windows DPAPI.
 - No outbound Eitaa messages are sent.
 
