@@ -4,6 +4,7 @@ import configparser
 import os
 import shutil
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 
 
@@ -19,12 +20,19 @@ def app_data_dir() -> Path:
 
 
 def firefox_executable() -> Path | None:
-    candidates = [
-        Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "Mozilla Firefox" / "firefox.exe",
-        Path(os.environ.get("PROGRAMFILES(X86)", r"C:\Program Files (x86)")) / "Mozilla Firefox" / "firefox.exe",
-        Path(os.environ.get("LOCALAPPDATA", "")) / "Mozilla Firefox" / "firefox.exe",
-    ]
-    found = shutil.which("firefox")
+    """Find the installed Firefox executable; do not create or copy a browser installation."""
+    candidates: list[Path] = []
+    for env_name, fallback in (
+        ("PROGRAMFILES", r"C:\Program Files"),
+        ("PROGRAMFILES(X86)", r"C:\Program Files (x86)"),
+    ):
+        value = os.environ.get(env_name)
+        if value or os.name == "nt":
+            candidates.append(Path(value or fallback) / "Mozilla Firefox" / "firefox.exe")
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        candidates.append(Path(local) / "Mozilla Firefox" / "firefox.exe")
+    found = shutil.which("firefox") or shutil.which("firefox.exe")
     if found:
         candidates.insert(0, Path(found))
     return next((p for p in candidates if p.is_file()), None)
@@ -35,63 +43,99 @@ def firefox_profiles_ini() -> Path:
     return Path(roaming) / "Mozilla" / "Firefox" / "profiles.ini"
 
 
-def registered_profile_path(name: str, ini_path: Path | None = None) -> Path | None:
+@dataclass(frozen=True)
+class FirefoxProfileInfo:
+    name: str
+    path: Path
+    is_default: bool = False
+
+
+def list_registered_profiles(ini_path: Path | None = None) -> list[FirefoxProfileInfo]:
+    """Read profiles registered by the user's installed Firefox, without modifying them."""
     ini_path = ini_path or firefox_profiles_ini()
     if not ini_path.is_file():
-        return None
+        return []
     parser = configparser.RawConfigParser()
-    parser.read(ini_path, encoding="utf-8")
+    try:
+        parser.read(ini_path, encoding="utf-8")
+    except (OSError, configparser.Error, UnicodeError):
+        return []
     base = ini_path.parent
+    profiles: list[FirefoxProfileInfo] = []
     for section in parser.sections():
         if not section.lower().startswith("profile"):
             continue
-        if parser.get(section, "Name", fallback="") != name:
+        name = parser.get(section, "Name", fallback="").strip()
+        raw_path = parser.get(section, "Path", fallback="").strip()
+        if not name or not raw_path:
             continue
-        raw_path = parser.get(section, "Path", fallback="")
-        if not raw_path:
-            return None
         path = Path(raw_path)
         relative = parser.get(section, "IsRelative", fallback="1") == "1"
-        return (base / path).resolve() if relative else path.resolve()
-    return None
+        resolved = (base / path).resolve() if relative else path.resolve()
+        is_default = parser.get(section, "Default", fallback="0") == "1"
+        profiles.append(FirefoxProfileInfo(name=name, path=resolved, is_default=is_default))
+    return profiles
+
+
+def registered_profile_path(name: str, ini_path: Path | None = None) -> Path | None:
+    return next((p.path for p in list_registered_profiles(ini_path) if p.name == name), None)
 
 
 class FirefoxProfile:
-    """Launch the registered, persistent Firefox profile named Vitrin-AI.
+    """Use a profile registered in the user's existing Firefox installation.
 
-    The adapter opens visible pages only. It never reads cookies, passwords,
-    tokens, browser databases, or private storage.
+    This adapter never creates a second Firefox installation or silently creates
+    a profile. The owner can use Firefox's own Profile Manager and then select
+    the registered profile in Vitrin. Browser credentials and private storage
+    are never read.
     """
 
-    def __init__(self):
-        self.profile_name = PROFILE_NAME
-        self.profile_dir = app_data_dir() / "FirefoxProfiles" / PROFILE_NAME
+    def __init__(self, profile_name: str = PROFILE_NAME):
+        self.profile_name = profile_name
+        self.profile_dir = registered_profile_path(profile_name) or Path()
         self.executable = firefox_executable()
         self.last_error = ""
 
+    def set_profile(self, name: str) -> bool:
+        profile = next((p for p in list_registered_profiles() if p.name == name), None)
+        if profile is None:
+            self.last_error = f"نمایه «{name}» در Firefox ثبت نشده است."
+            return False
+        self.profile_name = profile.name
+        self.profile_dir = profile.path
+        self.last_error = ""
+        return True
+
+    def refresh_profiles(self) -> list[FirefoxProfileInfo]:
+        return list_registered_profiles()
+
+    def open_profile_manager(self) -> bool:
+        if self.executable is None:
+            self.last_error = "Firefox نصب‌شده پیدا نشد. لطفاً نصب فعلی Firefox را بررسی کنید."
+            return False
+        try:
+            subprocess.Popen(
+                [str(self.executable), "-no-remote", "-ProfileManager"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            return True
+        except OSError as exc:
+            self.last_error = f"مدیر نمایه‌های Firefox باز نشد: {exc}"
+            return False
+
     def ensure_profile(self) -> bool:
         if self.executable is None:
-            self.last_error = "Firefox در مسیرهای معمول پیدا نشد."
+            self.last_error = "Firefox نصب‌شده پیدا نشد."
             return False
-        existing = registered_profile_path(self.profile_name)
-        if existing is not None:
-            self.profile_dir = existing
-            return True
-        self.profile_dir.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            subprocess.run(
-                [str(self.executable), "-CreateProfile",
-                 f"{self.profile_name} {self.profile_dir}"],
-                check=True, capture_output=True, text=True, timeout=30,
+        profile = next((p for p in list_registered_profiles() if p.name == self.profile_name), None)
+        if profile is None:
+            self.last_error = (
+                f"نمایه «{self.profile_name}» در Firefox فعلی ثبت نشده است. "
+                "از دکمه «مدیریت نمایه‌های Firefox» استفاده کنید؛ ویترین خودش نمایه جداگانه نمی‌سازد."
             )
-        except (OSError, subprocess.SubprocessError) as exc:
-            self.last_error = f"ساخت نمایه اختصاصی Firefox ناموفق بود: {exc}"
             return False
-        existing = registered_profile_path(self.profile_name)
-        if existing is None:
-            self.last_error = "Firefox نمایه Vitrin-AI را در فهرست پروفایل‌ها ثبت نکرد."
-            return False
-        self.profile_dir = existing
+        self.profile_dir = profile.path
         return True
 
     def open(self, url: str) -> bool:
