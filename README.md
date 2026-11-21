@@ -24,8 +24,8 @@ The application uses the user's existing Firefox installation and its native pro
 - No outbound Eitaa messages are sent.
 
 ## Verified engineering status
-- Latest Linux CI: 38 passed, 2 Windows-only tests skipped.
-- Latest Windows test run: 40 passed, including DPAPI round-trip and desktop-module import checks.
+- Latest verified Linux CI (run 44931421292): 45 passed, 2 skipped.
+- Latest verified Windows test run (run 44931421148): 47 passed.
 - Windows portable package built successfully.
 - These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, and GUI behavior.
 
@@ -43,3 +43,14 @@ Autonomous AI task execution, business research execution, browser task automati
 
 ## Development
 Python >=3.11. Run tests with `python -m pytest`. The source launcher is `start_vitrin.bat`; routine owner use is through the portable desktop app, not a terminal.
+
+## Reference documents
+The mirrored project source documents are maintained in [docs/reference](docs/reference/README.md):
+- [Problem and needs](docs/reference/شناخت-مسئله.md)
+- [W01 project baseline](docs/reference/W01_Project_Baseline.md)
+- [W02 market research](docs/reference/W02_Market_Research.md)
+- [W02 evidence dataset](docs/reference/W02_Market_Evidence.csv)
+- [Workflow stage crosswalk](docs/reference/WORKFLOW_STAGE_CROSSWALK.md)
+- [Execution prompt library (archive only)](docs/reference/Vitrin_Complete_Execution_Prompt_Library.md)
+
+The Notion attachment labelled as the specialist workflow was found to be the architect prompt/template, not the final specialist-workflow output. See the reference index for this distinction.
