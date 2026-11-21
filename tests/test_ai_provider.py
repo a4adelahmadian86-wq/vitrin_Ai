@@ -17,10 +17,17 @@ class FakeSecrets:
 
 
 def test_groq_client_is_disabled_until_owner_accepts_all_conditions():
-    client = GroqFreeTierClient(FakeSecrets(), owner_authorized=True, free_tier_confirmed=True, zero_data_retention_confirmed=True, us_processing_accepted=True)
+    client = GroqFreeTierClient(FakeSecrets())
     assert not client.configured()
     with pytest.raises(AIProviderError, match="تأیید صریح مالک"):
         client.complete([{"role": "user", "content": "سلام"}])
+    accepted_without_key = GroqFreeTierClient(
+        FakeSecrets(None), owner_authorized=True, free_tier_confirmed=True,
+        zero_data_retention_confirmed=True, us_processing_accepted=True,
+    )
+    assert not accepted_without_key.configured()
+    with pytest.raises(AIProviderError, match="کلید API"):
+        accepted_without_key.complete([{"role": "user", "content": "سلام"}])
     accepted = GroqFreeTierClient(
         FakeSecrets(), owner_authorized=True, free_tier_confirmed=True,
         zero_data_retention_confirmed=True, us_processing_accepted=True,
