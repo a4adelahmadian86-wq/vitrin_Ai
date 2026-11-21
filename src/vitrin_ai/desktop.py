@@ -307,8 +307,8 @@ class VitrinApp:
 
     def open_browser(self, url: str):
         if not self.browser.open(url):
-            messagebox.showerror("Firefox پیدا نشد",
-                                 "Firefox در مسیرهای معمول پیدا نشد. لطفاً نصب Firefox را بررسی کن.",
+            messagebox.showerror("اتصال Firefox برقرار نشد",
+                                 self.browser.last_error or "Firefox نتوانست نمایه Vitrin-AI را باز کند.",
                                  parent=self.root)
 
     def refresh(self):
