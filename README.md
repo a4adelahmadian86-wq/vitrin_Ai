@@ -65,3 +65,9 @@ The mirrored project source documents are maintained in [docs/reference](docs/re
 - [Execution prompt library (archive only)](docs/reference/Vitrin_Complete_Execution_Prompt_Library.md)
 
 The final approved specialist workflow was recovered from the project Library and is now versioned in GitHub. The separate architect prompt/template is retained as a distinct reference.
+
+
+## Business planning drafts
+- [W03 customer-segment analysis](docs/reference/W03_Customer_Segment_Analysis.md) — prioritizes a narrow hypothesis for validation, not a final business selection.
+- [W04 demand-validation plan](docs/reference/W04_Demand_Validation_Plan.md) — interview plan only; no outreach has been sent.
+- [W05 value proposition draft](docs/reference/W05_Value_Proposition_Draft.md) and [W06 service design](docs/reference/W06_Service_Design_Draft.md) — not approved offers, no pricing or sales promises.

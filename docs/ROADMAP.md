@@ -44,6 +44,9 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 **Exit:** reliable internal runtime in simulation, with no unauthorized external actions.
 
 ## M3 — Business intelligence and planning
+- [x] Draft W03 customer-segment analysis and rank a narrow initial validation hypothesis using W02 evidence; owner selection remains pending.
+- [x] Prepare W04 demand-validation interview plan and criteria; no outreach has been sent.
+- [x] Draft W05 value proposition and W06 service-delivery design; no offer is activated or priced.
 - [x] Expand W02 desk research with 63 dated evidence records (50 buyer-side project records across RGB/Karlancer/ParsCoders, five seller service pages plus one category snapshot from Anjam Midam, and seven context records).
 - [x] Bundle W02 CSV with the Windows app and import all 63 stable evidence IDs into local SQLite on first startup; validate every row before an atomic transaction, reject malformed/partial files, and allow idempotent owner-triggered re-sync.
 - [ ] Complete W02 with full project-identity deduplication and status/date verification, verified project outcomes/payments, normalized unit pricing and owner-approved customer interviews. A first source audit corrected E-001/E-003/E-005/E-007/E-014/E-028 and the CSV now has 63 unique IDs and URL strings; E-002/E-004 and other historical/search-page records still need direct-source verification.
