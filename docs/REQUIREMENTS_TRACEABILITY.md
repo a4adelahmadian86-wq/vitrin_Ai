@@ -45,7 +45,7 @@ This document maps business outcomes to native system capabilities and verificat
 - In-app pending approval popup with exact destination/text/attachment hashes and reject/edit/approve controls: committed; external alert while app is closed remains unavailable.
 - Native 15-stage registry, prerequisite checks, evidence-required completion and stage audit events: committed.
 - Attachment byte hashing and payload re-verification: committed.
-- Groq Free Plan client with fixed endpoint/model allowlist, fail-closed rate-limit handling, explicit owner-consent gates and Windows DPAPI secret storage: committed; no API key or provider account is connected.
+- Groq Free Plan client with fixed endpoint/model allowlist, fail-closed rate-limit handling, explicit owner-consent gates, Windows DPAPI secret storage and local setup UI: committed; no API key or provider account is connected.
 - Dedicated Firefox profile registration and visible-site launcher: committed; actual Windows profile launch still requires owner-machine test.
 - Python CI: 31 tests passed on commit `900f991cb61eef79b923af70b695d2ad02ece893`.
 - Windows portable build: workflow added; latest artifact build is being validated.

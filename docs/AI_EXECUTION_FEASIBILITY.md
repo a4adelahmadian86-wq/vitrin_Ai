@@ -65,7 +65,7 @@ Official references:
 
 - Added a standard-library OpenAI-compatible Groq client with a fixed endpoint and limited model allowlist.
 - Added Windows DPAPI encryption for the API key under the local user's profile; plaintext keys are not written to Git or chat.
-- The adapter is disabled unless all four owner confirmations and a local API key are present.
+- The adapter is disabled unless all four owner confirmations and a local API key are present. The desktop UI now exposes these consent controls, the Groq Console launcher, masked key entry, DPAPI storage, and a manually-triggered test request.
 - No provider account has been created or connected, and no API request has been made.
 - The adapter has mock-based tests only; live Persian quality, rate limits, account eligibility and ZDR configuration remain untested.
 
