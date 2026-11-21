@@ -85,3 +85,42 @@ def test_stage_registry_exposes_approved_specialist_workflow_metadata(tmp_path: 
     assert stages["S10"]["dependencies"] == ["S05", "S09"]
     assert stages["S11"]["dependencies"] == ["S07", "S10"]
     store.close()
+
+
+def test_reopening_stage_creates_revision_and_resets_downstream_stages(tmp_path: Path):
+    store = Store(tmp_path / "db.sqlite3")
+    workflow = WorkflowEngine(store)
+    workflow.transition("S01", "running")
+    workflow.transition("S01", "completed", evidence="W01 v1 accepted")
+    workflow.transition("S02", "running")
+    workflow.transition("S02", "completed", evidence="W02 evidence v1")
+    workflow.transition("S03", "running")
+
+    workflow.reopen_stage("S01", reason="بازنگری در خط مبنا")
+
+    rows = {item["stage_id"]: item for item in workflow.list_stages()}
+    assert rows["S01"]["status"] == "not_started"
+    assert rows["S01"]["revision"] == 2
+    assert rows["S01"]["evidence"] == ""
+    assert rows["S02"]["status"] == "not_started"
+    assert rows["S02"]["revision"] == 2
+    assert rows["S02"]["evidence"] == ""
+    assert rows["S03"]["status"] == "not_started"
+    assert rows["S03"]["revision"] == 2
+
+    events = store.db.execute(
+        "SELECT stage_id,evidence,revision FROM workflow_events WHERE new_status='not_started' ORDER BY id"
+    ).fetchall()
+    assert any(row["stage_id"] == "S01" and row["evidence"] == "W01 v1 accepted" and row["revision"] == 2 for row in events)
+    assert any(row["stage_id"] == "S02" and row["evidence"] == "W02 evidence v1" and row["revision"] == 2 for row in events)
+    store.close()
+
+
+def test_reopening_requires_a_reason_and_valid_stage(tmp_path: Path):
+    store = Store(tmp_path / "db.sqlite3")
+    workflow = WorkflowEngine(store)
+    with pytest.raises(WorkflowError, match="دلیل"):
+        workflow.reopen_stage("S01", reason=" ")
+    with pytest.raises(WorkflowError, match="شناخته"):
+        workflow.reopen_stage("S99", reason="اصلاح")
+    store.close()
