@@ -84,7 +84,7 @@ export default {
      return json({approval:{id:approvalId,destination,message_text:messageText,attachments,payload_hash:payloadHash,status:"pending"}},201);
     }catch{return json({error:"ثبت درخواست تأیید انجام نشد."},503);}
    }
-   const decisionMatch=url.pathname.match(/^\\/api\\/approvals\\/([0-9a-f-]+)\\/decision$/i);
+   const decisionMatch=url.pathname.match(/^\/api\/approvals\/([0-9a-f-]+)\/decision$/i);
    if(request.method==="POST"&&decisionMatch){
     let body;try{body=await request.json();}catch{return json({error:"درخواست نامعتبر است."},400);}
     const approvalId=decisionMatch[1];const decision=String(body.decision||"");
