@@ -1,55 +1,93 @@
-# Proposed architecture
+# Product and technical architecture — discovery baseline
 
-## Product boundary
-The central product/business requirement is the approved **شناخت مسئله.md / سند جامع مسئله و نیاز**. This local repository builds a support application around that objective; it must not become a substitute business strategy or an autonomous prompt-execution engine.
+## 1. Product mission
 
-## Three separate layers
-1. **Business objective** — the problem/needs document defines the outcome, constraints, and success criteria.
-2. **ChatGPT execution** — the owner supplies prompts from the execution prompt library to ChatGPT one by one. ChatGPT runs them sequentially, produces the required outputs, and advances toward the objective. The prompt library is not embedded in this application.
-3. **Local support application** — manages local workspace/files, task and artifact bookkeeping, deterministic validation, persistent outbound-message approval, and any later validated Eitaa transport.
+Build an AI-enabled operating system that can help create and run the Vitrin business defined in «سند جامع شناخت مسئله و نیاز». The local repository is not the product boundary: the intended product includes the business workflows, AI capabilities, integrations, safety controls, and operational infrastructure required to reach that outcome.
 
-The specialist workflow is a reference for understanding the process and its quality gates. It is not a mandate to build a prompt registry or have the local bot execute A-01..A-15.
+The problem/needs document is the source of truth. This architecture is provisional and must be revised when feasibility evidence or owner decisions require it.
 
-## Components
-1. **Desktop launcher** — starts/stops the local app and displays health status.
-2. **Local workspace manager** — organizes project files, generated artifacts, versions, and backups within the Vitrin parent folder, outside Git where appropriate.
-3. **Task/artifact tracker** — stores task references and deliverable status; does not decide or execute the ChatGPT prompt sequence.
-4. **Owner-driven ChatGPT handoff support** — may prepare a convenient place to store supplied prompts and returned files, but the owner manually provides prompts to ChatGPT and returns artifacts. Never scrape sessions, cookies, private storage, or automate response extraction.
-5. **SQLite state store** — persists tasks, approval requests, message versions, and audit metadata.
-6. **Approval service and Windows popup** — displays exact destination, final message, and attachment details immediately before an outbound message is sent.
-7. **Policy engine** — rejects outbound execution unless a single-use approval matches exact destination, content, and attachment hashes.
-8. **Eitaa adapter** — disabled until official permissions, account eligibility, permitted destinations, and actual behavior are verified.
-9. **Audit writer** — records timestamps, action categories, decisions, outcomes, and hashes; routine logs omit or redact message bodies and personal identifiers.
+## 2. Explicitly rejected assumption
 
-## Work and approval boundaries
-ChatGPT may carry out the substantive work and execute prompts sequentially without asking the owner to approve internal steps. The local application supports file handling and deterministic operations. Do not interrupt for internal approvals.
+The previous design treated ChatGPT as the substantive executor and the local app as a passive support tool. That is no longer the target.
 
-The only approval popup appears immediately before sending a message to an Eitaa channel or individual recipient. It shows:
-- exact destination and account/context;
-- complete final message text;
-- exact attachments and their hashes/previews;
-- action type and unique request ID;
-- Approve, Reject, and Edit choices.
+The execution prompt library A-01..A-15/AUX is not to be embedded as the bot's runtime workflow engine and is not a required manual execution sequence. It is excluded from the implementation baseline unless a specific part is independently found useful. The specialist workflow may inform process design and quality gates, but does not dictate the technical implementation.
 
-No response, closing the popup, app restart, or elapsed time is approval. Pending requests remain persisted until the owner responds; no arbitrary expiry. Approval is single-use and bound to the exact destination, message, and attachment version. Editing creates a new request. Independent internal work continues while a message is pending.
+## 3. Target business capabilities
 
-## Initial permitted operations
-- Local workspace, file organization, checksums, backups, and deterministic QA.
-- Task/artifact bookkeeping for the work ChatGPT performs.
-- Drafting and preparing outbound message previews without sending.
-- Read-only Eitaa/browser feasibility tests only after explicit scoping and isolation.
+These capabilities are derived from the business outcomes in the problem/needs document. They are logical capability areas, not yet a finalized component topology.
 
-## Initially prohibited operations
-- Embedding or autonomously executing the A-01..A-15/AUX prompt library as a local prompt engine.
-- Any actual Eitaa send/publish action until a separately reviewed adapter and pilot are enabled.
-- Bulk messaging or unrelated contact/chat access.
-- Broad scraping or downloading attachments automatically.
-- Extracting credentials, cookies, tokens, local storage, or ChatGPT session data.
-- Payments, transfers, or irreversible non-message transactions.
-- Using the owner's everyday browser profile or files outside configured project/runtime paths.
+1. **Business intelligence and planning** — market/competitor research, opportunity discovery, evidence capture, prioritization, and goal tracking.
+2. **Brand and content operations** — brand identity, editorial planning, research, content creation, fact-checking, media preparation, quality review, and publication queue.
+3. **Audience and lead operations** — permitted inbound-channel monitoring, lead capture, classification, customer-need discovery, and follow-up preparation.
+4. **Offer and catalog management** — service/product candidates, capability evidence, approved catalog, scope boundaries, and versioned descriptions.
+5. **Order and proposal management** — request intake, requirements extraction, feasibility/risk assessment, estimate/proposal preparation, and approval gates for commitments.
+6. **Project delivery** — task decomposition, tool selection, execution, artifact/version management, testing, independent QA where possible, and delivery preparation.
+7. **Customer communications** — response drafting, status tracking, exact-message approval, and permitted outbound transport.
+8. **Business analytics** — audience, lead, conversion, revenue/cost, delivery quality, and system-health metrics.
+9. **Reliability and governance** — persistent state, audit trail, permission boundaries, retry policy, failure handling, backups, and recovery.
 
-## Failure behavior
-Unknown page, unexpected dialog, selector ambiguity, redirect, timeout, changed page structure, or uncertainty about destination/payload => stop. Never retry outbound actions automatically. A kill switch stops the local coordinator. Restart retains pending approvals as pending.
+## 4. Runtime architecture — decisions intentionally open
 
-## Local network boundary
-No network listener in the initial release. If a local UI server is later needed, bind only to loopback. No public tunnel, port forwarding, cloud relay, or remote-control service.
+Do not choose a specific model provider, cloud host, database topology, queue, browser automation framework, or Eitaa method until feasibility research is complete.
+
+The eventual system is expected to need:
+- an orchestration layer that coordinates goals, tasks, state, and tool calls;
+- one or more AI execution adapters, replaceable without rewriting business logic;
+- deterministic policy and workflow services for permissions, approvals, state transitions, and validation;
+- tool/integration adapters for research, files, content/media, Eitaa, and any later approved channels;
+- durable storage for tasks, artifacts, evidence, leads, orders, approvals, and audit events;
+- a simple owner dashboard and persistent approval interface;
+- monitoring, backups, and recovery.
+
+The AI runtime is the critical unresolved dependency. The owner has a zero-budget constraint, no local LLM/Ollama due to hardware limits, and must not have the ChatGPT website automated, scraped, or its session data accessed. A ChatGPT web subscription is not an API. Investigate legitimate free-tier or owner-approved alternatives, their quotas, terms, privacy, model quality, regional accessibility, and uptime. If none is adequate, surface the gap and options before implementation.
+
+## 5. Human control and outbound actions
+
+Internal research, planning, drafting, file creation, QA, and routine task prioritization should proceed autonomously within approved constraints.
+
+Before any actual external message or publication, the system must:
+- show the exact destination;
+- show the complete exact text and every attachment;
+- identify the action and its risk;
+- obtain explicit Approve / Reject / Edit from the owner;
+- bind approval to exact destination, content, and attachment hashes;
+- treat approval as single-use;
+- invalidate approval after any change;
+- persist pending requests until a response arrives.
+
+No response, timeout, popup closure, or restart is approval. No outbound action may occur without a valid approval record. No payments, transfers, or other irreversible financial actions are included in the initial scope.
+
+## 6. Eitaa integration boundary
+
+Eitaa is the initial business channel, but the integration is not proven. Official documentation, account eligibility, developer access, channel/DM permissions, recipient consent, terms, rate limits, delivery, device notifications, cost, and reliability must be checked separately. No workaround for missing permissions is allowed. Keep sending disabled until a narrow, explicitly approved pilot has passed.
+
+## 7. Security and data boundaries
+
+- Never collect or expose ChatGPT cookies, tokens, browser storage, or session data.
+- Never store credentials or API keys in Git, Notion, or chat.
+- Keep secrets in an appropriate local secret store/environment mechanism after design review.
+- Minimize customer personal data; redact identifiers from routine logs.
+- Use dedicated, least-privilege integration identities where supported.
+- Do not use customer material in public examples without permission.
+- Respect intellectual-property and platform terms.
+- Keep Vitrin separate from Farast products and data unless explicitly authorized.
+
+## 8. Reliability and quality
+
+Every externally visible capability needs acceptance criteria and reproducible tests. AI-generated claims require evidence and confidence; important factual claims need source verification. Project delivery needs capability checks before acceptance, deterministic tests where possible, and clear escalation when independent evaluation is unavailable.
+
+Unknown permission, uncertain destination, unexpected UI/API behavior, changed payload, failed validation, or unresolved critical quality issue must block the affected external action. Noncritical failures should be isolated and logged so unrelated safe work can continue.
+
+## 9. Implementation status
+
+The repository currently contains an early Python scaffold and policy tests only. It is not an autonomous business system. No live AI provider, Eitaa adapter, customer inbox, scheduler, or production hosting is active.
+
+## 10. Next architecture gate
+
+Complete requirements decomposition and technical feasibility before selecting the implementation topology:
+1. map every business outcome to capabilities and measurable acceptance criteria;
+2. inspect the specialist workflow and extract process/quality gates;
+3. compare AI runtime options under the zero-budget, privacy, access, and quality constraints;
+4. verify Eitaa and other necessary integrations;
+5. assess hosting, persistence, notification, backup, and uptime options;
+6. produce an evidence-based architecture decision record with unresolved blockers and owner decisions.
