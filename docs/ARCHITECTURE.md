@@ -37,7 +37,7 @@ The current desktop foundation can create and persist tasks, exact-payload appro
 ## Status
 The first local desktop foundation now includes:
 - Persian desktop shell and dashboard;
-- local SQLite task records;
+- local SQLite task records with an audited lifecycle, evidence-required completion/block/cancel/reopen, and safe migration of existing databases;
 - persistent exact-message approval records, single-use decisions, and an in-app approval popup polled while the desktop app is open;
 - attachment manifests bound to SHA-256 of file bytes, with payload re-verification before any future transport;
 - verified local SQLite backup snapshots on demand and normal exit, retaining the latest 20 copies;

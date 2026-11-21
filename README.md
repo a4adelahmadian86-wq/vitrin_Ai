@@ -1,8 +1,8 @@
 # Vitrin AI — local business operations system
 
-## Latest Preview — v0.3.1
+## Latest Preview — v0.3.2
 
-[Download Vitrin-Windows-Portable.zip](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.1/Vitrin-Windows-Portable.zip) · [Release notes](docs/RELEASE_NOTES_v0.3.1.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.1)
+[Download Vitrin-Windows-Portable.zip](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.2/Vitrin-Windows-Portable.zip) · [Release notes](docs/RELEASE_NOTES_v0.3.2.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.2)
 
 
 ## Mission
@@ -22,6 +22,7 @@ The application uses the user's existing Firefox installation and its native pro
 - Native 15-stage S01–S15 workflow state engine with dependency/evidence gates, mapped to approved W-01–W-15 and A-01–A-15. It supports audited revisions that reset dependent stages while preserving prior evidence.
 - Local business record layer for market evidence, customer segments, candidate services, capability tests, leads, orders, proposals, projects/tasks, content drafts, QA reports and KPI snapshots. Selecting a customer segment and activating a tested service require explicit owner decisions; project QA requires completed tasks and output references.
 - Business-operations workspace supports a manual, audited lead-to-project flow: market evidence, segments, capability tests, owner-activated offers, leads, orders, proposals, customer-acceptance evidence, projects/tasks, QA and KPI. Project QA is blocked until all tasks have output references.
+- Generic internal tasks have an audited lifecycle: queued, active, blocked, done and cancelled; completion, blocking, cancellation and reopening require a recorded result or reason. Existing local databases migrate without losing tasks.
 - Exact-message approval records; editing creates a new pending request.
 - In-app approval popup while Vitrin is open; closing it is not approval and the request remains pending.
 - Attachment payloads bind to SHA-256 hashes of file bytes and can be re-verified before a future send.
@@ -38,7 +39,7 @@ The application uses the user's existing Firefox installation and its native pro
 - These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, and GUI behavior.
 
 ## Not yet operational
-Autonomous AI task execution, automated market research, browser task automation, Eitaa inbound reading/sending, external notifications while the app is closed, autonomous customer/order/project execution, independent automated QA, crash recovery, scheduled backups and unattended scheduling remain to be built and tested. The current order-to-project workflow is manual and does not execute customer work autonomously. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
+Autonomous AI task execution, automated market research, browser task automation, Eitaa inbound reading/sending, external notifications while the app is closed, autonomous customer/order/project execution, independent automated QA, crash recovery, scheduled backups and unattended scheduling remain to be built and tested. The new task lifecycle is a manual workflow control, not an AI scheduler or autonomous task runner. The current order-to-project workflow is manual and does not execute customer work autonomously. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
 
 ## Constraints
 - Windows 10 64-bit; Python 3.14.10 is already installed.
