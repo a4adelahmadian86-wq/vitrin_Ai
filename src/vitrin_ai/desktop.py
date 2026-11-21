@@ -483,6 +483,9 @@ class VitrinApp:
                    style="Accent.TButton").pack(side="right", padx=4)
         ttk.Button(actions, text="ثبت بخش مشتری", command=self.add_segment_dialog).pack(side="right", padx=4)
         ttk.Button(actions, text="تعریف خدمت پیشنهادی", command=self.add_offer_dialog).pack(side="right", padx=4)
+        ttk.Button(actions, text="ثبت آزمون توان", command=self.add_capability_test_dialog).pack(side="right", padx=4)
+        ttk.Button(actions, text="انتخاب بخش مشتری", command=self.decide_segment_dialog).pack(side="right", padx=4)
+        ttk.Button(actions, text="فعال‌سازی خدمت آزموده", command=self.approve_offer_dialog).pack(side="right", padx=4)
         ttk.Button(actions, text="ثبت سرنخ", command=self.add_lead_dialog).pack(side="right", padx=4)
         ttk.Button(actions, text="پیش‌نویس محتوا", command=self.add_content_draft_dialog).pack(side="right", padx=4)
         ttk.Button(actions, text="به‌روزرسانی", command=self.refresh_operations).pack(side="left", padx=4)
@@ -529,6 +532,97 @@ class VitrinApp:
                                         text=record_id[:12],
                                         values=(kind, status, detail[:240]))
 
+    def _choose_operation_record(self, table: str, title: str, label: str):
+        records = self.operations.list_records(table)
+        if not records:
+            messagebox.showinfo(title, "ابتدا یک رکورد از این نوع ثبت کن.", parent=self.root)
+            return None
+        lines = []
+        for item in records[:30]:
+            name = item.get("name") or item.get("title") or item.get("id")
+            status = item.get("status") or item.get("capability_status") or ""
+            lines.append(f'{item["id"][:12]} | {name} | {status}')
+        choice = simpledialog.askstring(
+            title, label + "\\n" + "\\n".join(lines) + "\\nکد ابتدای شناسه را وارد کن:",
+            parent=self.root
+        )
+        if not choice:
+            return None
+        matches = [item for item in records if item["id"].startswith(choice.strip())]
+        if len(matches) != 1:
+            messagebox.showwarning("شناسه نامشخص", "شناسه باید دقیقاً به یک رکورد اشاره کند.", parent=self.root)
+            return None
+        return matches[0]["id"]
+
+    def decide_segment_dialog(self):
+        segment_id = self._choose_operation_record(
+            "customer_segments", "انتخاب بخش مشتری", "بخش موردنظر برای انتخاب نهایی:"
+        )
+        if not segment_id:
+            return
+        if not messagebox.askyesno(
+            "تصمیم مالک", "این بخش مشتری به‌عنوان بخش آغازین انتخاب شود؟",
+            parent=self.root
+        ):
+            return
+        try:
+            self.operations.decide_segment(
+                segment_id, decision="selected", owner_confirmed=True,
+                note="انتخاب صریح مالک از رابط ویترین",
+            )
+            self.refresh_operations()
+        except OperationsError as exc:
+            messagebox.showerror("انتخاب بخش مشتری", str(exc), parent=self.root)
+
+    def add_capability_test_dialog(self):
+        offer_id = self._choose_operation_record(
+            "service_offers", "آزمون توان خدمت", "شناسه خدمت پیشنهادی:"
+        )
+        if not offer_id:
+            return
+        scenario = simpledialog.askstring(
+            "سناریوی آزمون", "یکی از این موارد را وارد کن: normal / incomplete / edge / custom",
+            parent=self.root
+        )
+        expected = simpledialog.askstring("معیار", "نتیجه مورد انتظار:", parent=self.root)
+        actual = simpledialog.askstring("نتیجه واقعی", "نتیجه مشاهده‌شده:", parent=self.root)
+        outcome = simpledialog.askstring("نتیجه آزمون", "یکی از این موارد: pass / fail / blocked", parent=self.root)
+        evidence = simpledialog.askstring("شواهد آزمون", "مسیر یا شناسه گزارش/فایل آزمون:", parent=self.root)
+        if not all((scenario, expected, actual, outcome, evidence)):
+            return
+        independent = messagebox.askyesno(
+            "بازبینی مستقل", "آیا این نتیجه توسط ارزیاب مستقل از AI بررسی شده است؟",
+            parent=self.root
+        )
+        try:
+            self.operations.add_capability_test(
+                offer_id=offer_id, scenario=scenario.strip(),
+                expected_result=expected, actual_result=actual,
+                outcome=outcome.strip(), evidence_ref=evidence,
+                independent_review=independent,
+            )
+            self.refresh_operations()
+        except OperationsError as exc:
+            messagebox.showerror("ثبت آزمون توان", str(exc), parent=self.root)
+
+    def approve_offer_dialog(self):
+        offer_id = self._choose_operation_record(
+            "service_offers", "فعال‌سازی خدمت", "شناسه خدمت (باید همه سناریوهای لازم را گذرانده باشد):"
+        )
+        if not offer_id:
+            return
+        if not messagebox.askyesno(
+            "تصمیم مالک",
+            "آزمون توان به‌تنهایی کافی نیست. آیا فعال‌سازی داخلی این خدمت را تأیید می‌کنی؟",
+            parent=self.root
+        ):
+            return
+        try:
+            self.operations.approve_offer(offer_id, owner_confirmed=True)
+            self.refresh_operations()
+        except OperationsError as exc:
+            messagebox.showerror("فعال‌سازی خدمت", str(exc), parent=self.root)
+
     def add_market_evidence_dialog(self):
         problem = simpledialog.askstring("شاهد بازار", "مسئله بازار چیست؟", parent=self.root)
         if not problem:
@@ -569,8 +663,18 @@ class VitrinApp:
         scope = simpledialog.askstring("دامنه خدمت", "دامنه محدود و قابل آزمون:", parent=self.root)
         if not outcome or not scope:
             return
+        segments = self.operations.list_records("customer_segments")
+        segment_id = None
+        if segments:
+            segment_id = self._choose_operation_record(
+                "customer_segments", "اتصال خدمت به بخش مشتری",
+                "بخش مشتری هدف (اختیاری، برای اتصال این خدمت):"
+            )
         try:
-            self.operations.create_offer(title=title, customer_outcome=outcome, scope=scope)
+            self.operations.create_offer(
+                title=title, customer_outcome=outcome, scope=scope,
+                segment_id=segment_id,
+            )
             self.refresh_operations()
             messagebox.showinfo(
                 "خدمت ثبت شد",
