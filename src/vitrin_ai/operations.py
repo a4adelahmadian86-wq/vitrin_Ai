@@ -547,8 +547,8 @@ class BusinessOperations:
     )
 
     def set_content_qa(self, content_id: str, status: str) -> None:
-        if status not in {"needs_review", "blocked"}:
-            raise OperationsError("وضعیت QA محتوا فقط از طریق چک‌لیست کامل قابل عبور به «گذرانده» است.")
+        if status != "needs_review":
+            raise OperationsError("وضعیت «گذرانده» یا «مسدود» فقط از طریق ثبت چک‌لیست کامل QA مجاز است.")
         row = self.db.execute("SELECT id FROM content_drafts WHERE id=?", (content_id,)).fetchone()
         if not row:
             raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
@@ -561,8 +561,10 @@ class BusinessOperations:
     def record_content_qa(
         self, content_id: str, checks: dict[str, bool], *, notes: str = ""
     ) -> str:
-        if set(checks) != set(self.CONTENT_QA_CHECKS):
+        if not isinstance(checks, dict) or set(checks) != set(self.CONTENT_QA_CHECKS):
             raise OperationsError("چک‌لیست QA محتوا باید همه معیارهای الزامی را داشته باشد.")
+        if not isinstance(notes, str):
+            raise OperationsError("یادداشت QA باید متن باشد.")
         if any(type(checks[key]) is not bool for key in self.CONTENT_QA_CHECKS):
             raise OperationsError("نتیجه هر معیار QA باید درست/نادرست باشد.")
         row = self.db.execute(
