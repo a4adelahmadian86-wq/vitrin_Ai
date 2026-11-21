@@ -490,6 +490,20 @@ class VitrinApp:
         ttk.Button(actions, text="ثبت سرنخ", command=self.add_lead_dialog).pack(side="right", padx=4)
         ttk.Button(actions, text="پیش‌نویس محتوا", command=self.add_content_draft_dialog).pack(side="right", padx=4)
         ttk.Button(actions, text="به‌روزرسانی", command=self.refresh_operations).pack(side="left", padx=4)
+        actions2 = ttk.Frame(self.operations_tab)
+        actions2.pack(fill="x", pady=(0, 6))
+        ttk.Button(actions2, text="ثبت سفارش", command=self.register_order_dialog).pack(side="right", padx=4)
+        ttk.Button(actions2, text="ارزیابی سفارش", command=self.assess_order_dialog).pack(side="right", padx=4)
+        ttk.Button(actions2, text="پیش‌نویس پیشنهاد", command=self.create_proposal_dialog).pack(side="right", padx=4)
+        ttk.Button(actions2, text="آماده‌سازی پیشنهاد", command=self.ready_proposal_dialog).pack(side="right", padx=4)
+        ttk.Button(actions2, text="ثبت پذیرش مشتری", command=self.record_acceptance_dialog).pack(side="right", padx=4)
+        actions3 = ttk.Frame(self.operations_tab)
+        actions3.pack(fill="x", pady=(0, 10))
+        ttk.Button(actions3, text="ایجاد پروژه", command=self.create_project_dialog).pack(side="right", padx=4)
+        ttk.Button(actions3, text="افزودن وظیفه", command=self.add_project_task_dialog).pack(side="right", padx=4)
+        ttk.Button(actions3, text="تکمیل وظیفه", command=self.complete_project_task_dialog).pack(side="right", padx=4)
+        ttk.Button(actions3, text="ثبت QA پروژه", command=self.qa_project_dialog).pack(side="right", padx=4)
+        ttk.Button(actions3, text="ثبت KPI", command=self.record_kpi_dialog).pack(side="right", padx=4)
         ttk.Label(
             self.operations_tab,
             text="محدودیت ایمنی: تعریف خدمت به معنی تأیید توان نیست. هر خدمت تا قبولی آزمون سناریوهای عادی، ناقص و مرزی قابل عرضه محسوب نمی‌شود.",
@@ -504,8 +518,9 @@ class VitrinApp:
         self.operations_summary.configure(
             text=(f'شواهد بازار: {counts["market_evidence"]} | بخش مشتری: {counts["customer_segments"]} | '
                   f'خدمت: {counts["service_offers"]} | سرنخ: {counts["leads"]} | '
-                  f'سفارش: {counts["orders"]} | پروژه: {counts["projects"]} | '
-                  f'پیش‌نویس محتوا: {counts["content_drafts"]}')
+                  f'سفارش: {counts["orders"]} | پیشنهاد: {counts["proposals"]} | '
+                  f'پروژه: {counts["projects"]} | وظیفه: {counts["project_tasks"]} | '
+                  f'QA: {counts["qa_reports"]} | پیش‌نویس محتوا: {counts["content_drafts"]}')
         )
         for item in self.operations_tree.get_children():
             self.operations_tree.delete(item)
@@ -513,9 +528,13 @@ class VitrinApp:
             ("market_evidence", "شاهد بازار", "problem", "confidence"),
             ("customer_segments", "بخش مشتری", "name", "status"),
             ("service_offers", "خدمت پیشنهادی", "title", "capability_status"),
+            ("capability_tests", "آزمون توان", "scenario", "outcome"),
             ("leads", "سرنخ", "need_summary", "status"),
             ("orders", "سفارش", "request_summary", "status"),
+            ("proposals", "پیشنهاد", "scope", "status"),
             ("projects", "پروژه", "title", "status"),
+            ("project_tasks", "وظیفه پروژه", "title", "status"),
+            ("qa_reports", "گزارش QA", "version", "result"),
             ("content_drafts", "پیش‌نویس محتوا", "title", "qa_status"),
             ("kpi_snapshots", "گزارش KPI", "period_start", "period_end"),
         ]
@@ -527,6 +546,8 @@ class VitrinApp:
                     status = f'اطمینان {status:.0%}'
                 elif status_key == "period_end":
                     status = f'تا {status}'
+                if table == "service_offers":
+                    status = f'{status} | مالک: {"بله" if record.get("owner_approved") else "خیر"}'
                 rows.append((record["id"], label, str(status), str(record.get(detail_key, ""))))
         for record_id, kind, status, detail in rows[:100]:
             self.operations_tree.insert("", "end", iid=record_id,
@@ -698,6 +719,215 @@ class VitrinApp:
             self.refresh_operations()
         except OperationsError as exc:
             messagebox.showerror("ثبت سرنخ", str(exc), parent=self.root)
+
+
+    def register_order_dialog(self):
+        lead_id = self._choose_operation_record("leads", "ثبت سفارش", "شناسه سرنخ:")
+        if not lead_id:
+            return
+        offer_id = self._choose_operation_record("service_offers", "خدمت سفارش", "شناسه خدمت:")
+        if not offer_id:
+            return
+        request = simpledialog.askstring("شرح سفارش", "نیاز و دامنه درخواستی مشتری:", parent=self.root)
+        if not request:
+            return
+        try:
+            self.operations.create_order(
+                lead_id=lead_id, offer_id=offer_id, request_summary=request
+            )
+            self.refresh_operations()
+        except OperationsError as exc:
+            messagebox.showerror("ثبت سفارش", str(exc), parent=self.root)
+
+    def assess_order_dialog(self):
+        order_id = self._choose_operation_record("orders", "ارزیابی سفارش", "شناسه سفارش:")
+        if not order_id:
+            return
+        qualified = messagebox.askyesno(
+            "نتیجه ارزیابی",
+            "آیا سفارش در دامنه خدمت آزموده و فعال‌شده قرار دارد و قابل انجام است؟\n"
+            "انتخاب «خیر» سفارش را رد می‌کند.",
+            parent=self.root,
+        )
+        reason = simpledialog.askstring("دلیل ارزیابی", "دلیل تصمیم و محدودیت‌های مهم:", parent=self.root)
+        if not reason:
+            return
+        try:
+            self.operations.assess_order(
+                order_id, decision="qualified" if qualified else "declined",
+                reason=reason,
+            )
+            self.refresh_operations()
+        except OperationsError as exc:
+            messagebox.showerror("ارزیابی سفارش", str(exc), parent=self.root)
+
+    def create_proposal_dialog(self):
+        order_id = self._choose_operation_record(
+            "orders", "پیش‌نویس پیشنهاد", "شناسه سفارش (باید qualified باشد):"
+        )
+        if not order_id:
+            return
+        amount = simpledialog.askstring("مبلغ پیشنهاد", "مبلغ در کوچک‌ترین واحد ارز (عدد صحیح):", parent=self.root)
+        currency = simpledialog.askstring("واحد پول", "واحد پول (مثلاً IRR یا IRT):", parent=self.root)
+        scope = simpledialog.askstring("دامنه", "دامنه دقیق پیشنهاد:", parent=self.root)
+        delivery = simpledialog.askstring("زمان تحویل", "زمان تحویل/برنامه:", parent=self.root)
+        assumptions = simpledialog.askstring("فرض‌ها", "فرض‌ها و موارد خارج از دامنه (اختیاری):", parent=self.root) or ""
+        if not all((amount, currency, scope, delivery)):
+            return
+        try:
+            self.operations.create_proposal(
+                order_id=order_id, amount_minor=int(amount), currency=currency,
+                scope=scope, delivery_window=delivery, assumptions=assumptions,
+            )
+            self.refresh_operations()
+        except (ValueError, OperationsError) as exc:
+            messagebox.showerror("پیش‌نویس پیشنهاد", str(exc), parent=self.root)
+
+    def ready_proposal_dialog(self):
+        proposal_id = self._choose_operation_record("proposals", "آماده‌سازی پیشنهاد", "شناسه پیش‌نویس:")
+        if not proposal_id:
+            return
+        if not messagebox.askyesno(
+            "آماده‌سازی داخلی",
+            "پیشنهاد به وضعیت آماده داخلی منتقل شود؟ این کار هیچ پیام یا پیشنهاد بیرونی ارسال نمی‌کند.",
+            parent=self.root,
+        ):
+            return
+        try:
+            self.operations.set_proposal_ready(proposal_id)
+            self.refresh_operations()
+        except OperationsError as exc:
+            messagebox.showerror("آماده‌سازی پیشنهاد", str(exc), parent=self.root)
+
+    def record_acceptance_dialog(self):
+        order_id = self._choose_operation_record(
+            "orders", "ثبت پذیرش مشتری", "شناسه سفارش با پیشنهاد آماده:"
+        )
+        if not order_id:
+            return
+        if not messagebox.askyesno(
+            "مدرک پذیرش",
+            "آیا واقعاً پاسخ/پذیرش مشتری را دریافت کرده‌ای؟ این بخش فقط ثبت مدرک ورودی است و هیچ پیامی ارسال نمی‌کند.",
+            parent=self.root,
+        ):
+            return
+        evidence = simpledialog.askstring(
+            "مرجع پذیرش", "شناسه یا مسیر مدرک پذیرش مشتری (بدون درج اطلاعات حساس):",
+            parent=self.root,
+        )
+        if not evidence:
+            return
+        try:
+            self.operations.record_customer_acceptance(order_id, evidence)
+            self.refresh_operations()
+        except OperationsError as exc:
+            messagebox.showerror("ثبت پذیرش", str(exc), parent=self.root)
+
+    def create_project_dialog(self):
+        order_id = self._choose_operation_record(
+            "orders", "ایجاد پروژه", "شناسه سفارش با پذیرش ثبت‌شده:"
+        )
+        if not order_id:
+            return
+        title = simpledialog.askstring("عنوان پروژه", "عنوان پروژه:", parent=self.root)
+        scope = simpledialog.askstring("دامنه پروژه", "دامنه مصوب پروژه:", parent=self.root)
+        if not title or not scope:
+            return
+        try:
+            self.operations.create_project(order_id=order_id, title=title, scope=scope)
+            self.refresh_operations()
+        except OperationsError as exc:
+            messagebox.showerror("ایجاد پروژه", str(exc), parent=self.root)
+
+    def add_project_task_dialog(self):
+        project_id = self._choose_operation_record("projects", "وظیفه پروژه", "شناسه پروژه:")
+        if not project_id:
+            return
+        title = simpledialog.askstring("عنوان وظیفه", "عنوان وظیفه:", parent=self.root)
+        details = simpledialog.askstring("جزئیات وظیفه", "شرح/معیار تکمیل:", parent=self.root) or ""
+        if not title:
+            return
+        try:
+            self.operations.add_project_task(project_id=project_id, title=title, details=details)
+            self.refresh_operations()
+        except OperationsError as exc:
+            messagebox.showerror("افزودن وظیفه", str(exc), parent=self.root)
+
+    def complete_project_task_dialog(self):
+        task_id = self._choose_operation_record("project_tasks", "تکمیل وظیفه", "شناسه وظیفه:")
+        if not task_id:
+            return
+        output_ref = simpledialog.askstring(
+            "مرجع خروجی", "مسیر فایل یا شناسه خروجی تولیدشده:", parent=self.root
+        )
+        if not output_ref:
+            return
+        try:
+            self.operations.update_project_task(task_id, status="done", output_ref=output_ref)
+            self.refresh_operations()
+        except OperationsError as exc:
+            messagebox.showerror("تکمیل وظیفه", str(exc), parent=self.root)
+
+    def qa_project_dialog(self):
+        project_id = self._choose_operation_record("projects", "QA پروژه", "شناسه پروژه:")
+        if not project_id:
+            return
+        version = simpledialog.askstring("نسخه خروجی", "شناسه نسخه/تحویل:", parent=self.root)
+        if not version:
+            return
+        criteria = []
+        for index in range(1, 4):
+            name = simpledialog.askstring(
+                "معیار QA", f"معیار شماره {index} (برای پایان خالی بگذار):", parent=self.root
+            )
+            if not name:
+                break
+            result = simpledialog.askstring(
+                "نتیجه معیار", "یکی از این موارد: pass / fail / blocked", parent=self.root
+            )
+            if not result:
+                return
+            criteria.append({"criterion": name, "result": result.strip().lower()})
+        if not criteria:
+            return
+        overall = "pass" if all(item["result"] == "pass" for item in criteria) else "fail"
+        notes = simpledialog.askstring("یادداشت QA", "نقص‌ها یا توضیحات (اختیاری):", parent=self.root) or ""
+        try:
+            self.operations.record_qa(
+                project_id=project_id, version=version, criteria=criteria,
+                result=overall, notes=notes,
+            )
+            self.refresh_operations()
+        except OperationsError as exc:
+            messagebox.showerror("QA پروژه", str(exc), parent=self.root)
+
+    def record_kpi_dialog(self):
+        start = simpledialog.askstring("بازه KPI", "شروع بازه (YYYY-MM-DD):", parent=self.root)
+        end = simpledialog.askstring("بازه KPI", "پایان بازه (YYYY-MM-DD):", parent=self.root)
+        if not start or not end:
+            return
+        fields = [
+            ("audience", "مخاطب/بازدید"),
+            ("leads", "سرنخ"),
+            ("qualified_leads", "سرنخ واجد شرایط"),
+            ("orders", "سفارش"),
+            ("revenue_minor", "درآمد در کوچک‌ترین واحد پول"),
+            ("cost_minor", "هزینه در کوچک‌ترین واحد پول"),
+            ("deliveries", "تحویل"),
+            ("accepted_deliveries", "تحویل پذیرفته‌شده"),
+        ]
+        values = {}
+        try:
+            for key, label in fields:
+                raw = simpledialog.askstring("ثبت KPI", f"{label} (عدد؛ خالی=صفر):", parent=self.root) or "0"
+                values[key] = int(raw)
+            notes = simpledialog.askstring("یادداشت KPI", "یادداشت/واحد پول:", parent=self.root) or ""
+            self.operations.record_kpi(
+                period_start=start, period_end=end, notes=notes, **values
+            )
+            self.refresh_operations()
+        except (ValueError, OperationsError) as exc:
+            messagebox.showerror("ثبت KPI", str(exc), parent=self.root)
 
     def add_content_draft_dialog(self):
         window = tk.Toplevel(self.root)
