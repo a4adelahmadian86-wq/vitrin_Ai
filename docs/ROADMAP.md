@@ -4,7 +4,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 
 ## M0 — Re-baseline the product and requirements
 - [x] Confirm the problem/needs document as the source of truth.
-- [x] Correct the product direction: the bot/system itself must execute the business workflows; ChatGPT manual prompt execution is not the product architecture.
+- [x] Correct the product direction: the bot/system itself must execute the business workflows; the prompt library is not the runtime engine.
 - [ ] Inspect the specialist workflow and extract process stages, roles, dependencies, and quality gates.
 - [ ] Translate all problem/needs requirements into a traceable capability map.
 - [ ] Reconcile the full specialist workflow document with the native business stages (actual attachment still needs direct retrieval).
@@ -16,18 +16,21 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [ ] Compare lawful AI execution options that are genuinely usable within the zero-budget constraint.
 - [ ] Check model quality for Persian research/content, reasoning, code, file generation, and project delivery.
 - [ ] Check quotas, rate limits, privacy/data retention, terms, account eligibility, regional accessibility, uptime, and fallback options.
-- [ ] Do not treat ChatGPT website access as an API; do not automate its website or extract session data.
-- [ ] Verify Eitaa official integration options, account eligibility, channel/DM permissions, recipient consent, terms, rate limits, and actual send/receive behavior.
-- [ ] Evaluate hosting, durable storage, scheduling, backups, owner notifications, and costs.
+- [ ] Use the owner's dedicated persistent Firefox profile for browser-based ChatGPT access; never scrape ChatGPT or extract cookies, tokens, passwords, or private session storage. A website session is not an API entitlement.
+- [ ] Verify Eitaa Web behavior, account eligibility, channel/DM permissions, recipient consent, terms, rate limits, and actual send/receive behavior. EitaaYar is excluded.
+- [ ] Evaluate local persistence, scheduling, backups, owner notifications, and costs.
 - [ ] Record which requirements are feasible, conditionally feasible, or infeasible with evidence.
 **Exit:** feasibility report and architecture decision record. If no compliant AI runtime is available, stop architecture commitments and present realistic choices.
 
-## M2 — Core system foundation
-- [ ] Select architecture only from M1 evidence.
-- [ ] Implement durable task/state storage, audit events, secrets handling, configuration, and recovery.
-- [ ] Implement orchestration, capability/tool registry, permission checks, and safe task execution.
-- [ ] Implement owner dashboard and persistent approval queue.
-- [ ] Implement tests for restart, recovery, permissions, data isolation, and failure behavior.
+## M2 — Local system foundation
+- [x] Select local-first Windows desktop direction from owner decisions.
+- [x] Implement initial Persian desktop shell and double-click launcher.
+- [x] Implement local SQLite task and approval persistence.
+- [x] Implement exact-message approval records and edit-as-new-request behavior.
+- [x] Add dedicated persistent Firefox profile launcher for Eitaa Web and ChatGPT web.
+- [ ] Implement orchestration, native business workflow, capability/tool registry, permission checks, and safe task execution.
+- [ ] Implement persistent approval popup/notification and exact attachment hashes.
+- [ ] Implement backup/restore and restart/recovery tests.
 **Exit:** reliable internal runtime in simulation, with no unauthorized external actions.
 
 ## M3 — Business intelligence and planning
@@ -61,9 +64,9 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [ ] Prepare delivery package and exact customer communication for approval.
 **Exit:** tested delivery workflow for a narrow set of explicitly validated services.
 
-## M7 — Controlled channel pilot
-- [ ] Complete Eitaa legal, technical, account, permission, and privacy review.
-- [ ] Run narrowly scoped owner-approved inbound/outbound tests only if officially supported.
+## M7 — Controlled Eitaa Web pilot
+- [ ] Complete Eitaa Web legal, technical, account, permission, and privacy review.
+- [ ] Run narrowly scoped owner-approved inbound/outbound tests only where supported.
 - [ ] Measure actual delivery, notification latency, failures, quotas, and operating cost.
 - [ ] Keep exact-payload approval as a hard gate.
 **Exit:** owner reviews evidence and explicitly authorizes any limited live operation.
@@ -76,5 +79,4 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 **Exit:** stable, measurable business operations and a justified expansion plan.
 
 ## Current status
-
-The repository is an early Python scaffold with policy tests. It is not yet connected to an AI runtime or Eitaa and does not currently perform the business workflows. Previous policy tests passing do not validate these capabilities.
+The first local desktop foundation is committed. CI has passed its Python test and JavaScript syntax steps for the current commit; the workflow run is completing its final cleanup. This validates only the automated checks, not Windows GUI behavior, Firefox profile behavior, AI execution, or Eitaa connectivity. The application is not yet the completed autonomous business robot.
