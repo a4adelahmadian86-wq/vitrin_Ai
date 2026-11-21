@@ -1,56 +1,79 @@
-# Implementation roadmap
+# Roadmap — Vitrin autonomous AI business system
 
-## M0 — Requirements and environment
-- [x] Confirm Python 3.14.10 and local repository path.
-- [ ] Confirm Windows edition/build and architecture.
-- [ ] Confirm local workspace and backup paths under the parent `vitrin` folder.
-- [ ] Treat `شناخت مسئله.md` as the business/product source of truth.
-- [ ] Record the separation: owner gives execution prompts to ChatGPT one by one; ChatGPT executes them; the local app does not embed or run the prompt library.
+This roadmap is governed by «سند جامع شناخت مسئله و نیاز». Milestones describe validated progress toward the business outcome, not merely completion of local app features. Do not mark a capability complete until its acceptance tests and evidence exist.
 
-**Exit:** scope and boundaries are explicit; no account access performed.
+## M0 — Re-baseline the product and requirements
+- [x] Confirm the problem/needs document as the source of truth.
+- [x] Correct the product direction: the bot/system itself must execute the business workflows; ChatGPT manual prompt execution is not the product architecture.
+- [ ] Inspect the specialist workflow and extract process stages, roles, dependencies, and quality gates.
+- [ ] Translate all problem/needs requirements into a traceable capability map.
+- [ ] Define measurable acceptance criteria for content, leads, offers, orders, project delivery, quality, owner control, costs, and reliability.
+- [ ] Mark unknowns, conflicts, assumptions, and owner decisions explicitly.
+**Exit:** approved requirements baseline and traceability map.
 
-## M1 — Local support application foundation
-- [ ] Persistent SQLite storage for local tasks, artifact references, and approval requests.
-- [ ] Approval queue survives application restart and has no arbitrary expiry.
-- [ ] Exact destination/content/attachment hash binding and single-use decision records.
-- [ ] Windows approval popup with Approve / Reject / Edit.
-- [ ] Kill switch and privacy-conscious local audit log.
-- [ ] Unit and restart/recovery tests.
-- [ ] Runtime files and private data stored outside Git.
+## M1 — Technical and operational feasibility (critical gate)
+- [ ] Compare lawful AI execution options that are genuinely usable within the zero-budget constraint.
+- [ ] Check model quality for Persian research/content, reasoning, code, file generation, and project delivery.
+- [ ] Check quotas, rate limits, privacy/data retention, terms, account eligibility, regional accessibility, uptime, and fallback options.
+- [ ] Do not treat ChatGPT website access as an API; do not automate its website or extract session data.
+- [ ] Verify Eitaa official integration options, account eligibility, channel/DM permissions, recipient consent, terms, rate limits, and actual send/receive behavior.
+- [ ] Evaluate hosting, durable storage, scheduling, backups, owner notifications, and costs.
+- [ ] Record which requirements are feasible, conditionally feasible, or infeasible with evidence.
+**Exit:** feasibility report and architecture decision record. If no compliant AI runtime is available, stop architecture commitments and present realistic choices.
 
-**Exit:** local support app and approval queue work in simulation mode; no outbound transport exists.
+## M2 — Core system foundation
+- [ ] Select architecture only from M1 evidence.
+- [ ] Implement durable task/state storage, audit events, secrets handling, configuration, and recovery.
+- [ ] Implement orchestration, capability/tool registry, permission checks, and safe task execution.
+- [ ] Implement owner dashboard and persistent approval queue.
+- [ ] Implement tests for restart, recovery, permissions, data isolation, and failure behavior.
+**Exit:** reliable internal runtime in simulation, with no unauthorized external actions.
 
-## M2 — Workspace and ChatGPT-assisted execution support
-- [ ] Create a clean local workspace structure for outputs of ChatGPT prompt runs.
-- [ ] Provide simple manual import/organization of files returned by ChatGPT.
-- [ ] Track which user-supplied prompt/run produced each artifact, without embedding the prompt library as executable workflow logic.
-- [ ] Add deterministic file validation, naming, versioning, checksums, packaging, and QA helpers.
-- [ ] Ensure local support tasks do not interfere with ChatGPT's sequential prompt execution.
+## M3 — Business intelligence and planning
+- [ ] Market and competitor research with dated sources and evidence records.
+- [ ] Customer segments, needs, demand validation, and opportunity ranking.
+- [ ] Business model, initial offer candidates, and measurable assumptions.
+- [ ] Owner-facing decision briefs only where a genuine owner decision is required.
+**Exit:** evidence-based initial business plan and candidate offers, with no unsupported market claims.
 
-**Exit:** ChatGPT can execute the user's prompts sequentially while the local application safely organizes and validates the resulting artifacts.
+## M4 — Brand and content operations
+- [ ] Finalize brand positioning, voice, visual identity, and character based on source materials and owner decisions.
+- [ ] Build research-to-content workflow with source verification and IP checks.
+- [ ] Create content calendar, drafts, media, and quality checks.
+- [ ] Prepare publication queue with exact previews and owner approval before every publication.
+**Exit:** tested content pipeline; publishing remains disabled until the Eitaa gate is passed.
 
-## M3 — Eitaa feasibility and read-only prototype
-- [ ] Verify current official Eitaa documentation, account eligibility, permissions, channel/DM support, rate limits, and terms.
-- [ ] Determine whether an official supported integration is available for the owner's account.
-- [ ] If browser interaction is required, use a dedicated isolated profile and explicit origin allowlist.
-- [ ] Read-only navigation to an explicitly selected harmless context; no broad scraping or automatic downloads.
+## M5 — Audience, leads, offers, and orders
+- [ ] Implement permitted inbound capture and customer-need extraction.
+- [ ] Implement lead classification and follow-up drafting.
+- [ ] Build approved service/product catalog with demonstrated capability evidence.
+- [ ] Assess each order for feasibility, scope, risk, and capacity.
+- [ ] Prepare proposals and customer messages; require owner approval before external transmission or commitments.
+**Exit:** end-to-end simulated lead-to-approved-order workflow.
 
-**Exit:** a reproducible read-only feasibility result exists; no outbound send.
+## M6 — Project execution and delivery
+- [ ] Implement project planning and task decomposition.
+- [ ] Connect only approved tools that pass security and feasibility review.
+- [ ] Generate artifacts, maintain versions, and run deterministic tests.
+- [ ] Add independent or cross-check QA where feasible.
+- [ ] Escalate work that cannot be reliably executed or independently evaluated.
+- [ ] Prepare delivery package and exact customer communication for approval.
+**Exit:** tested delivery workflow for a narrow set of explicitly validated services.
 
-## M4 — Message approval simulation
-- [ ] Generate exact send preview with destination and attachments.
-- [ ] Approve, reject, and edit through the Windows popup.
-- [ ] Verify payload hash immediately before simulated execution.
-- [ ] Test changed text, destination, attachment, restart, silence, rejection, and double-use.
-- [ ] Verify no action occurs unless explicit approval is recorded.
+## M7 — Controlled channel pilot
+- [ ] Complete Eitaa legal, technical, account, permission, and privacy review.
+- [ ] Run narrowly scoped owner-approved inbound/outbound tests only if officially supported.
+- [ ] Measure actual delivery, notification latency, failures, quotas, and operating cost.
+- [ ] Keep exact-payload approval as a hard gate.
+**Exit:** owner reviews evidence and explicitly authorizes any limited live operation.
 
-**Exit:** safety tests pass; actual Eitaa sending remains disabled.
+## M8 — Measurement, optimization, and expansion
+- [ ] Track audience quality, leads, conversion, revenue, cost, delivery quality, and owner effort.
+- [ ] Improve workflows based on evidence and customer feedback.
+- [ ] Add services/products only after capability tests and owner approval.
+- [ ] Evaluate website expansion and eventual Farast integration without mixing current product boundaries.
+**Exit:** stable, measurable business operations and a justified expansion plan.
 
-## M5 — Controlled Eitaa pilot (only if officially supported)
-- [ ] Complete written legal, technical, account-permission, privacy, and security review.
-- [ ] Verify actual message delivery and notification behavior; do not promise instant alerts without measurement.
-- [ ] If permitted, run a narrowly scoped self-directed test with exact preview and explicit approval.
-- [ ] Measure delivery, latency, cost, and reliability.
-- [ ] Keep one-message-at-a-time approval; no bulk or unattended sending.
+## Current status
 
-**Exit:** live sending may be considered only after the owner reviews the evidence and explicitly enables the pilot.
+The repository is an early Python scaffold with policy tests. It is not yet connected to an AI runtime or Eitaa and does not currently perform the business workflows. Previous policy tests passing do not validate these capabilities.
