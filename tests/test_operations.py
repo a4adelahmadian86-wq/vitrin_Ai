@@ -351,3 +351,18 @@ def test_w02_import_rejects_bad_row_without_partial_commit(tmp_path: Path):
     assert ops.counts()["market_evidence"] == 0
     assert store.get_setting("w02_evidence_version") == ""
     store.close()
+
+
+def test_repository_w02_csv_imports_all_reference_records(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    csv_path = Path(__file__).resolve().parents[1] / "docs" / "reference" / "W02_Market_Evidence.csv"
+
+    imported = ops.import_market_evidence_csv(csv_path, version="0.3")
+    assert imported == 63
+    records = ops.list_records("market_evidence")
+    assert len(records) == 63
+    ids = {record["id"] for record in records}
+    assert ids == {f"E-{number:03d}" for number in range(1, 64)}
+    assert all(record["source_url"].startswith(("http://", "https://")) for record in records)
+    assert all(0 <= record["confidence"] <= 1 for record in records)
+    store.close()
