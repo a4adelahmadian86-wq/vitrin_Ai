@@ -19,7 +19,7 @@ This document maps business outcomes to native system capabilities and verificat
 | R08 | Prepare price and commitments | Cost calculation, assumptions, scope, delivery estimate and proposal draft | S12 | Versioned proposal; no customer commitment before exact approval |
 | R09 | Execute projects with AI | Task decomposition, tool registry, artifact versioning, retries and audit | S13 | Deliverable and reproducible execution log for a tested service |
 | R10 | Professional quality and delivery | Deterministic checks, independent review where feasible, defect return loop | S07, S14 | Acceptance checklist and QA report; critical defects block delivery |
-| R11 | Owner remains final decision-maker | Persistent approval queue for exact outbound payload and destination; reject/edit/approve; pending survives restart | All outbound stages | Approval record with one-time decision, destination, text, attachment hashes and audit trail |
+| R11 | Owner controls outbound Eitaa messages | Persistent approval queue for each exact Eitaa message payload, destination and attachment hashes; reject/edit/approve; pending survives restart | Message-producing tasks in W-02/W-04/W-09/W-10/W-11/W-12/W-13/W-14 | No Eitaa send without exact approval; internal work continues while approval is pending |
 | R12 | Minimize owner's daily operational work | Native orchestration, task queue, clear dashboard and only genuine owner escalations | All | Simulated end-to-end run; measure owner actions/time |
 | R13 | Operate reliably and recover from errors | Durable state, audit events, retries, backup/restore, health checks and safe-stop behavior | All | Restart/recovery and failure-injection tests |
 | R14 | Zero budget and cost transparency | Cost guard, free quota visibility, no paid fallback, explicit authorization before any charge | All | Test that exhausted free quota blocks paid requests and sends |
@@ -50,4 +50,4 @@ This document maps business outcomes to native system capabilities and verificat
 - Dedicated Firefox profile registration and visible-site launcher: committed; actual Windows profile launch still requires owner-machine test.
 - The workflow registry now exposes W/A/S identifiers, specialist acceptance criteria, decision gates and owner gates; regression coverage verifies all 15 mappings and the nonlinear dependencies.
 - Windows portable build: workflow added; latest artifact build is being validated.
-- Not implemented: autonomous AI task execution, inbound Eitaa, outbound Eitaa, guaranteed external notifications, full customer/order/project workflow, restore UI/crash recovery, scheduled backups, and 24/7 runtime.
+- Not implemented: autonomous AI task execution, inbound Eitaa, outbound Eitaa, guaranteed external notifications, full customer/order/project workflow, crash recovery, scheduled backups, and 24/7 runtime.
