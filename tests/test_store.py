@@ -47,9 +47,25 @@ def test_task_lifecycle_migrates_existing_task_table(tmp_path: Path):
 
     path = tmp_path / "legacy.sqlite3"
     db = sqlite3.connect(path)
-    db.execute(
-        "CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'queued', created_at TEXT NOT NULL)"
-    )
+    db.executescript("""
+        CREATE TABLE tasks (
+            id TEXT PRIMARY KEY, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'queued', created_at TEXT NOT NULL
+        );
+        CREATE TABLE approvals (
+            id TEXT PRIMARY KEY, destination TEXT NOT NULL, message TEXT NOT NULL,
+            attachments_json TEXT NOT NULL DEFAULT '[]', payload_sha256 TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL,
+            decided_at TEXT, decision_note TEXT
+        );
+        CREATE TABLE events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, event_type TEXT NOT NULL,
+            entity_id TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+        );
+        CREATE TABLE settings (
+            key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+    """)
     db.execute(
         "INSERT INTO tasks(id,title,details,status,created_at) VALUES('old','کار قدیمی','شرح','queued','2026-01-01T00:00:00+00:00')"
     )
