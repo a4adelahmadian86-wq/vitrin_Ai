@@ -49,6 +49,11 @@ class VitrinApp:
         style.configure("Muted.TLabel", foreground=MUTED, font=("Segoe UI", 9))
         style.configure("Panel.TLabel", background=PANEL, foreground=TEXT, padding=20,
                         font=("Segoe UI", 11, "bold"))
+        style.configure("Panel.TFrame", background=PANEL)
+        style.configure("Metric.TLabel", background=PANEL, foreground=TEXT,
+                        font=("Segoe UI", 22, "bold"))
+        style.configure("MetricAccent.TLabel", background=PANEL, foreground=ACCENT,
+                        font=("Segoe UI", 22, "bold"))
         style.configure("TButton", font=("Segoe UI", 10), padding=(13, 9),
                         background="#243650", foreground=TEXT, borderwidth=0)
         style.map("TButton", background=[("active", "#304765"), ("pressed", "#1b2a40")])
@@ -105,26 +110,53 @@ class VitrinApp:
         self._ai_tab()
 
     def _home_tab(self):
-        ttk.Label(self.home, text="داشبورد ویترین", style="Title.TLabel").pack(anchor="e", pady=(4, 16))
+        ttk.Label(self.home, text="مرکز فرماندهی ویترین", style="Title.TLabel").pack(anchor="e", pady=(4, 5))
+        ttk.Label(
+            self.home,
+            text="نمای کلی عملیات، تصمیم‌های موردنیاز و وضعیت زیرساخت کسب‌وکار",
+            style="Muted.TLabel",
+        ).pack(anchor="e", pady=(0, 18))
+
         cards = ttk.Frame(self.home)
-        cards.pack(fill="x")
-        self.task_count = ttk.Label(cards, text="کارهای ثبت‌شده: ۰", style="Panel.TLabel")
-        self.task_count.pack(side="right", padx=5)
-        self.approval_count = ttk.Label(cards, text="پیام‌های در انتظار: ۰", style="Panel.TLabel")
-        self.approval_count.pack(side="right", padx=5)
-        intro = (
-            "این نسخه، هسته محلی اولیه ویترین است. اطلاعات روی همین رایانه ذخیره می‌شود.\n"
-            "کارهای داخلی و مدیریت درخواست‌ها در حال توسعه‌اند؛ ارسال واقعی ایتا هنوز فعال نیست.\n"
-            "این نسخه محلی است؛ با خاموشی یا Sleep رایانه، اجرای خودکار متوقف می‌شود.\n"
-            "هیچ قابلیت آزمایش‌نشده‌ای در این صفحه عملیاتی معرفی نمی‌شود."
-        )
-        ttk.Label(self.home, text=intro, justify="right", style="Muted.TLabel").pack(anchor="e", pady=24)
+        cards.pack(fill="x", pady=(0, 18))
+        for column in range(3):
+            cards.columnconfigure(column, weight=1, uniform="metric")
+
+        def metric_card(column, caption, value, note, value_style="Metric.TLabel"):
+            card = ttk.Frame(cards, style="Panel.TFrame", padding=(18, 16))
+            card.grid(row=0, column=column, sticky="nsew", padx=6, pady=4)
+            ttk.Label(card, text=caption, style="Muted.TLabel").pack(anchor="e")
+            value_label = ttk.Label(card, text=value, style=value_style)
+            value_label.pack(anchor="e", pady=(8, 3))
+            ttk.Label(card, text=note, style="Muted.TLabel").pack(anchor="e")
+            return value_label
+
+        self.task_count = metric_card(2, "کارهای ثبت‌شده", "۰", "وظایف و پیگیری‌های داخلی")
+        self.approval_count = metric_card(1, "در انتظار تأیید شما", "۰", "هیچ پیام بیرونی بدون اجازه ارسال نمی‌شود")
+        self.system_status = metric_card(0, "وضعیت اجرا", "محلی", "تا زمان خاموشی یا Sleep رایانه", "MetricAccent.TLabel")
+
+        mission = ttk.Frame(self.home, style="Panel.TFrame", padding=22)
+        mission.pack(fill="x", pady=(4, 14))
+        ttk.Label(mission, text="مأموریت ویترین", style="Section.TLabel").pack(anchor="e")
+        ttk.Label(
+            mission,
+            text="ساخت و اداره یک کسب‌وکار هوشمند؛ از کشف فرصت و تحقیق بازار تا بازاریابی، فروش، اجرای پروژه، "
+                 "توسعه محصولات و تحلیل رشد. این نسخه زیرساخت اولیه است و هنوز این چرخه‌های تخصصی به‌صورت خودکار عملیاتی نشده‌اند.",
+            justify="right", wraplength=1000, style="Muted.TLabel"
+        ).pack(anchor="e", fill="x", pady=(10, 0))
+
         actions = ttk.Frame(self.home)
-        actions.pack(anchor="e")
+        actions.pack(anchor="e", pady=(8, 12))
         ttk.Button(actions, text="ثبت کار جدید", command=self.add_task,
                    style="Accent.TButton").pack(side="right", padx=5)
         ttk.Button(actions, text="ساخت درخواست تأیید پیام", command=self.add_approval).pack(side="right", padx=5)
         ttk.Button(actions, text="پشتیبان‌گیری", command=self.backup_now).pack(side="right", padx=5)
+
+        ttk.Label(
+            self.home,
+            text="اطلاعات روی همین رایانه ذخیره می‌شود. ارسال واقعی ایتا، اجرای خودکار عامل‌های هوشمند و اعلان بیرونی هنگام بسته‌بودن برنامه هنوز فعال نیستند.",
+            justify="right", style="Muted.TLabel", wraplength=1000
+        ).pack(anchor="e", fill="x", pady=(8, 0))
 
     def _tasks_tab(self):
         top = ttk.Frame(self.tasks)
