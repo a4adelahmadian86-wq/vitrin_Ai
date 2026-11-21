@@ -62,3 +62,26 @@ def test_completed_stage_is_immutable_without_revision_flow(tmp_path: Path):
 
 def test_stage_registry_ids_match_business_workflow():
     assert [s.id for s in STAGES] == [f"S{i:02}" for i in range(1, 16)]
+
+
+
+def test_stage_registry_exposes_approved_specialist_workflow_metadata(tmp_path: Path):
+    store = Store(tmp_path / "db.sqlite3")
+    workflow = WorkflowEngine(store)
+    stages = {item["stage_id"]: item for item in workflow.list_stages()}
+
+    assert len(stages) == 15
+    for index in range(1, 16):
+        stage = stages[f"S{index:02}"]
+        assert stage["workflow_id"] == f"W-{index:02}"
+        assert stage["business_stage_id"] == f"A-{index:02}"
+        assert stage["specialist_title"]
+        assert stage["acceptance"]
+        assert stage["decision"]
+        assert stage["owner_gate"]
+
+    assert stages["S08"]["dependencies"] == ["S01", "S05"]
+    assert stages["S09"]["dependencies"] == ["S08"]
+    assert stages["S10"]["dependencies"] == ["S05", "S09"]
+    assert stages["S11"]["dependencies"] == ["S07", "S10"]
+    store.close()
