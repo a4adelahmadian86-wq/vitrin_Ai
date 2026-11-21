@@ -16,11 +16,16 @@ class FakeSecrets:
         return self.value
 
 
-def test_groq_client_is_unconfigured_without_secret():
-    client = GroqFreeTierClient(FakeSecrets(None))
+def test_groq_client_is_disabled_until_owner_accepts_all_conditions():
+    client = GroqFreeTierClient(FakeSecrets(), owner_authorized=True, free_tier_confirmed=True, zero_data_retention_confirmed=True, us_processing_accepted=True)
     assert not client.configured()
-    with pytest.raises(AIProviderError, match="پیکربندی"):
+    with pytest.raises(AIProviderError, match="تأیید صریح مالک"):
         client.complete([{"role": "user", "content": "سلام"}])
+    accepted = GroqFreeTierClient(
+        FakeSecrets(), owner_authorized=True, free_tier_confirmed=True,
+        zero_data_retention_confirmed=True, us_processing_accepted=True,
+    )
+    assert accepted.configured()
 
 
 def test_groq_client_sends_openai_compatible_request_and_parses_response():
@@ -35,7 +40,7 @@ def test_groq_client_sends_openai_compatible_request_and_parses_response():
         def __exit__(self, *args): return False
         def read(self): return body
     with patch("vitrin_ai.ai_provider.urllib.request.urlopen", return_value=Response()) as mocked:
-        client = GroqFreeTierClient(FakeSecrets())
+        client = GroqFreeTierClient(FakeSecrets(), owner_authorized=True, free_tier_confirmed=True, zero_data_retention_confirmed=True, us_processing_accepted=True)
         result = client.complete([{"role": "user", "content": "سلام"}])
     req = mocked.call_args.args[0]
     assert req.full_url == API_URL
@@ -49,8 +54,8 @@ def test_groq_client_sends_openai_compatible_request_and_parses_response():
 
 def test_groq_client_rejects_unapproved_model_and_invalid_messages():
     with pytest.raises(ValueError):
-        GroqFreeTierClient(FakeSecrets(), model="some-paid-model")
-    client = GroqFreeTierClient(FakeSecrets())
+        GroqFreeTierClient(FakeSecrets(), model="some-paid-model", owner_authorized=True, free_tier_confirmed=True, zero_data_retention_confirmed=True, us_processing_accepted=True)
+    client = GroqFreeTierClient(FakeSecrets(), owner_authorized=True, free_tier_confirmed=True, zero_data_retention_confirmed=True, us_processing_accepted=True)
     with pytest.raises(ValueError):
         client.complete([{"role": "tool", "content": "unexpected"}])
 
@@ -60,7 +65,7 @@ def test_groq_rate_limit_fails_closed_without_paid_fallback():
     error = urllib.error.HTTPError(API_URL, 429, "rate limited", {}, BytesIO(b""))
     with patch("vitrin_ai.ai_provider.urllib.request.urlopen", side_effect=error):
         with pytest.raises(AIProviderError, match="هیچ مسیر پولی"):
-            GroqFreeTierClient(FakeSecrets()).complete([{"role": "user", "content": "test"}])
+            GroqFreeTierClient(FakeSecrets(), owner_authorized=True, free_tier_confirmed=True, zero_data_retention_confirmed=True, us_processing_accepted=True).complete([{"role": "user", "content": "test"}])
 
 
 @pytest.mark.skipif(__import__("os").name != "nt", reason="Windows DPAPI is only available on Windows")

@@ -32,20 +32,42 @@ class GroqFreeTierClient:
 
     provider_name = "Groq Free Tier (candidate)"
 
-    def __init__(self, secrets: SecretReader, model: str = DEFAULT_MODEL):
+    def __init__(self, secrets: SecretReader, model: str = DEFAULT_MODEL, *,
+                 owner_authorized: bool = False,
+                 free_tier_confirmed: bool = False,
+                 zero_data_retention_confirmed: bool = False,
+                 us_processing_accepted: bool = False):
         if model not in ALLOWED_MODELS:
             raise ValueError("مدل انتخابی در فهرست محدود و مجاز ویترین نیست.")
         self.secrets = secrets
         self.model = model
+        self.owner_authorized = owner_authorized
+        self.free_tier_confirmed = free_tier_confirmed
+        self.zero_data_retention_confirmed = zero_data_retention_confirmed
+        self.us_processing_accepted = us_processing_accepted
 
     def configured(self) -> bool:
-        return bool(self.secrets.get("groq_api_key"))
+        return bool(
+            self.secrets.get("groq_api_key")
+            and self.owner_authorized
+            and self.free_tier_confirmed
+            and self.zero_data_retention_confirmed
+            and self.us_processing_accepted
+        )
 
     def complete(self, messages: list[dict[str, str]], *,
                  max_tokens: int = 2048, temperature: float = 0.2) -> dict[str, Any]:
+        if not self.owner_authorized:
+            raise AIProviderError("استفاده از ارائه‌دهنده هنوز به تأیید صریح مالک نرسیده است.")
+        if not self.free_tier_confirmed:
+            raise AIProviderError("حساب رایگان تأیید نشده؛ درخواست متوقف شد تا هزینه ناخواسته ایجاد نشود.")
+        if not self.zero_data_retention_confirmed:
+            raise AIProviderError("فعال‌بودن Zero Data Retention تأیید نشده است.")
+        if not self.us_processing_accepted:
+            raise AIProviderError("پردازش داده در مراکز داده آمریکا تأیید نشده است.")
         key = self.secrets.get("groq_api_key")
         if not key:
-            raise AIProviderError("اتصال هوش مصنوعی هنوز توسط مالک پیکربندی نشده است.")
+            raise AIProviderError("کلید API در مخزن امن محلی ثبت نشده است.")
         if not messages or any(
             not isinstance(m, dict) or m.get("role") not in {"system", "user", "assistant"}
             or not isinstance(m.get("content"), str)
