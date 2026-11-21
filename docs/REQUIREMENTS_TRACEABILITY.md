@@ -3,7 +3,7 @@
 **Source of truth:** «سند جامع مسئله و نیاز» (project reference document in Notion)  
 **Market:** Iran  
 **Current channel:** Eitaa  
-**Status:** updated traceability pass; acceptance thresholds that require owner judgment remain open.
+**Status:** updated traceability pass; W02 now contains 44 dated evidence records, while field validation and buyer-side samples from a third platform remain open.
 
 This document maps business outcomes to native system capabilities and verification. It does not treat the execution prompt library as a runtime engine. The S01–S15 identifiers refer to the W01 business-stage baseline.
 
