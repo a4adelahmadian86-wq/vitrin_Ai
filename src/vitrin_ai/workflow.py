@@ -98,6 +98,14 @@ class WorkflowEngine:
                 VALUES(?,?,?,?,?,?)""",
                 (stage.id, stage.title, stage.purpose, stage.output, "not_started", utc_now()),
             )
+            # Refresh static labels after an application upgrade without changing
+            # user-owned status, evidence, reason, or audit history.
+            self.db.execute(
+                """UPDATE workflow_stages
+                SET title=?, purpose=?, output=?, updated_at=?
+                WHERE stage_id=?""",
+                (stage.title, stage.purpose, stage.output, utc_now(), stage.id),
+            )
         self.db.commit()
 
     def _status(self, stage_id: str) -> str:
