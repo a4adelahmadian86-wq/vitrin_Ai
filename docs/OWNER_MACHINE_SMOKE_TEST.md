@@ -1,10 +1,10 @@
-# Owner-machine smoke test — Vitrin AI v0.3.3
+# Owner-machine smoke test — Vitrin AI v0.3.4
 
 This optional checklist verifies the portable build on the owner's actual Windows computer. It does not require CMD, PowerShell, Python commands, GitHub or Notion. Do not use real customer data or send real messages during the test.
 
 ## 1. Launch and basic UI
 
-1. Download the [v0.3.3 portable release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.3).
+1. Download the [v0.3.4 portable release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.4).
 2. Extract it to a normal folder (for example, `Desktop\\vitrin`).
 3. Open the extracted `Vitrin` folder and double-click `Vitrin.exe`.
 4. Confirm the Persian interface opens and these tabs can be selected: خانه، کارها و پروژه‌ها، تأیید پیام‌ها، اتصال‌ها، مسیر تحقق هدف، عملیات کسب‌وکار، هوش مصنوعی.
@@ -21,6 +21,14 @@ Create a harmless test task, then try these transitions:
 6. Confirm the status and result are visible after refreshing the list.
 
 These are local records only; no customer message is sent.
+
+### Content QA
+
+1. Create a harmless sample content draft with a public source URL.
+2. Use **بازبینی QA محتوا** and review all seven questions.
+3. Confirm the draft becomes **passed** only if every answer is yes.
+4. Repeat with one criterion answered no; confirm the draft becomes **blocked**.
+5. Confirm both reviews appear in the operations records. Do not publish or send the draft.
 
 ## 3. Local backup
 
