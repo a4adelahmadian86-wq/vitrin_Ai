@@ -1,0 +1,56 @@
+from pathlib import Path
+import sqlite3
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_d1_migration_creates_core_tables():
+    sql = (ROOT / "migrations" / "0001_init.sql").read_text(encoding="utf-8")
+    connection = sqlite3.connect(":memory:")
+    connection.executescript(sql)
+    names = {
+        row[0]
+        for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        )
+    }
+    assert {"tasks", "chat_messages", "approval_requests", "audit_events", "content_items", "leads"} <= names
+
+
+def test_task_status_constraint_is_enforced():
+    sql = (ROOT / "migrations" / "0001_init.sql").read_text(encoding="utf-8")
+    connection = sqlite3.connect(":memory:")
+    connection.executescript(sql)
+    try:
+        connection.execute(
+            "INSERT INTO tasks(id,title,status,created_at,updated_at) VALUES('x','bad','unknown','now','now')"
+        )
+    except sqlite3.IntegrityError:
+        pass
+    else:
+        raise AssertionError("Invalid task status was accepted")
+
+
+def test_owner_ui_contains_required_sections():
+    html = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
+    required = [
+        'data-view="home"',
+        'data-view="assistant"',
+        'data-view="tasks"',
+        'data-view="content"',
+        'data-view="customers"',
+        'data-view="orders"',
+        'data-view="products"',
+        'data-view="approvals"',
+        'data-view="reports"',
+        'data-view="settings"',
+    ]
+    for marker in required:
+        assert marker in html
+
+
+def test_worker_has_no_outbound_send_endpoint():
+    worker = (ROOT / "src" / "worker.js").read_text(encoding="utf-8")
+    assert '"/api/send"' not in worker
+    assert "external_sending:false" in worker
+    assert "accessAuthorized(request,env)" in worker
