@@ -25,7 +25,7 @@ ChatGPT Web is available only as a visible, human-operated browser surface. Curr
 1. Desktop UI — Python/Tkinter owner application; Persian RTL, no terminal needed for routine use.
 2. Local coordinator — lightweight Python modules for task state, scheduling, policy, persistence and integrations.
 3. Firefox adapter — registers/uses the named Vitrin-AI profile through Firefox's documented profile command-line options and opens Eitaa Web / ChatGPT Web. Browser automation beyond opening visible pages remains disabled pending platform/terms verification; never inspect browser secrets or private storage.
-4. AI execution adapters — unresolved. No model/API has been selected or represented as operational. The system must first establish a legitimate, zero-cost and sufficiently reliable execution path under the owner's constraints. The ChatGPT website is a user-authenticated browser surface, not an API entitlement.
+4. AI execution adapters — a Groq Free Plan client and Windows DPAPI secret store exist in code, but are disabled until the owner explicitly authorizes Groq, confirms the account remains Free, enables Zero Data Retention, accepts U.S. processing, and adds a key through the local UI (setup UI is still pending). No API request has been made. ChatGPT Web remains human-operated only, not an API entitlement.
 5. Eitaa adapter — unresolved. Eitaa Web is the selected target; EitaaYar is excluded. Receiving, sending, channel permissions, UI behavior, session reliability and platform terms must be tested before enabling any external action.
 6. Local durable state — SQLite, plus managed files under %LOCALAPPDATA%\\VitrinAI. Backups and recovery remain to be implemented.
 
@@ -47,7 +47,7 @@ The first local desktop foundation now includes:
 - UI screen for viewing workflow stages and recording stage transitions with evidence;
 - a double-click Windows launcher.
 
-Not yet implemented: AI task execution, permitted browser interaction beyond launching visible pages, research execution, content pipeline, inbound Eitaa reading, Eitaa sending, customer/order/project modules, attachment byte hashing, external push notifications while the app is closed, backup/restore, and unattended scheduling. The 15-stage engine is a state/dependency foundation, not an autonomous AI orchestrator. The cloud Worker/PWA scaffold is legacy exploration and is not the selected runtime.
+Not yet implemented: AI task execution (the Groq adapter is disabled pending owner consent), permitted browser interaction beyond launching visible pages, research execution, content pipeline, inbound Eitaa reading, Eitaa sending, customer/order/project modules, attachment byte hashing, external push notifications while the app is closed, backup/restore, and unattended scheduling. The 15-stage engine is a state/dependency foundation, not an autonomous AI orchestrator. The cloud Worker/PWA scaffold is legacy exploration and is not the selected runtime.
 
 ## Security and reliability
 - Browser profile, session, cache and local database are outside Git.

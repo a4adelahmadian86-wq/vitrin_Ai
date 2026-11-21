@@ -14,7 +14,8 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 
 ## M1 — Technical and operational feasibility (critical gate)
 - [x] Research lawful AI execution constraints and candidate zero-cost APIs; no provider selected yet.
-- [ ] Benchmark a candidate model on Persian research/content, reasoning, code, file generation, and project delivery after owner authorizes a provider.
+- [ ] Benchmark Groq Free Plan candidate models on Persian research/content, reasoning, code, file generation, and project delivery after owner authorization and setup.
+- [x] Add disabled-by-default Groq client and Windows DPAPI key encryption; no provider calls are possible until owner consent flags and a local key are present.
 - [ ] Check quotas, rate limits, privacy/data retention, terms, account eligibility, regional accessibility, uptime, and fallback options.
 - [x] Establish visible ChatGPT Web access through the named Firefox profile, with no scraping or extraction; unattended ChatGPT Web execution is blocked by current Terms.
 - [ ] Verify Eitaa Web behavior, account eligibility, channel/DM permissions, recipient consent, terms, rate limits, and actual send/receive behavior. EitaaYar is excluded.
