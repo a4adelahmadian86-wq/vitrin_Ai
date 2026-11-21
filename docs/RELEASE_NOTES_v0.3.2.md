@@ -18,9 +18,9 @@
 
 ## Validation
 
-- Linux CI: 61 passed, 2 skipped.
-- Windows tests: 63 passed.
-- Windows portable package built successfully and passed the packaged-executable startup smoke test on the GitHub Windows runner.
+- Linux CI (run 44937239754): 61 passed, 2 skipped.
+- Windows tests and portable build (run 44937239774): 63 passed; packaged executable startup smoke test succeeded on the GitHub Windows runner.
+- Release asset: `Vitrin-Windows-Portable.zip` (14,968,750 bytes).
 - These checks do not replace testing on the owner's actual Windows machine and Firefox profile.
 
 ## Not included / safety limits
