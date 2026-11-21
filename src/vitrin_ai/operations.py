@@ -48,6 +48,7 @@ class BusinessOperations:
             sensitive INTEGER NOT NULL DEFAULT 0 CHECK(sensitive IN (0,1)),
             capability_status TEXT NOT NULL DEFAULT 'untested'
                 CHECK(capability_status IN ('untested','testing','passed','failed')),
+            owner_approved INTEGER NOT NULL DEFAULT 0 CHECK(owner_approved IN (0,1)),
             status TEXT NOT NULL DEFAULT 'candidate'
                 CHECK(status IN ('candidate','ready','paused','retired')),
             created_at TEXT NOT NULL, updated_at TEXT NOT NULL
@@ -130,6 +131,11 @@ class BusinessOperations:
             CHECK(accepted_deliveries <= deliveries)
         );
         """)
+        columns = {row["name"] for row in self.db.execute("PRAGMA table_info(service_offers)")}
+        if "owner_approved" not in columns:
+            self.db.execute(
+                "ALTER TABLE service_offers ADD COLUMN owner_approved INTEGER NOT NULL DEFAULT 0"
+            )
         self.db.commit()
 
     def _event(self, event: str, entity_id: str, detail: str = "") -> None:
@@ -180,6 +186,21 @@ class BusinessOperations:
         self._event("customer_segment.created", segment_id, name.strip())
         return segment_id
 
+    def decide_segment(self, segment_id: str, *, decision: str,
+                       owner_confirmed: bool = False, note: str = "") -> None:
+        if decision not in {"shortlisted", "selected", "rejected"}:
+            raise OperationsError("تصمیم بخش مشتری نامعتبر است.")
+        if decision in {"selected", "rejected"} and not owner_confirmed:
+            raise OperationsError("انتخاب یا رد نهایی بخش مشتری به تصمیم صریح مالک نیاز دارد.")
+        row = self.db.execute("SELECT id FROM customer_segments WHERE id=?", (segment_id,)).fetchone()
+        if not row:
+            raise OperationsError("بخش مشتری وجود ندارد.")
+        self.db.execute(
+            "UPDATE customer_segments SET status=?,decision_note=?,updated_at=? WHERE id=?",
+            (decision, note.strip(), utc_now(), segment_id),
+        )
+        self._event("customer_segment.decision", segment_id, decision)
+
     def create_offer(self, *, title: str, customer_outcome: str, scope: str,
                      segment_id: str | None = None, exclusions: str = "",
                      cost_notes: str = "", sensitive: bool = False) -> str:
@@ -210,7 +231,7 @@ class BusinessOperations:
         if outcome not in {"pass", "fail", "blocked"}:
             raise OperationsError("نتیجه آزمون نامعتبر است.")
         offer = self.db.execute(
-            "SELECT sensitive FROM service_offers WHERE id=?", (offer_id,)
+            "SELECT sensitive,owner_approved FROM service_offers WHERE id=?", (offer_id,)
         ).fetchone()
         if not offer:
             raise OperationsError("خدمت موردنظر وجود ندارد.")
@@ -251,11 +272,32 @@ class BusinessOperations:
             capability_status = "testing"
         self.db.execute(
             "UPDATE service_offers SET capability_status=?,status=?,updated_at=? WHERE id=?",
-            (capability_status, "ready" if capability_status == "passed" else "candidate",
+            (capability_status,
+             "ready" if capability_status == "passed" and offer["owner_approved"] else "candidate",
              utc_now(), offer_id),
         )
         self._event("capability_test.recorded", test_id, f"{offer_id}:{scenario}:{outcome}")
         return test_id
+
+    def approve_offer(self, offer_id: str, *, owner_confirmed: bool) -> None:
+        if not owner_confirmed:
+            raise OperationsError("فعال‌سازی خدمت نیازمند تصمیم صریح مالک است.")
+        row = self.db.execute(
+            """SELECT s.capability_status,s.segment_id,g.status AS segment_status
+            FROM service_offers s LEFT JOIN customer_segments g ON g.id=s.segment_id
+            WHERE s.id=?""", (offer_id,)
+        ).fetchone()
+        if not row:
+            raise OperationsError("خدمت پیشنهادی وجود ندارد.")
+        if row["capability_status"] != "passed":
+            raise OperationsError("خدمت تا قبولی آزمون‌های توان قابل فعال‌سازی نیست.")
+        if row["segment_id"] and row["segment_status"] != "selected":
+            raise OperationsError("ابتدا بخش مشتری باید به‌صورت داخلی توسط مالک انتخاب شود.")
+        self.db.execute(
+            "UPDATE service_offers SET owner_approved=1,status='ready',updated_at=? WHERE id=?",
+            (utc_now(), offer_id),
+        )
+        self._event("service_offer.owner_approved", offer_id, "ready")
 
     def create_lead(self, *, source: str, need_summary: str,
                     customer_label: str = "", notes: str = "") -> str:
@@ -291,13 +333,17 @@ class BusinessOperations:
         if decision not in {"qualified", "declined"}:
             raise OperationsError("تصمیم ارزیابی سفارش نامعتبر است.")
         row = self.db.execute(
-            """SELECT o.status, s.capability_status FROM orders o
-            JOIN service_offers s ON s.id=o.offer_id WHERE o.id=?""", (order_id,)
+            """SELECT o.status, s.capability_status, s.owner_approved, s.status AS offer_status
+            FROM orders o JOIN service_offers s ON s.id=o.offer_id WHERE o.id=?""", (order_id,)
         ).fetchone()
         if not row or row["status"] != "pending_assessment":
             raise OperationsError("سفارش در وضعیت ارزیابی نیست.")
-        if decision == "qualified" and row["capability_status"] != "passed":
-            raise OperationsError("سفارش تا قبولی آزمون توان خدمت قابل تأیید نیست.")
+        if decision == "qualified" and (
+            row["capability_status"] != "passed"
+            or not row["owner_approved"]
+            or row["offer_status"] != "ready"
+        ):
+            raise OperationsError("سفارش فقط برای خدمتی قابل تأیید است که آزمون توان را گذرانده و مالک آن را فعال کرده باشد.")
         self.db.execute(
             "UPDATE orders SET status=?,assessment=?,updated_at=? WHERE id=?",
             (decision, self._required(reason, "دلیل ارزیابی"), utc_now(), order_id),
