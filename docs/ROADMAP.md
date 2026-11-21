@@ -7,6 +7,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [x] Correct the product direction: the bot/system itself must execute the business workflows; ChatGPT manual prompt execution is not the product architecture.
 - [ ] Inspect the specialist workflow and extract process stages, roles, dependencies, and quality gates.
 - [ ] Translate all problem/needs requirements into a traceable capability map.
+- [ ] Reconcile the full specialist workflow document with the native business stages (actual attachment still needs direct retrieval).
 - [ ] Define measurable acceptance criteria for content, leads, offers, orders, project delivery, quality, owner control, costs, and reliability.
 - [ ] Mark unknowns, conflicts, assumptions, and owner decisions explicitly.
 **Exit:** approved requirements baseline and traceability map.
