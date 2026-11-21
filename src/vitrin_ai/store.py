@@ -17,7 +17,10 @@ def attachment_manifest(paths: list[str] | None = None) -> list[dict[str, Any]]:
     """Hash attachment bytes at approval creation; paths alone are never approval evidence."""
     manifest = []
     for raw_path in paths or []:
-        path = Path(raw_path).expanduser().resolve(strict=True)
+        try:
+            path = Path(raw_path).expanduser().resolve(strict=True)
+        except OSError as exc:
+            raise ValueError(f"پیوست پیدا نشد یا قابل خواندن نیست: {raw_path}") from exc
         if not path.is_file():
             raise ValueError(f"پیوست باید فایل باشد: {path.name}")
         digest = hashlib.sha256()
