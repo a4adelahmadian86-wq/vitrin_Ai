@@ -14,7 +14,7 @@ The application uses the user's existing Firefox installation and its native pro
 - Portable Windows desktop app: extract the ZIP and double-click `Vitrin/Vitrin.exe`.
 - Persian desktop shell with dashboard, tasks, approvals, workflow, AI-provider setup and browser connections.
 - Local SQLite persistence under `%LOCALAPPDATA%\VitrinAI`, outside the repository.
-- Native 15-stage S01–S15 workflow state engine with dependency and evidence gates.
+- Native 15-stage S01–S15 workflow state engine with dependency and evidence gates, mapped to the approved W/A workflow and specialist acceptance criteria.\n- Local business record layer for market evidence, customer segments, candidate services, capability tests, leads, orders, proposals, projects/tasks, content drafts, QA reports and KPI snapshots.\n- Initial business-operations workspace for recording market evidence, segments, candidate offers, leads and content drafts; capability and order gates prevent untested offers from qualifying orders.
 - Exact-message approval records; editing creates a new pending request.
 - In-app approval popup while Vitrin is open; closing it is not approval and the request remains pending.
 - Attachment payloads bind to SHA-256 hashes of file bytes and can be re-verified before a future send.
@@ -30,7 +30,7 @@ The application uses the user's existing Firefox installation and its native pro
 - These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, and GUI behavior.
 
 ## Not yet operational
-Autonomous AI task execution, business research execution, browser task automation, Eitaa inbound reading/sending, external notifications while the app is closed, customer/order/project workflows, crash recovery, scheduled backups and unattended scheduling remain to be built and tested. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
+Autonomous AI task execution, business research execution, browser task automation, Eitaa inbound reading/sending, external notifications while the app is closed, autonomous customer/order/project execution, crash recovery, scheduled backups and unattended scheduling remain to be built and tested. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
 
 ## Constraints
 - Windows 10 64-bit; Python 3.14.10 is already installed.
