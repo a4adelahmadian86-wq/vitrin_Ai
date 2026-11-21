@@ -1,45 +1,61 @@
-# Vitrin AI — Local-first support application
+# Vitrin AI — autonomous AI business operations system
 
-Vitrin's business objective is defined by **شناخت مسئله.md / سند جامع مسئله و نیاز**. That document is the product and business source of truth. The local application is only supporting infrastructure; it is not the business itself and must not redefine the objective.
+## Mission and source of truth
 
-## Critical separation: business goal, ChatGPT prompts, local bot
+The product is intended to build and operate the Vitrin business described in **«سند جامع شناخت مسئله و نیاز»**. That document is the business source of truth and the acceptance baseline. The goal is not merely a content scheduler, chatbot, or local file organizer: it is an integrated AI-enabled business system that can research the market, build the brand, create and quality-check content, attract and qualify leads, present approved services/products, receive and assess orders, execute feasible projects, prepare deliverables, and track performance — with minimal routine owner involvement.
 
-There are three distinct things:
+The business starts in Iran through the existing Vitrin Eitaa channel, remains independent from Farast for now, and may connect to Farast in the future. The current budget is zero. No capability, revenue, uptime, or integration may be claimed before it is tested.
 
-1. **Problem/needs document** — defines what Vitrin must ultimately become and what success means. All work must remain aligned with it.
-2. **Execution prompt library** — prompts A-01 to A-15 and AUX-01 to AUX-05 are instructions for ChatGPT. The owner supplies these prompts to ChatGPT one by one. ChatGPT executes each prompt in sequence, creates the requested outputs, and advances toward the objective. These prompts are NOT a prompt engine, workflow registry, or executable prompt library embedded in this local bot.
-3. **Vitrin local bot/application** — a practical support tool for local files, task/artifact organization, deterministic checks, persistent message-approval queue, and eventually carefully validated Eitaa operations. It does not replace ChatGPT as the executor of the prompt library.
+## Important correction to the previous direction
 
-The specialist workflow document is a reference for understanding the intended process and its quality gates. It does not mean the prompt library should be embedded in the bot.
+The execution prompt library (A-01..A-15 and AUX prompts) is **not** the runtime engine and is no longer the basis for implementing the bot. Do not embed it as a prompt registry or ask the owner to manually execute it as the product workflow. The bot's own capabilities and workflows must be derived from the problem/needs document and validated feasibility work.
 
-## Operating principle
+The specialist workflow may be used as a process and quality reference after it is inspected. It does not override the business source of truth or dictate a specific technical architecture.
 
-ChatGPT performs the substantive reasoning and executes the owner-supplied prompts sequentially. The local application supports the surrounding operational tasks. Do not invent a parallel generic workflow or make the bot the owner of prompt execution.
+## Product direction
 
-## Owner approval
+The intended system is an autonomous coordinator with replaceable AI and service adapters. Its eventual functional areas include:
 
-The owner must explicitly approve each outbound message immediately before it is sent to an Eitaa channel or individual recipient. The preview must show exact destination, complete text, and exact attachments, with Approve / Reject / Edit.
+- business planning, prioritization, and continuous market/opportunity research;
+- brand, editorial planning, content production, fact-checking, and publication preparation;
+- audience and lead capture, classification, follow-up preparation, and customer communication;
+- service/product catalog and capability evidence;
+- order intake, scope assessment, feasibility/risk checks, and proposal preparation;
+- project execution using approved tools, artifact production, deterministic checks, and quality assurance;
+- owner approval and safe outbound-message delivery;
+- metrics, cost tracking, audit history, failure recovery, and continuous improvement.
 
-- Silence, closing the popup, delay, or restart never means approval.
-- Pending requests remain stored until the owner responds; no arbitrary expiry.
-- Approval is single-use and bound to exact destination, content, and attachment hashes.
-- Any change creates a new approval request.
-- Internal work and local file operations do not require owner approval.
-- No separate approval prompts for internal decisions, research, drafts, or file creation.
+These are target capabilities, not claims that they are already implemented. Each capability must have explicit inputs, outputs, permissions, quality gates, tests, and a fallback behavior.
 
-## Current technical status
+## Owner control and safety
 
-On 2026-11-21, the owner ran the initial policy tests successfully: **6 passed**. This validates only the current safety-policy tests. The app is not yet connected to ChatGPT, Firefox, or Eitaa and cannot send messages.
+The owner remains the final decision-maker for sensitive business commitments. At minimum, no real outbound message may be sent or published without the owner's explicit approval of the exact destination, message, and attachments immediately before transmission. Silence, delay, or closing a popup is never approval. Approval is single-use and bound to the exact approved payload; any change requires a new approval. Pending requests must persist.
 
-## Technology constraints
+The project must preserve the zero-budget constraint: no paid API, hosting, domain, or other cost may be incurred without the owner's prior decision. Do not assume that free services provide durable uptime or production-grade capacity. Do not accept or advertise a service until the system has demonstrated it can deliver it reliably and assess its output.
 
-- Python local coordinator, SQLite, and a lightweight Windows interface.
-- ChatGPT website is used directly by the owner; no paid API and no local LLM/Ollama.
-- Do not automate ChatGPT website sessions, scrape responses, or access cookies/session data.
-- Eitaa integration is not assumed available until official access and permissions are verified.
-- Notion is for project records; GitHub is for code and technical documentation.
-- Keep credentials, browser profiles, cookies, tokens, and customer data outside Git.
+## Technical feasibility is an early gate
+
+The AI runtime/provider is not yet selected. The project has previously ruled out paid APIs and local LLM/Ollama because of budget and hardware constraints. The ChatGPT website must not be automated or scraped, and its cookies, browser storage, or session data must not be accessed. A ChatGPT subscription through the website is not automatically an API entitlement.
+
+Therefore, the first engineering task is to compare lawful, accessible, zero-cost or explicitly owner-approved AI execution options and the integrations needed for the business. If no viable free option meets minimum quality, privacy, reliability, and availability requirements, record the gap and present realistic trade-offs rather than pretending the bot can operate autonomously.
+
+Eitaa integration is also unverified. Official documentation does not prove that this owner's account, channel, or target actions are eligible. Any adapter remains disabled until permissions, terms, delivery, notification behavior, cost, and reliability are tested.
+
+## Current implementation status
+
+The repository is an early Python scaffold with policy tests. It is not yet an autonomous business system and is not currently connected to an AI runtime, Eitaa, customer inbox, payment system, or production hosting. Existing passing tests validate only the tested policy behavior; they do not validate business capabilities.
+
+## Development principles
+
+- Derive requirements from the problem/needs document; distinguish requirements from design decisions.
+- Validate feasibility before committing to an architecture or dependency.
+- Prefer free, secure, replaceable components; document unavoidable trade-offs.
+- Keep credentials, tokens, customer data, and private runtime state outside Git.
+- Use deterministic code for permissions, approvals, state transitions, checksums, and repeatable QA.
+- Use AI for research, reasoning, content, and tasks that require language or judgment, with evidence and confidence tracking.
+- Stop and escalate when capability, legality, permission, or quality is uncertain.
+- Preserve Vitrin/Farast separation unless the owner explicitly changes it.
 
 ## Windows setup
 
-Python 3.14.10 is compatible. Follow [Windows setup](docs/LOCAL_SETUP_WINDOWS.md).
+Python 3.14.10 is compatible with the current Python >=3.11 project requirement. Follow [Windows setup](docs/LOCAL_SETUP_WINDOWS.md).
