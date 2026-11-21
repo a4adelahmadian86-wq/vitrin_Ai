@@ -91,6 +91,8 @@ Source:
 
 ## Consequences and known trade-offs
 
+- Cloudflare recommends that production Workers use a route or custom domain rather than workers.dev; workers.dev is described as intended for personal/hobby projects, not business-critical workloads. Therefore workers.dev is acceptable for a protected pilot and validation, not a permanent production reliability promise. A business-critical domain/hosting decision may eventually require a cost or an alternative approved by the owner. Source: https://developers.cloudflare.com/workers/configuration/routing/workers-dev/
+
 - A genuinely always-on, professionally reliable service may not be achievable indefinitely at zero cost. Cloudflare's free quotas and service terms can change.
 - Workers AI quality may not meet the business's standards for every task; fallback models may be rate-limited or unavailable.
 - The owner may need a one-time guided account authorization or API-key action for external providers. The application should make this a guided UI flow, not a technical task.
