@@ -13,7 +13,30 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def payload_hash(destination: str, message: str, attachments: list[str] | None = None) -> str:
+def attachment_manifest(paths: list[str] | None = None) -> list[dict[str, Any]]:
+    """Hash attachment bytes at approval creation; paths alone are never approval evidence."""
+    manifest = []
+    for raw_path in paths or []:
+        path = Path(raw_path).expanduser().resolve(strict=True)
+        if not path.is_file():
+            raise ValueError(f"پیوست باید فایل باشد: {path.name}")
+        digest = hashlib.sha256()
+        size = 0
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+                size += len(chunk)
+        manifest.append({
+            "name": path.name,
+            "path": str(path),
+            "size": size,
+            "sha256": digest.hexdigest(),
+        })
+    return manifest
+
+
+def payload_hash(destination: str, message: str,
+                 attachments: list[dict[str, Any]] | None = None) -> str:
     canonical = json.dumps(
         {"destination": destination.strip(), "message": message,
          "attachments": attachments or []},
@@ -54,6 +77,8 @@ class Store:
         self.db.commit()
 
     def add_task(self, title: str, details: str = "") -> str:
+        if not title.strip():
+            raise ValueError("عنوان کار نباید خالی باشد.")
         task_id = str(uuid.uuid4())
         self.db.execute(
             "INSERT INTO tasks(id,title,details,created_at) VALUES(?,?,?,?)",
@@ -73,13 +98,13 @@ class Store:
         if not destination.strip() or not message.strip():
             raise ValueError("مقصد و متن پیام نباید خالی باشند.")
         approval_id = str(uuid.uuid4())
-        files = attachments or []
-        digest = payload_hash(destination, message, files)
+        manifest = attachment_manifest(attachments)
+        digest = payload_hash(destination, message, manifest)
         self.db.execute(
             """INSERT INTO approvals(id,destination,message,attachments_json,
                payload_sha256,created_at) VALUES(?,?,?,?,?,?)""",
-            (approval_id, destination.strip(), message, json.dumps(files, ensure_ascii=False),
-             digest, utc_now()),
+            (approval_id, destination.strip(), message,
+             json.dumps(manifest, ensure_ascii=False, sort_keys=True), digest, utc_now()),
         )
         self._event("approval.created", approval_id, digest)
         self.db.commit()
@@ -99,6 +124,16 @@ class Store:
             result.append(item)
         return result
 
+    def verify_approval_payload(self, approval_id: str, destination: str,
+                                message: str, attachments: list[str] | None = None) -> bool:
+        row = self.db.execute(
+            "SELECT payload_sha256,status FROM approvals WHERE id=?", (approval_id,)
+        ).fetchone()
+        if row is None or row["status"] != "approved":
+            return False
+        manifest = attachment_manifest(attachments)
+        return row["payload_sha256"] == payload_hash(destination, message, manifest)
+
     def decide_approval(self, approval_id: str, decision: str, note: str = "") -> None:
         if decision not in {"approved", "rejected"}:
             raise ValueError("تصمیم نامعتبر است.")
@@ -117,13 +152,15 @@ class Store:
         row = self.db.execute("SELECT status FROM approvals WHERE id=?", (approval_id,)).fetchone()
         if row is None or row["status"] != "pending":
             raise ValueError("فقط درخواست در انتظار قابل ویرایش است.")
-        # Editing never preserves the old approval: cancel it and create a new request.
+        # Validate and create the replacement first; failed edits must not erase the old request.
+        new_id = self.add_approval(destination, message, attachments)
         self.db.execute(
-            "UPDATE approvals SET status='superseded',decided_at=?,decision_note='ویرایش و ایجاد درخواست جدید' WHERE id=?",
+            "UPDATE approvals SET status='superseded',decided_at=?,decision_note='ویرایش و ایجاد درخواست جدید' WHERE id=? AND status='pending'",
             (utc_now(), approval_id),
         )
+        self._event("approval.superseded", approval_id, new_id)
         self.db.commit()
-        return self.add_approval(destination, message, attachments)
+        return new_id
 
     def _event(self, event_type: str, entity_id: str, detail: str = "") -> None:
         self.db.execute(

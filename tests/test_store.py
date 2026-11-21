@@ -23,6 +23,21 @@ def test_approval_is_bound_to_exact_destination_and_message():
     assert first != changed_destination
 
 
+def test_attachment_bytes_are_hashed_not_just_file_paths(tmp_path: Path):
+    attachment = tmp_path / "draft.txt"
+    attachment.write_text("نسخه اول", encoding="utf-8")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    approval_id = store.add_approval("کانال", "متن پیام", [str(attachment)])
+    first = store.list_approvals()[0]
+    assert first["attachments"][0]["sha256"]
+    assert first["attachments"][0]["size"] == len("نسخه اول".encode("utf-8"))
+    store.decide_approval(approval_id, "approved")
+    assert store.verify_approval_payload(approval_id, "کانال", "متن پیام", [str(attachment)])
+    attachment.write_text("نسخه دوم", encoding="utf-8")
+    assert not store.verify_approval_payload(approval_id, "کانال", "متن پیام", [str(attachment)])
+    store.close()
+
+
 def test_edit_creates_new_pending_request_and_supersedes_old(tmp_path: Path):
     store = Store(tmp_path / "vitrin.sqlite3")
     old_id = store.add_approval("کانال", "متن قدیمی")
@@ -31,6 +46,16 @@ def test_edit_creates_new_pending_request_and_supersedes_old(tmp_path: Path):
     assert records[old_id]["status"] == "superseded"
     assert records[new_id]["status"] == "pending"
     assert records[old_id]["payload_sha256"] != records[new_id]["payload_sha256"]
+    store.close()
+
+
+def test_failed_edit_keeps_old_pending_request(tmp_path: Path):
+    store = Store(tmp_path / "vitrin.sqlite3")
+    old_id = store.add_approval("کانال", "متن قبلی")
+    with pytest.raises(ValueError):
+        store.edit_approval(old_id, "کانال", "متن جدید", [str(tmp_path / "missing.txt")])
+    records = {item["id"]: item for item in store.list_approvals()}
+    assert records[old_id]["status"] == "pending"
     store.close()
 
 
