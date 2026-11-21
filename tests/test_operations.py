@@ -178,3 +178,23 @@ def test_kpi_constraints_and_table_allowlist(tmp_path: Path):
     )
     assert snapshot
     store.close()
+
+
+def test_existing_service_offer_table_migrates_owner_approval_flag(tmp_path: Path):
+    store = Store(tmp_path / "legacy-ops.sqlite3")
+    store.db.executescript("""
+    CREATE TABLE service_offers (
+        id TEXT PRIMARY KEY, title TEXT NOT NULL, segment_id TEXT,
+        customer_outcome TEXT NOT NULL, scope TEXT NOT NULL,
+        exclusions TEXT NOT NULL DEFAULT '', cost_notes TEXT NOT NULL DEFAULT '',
+        sensitive INTEGER NOT NULL DEFAULT 0,
+        capability_status TEXT NOT NULL DEFAULT 'untested',
+        status TEXT NOT NULL DEFAULT 'candidate',
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    );
+    """)
+    ops = BusinessOperations(store)
+    columns = {r["name"] for r in store.db.execute("PRAGMA table_info(service_offers)")}
+    assert "owner_approved" in columns
+    assert ops.counts()["service_offers"] == 0
+    store.close()
