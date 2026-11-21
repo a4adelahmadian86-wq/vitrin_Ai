@@ -24,7 +24,7 @@ jobs:
       - name: Build portable desktop application
         shell: pwsh
         run: |
-          pyinstaller --noconfirm --clean --windowed --onedir --name Vitrin --paths src src/vitrin_ai/__main__.py
+          pyinstaller --noconfirm --clean --windowed --onedir --name Vitrin --paths src src/vitrin_launcher.py
           @'
           ویترین — نسخه آزمایشی دسکتاپ ویندوز
 
@@ -32,11 +32,17 @@ jobs:
           1) پوشه Vitrin را از فایل ZIP خارج کنید.
           2) روی Vitrin.exe دوبار کلیک کنید.
 
-          داده‌ها و پایگاه محلی در %LOCALAPPDATA%\VitrinAI ذخیره می‌شوند.
+          داده‌ها و پایگاه محلی در %LOCALAPPDATA%\\VitrinAI ذخیره می‌شوند.
           نمایه Firefox با نام Vitrin-AI به‌صورت جداگانه در مسیر داده محلی ساخته می‌شود.
           این نسخه هنوز ارسال واقعی ایتا یا اجرای خودکار AI ندارد.
           برای اتصال‌ها، مالک باید در Firefox وارد حساب‌های خود شود.
           '@ | Set-Content -Encoding UTF8 dist/Vitrin/راهنمای-اجرا.txt
+          $app = Start-Process -FilePath (Resolve-Path "dist/Vitrin/Vitrin.exe") -PassThru
+          Start-Sleep -Seconds 5
+          if ($app.HasExited) {
+            throw "Packaged Vitrin.exe exited during startup smoke test (exit code: $($app.ExitCode))."
+          }
+          Stop-Process -Id $app.Id -Force
           Compress-Archive -Path dist/Vitrin -DestinationPath dist/Vitrin-Windows-Portable.zip -Force
       - uses: actions/upload-artifact@v4
         with:
