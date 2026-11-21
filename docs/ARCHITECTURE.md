@@ -15,6 +15,12 @@ The execution prompt library A-01..A-15/AUX is not the runtime engine. The bot's
 - Routine work must be controlled through the Vitrin UI, not CMD, PowerShell, GitHub, Notion, or provider dashboards.
 - Local SQLite stores tasks, approvals, and audit events under %LOCALAPPDATA%\\VitrinAI, outside the repository.
 
+## Explicit business/technical trade-offs
+
+The source business brief prefers persistent/24-hour operation and low dependence on the owner's PC. The owner's later explicit decision selects a local Windows/Python/Firefox runtime. These requirements conflict: local orchestration and the authenticated Firefox profile cannot run while the PC is off or asleep. The current release must not claim 24/7 operation. A future always-on host would require a new explicit owner decision and a separate cost/privacy review.
+
+ChatGPT Web is available only as a visible, human-operated browser surface. Current OpenAI Terms prohibit programmatic extraction of Output, so no unattended ChatGPT Web adapter will be built. No zero-cost, privacy-acceptable AI execution provider has yet been selected.
+
 ## Runtime topology
 1. Desktop UI — Python/Tkinter owner application; Persian RTL, no terminal needed for routine use.
 2. Local coordinator — lightweight Python modules for task state, scheduling, policy, persistence and integrations.

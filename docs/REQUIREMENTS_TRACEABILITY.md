@@ -1,0 +1,49 @@
+# Requirements traceability — Vitrin
+
+**Source of truth:** «سند جامع مسئله و نیاز» (project reference document in Notion)  
+**Market:** Iran  
+**Current channel:** Eitaa  
+**Status:** first traceability pass; acceptance thresholds that require owner judgment remain open.
+
+This document maps business outcomes to native system capabilities and verification. It does not treat the execution prompt library as a runtime engine. The S01–S15 identifiers refer to the W01 business-stage baseline.
+
+| Requirement | Business need from source | Native capability required | Stage coverage | Acceptance evidence |
+|---|---|---|---|---|
+| R01 | Research market and opportunities | Dated source collection, claim extraction, competitor/customer evidence, confidence and limitations | S02–S05, S15 | Reproducible evidence register; source URL and observation date; independent verification |
+| R02 | Build a trusted AI brand | Positioning, voice, identity, brand character and consistency checks | S08 | Versioned brand guide and reviewed sample assets |
+| R03 | Produce useful, current content | Editorial planning, research, drafting, fact/IP checks, QA and versioning | S09 | Each draft has sources, QA result and clear status |
+| R04 | Attract real relevant audiences | Channel/content experiments, audience metrics, ethical growth and anti-spam controls | S10, S15 | Dated metrics; no fabricated reach or engagement |
+| R05 | Identify sellable services/products | Opportunity screening, demand evidence, capability fit, cost and scope | S02–S07 | Candidate service/product record; no offer marked approved without evidence and owner authorization |
+| R06 | Receive and understand customer requests | Permitted inbound capture, need extraction, clarification and lead classification | S10–S11 | Traceable lead record; data minimization and consent basis |
+| R07 | Qualify orders and avoid overpromising | Scope/capability/capacity/risk assessment and escalation | S07, S11 | Explicit pass/decline/clarification decision with evidence |
+| R08 | Prepare price and commitments | Cost calculation, assumptions, scope, delivery estimate and proposal draft | S12 | Versioned proposal; no customer commitment before exact approval |
+| R09 | Execute projects with AI | Task decomposition, tool registry, artifact versioning, retries and audit | S13 | Deliverable and reproducible execution log for a tested service |
+| R10 | Professional quality and delivery | Deterministic checks, independent review where feasible, defect return loop | S07, S14 | Acceptance checklist and QA report; critical defects block delivery |
+| R11 | Owner remains final decision-maker | Persistent approval queue for exact outbound payload and destination; reject/edit/approve; pending survives restart | All outbound stages | Approval record with one-time decision, destination, text, attachment hashes and audit trail |
+| R12 | Minimize owner's daily operational work | Native orchestration, task queue, clear dashboard and only genuine owner escalations | All | Simulated end-to-end run; measure owner actions/time |
+| R13 | Operate reliably and recover from errors | Durable state, audit events, retries, backup/restore, health checks and safe-stop behavior | All | Restart/recovery and failure-injection tests |
+| R14 | Zero budget and cost transparency | Cost guard, free quota visibility, no paid fallback, explicit authorization before any charge | All | Test that exhausted free quota blocks paid requests and sends |
+| R15 | Preserve privacy and IP | Local storage, data minimization, secrets outside Git, source/license checks, no unauthorized customer portfolio use | All | Security review; secret scan; data-handling evidence |
+| R16 | Keep Vitrin separate from Farast | Separate catalogs, data boundaries and product eligibility rules | S01, S05, S06, S15 | Tests proving Farast-only file products are not inserted into Vitrin catalog by default |
+| R17 | Measure business performance | Audience, leads, conversion, revenue, cost, delivery quality and owner effort | S15 | KPI definitions and reproducible reports |
+| R18 | Enable future expansion | Replaceable adapters, versioned workflow definitions and stable data model | S01, S15 | Compatibility and migration tests |
+| R19 | Validate AI capability before selling | Normal, incomplete and edge-case tests; explicit known limitations | S06–S07 | Capability report with pass/fail evidence; no claim based on prompt alone |
+| R20 | No false claims or fabricated proof | Provenance labels, source citations, hypothetical/demo labels, claims QA | S02, S07, S09, S14 | Automated/manual checklist; no fake customers, results, revenue or portfolio |
+
+## Explicit constraints and conflicts
+
+1. The original business brief prefers persistent/24-hour operation and low dependence on the owner's PC. The later explicit architecture decision selects a local Windows/Python/Firefox runtime. These cannot both be guaranteed: local work and browser sessions stop when the PC is off or asleep. The first release must state this limitation and may use Windows startup/keep-awake guidance only with owner consent. A future always-on host requires a separate decision and likely a cost/privacy trade-off.
+2. The original brief wants broad AI autonomy but also zero budget and no external specialist. ChatGPT Web can be opened in Firefox, but current OpenAI Terms do not permit automated programmatic extraction of Output. Without an authorized AI API or a permitted local model (Ollama is excluded), unattended AI execution is not yet established.
+3. Free model APIs may use submitted content to improve provider services and have quotas/availability constraints. Customer personal data and confidential information must not be sent to such a provider without explicit owner authorization and an approved data-handling plan.
+4. Eitaa's published message API currently points to EitaaYar, which is excluded. Eitaa Web interaction remains untested. No message sending or immediate-notification guarantee is currently available.
+5. The exact specialist-workflow attachment is referenced in the Notion source index, but its bytes could not be retrieved through the current connector path. The business-stage map must not be described as a full reconciliation of that specialist document until it is reviewed.
+
+## Current implementation evidence
+
+- Desktop shell, task/approval persistence and local database: committed.
+- Native 15-stage registry, prerequisite checks, evidence-required completion and stage audit events: committed.
+- Attachment byte hashing and payload re-verification: committed.
+- Dedicated Firefox profile registration and visible-site launcher: committed; actual Windows profile launch still requires owner-machine test.
+- Python CI: 31 tests passed on commit `900f991cb61eef79b923af70b695d2ad02ece893`.
+- Windows portable build: workflow added; latest artifact build is being validated.
+- Not implemented: autonomous AI task execution, inbound Eitaa, outbound Eitaa, guaranteed external notifications, full customer/order/project workflow, backup/restore, and 24/7 runtime.

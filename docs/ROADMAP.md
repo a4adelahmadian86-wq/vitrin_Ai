@@ -6,17 +6,17 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [x] Confirm the problem/needs document as the source of truth.
 - [x] Correct the product direction: the bot/system itself must execute the business workflows; the prompt library is not the runtime engine.
 - [ ] Inspect the exact specialist-workflow attachment in Notion and extract process stages, roles, dependencies, and quality gates (the reference page was found, but the attachment bytes were not retrievable through the current connector path).
-- [ ] Translate all problem/needs requirements into a traceable capability map.
+- [x] Create first-pass traceable capability map in `docs/REQUIREMENTS_TRACEABILITY.md`; specialist-workflow reconciliation remains open.
 - [ ] Reconcile the full specialist workflow document with the native business stages after the exact attachment is readable.
 - [ ] Define measurable acceptance criteria for content, leads, offers, orders, project delivery, quality, owner control, costs, and reliability.
 - [ ] Mark unknowns, conflicts, assumptions, and owner decisions explicitly.
 **Exit:** approved requirements baseline and traceability map.
 
 ## M1 — Technical and operational feasibility (critical gate)
-- [ ] Compare lawful AI execution options that are genuinely usable within the zero-budget constraint.
-- [ ] Check model quality for Persian research/content, reasoning, code, file generation, and project delivery.
+- [x] Research lawful AI execution constraints and candidate zero-cost APIs; no provider selected yet.
+- [ ] Benchmark a candidate model on Persian research/content, reasoning, code, file generation, and project delivery after owner authorizes a provider.
 - [ ] Check quotas, rate limits, privacy/data retention, terms, account eligibility, regional accessibility, uptime, and fallback options.
-- [ ] Use the owner's dedicated persistent Firefox profile for browser-based ChatGPT access; never scrape ChatGPT or extract cookies, tokens, passwords, or private session storage. A website session is not an API entitlement.
+- [x] Establish visible ChatGPT Web access through the named Firefox profile, with no scraping or extraction; unattended ChatGPT Web execution is blocked by current Terms.
 - [ ] Verify Eitaa Web behavior, account eligibility, channel/DM permissions, recipient consent, terms, rate limits, and actual send/receive behavior. EitaaYar is excluded.
 - [ ] Evaluate local persistence, scheduling, backups, owner notifications, and costs.
 - [ ] Record which requirements are feasible, conditionally feasible, or infeasible with evidence.
@@ -30,7 +30,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [x] Add dedicated persistent Firefox profile launcher for Eitaa Web and ChatGPT web.
 - [x] Implement the native 15-stage business workflow registry, SQLite state, deterministic dependency gates, acceptance-evidence checks, and audit events.
 - [ ] Implement the autonomous orchestrator, capability/tool registry, permission checks, and safe task execution.
-- [ ] Implement persistent approval popup/notification and exact attachment hashes.
+- [ ] Implement persistent approval popup/notification and external alert delivery; exact attachment byte hashes and payload verification are implemented.
 - [ ] Implement backup/restore and restart/recovery tests.
 **Exit:** reliable internal runtime in simulation, with no unauthorized external actions.
 
@@ -80,4 +80,4 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 **Exit:** stable, measurable business operations and a justified expansion plan.
 
 ## Current status
-The local desktop foundation, named Firefox profile registration adapter, and native 15-stage workflow engine are committed. CI passed 29 Python tests on commit cd41ead9cfb391e45b8635233b773da5e63d4f49. This validates Python logic only, not Windows GUI behavior, real Firefox profile creation, AI execution, Eitaa connectivity, or external notifications. The application is not yet the completed autonomous business robot.
+The local desktop foundation, named Firefox profile registration adapter, native 15-stage workflow engine, exact attachment hashing and requirements traceability are committed. CI passed 31 Python tests on commit 900f991cb61eef79b923af70b695d2ad02ece893. This validates Python logic only, not Windows GUI behavior, real Firefox profile creation, AI execution, Eitaa connectivity, or external notifications. The local runtime also cannot satisfy the original 24/7 preference while the PC is off. The application is not yet the completed autonomous business robot.

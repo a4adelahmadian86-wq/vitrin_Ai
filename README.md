@@ -18,8 +18,8 @@ The application uses the installed Firefox with one persistent dedicated profile
 - Firefox profile launcher for Eitaa Web and ChatGPT.
 - No outbound messages are sent in this foundation. Approvals are recorded only.
 
-## Not yet operational
-AI execution, autonomous planning, web research, browser task automation, Eitaa inbound reading/sending, customer/order/project workflows, attachment storage, backup/restore and unattended scheduling remain to be built and tested. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
+## Current verified engineering status\n- Native 15-stage workflow state engine with dependency and evidence gates.\n- Approval payloads bind to SHA-256 hashes of attachment bytes; payload re-verification is available before any future send adapter.\n- Latest Python CI: 31 tests passed.\n- A Windows portable build workflow has been added; this does not replace the required owner-machine smoke test.\n\n## Not yet operational
+Autonomous AI execution, business research execution, browser task automation, Eitaa inbound reading/sending, external notifications, customer/order/project workflows, backup/restore and unattended scheduling remain to be built and tested. Local operation cannot be 24/7 while the owner's PC is off or asleep. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
 
 ## Constraints
 - Windows 10 64-bit; Python 3.14.10 is already installed.
