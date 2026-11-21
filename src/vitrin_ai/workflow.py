@@ -31,6 +31,27 @@ STAGES: tuple[Stage, ...] = (
     Stage("S15", "تحلیل و بهبود", "اندازه‌گیری مخاطب، سرنخ، تبدیل، درآمد، هزینه و کیفیت", "گزارش KPI و فهرست بهبود", ("S14",)),
 )
 
+
+# Approved specialist-workflow metadata. This enriches the state registry;
+# it does not claim that autonomous execution or semantic QA is implemented.
+SPECIALIST_DETAILS: dict[str, dict[str, str]] = {
+    "S01": {"workflow_id":"W-01","business_stage_id":"A-01","specialist_title":"تثبیت محدوده و خط مبنا","acceptance":"تصمیم‌های صریح حفظ؛ تعارض و مجهول آشکار؛ مرز ویترین و فراست روشن.","decision":"تثبیت محدوده یا ثبت فرضیه برای مجهولات.","owner_gate":"تصویب خط مبنا در موارد نیازمند تصمیم مالک."},
+    "S02": {"workflow_id":"W-02","business_stage_id":"A-02","specialist_title":"کشف بازار و رقبا","acceptance":"ادعاهای مهم دارای منبع و تاریخ؛ داده ایران از جهانی جدا؛ علاقه با تمایل به پرداخت اشتباه نشود.","decision":"کفایت شواهد مسئله برای ادامه تحقیق.","owner_gate":"تماس/پیام تحقیقاتی بیرونی فقط با تأیید دقیق مقصد و متن."},
+    "S03": {"workflow_id":"W-03","business_stage_id":"A-03","specialist_title":"انتخاب مشتری آغازین","acceptance":"یک یا دو بخش مسئله‌محور با درد، دسترسی، فوریت و قابلیت پرداخت روشن.","decision":"انتخاب بخش مشتری آغازین.","owner_gate":"تصویب بخش آغازین توسط مالک."},
+    "S04": {"workflow_id":"W-04","business_stage_id":"A-04","specialist_title":"اعتبارسنجی مسئله و تقاضا","acceptance":"پرسش بی‌طرف؛ تفکیک رفتار از اظهار علاقه؛ نمونه کوچک نماینده کل بازار فرض نشود.","decision":"ادامه به S05 یا بازگشت به S02/S03.","owner_gate":"تماس/نظرسنجی بیرونی فقط با تأیید دقیق پیام و مقصد."},
+    "S05": {"workflow_id":"W-05","business_stage_id":"A-05","specialist_title":"پیشنهاد ارزش","acceptance":"مشتری، مسئله، نتیجه، محدودیت و مدرک اثبات روشن؛ بدون وعده تضمینی.","decision":"انتخاب پیشنهاد ارزش قابل آزمون.","owner_gate":"تصویب گزینه پیشنهادی توسط مالک."},
+    "S06": {"workflow_id":"W-06","business_stage_id":"A-06","specialist_title":"طراحی خدمت/محصول","acceptance":"ورودی، خروجی، دامنه، استثنا، هزینه و معیار پذیرش قابل آزمون.","decision":"محدود و قابل تحویل بودن دامنه.","owner_gate":"تصویب دامنه و محدودیت خدمت."},
+    "S07": {"workflow_id":"W-07","business_stage_id":"A-07","specialist_title":"آزمون توان، کیفیت و اقتصاد","acceptance":"معیارهای حیاتی پاس؛ خطای بحرانی صفر؛ هزینه و محدودیت معلوم؛ بازبینی مستقل در موارد حساس.","decision":"قبولی، اصلاح و آزمون مجدد، یا حذف خدمت؛ شکست یعنی عدم عرضه.","owner_gate":"تصویب معیار آزمون و تصمیم عرضه؛ خودارزیابی AI مستقل نیست."},
+    "S08": {"workflow_id":"W-08","business_stage_id":"A-08","specialist_title":"جایگاه، هویت و کاراکتر برند","acceptance":"جایگاه، لحن، هویت بصری و ثبات کاراکتر روشن؛ مرز ویترین/فراست حفظ شود.","decision":"انتخاب مسیر هویت سازگار با شواهد و مرجع برند.","owner_gate":"تصمیم مالک درباره نقش لوگوها و هویت منتخب."},
+    "S09": {"workflow_id":"W-09","business_stage_id":"A-09","specialist_title":"نظام تحریریه و صحت محتوا","acceptance":"منبع و تاریخ، صحت، فایده، لحن، حقوق محتوا و برچسب نمونه فرضی کنترل شود.","decision":"آمادگی پیش‌نویس برای انتشار.","owner_gate":"انتشار در ایتا پیام بیرونی است و به تأیید دقیق مقصد/متن/پیوست نیاز دارد."},
+    "S10": {"workflow_id":"W-10","business_stage_id":"A-10","specialist_title":"جذب و ثبت سرنخ","acceptance":"هر سرنخ منبع، نیاز و وضعیت داشته باشد؛ رشد سنجش‌پذیر و غیرهرزنامه‌ای.","decision":"ادامه کانال/آزمایش بر پایه هزینه و کیفیت.","owner_gate":"پیام دعوت یا تبلیغ بیرونی در ایتا فقط با تأیید دقیق مالک."},
+    "S11": {"workflow_id":"W-11","business_stage_id":"A-11","specialist_title":"تشخیص و ارزیابی سفارش","acceptance":"دامنه و توان روشن؛ سفارش خارج از توان آزموده یا نامطمئن رد؛ ابهام حیاتی حل‌نشده یعنی عدم پذیرش.","decision":"آماده‌سازی پیشنهاد، سؤال تکمیلی یا رد محترمانه.","owner_gate":"پیام سؤال/رد به مشتری در ایتا نیازمند تأیید دقیق مقصد و متن."},
+    "S12": {"workflow_id":"W-12","business_stage_id":"A-12","specialist_title":"پیشنهاد و قیمت‌گذاری","acceptance":"دامنه، مبلغ، موعد، فرض‌ها، استثناها و هزینه کل روشن و قابل دفاع.","decision":"اقتصادی و قابل تحویل بودن پیشنهاد.","owner_gate":"ارسال قیمت/پیشنهاد از ایتا فقط پس از تأیید همان پیام؛ اقدام مالی خارج از دامنه."},
+    "S13": {"workflow_id":"W-13","business_stage_id":"A-13","specialist_title":"اجرای پروژه و کنترل تغییر","acceptance":"فقط سفارش مصوب و روش آزموده؛ ثبت نسخه، تغییر دامنه و خطا.","decision":"ادامه در محدوده یا توقف و بازبرآورد.","owner_gate":"پیام/تعهد جدید به مشتری در ایتا نیازمند تأیید؛ اقدام مالی خودکار ممنوع."},
+    "S14": {"workflow_id":"W-14","business_stage_id":"A-14","specialist_title":"کنترل کیفیت و تحویل","acceptance":"معیارهای حیاتی پاس؛ نقص مسدودکننده صفر؛ نسخه تحویل و شواهد آزمون مشخص.","decision":"قبولی، بازگشت به S13 برای اصلاح، یا توقف امن.","owner_gate":"پیام تحویل در ایتا نیازمند تأیید دقیق؛ نسخه اصلاح‌شده تأیید تازه می‌خواهد."},
+    "S15": {"workflow_id":"W-15","business_stage_id":"A-15","specialist_title":"سنجش و بهبود","acceptance":"KPI از داده واقعی؛ محدودیت نمونه و هزینه پنهان ثبت؛ بهبود قابل ردیابی.","decision":"بازگشت به مرحله مرتبط یا پیشنهاد توسعه.","owner_gate":"تغییر راهبرد، محصول یا دامنه با تصمیم مالک."},
+}
+
 VALID_STATES = {
     "not_started", "ready", "running", "blocked",
     "needs_owner_decision", "qa_pending", "completed",
@@ -95,6 +116,7 @@ class WorkflowEngine:
             stage = next(s for s in STAGES if s.id == item["stage_id"])
             unmet = [dep for dep in stage.dependencies if self._status(dep) != "completed"]
             item["dependencies"] = list(stage.dependencies)
+            item.update(SPECIALIST_DETAILS.get(stage.id, {}))
             item["unmet_dependencies"] = unmet
             item["effective_status"] = (
                 "blocked" if unmet and item["status"] not in {"completed", "superseded"}
