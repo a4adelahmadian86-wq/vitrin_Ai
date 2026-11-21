@@ -222,6 +222,8 @@ def test_content_qa_requires_complete_checklist_and_passes_only_all_green(tmp_pa
         ops.record_content_qa(draft, incomplete)
     with pytest.raises(OperationsError, match="چک‌لیست کامل"):
         ops.set_content_qa(draft, "passed")
+    with pytest.raises(OperationsError, match="چک‌لیست کامل"):
+        ops.set_content_qa(draft, "blocked")
 
     review_id = ops.record_content_qa(
         draft, checks, notes="همه موارد توسط بازبین بررسی شد"
