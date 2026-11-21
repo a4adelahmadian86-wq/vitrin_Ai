@@ -23,32 +23,27 @@ AI should autonomously:
 - identify new opportunities and prepare internal service/product concepts and proposals;
 - continue to the next useful task without asking the owner to approve each internal decision.
 
-Do not interrupt the owner for approval of topic selection, editorial planning, research, drafts, internal prioritization, file creation, QA, or routine internal workflow decisions. Ask a clarification only when a missing fact genuinely blocks safe and correct execution; do not disguise routine decisions as questions.
+Do not interrupt the owner for approval of topic selection, editorial planning, research, drafts, internal prioritization, file creation, QA, or routine internal workflow decisions. Ask a clarification only when a missing fact genuinely blocks safe and correct execution.
 
 ## The only owner-approval gate
 
 The application must request the owner's explicit approval **immediately before sending a message to an Eitaa channel or an individual audience member**. This includes channel posts, direct messages, replies, customer questions, project acceptance/rejection notices, price/proposal messages, progress messages, and delivery messages.
 
-The approval popup must show:
-- exact destination (channel or exact recipient);
-- exact final message text and any attached file/media;
-- action type and a unique request ID;
-- Approve / Reject / Edit choices.
+The approval popup must show the exact destination, complete final message text, attachments, action type, and unique request ID, with Approve / Reject / Edit choices.
 
 Rules:
 1. No outbound message is sent before an explicit Approve action.
-2. No response, a closed popup, or a delayed response means the message remains queued; it is not approved.
-3. Approval is bound to the exact destination and exact content/attachment version. Any change requires a new approval.
-4. An approval is single-use and applies only to that one message.
-5. The pending request must remain available until the owner responds; do not expire it merely because the owner was away.
-6. Internal work continues while a message awaits approval, whenever that work does not depend on the message being sent.
-7. Do not create separate approval prompts for internal decisions or artifacts.
+2. Silence, closing the popup, delay, or app restart never approves.
+3. The pending request remains persisted until the owner responds; no arbitrary expiry.
+4. Approval is single-use and bound to the exact destination, content, and attachment hashes. Any change creates a new request.
+5. Independent internal work continues while a message awaits approval.
+6. No separate approval prompts for internal decisions or artifacts.
 
-The first release does not perform payments, financial transfers, or other irreversible non-message transactions. Those are unsupported capabilities, not extra approval dialogs.
+The first release does not perform payments, financial transfers, or other irreversible non-message transactions.
 
 ## Current technical status
 
-A simulation-only Python safety core exists in this private repository. It does not connect to Firefox, ChatGPT, or Eitaa and cannot send messages. Its tests have not yet been run on the owner's computer. The next implementation milestones are the persistent approval queue and Windows popup, local task/file orchestration, and a manual ChatGPT-web handoff.
+The simulation-only safety core is installed locally. On 2026-11-21, the owner ran the initial test suite successfully: **6 tests passed**. This validates only the current policy tests; the app still does not connect to Firefox, ChatGPT, or Eitaa and cannot send messages.
 
 ## Technology choices
 
@@ -56,7 +51,7 @@ A simulation-only Python safety core exists in this private repository. It does 
 - ChatGPT website is the primary reasoning and deliverable-generation environment. Use a structured handoff packet and user-driven interaction; do not scrape ChatGPT sessions, cookies, or automate extraction of its web responses.
 - No paid API. Optional free services are not a dependency of the core.
 - SQLite for local state; Tkinter for the lightweight Windows approval popup.
-- Eitaa integration is not assumed available until official access, permissions, and actual behavior are tested. Read-only first; outbound adapter remains disabled until the approval gate passes tests.
+- Eitaa integration is not assumed available until official access, permissions, and actual behavior are tested.
 - Notion is the project-management record; GitHub is source/version control.
 
 ## Safety and privacy
@@ -65,4 +60,4 @@ Keep credentials, browser profiles, cookies, tokens, private chats, and customer
 
 ## Windows setup
 
-The current repository requires Python >=3.11. Python 3.14.10 is compatible; do not downgrade or install a second Python just for this project. Follow [Windows setup](docs/LOCAL_SETUP_WINDOWS.md).
+The repository requires Python >=3.11. Python 3.14.10 is compatible. Follow [Windows setup](docs/LOCAL_SETUP_WINDOWS.md).
