@@ -124,3 +124,32 @@ def test_reopening_requires_a_reason_and_valid_stage(tmp_path: Path):
     with pytest.raises(WorkflowError, match="شناخته"):
         workflow.reopen_stage("S99", reason="اصلاح")
     store.close()
+
+
+def test_existing_workflow_database_migrates_revision_columns_without_resetting_status(tmp_path: Path):
+    store = Store(tmp_path / "legacy.sqlite3")
+    store.db.executescript("""
+    CREATE TABLE workflow_stages (
+        stage_id TEXT PRIMARY KEY, title TEXT NOT NULL, purpose TEXT NOT NULL,
+        output TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'not_started',
+        evidence TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL
+    );
+    CREATE TABLE workflow_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, stage_id TEXT NOT NULL,
+        old_status TEXT NOT NULL, new_status TEXT NOT NULL,
+        evidence TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+    );
+    INSERT INTO workflow_stages
+    (stage_id,title,purpose,output,status,evidence,reason,updated_at)
+    VALUES('S01','old title','old purpose','old output','completed','legacy evidence','','2026-01-01');
+    """)
+    workflow = WorkflowEngine(store)
+    row = next(item for item in workflow.list_stages() if item["stage_id"] == "S01")
+    assert row["status"] == "completed"
+    assert row["evidence"] == "legacy evidence"
+    assert row["revision"] == 1
+    event_columns = {r["name"] for r in store.db.execute("PRAGMA table_info(workflow_events)")}
+    assert "revision" in event_columns
+    store.close()
