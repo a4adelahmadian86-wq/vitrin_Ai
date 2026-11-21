@@ -62,6 +62,14 @@ Sources:
 - https://openrouter.ai/collections/free-models/
 - https://ai.google.dev/gemini-api/docs/pricing
 
+### Web research adapter
+
+Tavily is the leading first search-adapter candidate: its Researcher Free plan currently provides 1,000 API credits/month without a credit card, and its policy permits use in customer-facing commercial apps. Free access is as-is without support or warranties, so it is suitable for a constrained research pilot, not a reliability guarantee. Use only public business queries until its data-handling terms are reviewed. The key must never be placed in Git or browser code; secure connection through the Vitrin settings requires encrypted server-side secret storage.
+
+Sources:
+- https://www.tavily.com/pricing
+- https://help.tavily.com/articles/5880393096-permitted-use-customer-applications
+
 ### Eitaa
 
 The Eitaa documentation repository describes an EitaaYar API endpoint for sending messages and states that sending to an individual requires the user to grant permission by starting the bot or opening a direct link. It also describes an initial free message credit balance. This is evidence of a documented integration path, not proof of the owner's account eligibility, channel posting permissions, inbound event coverage, or suitability for production.
