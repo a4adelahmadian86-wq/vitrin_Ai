@@ -46,8 +46,7 @@ Python >=3.11. Run tests with `python -m pytest`. The source launcher is `start_
 
 ## Reference documents
 The mirrored project source documents are maintained in [docs/reference](docs/reference/README.md):
-- [Problem and needs](docs/reference/شناخت-مسئله.md)\n- [Approved specialist workflow and AI execution blueprint](docs/reference/سند-ورک‌فلوی-متخصص-و-نقشه-اجرای-هوشمند.md)\n- [Workflow implementation crosswalk](docs/reference/WORKFLOW_STAGE_CROSSWALK.md)
-- [W01 project baseline](docs/reference/W01_Project_Baseline.md)
+- [Problem and needs](docs/reference/شناخت-مسئله.md)\n- [Approved specialist workflow and AI execution blueprint](docs/reference/سند-ورک‌فلوی-متخصص-و-نقشه-اجرای-هوشمند.md)\n- [W01 project baseline](docs/reference/W01_Project_Baseline.md)
 - [W02 market research](docs/reference/W02_Market_Research.md)
 - [W02 evidence dataset](docs/reference/W02_Market_Evidence.csv)
 - [Workflow stage crosswalk](docs/reference/WORKFLOW_STAGE_CROSSWALK.md)
