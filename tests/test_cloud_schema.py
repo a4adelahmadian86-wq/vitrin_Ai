@@ -96,3 +96,27 @@ def test_task_creation_api_is_owner_authenticated_and_audited():
     assert 'request.method==="POST"&&url.pathname==="/api/tasks"' in worker
     assert "task.created" in worker
     assert "accessAuthorized(request,env)" in worker
+
+def test_exact_approval_payload_migration_adds_required_fields():
+    base = (ROOT / "migrations" / "0001_init.sql").read_text(encoding="utf-8")
+    workflow = (ROOT / "migrations" / "0002_business_workflow.sql").read_text(encoding="utf-8")
+    approval = (ROOT / "migrations" / "0003_exact_approval_payload.sql").read_text(encoding="utf-8")
+    connection = sqlite3.connect(":memory:")
+    connection.executescript(base)
+    connection.executescript(workflow)
+    connection.executescript(approval)
+    columns = {row[1] for row in connection.execute("PRAGMA table_info(approval_requests)")}
+    assert {"message_text", "attachments_json", "payload_json", "approved_hash"} <= columns
+
+
+def test_approval_api_binds_exact_payload_and_never_sends():
+    worker = (ROOT / "src" / "worker.js").read_text(encoding="utf-8")
+    ui = (ROOT / "public" / "app.js").read_text(encoding="utf-8")
+    assert "sha256Hex" in worker
+    assert "approved_hash=payload_hash" in worker
+    assert 'decision==="edit"' in worker
+    assert 'decision==="approve"' in worker
+    assert "sent:false" in worker
+    assert 'data-approval-action="approve"' in ui
+    assert 'data-approval-action="reject"' in ui
+    assert 'data-approval-action="edit"' in ui
