@@ -189,6 +189,18 @@ class VitrinApp:
             self.task_tree.heading(key, text=title)
             self.task_tree.column(key, width=width, anchor="e")
         self.task_tree.pack(fill="both", expand=True)
+        task_actions = ttk.Frame(self.tasks)
+        task_actions.pack(fill="x", pady=(10, 0))
+        ttk.Button(task_actions, text="شروع کار", command=lambda: self.update_task_status("active")).pack(side="right", padx=4)
+        ttk.Button(task_actions, text="ثبت تکمیل", command=lambda: self.update_task_status("done")).pack(side="right", padx=4)
+        ttk.Button(task_actions, text="مسدود کردن", command=lambda: self.update_task_status("blocked")).pack(side="right", padx=4)
+        ttk.Button(task_actions, text="بازگشایی", command=lambda: self.update_task_status("queued")).pack(side="right", padx=4)
+        ttk.Button(task_actions, text="لغو کار", command=lambda: self.update_task_status("cancelled")).pack(side="right", padx=4)
+        ttk.Label(
+            self.tasks,
+            text="تکمیل، مسدودسازی، لغو و بازگشایی نیازمند ثبت نتیجه یا دلیل است؛ همه تغییرها در سابقه محلی ثبت می‌شوند.",
+            style="Muted.TLabel", wraplength=1000, justify="right",
+        ).pack(anchor="e", fill="x", pady=(8, 0))
 
     def _approvals_tab(self):
         top = ttk.Frame(self.approvals)
@@ -1307,6 +1319,37 @@ class VitrinApp:
             self.ai_status.configure(text=f"آزمون اتصال ناموفق: {result}")
             messagebox.showerror("آزمون ناموفق", str(result), parent=self.root)
 
+    def update_task_status(self, status: str):
+        selected = self.task_tree.selection()
+        if not selected:
+            messagebox.showinfo("انتخاب کار", "ابتدا یک کار را انتخاب کن.", parent=self.root)
+            return
+        task_id = selected[0]
+        task = next((item for item in self.store.list_tasks() if item["id"] == task_id), None)
+        if task is None:
+            messagebox.showwarning("کار پیدا نشد", "این کار دیگر در فهرست وجود ندارد.", parent=self.root)
+            return
+        labels = {
+            "active": "شروع کار", "done": "تکمیل کار", "blocked": "مسدود کردن کار",
+            "queued": "بازگشایی کار", "cancelled": "لغو کار",
+        }
+        prompts = {
+            "done": "نتیجه و مدرک/خروجی انجام کار را ثبت کن:",
+            "blocked": "دلیل مسدود شدن و مانع فعلی را ثبت کن:",
+            "cancelled": "دلیل لغو کار را ثبت کن:",
+            "queued": "دلیل بازگشایی و ادامه دوباره کار را ثبت کن:",
+        }
+        note = ""
+        if status in prompts:
+            note = simpledialog.askstring(labels[status], prompts[status], parent=self.root) or ""
+            if not note.strip():
+                return
+        try:
+            self.store.update_task_status(task_id, status, note=note)
+            self.refresh()
+        except ValueError as exc:
+            messagebox.showerror(labels.get(status, "تغییر وضعیت"), str(exc), parent=self.root)
+
     def add_task(self):
         title = simpledialog.askstring("کار جدید", "عنوان کار را وارد کن:", parent=self.root)
         if not title or not title.strip():
@@ -1399,9 +1442,19 @@ class VitrinApp:
         for tree in (self.task_tree, self.approval_tree):
             for item in tree.get_children():
                 tree.delete(item)
+        task_status_labels = {
+            "queued": "در صف", "active": "در حال انجام", "blocked": "مسدود",
+            "done": "تکمیل‌شده", "cancelled": "لغوشده",
+        }
         for task in tasks:
+            status_label = task_status_labels.get(task["status"], task["status"])
+            details = task["title"] + " — " + task["details"]
+            if task.get("result"):
+                details += " | نتیجه: " + task["result"]
+            if task.get("blocked_reason"):
+                details += " | مانع: " + task["blocked_reason"]
             self.task_tree.insert("", "end", iid=task["id"],
-                                  values=(task["status"], task["created_at"][:16], task["title"] + " — " + task["details"]))
+                                  values=(status_label, task["created_at"][:16], details))
         for approval in approvals:
             self.approval_tree.insert("", "end", iid=approval["id"],
                                       values=(approval["status"], approval["destination"], approval["message"]))
