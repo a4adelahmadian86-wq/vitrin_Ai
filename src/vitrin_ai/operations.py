@@ -348,6 +348,13 @@ class BusinessOperations:
             "UPDATE orders SET status=?,assessment=?,updated_at=? WHERE id=?",
             (decision, self._required(reason, "دلیل ارزیابی"), utc_now(), order_id),
         )
+        lead_id = self.db.execute(
+            "SELECT lead_id FROM orders WHERE id=?", (order_id,)
+        ).fetchone()["lead_id"]
+        self.db.execute(
+            "UPDATE leads SET status=?,updated_at=? WHERE id=?",
+            ("qualified" if decision == "qualified" else "unqualified", utc_now(), lead_id),
+        )
         self._event(f"order.{decision}", order_id, reason.strip())
 
     def create_proposal(self, *, order_id: str, amount_minor: int, currency: str,
@@ -402,6 +409,13 @@ class BusinessOperations:
         self.db.execute(
             "UPDATE orders SET status='customer_accepted',acceptance_evidence=?,updated_at=? WHERE id=?",
             (evidence_ref, utc_now(), order_id),
+        )
+        lead_id = self.db.execute(
+            "SELECT lead_id FROM orders WHERE id=?", (order_id,)
+        ).fetchone()["lead_id"]
+        self.db.execute(
+            "UPDATE leads SET status='converted',updated_at=? WHERE id=?",
+            (utc_now(), lead_id),
         )
         self._event("order.customer_accepted", order_id, evidence_ref)
 
@@ -478,8 +492,15 @@ class BusinessOperations:
             raise OperationsError("QA فقط پس از تکمیل همه وظایف و ثبت مرجع خروجی مجاز است.")
         if result not in {"pass", "fail"}:
             raise OperationsError("نتیجه QA باید pass یا fail باشد.")
-        if not criteria or any(not item.get("criterion") or not item.get("result") for item in criteria):
-            raise OperationsError("هر معیار QA باید عنوان و نتیجه ثبت‌شده داشته باشد.")
+        if not criteria or any(
+            not item.get("criterion") or item.get("result") not in {"pass", "fail", "blocked"}
+            for item in criteria
+        ):
+            raise OperationsError("هر معیار QA باید عنوان و نتیجه pass/fail/blocked داشته باشد.")
+        if result == "pass" and any(item["result"] != "pass" for item in criteria):
+            raise OperationsError("گزارش QA نمی‌تواند با وجود معیار ناموفق، pass ثبت شود.")
+        if result == "fail" and all(item["result"] == "pass" for item in criteria):
+            raise OperationsError("برای ثبت fail باید دست‌کم یک معیار ناموفق یا مسدود باشد.")
         report_id = str(uuid.uuid4())
         self.db.execute(
             "INSERT INTO qa_reports(id,project_id,version,criteria_json,result,notes,created_at) VALUES(?,?,?,?,?,?,?)",
