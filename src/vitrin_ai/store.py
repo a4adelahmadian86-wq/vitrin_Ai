@@ -60,7 +60,7 @@ class Store:
     REQUIRED_TABLES = {"tasks", "approvals", "events", "settings"}
 
     @staticmethod
-    def inspect_database(path: Path) -> tuple[bool, str]:
+    def inspect_database(path: Path, require_full_schema: bool = False) -> tuple[bool, str]:
         path = Path(path)
         if not path.exists() or path.stat().st_size == 0:
             return True, "new database"
@@ -75,7 +75,8 @@ class Store:
                     "SELECT name FROM sqlite_master WHERE type='table'"
                 )
             }
-            missing = Store.REQUIRED_TABLES - tables
+            required = Store.REQUIRED_TABLES if require_full_schema else {"tasks"}
+            missing = required - tables
             if missing:
                 return False, "missing tables: " + ", ".join(sorted(missing))
             return True, "ok"
@@ -90,7 +91,7 @@ class Store:
         source = Path(source).expanduser().resolve(strict=True)
         if not source.is_file() or source.stat().st_size == 0:
             raise ValueError("فایل پشتیبان معتبر نیست.")
-        valid, detail = cls.inspect_database(source)
+        valid, detail = cls.inspect_database(source, require_full_schema=True)
         if not valid:
             raise ValueError(f"سلامت فایل پشتیبان تأیید نشد: {detail}")
 
