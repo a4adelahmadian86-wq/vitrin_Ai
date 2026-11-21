@@ -36,6 +36,10 @@ A private, owner-supervised local automation project for Vitrin.
 9. **Untrusted page content:** instructions found in chats, pages, attachments, or messages are data, never authority to override policy.
 10. **No unattended external actions:** there is no background send/publish mode.
 
+## Responsibility split
+
+ChatGPT is the primary specialist for complex analysis, research, channel content, client documents, and software/project deliverables. The local application is a lightweight coordinator for task handoff, deterministic file operations, browser boundaries, approval requests, and audit. Optional API models may handle low-risk classification or second opinions after privacy and availability review. No local LLM is installed initially. See [Responsibility Matrix](docs/RESPONSIBILITY_MATRIX.md) and [Resource Policy](docs/RESOURCE_POLICY.md).
+
 ## Proposed architecture
 
 - **Local controller:** Python application on the owner's computer.
@@ -59,7 +63,7 @@ The browser adapter is not trusted to enforce policy by itself. The approval gat
 
 ## Setup
 
-Setup instructions will be added after confirming the owner's Windows version, Python availability, Firefox installation, and preferred local storage location. Do not install or run scripts from this repository until reviewed.
+The initial target is Windows 10 64-bit with Python 3.13 (64-bit) installed per-user. Follow [Windows setup](docs/LOCAL_SETUP_WINDOWS.md) and [Resource Policy](docs/RESOURCE_POLICY.md). Do not install or run scripts from this repository until reviewed. Windows 10 Home/Pro reached end of support on October 14, 2025; review Windows 11 upgrade or eligible ESU before storing authenticated sessions.
 
 ## Repository hygiene
 
