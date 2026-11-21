@@ -7,7 +7,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [x] Correct the product direction: the bot/system itself must execute the business workflows; the prompt library is not the runtime engine.
 - [x] Retrieve the approved final `سند ورک‌فلوی متخصص.md` from the project Library (1,469 lines; 15 specialist steps, 15 AI execution steps, prompt specifications and coverage tracker) and mirror it to `docs/reference/سند-ورک‌فلوی-متخصص-و-نقشه-اجرای-هوشمند.md`. Keep the separate architect prompt clearly labelled as its source template.
 - [x] Create first-pass traceable capability map in `docs/REQUIREMENTS_TRACEABILITY.md`; specialist-workflow reconciliation is now documented and traceable; execution gaps remain.
-- [x] Reconcile W-01–W-15 specialist workflow, W01 A-01–A-15 business stages, and S01–S15 native registry; add per-stage IDs, acceptance criteria, decision gates and owner gates to the registry, with tests. Remaining execution/revision/semantic-QA gaps are explicitly documented in `docs/reference/WORKFLOW_STAGE_CROSSWALK.md`.
+- [x] Reconcile W-01–W-15 specialist workflow, W01 A-01–A-15 business stages, and S01–S15 native registry; add per-stage IDs, acceptance criteria, decision gates and owner gates to the registry, with tests. Remaining autonomous execution and semantic-QA gaps are explicitly documented; audited revision/reopen is implemented in `docs/reference/WORKFLOW_STAGE_CROSSWALK.md`.
 - [ ] Define measurable acceptance criteria for content, leads, offers, orders, project delivery, quality, owner control, costs, and reliability.
 - [ ] Mark unknowns, conflicts, assumptions, and owner decisions explicitly.
 **Exit:** approved requirements baseline and traceability map.
@@ -32,8 +32,8 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [x] Implement the native 15-stage business workflow registry, SQLite state, deterministic dependency gates, acceptance-evidence checks, audit events, and explicit revision/reopen flow that resets dependent stages while preserving prior evidence.
 - [x] Map each S01–S15 stage to approved W-01–W-15 and A-01–A-15 IDs, specialist acceptance criteria, decision gates and owner gates; display the selected stage's detail in the desktop UI.
 - [x] Add local business records for market evidence, customer segments, service offers, capability tests, leads, orders, proposals, projects/tasks, content drafts, QA reports and KPI snapshots, with validation and audit events.
-- [x] Add an initial desktop business-operations workspace for recording market evidence, customer segments, candidate offers, leads and content drafts.
-- [ ] Implement the autonomous orchestrator, capability/tool registry, permission checks, and safe task execution. The deterministic business-record layer is now present but does not itself execute AI tasks. The deterministic business-record layer is now present but does not itself execute AI tasks.
+- [x] Add desktop workflows for market evidence, customer segments, capability tests, owner-controlled service activation, leads, orders, order assessment, proposal drafts, customer-acceptance records, projects/tasks, task-output evidence, manual QA and KPI snapshots. No external message is sent by these operations.
+- [ ] Implement the autonomous orchestrator, capability/tool registry, permission checks, and safe task execution. The deterministic business-record layer and manual order-to-project UI are present but do not themselves execute AI tasks.
 - [x] Implement persistent pending approval queue and in-app popup while the desktop app is open; exact attachment byte hashes and payload verification are implemented.
 - [ ] Implement external alert delivery while the app is closed and verify its latency/reliability.
 - [x] Implement consistent SQLite backup snapshots, integrity verification, and 20-copy retention.
@@ -42,7 +42,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 **Exit:** reliable internal runtime in simulation, with no unauthorized external actions.
 
 ## M3 — Business intelligence and planning
-- [x] Expand W02 desk research with 44 dated evidence records (31 buyer-side project postings across RGB/Karlancer, 5 seller service pages plus one category snapshot from Anjam Midam, and 7 context records).
+- [x] Expand W02 desk research with 63 dated evidence records (50 buyer-side project records across RGB/Karlancer/ParsCoders, five seller service pages plus one category snapshot from Anjam Midam, and seven context records).
 - [ ] Complete W02 with deduplication and status/date verification, verified project outcomes/payments, normalized unit pricing and owner-approved customer interviews.
 - [ ] Customer segments, needs, demand validation, and opportunity ranking.
 - [ ] Business model, initial offer candidates, and measurable assumptions.
@@ -58,20 +58,23 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 
 ## M5 — Audience, leads, offers, and orders
 - [ ] Implement permitted inbound capture and customer-need extraction.
-- [ ] Implement lead classification and follow-up drafting.
-- [ ] Build approved service/product catalog with demonstrated capability evidence.
-- [ ] Assess each order for feasibility, scope, risk, and capacity.
-- [ ] Prepare proposals and customer messages; require owner approval before external transmission or commitments.
-**Exit:** end-to-end simulated lead-to-approved-order workflow.
+- [ ] Implement automated lead classification and follow-up drafting.
+- [x] Implement a local candidate service catalog, normal/incomplete/edge capability tests, sensitive-offer independent-review gate, owner-controlled segment selection and offer activation.
+- [x] Implement structured manual order registration and feasibility decisions; an order cannot qualify unless its service passed capability tests and the owner activated it.
+- [x] Implement internal proposal drafts and customer-acceptance evidence records; proposal preparation does not send a message.
+- [ ] Connect permitted inbound customer data and automate classification only after the Eitaa/legal/technical gate.
+- [ ] Add autonomous capacity/risk assessment and verified follow-up drafting.
+**Exit:** end-to-end simulated lead-to-approved-order workflow with evidence and owner control; live inbound and autonomous execution remain gated.
 
 ## M6 — Project execution and delivery
-- [ ] Implement project planning and task decomposition.
+- [x] Implement local project records, task creation, task status and output-reference capture.
+- [ ] Implement autonomous task decomposition and execution through a permission-checked tool registry.
 - [ ] Connect only approved tools that pass security and feasibility review.
-- [ ] Generate artifacts, maintain versions, and run deterministic tests.
-- [ ] Add independent or cross-check QA where feasible.
-- [ ] Escalate work that cannot be reliably executed or independently evaluated.
-- [ ] Prepare delivery package and exact customer communication for approval.
-**Exit:** tested delivery workflow for a narrow set of explicitly validated services.
+- [ ] Generate artifacts, maintain artifact versions and run deterministic tests automatically.
+- [x] Implement a manual structured QA report; QA is blocked until every task is done with an output reference, and pass/fail criteria must be consistent.
+- [ ] Add independent/cross-check QA and automatic defect return loops.
+- [ ] Prepare a delivery package and exact customer communication for approval; external sending remains disabled.
+**Exit:** tested delivery workflow for a narrow set of explicitly validated services; current project/task/QA records are manual, not autonomous.
 
 ## M7 — Controlled Eitaa Web pilot
 - [ ] Complete Eitaa Web legal, technical, account, permission, and privacy review.
@@ -95,6 +98,8 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 
 ## Current status
 
-The local desktop foundation now includes the approved specialist-workflow mapping (W/A/S identifiers, acceptance and decision gates), audited workflow revisions with downstream resets, the exact-payload approval queue, verified backup/restore, Firefox profile registration, and the local business-operations data layer. The operations workspace records market evidence, segments, candidate offers, leads and content drafts; capability tests, owner-controlled offer activation, order qualification, project task evidence and QA gates are implemented in the repository. W02 has 44 evidence records (31 buyer-side project postings across RGB/Karlancer, five seller service pages and one category snapshot from Anjam Midam, plus seven context records); field validation and buyer-side sampling from a third platform remain open.
+The local desktop foundation includes the final 15-step specialist workflow and 15-step AI-execution blueprint, W/A/S stage mapping, acceptance/decision/owner gates, audited workflow revisions, exact-payload Eitaa approval queue, verified backup/restore, Firefox profile registration, and a local business-operations data layer. The desktop UI now supports a manual, audited lead-to-project flow: evidence, segments, capability tests, owner-controlled service activation, leads, orders, assessments, proposal drafts, customer-acceptance evidence, projects/tasks, output references, QA and KPI snapshots. This is not autonomous AI execution and sends no customer message.
 
-Preview v0.3.0 is published from the explicit release commit only after CI and the Windows portable build complete successfully. Latest verified Linux CI (run 44935598337): 56 passed, 2 skipped. Latest verified Windows tests (run 44935598217): 58 passed; the packaged executable passed the Windows-runner startup smoke test. These checks validate CI and packaging, not the owner's actual Windows GUI behavior, Firefox profile/session, live Eitaa connectivity, AI-provider access, or notifications while the app is closed. Local execution stops when the PC is off or asleep. Vitrin is not yet the completed autonomous business robot.
+W02 v0.3 contains 63 evidence records: 50 buyer-side project records across RGB, Karlancer and ParsCoders; five seller service pages and one category snapshot from Anjam Midam; seven context records. Project outcomes, payment, deduplication and field-validation work remain.
+
+Preview v0.3.1 is published from the explicit release commit only after CI and the Windows portable build complete successfully. Latest verified Linux CI (run 44936229428): 56 passed, 2 skipped. Latest verified Windows tests (run 44936229431): 58 passed; the packaged executable passed the Windows-runner startup smoke test. These checks validate CI and packaging, not the owner's actual Windows GUI behavior, Firefox profile/session, live Eitaa connectivity, AI-provider access, or notifications while the app is closed. Local execution stops when the PC is off or asleep. Vitrin is not yet the completed autonomous business robot.
