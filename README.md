@@ -29,13 +29,13 @@ The application uses the user's existing Firefox installation and its native pro
 - Verified SQLite backups are created manually, on normal exit and on a configurable schedule while Vitrin is open (default 24 hours); latest 20 are retained. On startup, an integrity failure triggers an owner-selected, validated snapshot recovery path that preserves the corrupt database and its WAL/SHM sidecars. The schedule can be toggled and set from 1 to 720 hours.
 - Firefox profile discovery, native Profile Manager launch, owner-selected profile persistence, and launcher for Eitaa Web and ChatGPT Web.
 - Groq Free Plan setup screen is present but disabled until the owner authorizes the provider, confirms Free tier, enables ZDR, accepts U.S. processing, and stores an API key locally using Windows DPAPI.
-- W02 desk research contains 63 evidence records, including 50 buyer-side project records across RGB, Karlancer and ParsCoders; this is not proof of payment or field-validated demand.
+- W02 desk research contains 63 evidence records, including 50 buyer-side project records across RGB, Karlancer and ParsCoders; the CSV is imported into the local evidence store on first startup and can be re-synced from the operations tab. This is not proof of payment or field-validated demand.
 - No outbound Eitaa messages are sent.
 
 ## Verified engineering status
-- Latest verified Linux CI (run 44938400846): 65 passed, 2 skipped.
-- Latest verified Windows test run (run 44938400859): 67 passed.
-- Windows portable package built successfully; the packaged executable passed the Windows-runner startup smoke test (release ZIP 14,973,281 bytes).
+- Latest verified Linux CI (run 44938581084): 66 passed, 2 skipped.
+- Latest verified Windows test run (run 44938581085): 68 passed.
+- Windows portable package built successfully; the packaged executable passed the Windows-runner startup smoke test (release ZIP 14,993,706 bytes).
 - These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, and GUI behavior.
 
 ## Not yet operational
