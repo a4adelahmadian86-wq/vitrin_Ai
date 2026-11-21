@@ -1,5 +1,10 @@
 # Vitrin AI — local business operations system
 
+## Latest Preview — v0.3.0
+
+[Download Vitrin-Windows-Portable.zip](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.0/Vitrin-Windows-Portable.zip) · [Release notes](docs/RELEASE_NOTES_v0.3.0.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.0)
+
+
 ## Mission
 The product is intended to help build and operate the Vitrin business defined in «سند جامع شناخت مسئله و نیاز». It is not merely a chatbot or content scheduler: its target capabilities include market research, brand/content production and QA, audience and lead operations, approved services/products, order assessment, project delivery, customer communication, analytics and reliable operation.
 
@@ -14,9 +19,9 @@ The application uses the user's existing Firefox installation and its native pro
 - Portable Windows desktop app: extract the ZIP and double-click `Vitrin/Vitrin.exe`.
 - Persian desktop shell with dashboard, tasks, approvals, workflow, AI-provider setup and browser connections.
 - Local SQLite persistence under `%LOCALAPPDATA%\VitrinAI`, outside the repository.
-- Native 15-stage S01–S15 workflow state engine with dependency and evidence gates, mapped to the approved W/A workflow and specialist acceptance criteria.
-- Local business record layer for market evidence, customer segments, candidate services, capability tests, leads, orders, proposals, projects/tasks, content drafts, QA reports and KPI snapshots.
-- Initial business-operations workspace for recording market evidence, segments, candidate offers, leads and content drafts; capability and order gates prevent untested offers from qualifying orders.
+- Native 15-stage S01–S15 workflow state engine with dependency/evidence gates, mapped to approved W-01–W-15 and A-01–A-15. It supports audited revisions that reset dependent stages while preserving prior evidence.
+- Local business record layer for market evidence, customer segments, candidate services, capability tests, leads, orders, proposals, projects/tasks, content drafts, QA reports and KPI snapshots. Selecting a customer segment and activating a tested service require explicit owner decisions; project QA requires completed tasks and output references.
+- Business-operations workspace for recording market evidence, segments, candidate offers, capability tests, leads and content drafts; orders cannot be qualified until the linked offer has passed capability tests and is owner-activated.
 - Exact-message approval records; editing creates a new pending request.
 - In-app approval popup while Vitrin is open; closing it is not approval and the request remains pending.
 - Attachment payloads bind to SHA-256 hashes of file bytes and can be re-verified before a future send.
@@ -26,20 +31,20 @@ The application uses the user's existing Firefox installation and its native pro
 - No outbound Eitaa messages are sent.
 
 ## Verified engineering status
-- Latest verified Linux CI (run 44931421292): 45 passed, 2 skipped.
-- Latest verified Windows test run (run 44931421148): 47 passed.
-- Windows portable package built successfully.
+- Latest verified Linux CI (run 44935598337): 56 passed, 2 skipped.
+- Latest verified Windows test run (run 44935598217): 58 passed.
+- Windows portable package built successfully; the packaged executable passed the Windows-runner startup smoke test (artifact size 14,928,781 bytes).
 - These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, and GUI behavior.
 
 ## Not yet operational
-Autonomous AI task execution, business research execution, browser task automation, Eitaa inbound reading/sending, external notifications while the app is closed, autonomous customer/order/project execution, crash recovery, scheduled backups and unattended scheduling remain to be built and tested. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
+Autonomous AI task execution, automated market research, browser task automation, Eitaa inbound reading/sending, external notifications while the app is closed, autonomous customer/order/project execution, crash recovery, scheduled backups and unattended scheduling remain to be built and tested. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
 
 ## Constraints
 - Windows 10 64-bit; Python 3.14.10 is already installed.
 - Zero budget: no paid API, hosting or service without prior owner approval.
 - No Ollama/local LLM.
 - Prompt library A-01..A-15/AUX is not the bot's runtime engine.
-- No external message or publication without explicit approval of the exact destination, message and attachments.
+- No outbound Eitaa message (including channel publication) without explicit approval of the exact destination, message and attachment hashes.
 - No payment/transfer automation in the initial release.
 - Never store browser profiles, credentials, customer conversations or runtime state in Git.
 
@@ -48,6 +53,7 @@ Python >=3.11. Run tests with `python -m pytest`. The source launcher is `start_
 
 ## Reference documents
 The mirrored project source documents are maintained in [docs/reference](docs/reference/README.md):
+- [Current owner decisions and precedence](docs/reference/DECISIONS.md)
 - [Problem and needs](docs/reference/شناخت-مسئله.md)
 - [Approved specialist workflow and AI execution blueprint](docs/reference/سند-ورک‌فلوی-متخصص-و-نقشه-اجرای-هوشمند.md)
 - [W01 project baseline](docs/reference/W01_Project_Baseline.md)
