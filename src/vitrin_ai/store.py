@@ -218,5 +218,35 @@ class Store:
                 pass
         return target
 
+    def restore_snapshot(self, source: Path) -> None:
+        """Restore a verified Vitrin snapshot into the open database connection.
+
+        The source is opened read-only and checked before any destination changes.
+        SQLite's backup API handles WAL databases safely.
+        """
+        source = Path(source).expanduser().resolve(strict=True)
+        if not source.is_file():
+            raise ValueError("فایل پشتیبان معتبر نیست.")
+        incoming = sqlite3.connect(f"file:{source.as_posix()}?mode=ro", uri=True)
+        try:
+            integrity = incoming.execute("PRAGMA integrity_check").fetchone()
+            if not integrity or integrity[0] != "ok":
+                raise ValueError("سلامت فایل پشتیبان تأیید نشد.")
+            tables = {
+                row[0] for row in incoming.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
+            required = {"tasks", "approvals", "events", "settings"}
+            if not required.issubset(tables):
+                raise ValueError("این فایل، پشتیبان معتبر پایگاه داده ویترین نیست.")
+            incoming.backup(self.db)
+            self.db.commit()
+        finally:
+            incoming.close()
+        self._schema()
+        self._event("database.restored", str(source), "verified SQLite snapshot")
+        self.db.commit()
+
     def close(self) -> None:
         self.db.close()
