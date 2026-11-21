@@ -49,7 +49,7 @@ This document maps business outcomes to native system capabilities and verificat
 - Native 15-stage registry, prerequisite checks, evidence-required completion and stage audit events: committed. Stage rows expose W/A identifiers, specialist acceptance criteria, decision and owner gates; selected-stage details appear in the desktop UI. Versioned reopening resets dependent stages and preserves prior evidence in the audit history.
 - Attachment byte hashing and payload re-verification: committed.
 - Groq Free Plan client with fixed endpoint/model allowlist, fail-closed rate-limit handling, explicit owner-consent gates, Windows DPAPI secret storage and local setup UI: committed; no API key or provider account is connected.
-- Latest verified CI for Preview v0.3.1 (run 44936516867): Linux 56 passed, 2 skipped; Windows (run 44936516877): 58 passed. The packaged Windows executable passed its startup smoke test; Preview v0.3.2 is published from the explicit release commit.
+- Latest verified CI for Preview v0.3.1 (run 44937239754): Linux 61 passed, 2 skipped; Windows (run 44937239774): 63 passed. The packaged Windows executable passed its startup smoke test; Preview v0.3.2 is published from the explicit release commit.
 - Dedicated Firefox profile registration and visible-site launcher: committed; actual Windows profile launch still requires owner-machine test.
 - The workflow registry now exposes W/A/S identifiers, specialist acceptance criteria, decision gates and owner gates; regression coverage verifies all 15 mappings and the nonlinear dependencies.
 - Windows portable build: workflow added; latest artifact build is being validated.
