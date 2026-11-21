@@ -40,14 +40,14 @@ This document maps business outcomes to native system capabilities and verificat
 
 ## Current implementation evidence
 
-- Desktop shell, task/approval persistence and local database: committed.
+- Desktop shell, task/approval persistence and local database: committed.\n- Local business operations repository: market evidence, customer segments, candidate offers, capability scenarios, leads, order qualification, proposal drafts, customer-acceptance evidence, projects/tasks, QA reports, content drafts and KPI snapshots; writes are validated and audited.\n- Capability readiness requires passing normal, incomplete and edge scenarios; sensitive offers additionally require independent review. Orders cannot be qualified unless the linked offer has passed capability tests. Projects require recorded customer-acceptance evidence.\n- Initial desktop operations workspace supports local entry of market evidence, segments, candidate offers, leads and content drafts; it does not send or publish messages.
 - Verified manual/on-exit SQLite backup snapshots with 20-copy retention: committed; guided restore flow implemented and tested.
 - In-app pending approval popup with exact destination/text/attachment hashes and reject/edit/approve controls: committed; external alert while app is closed remains unavailable.
-- Native 15-stage registry, prerequisite checks, evidence-required completion and stage audit events: committed.
+- Native 15-stage registry, prerequisite checks, evidence-required completion and stage audit events: committed. Stage rows expose W/A identifiers, specialist acceptance criteria, decision and owner gates; selected-stage details appear in the desktop UI.
 - Attachment byte hashing and payload re-verification: committed.
 - Groq Free Plan client with fixed endpoint/model allowlist, fail-closed rate-limit handling, explicit owner-consent gates, Windows DPAPI secret storage and local setup UI: committed; no API key or provider account is connected.
 - Latest verified CI (run 44931421292): Linux 45 passed, 2 skipped; Windows (run 44931421148): 47 passed. Windows portable package published as Preview v0.2.37.
 - Dedicated Firefox profile registration and visible-site launcher: committed; actual Windows profile launch still requires owner-machine test.
 - The workflow registry now exposes W/A/S identifiers, specialist acceptance criteria, decision gates and owner gates; regression coverage verifies all 15 mappings and the nonlinear dependencies.
 - Windows portable build: workflow added; latest artifact build is being validated.
-- Not implemented: autonomous AI task execution, inbound Eitaa, outbound Eitaa, guaranteed external notifications, full customer/order/project workflow, crash recovery, scheduled backups, and 24/7 runtime.
+- Not implemented: autonomous AI task execution, inbound Eitaa, outbound Eitaa, guaranteed external notifications, full autonomous customer/order/project execution, crash recovery, scheduled backups, and 24/7 runtime.
