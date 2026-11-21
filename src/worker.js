@@ -79,8 +79,10 @@ export default {
     const payload={action_type:actionType,destination,message_text:messageText,attachments};
     const payloadJson=JSON.stringify(payload);const payloadHash=await sha256Hex(payloadJson);const approvalId=id();const stamp=now();
     try{
-     await env.DB.prepare("INSERT INTO approval_requests(id,action_type,destination,message_preview,payload_hash,status,created_at,message_text,attachments_json,payload_json) VALUES(?,?,?,?,?,'pending',?,?,?,?)").bind(approvalId,actionType,destination,messageText.slice(0,180),payloadHash,stamp,messageText,JSON.stringify(attachments),payloadJson).run();
-     await env.DB.prepare("INSERT INTO audit_events(id,event_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?)").bind(id(),"approval.created",approvalId,JSON.stringify({payload_hash:payloadHash}),stamp).run();
+     await env.DB.batch([
+      env.DB.prepare("INSERT INTO approval_requests(id,action_type,destination,message_preview,payload_hash,status,created_at,message_text,attachments_json,payload_json) VALUES(?,?,?,?,?,'pending',?,?,?,?)").bind(approvalId,actionType,destination,messageText.slice(0,180),payloadHash,stamp,messageText,JSON.stringify(attachments),payloadJson),
+      env.DB.prepare("INSERT INTO audit_events(id,event_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?)").bind(id(),"approval.created",approvalId,JSON.stringify({payload_hash:payloadHash}),stamp)
+     ]);
      return json({approval:{id:approvalId,destination,message_text:messageText,attachments,payload_hash:payloadHash,status:"pending"}},201);
     }catch{return json({error:"ثبت درخواست تأیید انجام نشد."},503);}
    }
@@ -94,13 +96,19 @@ export default {
     if(currentHash!==record.payload_hash)return json({error:"محتوای درخواست پس از ثبت تغییر کرده است؛ تأیید مسدود شد."},409);
     const stamp=now();
     if(decision==="approve"){
-     await env.DB.prepare("UPDATE approval_requests SET status='approved',approved_hash=payload_hash,decided_at=? WHERE id=? AND status='pending'").bind(stamp,approvalId).run();
-     await env.DB.prepare("INSERT INTO audit_events(id,event_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?)").bind(id(),"approval.approved",approvalId,JSON.stringify({payload_hash:currentHash}),stamp).run();
+     const results=await env.DB.batch([
+      env.DB.prepare("UPDATE approval_requests SET status='approved',approved_hash=payload_hash,decided_at=? WHERE id=? AND status='pending'").bind(stamp,approvalId),
+      env.DB.prepare("INSERT INTO audit_events(id,event_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?)").bind(id(),"approval.approved",approvalId,JSON.stringify({payload_hash:currentHash}),stamp)
+     ]);
+     if(!results[0]?.meta?.changes)return json({error:"درخواست هم‌زمان تغییر کرده است؛ دوباره بررسی کنید."},409);
      return json({status:"approved",sent:false,message:"درخواست تأیید شد؛ این نسخه هنوز ارسال نشده است."});
     }
     if(decision==="reject"){
-     await env.DB.prepare("UPDATE approval_requests SET status='rejected',decided_at=? WHERE id=? AND status='pending'").bind(stamp,approvalId).run();
-     await env.DB.prepare("INSERT INTO audit_events(id,event_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?)").bind(id(),"approval.rejected",approvalId,JSON.stringify({payload_hash:currentHash}),stamp).run();
+     const results=await env.DB.batch([
+      env.DB.prepare("UPDATE approval_requests SET status='rejected',decided_at=? WHERE id=? AND status='pending'").bind(stamp,approvalId),
+      env.DB.prepare("INSERT INTO audit_events(id,event_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?)").bind(id(),"approval.rejected",approvalId,JSON.stringify({payload_hash:currentHash}),stamp)
+     ]);
+     if(!results[0]?.meta?.changes)return json({error:"درخواست هم‌زمان تغییر کرده است؛ دوباره بررسی کنید."},409);
      return json({status:"rejected"});
     }
     if(decision==="edit"){
@@ -109,9 +117,12 @@ export default {
      const oldPayload=JSON.parse(record.payload_json);
      const payload={...oldPayload,message_text:messageText};
      const payloadJson=JSON.stringify(payload);const payloadHash=await sha256Hex(payloadJson);const newId=id();
-     await env.DB.prepare("UPDATE approval_requests SET status='cancelled',decided_at=? WHERE id=? AND status='pending'").bind(stamp,approvalId).run();
-     await env.DB.prepare("INSERT INTO approval_requests(id,action_type,destination,message_preview,payload_hash,status,created_at,message_text,attachments_json,payload_json) VALUES(?,?,?,?,?,'pending',?,?,?,?)").bind(newId,record.action_type,record.destination,messageText.slice(0,180),payloadHash,stamp,messageText,record.attachments_json||"[]",payloadJson).run();
-     await env.DB.prepare("INSERT INTO audit_events(id,event_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?)").bind(id(),"approval.edited_replaced",approvalId,JSON.stringify({new_approval_id:newId,old_hash:currentHash,new_hash:payloadHash}),stamp).run();
+     const results=await env.DB.batch([
+      env.DB.prepare("UPDATE approval_requests SET status='cancelled',decided_at=? WHERE id=? AND status='pending'").bind(stamp,approvalId),
+      env.DB.prepare("INSERT INTO approval_requests(id,action_type,destination,message_preview,payload_hash,status,created_at,message_text,attachments_json,payload_json) VALUES(?,?,?,?,?,'pending',?,?,?,?)").bind(newId,record.action_type,record.destination,messageText.slice(0,180),payloadHash,stamp,messageText,record.attachments_json||"[]",payloadJson),
+      env.DB.prepare("INSERT INTO audit_events(id,event_type,entity_id,details_json,created_at) VALUES(?,?,?,?,?)").bind(id(),"approval.edited_replaced",approvalId,JSON.stringify({new_approval_id:newId,old_hash:currentHash,new_hash:payloadHash}),stamp)
+     ]);
+     if(!results[0]?.meta?.changes)return json({error:"درخواست هم‌زمان تغییر کرده است؛ دوباره بررسی کنید."},409);
      return json({status:"replaced",new_approval_id:newId,message:"نسخه قبلی لغو شد و نسخه اصلاح‌شده برای تأیید دوباره ثبت شد."},201);
     }
     return json({error:"تصمیم نامعتبر است."},400);
