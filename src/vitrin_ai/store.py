@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import sqlite3
+import shutil
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -49,12 +50,106 @@ def payload_hash(destination: str, message: str,
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+class DatabaseIntegrityError(RuntimeError):
+    """Raised when an existing local Vitrin database fails integrity/schema checks."""
+
+
 class Store:
     """Persistent local state. The database is deliberately outside the repository."""
 
+    REQUIRED_TABLES = {"tasks", "approvals", "events", "settings"}
+
+    @staticmethod
+    def inspect_database(path: Path) -> tuple[bool, str]:
+        path = Path(path)
+        if not path.exists() or path.stat().st_size == 0:
+            return True, "new database"
+        connection = None
+        try:
+            connection = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+            checks = [row[0] for row in connection.execute("PRAGMA integrity_check")]
+            if checks != ["ok"]:
+                return False, "; ".join(str(item) for item in checks)
+            tables = {
+                row[0] for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
+            missing = Store.REQUIRED_TABLES - tables
+            if missing:
+                return False, "missing tables: " + ", ".join(sorted(missing))
+            return True, "ok"
+        except sqlite3.DatabaseError as exc:
+            return False, str(exc)
+        finally:
+            if connection is not None:
+                connection.close()
+
+    @classmethod
+    def validate_snapshot_file(cls, source: Path) -> None:
+        source = Path(source).expanduser().resolve(strict=True)
+        if not source.is_file() or source.stat().st_size == 0:
+            raise ValueError("فایل پشتیبان معتبر نیست.")
+        valid, detail = cls.inspect_database(source)
+        if not valid:
+            raise ValueError(f"سلامت فایل پشتیبان تأیید نشد: {detail}")
+
+    @classmethod
+    def recover_from_snapshot(cls, path: Path, source: Path) -> tuple["Store", Path]:
+        """Preserve a corrupt DB and sidecars, then restore only from a verified snapshot."""
+        path = Path(path).expanduser().resolve()
+        source = Path(source).expanduser().resolve(strict=True)
+        cls.validate_snapshot_file(source)
+        valid, detail = cls.inspect_database(path)
+        if valid or not path.is_file():
+            raise ValueError("پایگاه داده مقصد خراب یا نیازمند بازیابی تشخیص داده نشد.")
+
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
+        preserved = path.with_name(f"{path.name}.corrupt-{stamp}")
+        shutil.copy2(path, preserved)
+        sidecars: dict[str, Path] = {}
+        for suffix in ("-wal", "-shm"):
+            original = Path(str(path) + suffix)
+            if original.exists():
+                saved = Path(str(preserved) + suffix)
+                shutil.copy2(original, saved)
+                sidecars[suffix] = saved
+
+        path.unlink()
+        for suffix in sidecars:
+            Path(str(path) + suffix).unlink(missing_ok=True)
+
+        store = None
+        try:
+            store = cls(path)
+            store.restore_snapshot(source)
+            store._event(
+                "database.crash_recovered", str(source),
+                f"preserved_corrupt_database={preserved}; integrity={detail}",
+            )
+            store.db.commit()
+            return store, preserved
+        except Exception:
+            if store is not None:
+                store.close()
+            path.unlink(missing_ok=True)
+            for suffix in ("-wal", "-shm"):
+                Path(str(path) + suffix).unlink(missing_ok=True)
+            shutil.copy2(preserved, path)
+            for suffix, saved in sidecars.items():
+                shutil.copy2(saved, Path(str(path) + suffix))
+            raise
+
     def __init__(self, path: Path):
-        self.path = path
+        self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        if self.path.exists() and self.path.stat().st_size:
+            valid, detail = self.inspect_database(self.path)
+            if not valid:
+                raise DatabaseIntegrityError(
+                    f"پایگاه داده ویترین سالم نیست: {detail}. "
+                    "برای بازیابی باید یک نسخه پشتیبان سالم انتخاب شود."
+                )
         self.db = sqlite3.connect(self.path)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
