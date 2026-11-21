@@ -18,9 +18,9 @@ def test_task_persists_after_reopen(tmp_path: Path):
 def test_task_lifecycle_requires_evidence_and_records_history(tmp_path: Path):
     store = Store(tmp_path / "task-lifecycle.sqlite3")
     task_id = store.add_task("تحقیق", "بررسی شواهد")
+    store.update_task_status(task_id, "active")
     with pytest.raises(ValueError, match="نتیجه/دلیل"):
         store.update_task_status(task_id, "done")
-    store.update_task_status(task_id, "active")
     store.update_task_status(task_id, "blocked", note="نیازمند منبع مستقیم")
     task = next(item for item in store.list_tasks() if item["id"] == task_id)
     assert task["status"] == "blocked"
