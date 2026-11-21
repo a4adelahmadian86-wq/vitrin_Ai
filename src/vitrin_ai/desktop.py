@@ -277,6 +277,9 @@ class VitrinApp:
         item = next((x for x in self.store.list_approvals() if x["id"] == approval_id), None)
         if item is None:
             return
+        if item["status"] != "pending":
+            messagebox.showinfo("درخواست فعال نیست", "فقط درخواست‌های در انتظار قابل تصمیم‌گیری‌اند.", parent=self.root)
+            return
         self._show_approval_popup(item)
 
     def _show_approval_popup(self, item):
@@ -304,7 +307,7 @@ class VitrinApp:
         attachments = item.get("attachments", [])
         if attachments:
             names = "\n".join(
-                f"- {a.get('name', 'فایل')} | {a.get('size', 0)} بایت | SHA-256: {a.get('sha256', '')[:16]}…"
+                f"- {a.get('name', 'فایل')} | {a.get('size', 0)} بایت | SHA-256: {a.get('sha256', '')}"
                 for a in attachments
             )
         else:
@@ -366,9 +369,12 @@ class VitrinApp:
         message = simpledialog.askstring("متن پیام", "متن کامل پیام:", parent=self.root)
         if not message:
             return
+        attachments = []
+        if messagebox.askyesno("پیوست پیام", "آیا این پیام فایل پیوست دارد؟", parent=self.root):
+            attachments = list(filedialog.askopenfilenames(parent=self.root, title="انتخاب پیوست‌ها"))
         try:
-            self.store.add_approval(destination, message)
-        except ValueError as exc:
+            self.store.add_approval(destination, message, attachments)
+        except (ValueError, OSError) as exc:
             messagebox.showerror("خطا", str(exc), parent=self.root)
         self.refresh()
 
