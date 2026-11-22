@@ -96,6 +96,17 @@ class MissionManager:
             created_at TEXT NOT NULL,
             FOREIGN KEY(mission_id) REFERENCES mission_runs(id)
         );
+        CREATE TABLE IF NOT EXISTS mission_steps (
+            id TEXT PRIMARY KEY,
+            mission_id TEXT NOT NULL,
+            sequence INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'waiting_for_executor',
+            result TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY(mission_id) REFERENCES mission_runs(id)
+        );
         """)
         self.db.commit()
 
@@ -156,6 +167,14 @@ class MissionManager:
                  json.dumps(copied, ensure_ascii=False), json.dumps(plan, ensure_ascii=False),
                  "waiting_for_executor", blocker, now, now),
             )
+            for index, step_title in enumerate(plan, start=1):
+                self.db.execute(
+                    """INSERT INTO mission_steps
+                    (id,mission_id,sequence,title,status,created_at,updated_at)
+                    VALUES(?,?,?,?,?,?,?)""",
+                    (f"{mission_id}:{index}", mission_id, index, step_title,
+                     "waiting_for_executor", now, now),
+                )
             self.db.execute(
                 """INSERT INTO mission_events(mission_id,event_type,detail,created_at)
                 VALUES(?,?,?,?)""",
@@ -181,6 +200,15 @@ class MissionManager:
             item["plan"] = json.loads(item.pop("plan_json"))
             result.append(item)
         return result
+
+    def list_steps(self, limit: int = 200) -> list[dict[str, Any]]:
+        rows = self.db.execute(
+            """SELECT s.*,m.title AS mission_title,m.scope AS mission_scope
+               FROM mission_steps s JOIN mission_runs m ON m.id=s.mission_id
+               ORDER BY m.created_at DESC,s.sequence ASC LIMIT ?""",
+            (limit,),
+        ).fetchall()
+        return [dict(row) for row in rows]
 
     def get(self, mission_id: str) -> dict[str, Any] | None:
         row = self.db.execute("SELECT * FROM mission_runs WHERE id=?", (mission_id,)).fetchone()
