@@ -10,7 +10,6 @@ from pathlib import Path
 
 EITAA_WEB = "https://web.eitaa.com/"
 CHATGPT_WEB = "https://chatgpt.com/"
-GROQ_CONSOLE = "https://console.groq.com/"
 PROFILE_NAME = "Vitrin-AI"
 
 
