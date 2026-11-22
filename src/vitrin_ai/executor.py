@@ -111,11 +111,23 @@ class MissionExecutor:
         if changed != 1:
             raise ExecutionError("مأموریت توسط اجرای دیگری دریافت شده است.")
         self.db.execute(
-            "UPDATE mission_steps SET status='running',updated_at=? WHERE mission_id=? "
-            "AND sequence=1 AND status='waiting_for_executor'",
+            "UPDATE mission_steps SET status='planned',updated_at=? WHERE mission_id=? "
+            "AND status='waiting_for_executor'",
             (utc_now(), mission_id),
         )
-        self._event(mission_id, "mission.execution_started", "اجرای داخلی با مدل مجاز آغاز شد.")
+        delivery_step_id = f"{mission_id}:delivery"
+        next_sequence = self.db.execute(
+            "SELECT COALESCE(MAX(sequence),0)+1 FROM mission_steps WHERE mission_id=?",
+            (mission_id,),
+        ).fetchone()[0]
+        self.db.execute(
+            """INSERT INTO mission_steps
+            (id,mission_id,sequence,title,status,result,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,?)""",
+            (delivery_step_id, mission_id, next_sequence, "تولید و ثبت خروجی داخلی",
+             "running", "", utc_now(), utc_now()),
+        )
+        self._event(mission_id, "mission.execution_started", "تولید خروجی داخلی با مدل مجاز آغاز شد.")
         self.db.commit()
 
         try:
@@ -170,8 +182,8 @@ class MissionExecutor:
                 (utc_now(), mission_id),
             )
             self.db.execute(
-                "UPDATE mission_steps SET status='completed',result=?,updated_at=? WHERE mission_id=?",
-                (json.dumps(result, ensure_ascii=False), utc_now(), mission_id),
+                "UPDATE mission_steps SET status='completed',result=?,updated_at=? WHERE id=?",
+                (json.dumps(result, ensure_ascii=False), utc_now(), delivery_step_id),
             )
             self._event(mission_id, "mission.delivered", json.dumps(result, ensure_ascii=False))
             self.db.commit()
@@ -183,8 +195,8 @@ class MissionExecutor:
                 (message, utc_now(), mission_id),
             )
             self.db.execute(
-                "UPDATE mission_steps SET status='failed',result=?,updated_at=? WHERE mission_id=?",
-                (message, utc_now(), mission_id),
+                "UPDATE mission_steps SET status='failed',result=?,updated_at=? WHERE id=?",
+                (message, utc_now(), delivery_step_id),
             )
             self._event(mission_id, "mission.execution_failed", message)
             self.db.commit()
