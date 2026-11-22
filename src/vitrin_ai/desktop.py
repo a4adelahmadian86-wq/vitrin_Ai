@@ -458,6 +458,7 @@ class VitrinApp:
         self.refresh_missions()
         self.refresh()
         if self._dispatch_mission(mission_id):
+            self.refresh_missions()
             self.mission_status.configure(text="پرامپت پروژه برای ChatGPT Web آماده شد؛ پاسخ را پس از اجرا در ویترین ثبت کن.")
         else:
             self.mission_status.configure(text="پروژه در صف امن باقی ماند؛ آماده‌سازی پرامپت انجام نشد.")
