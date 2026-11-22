@@ -139,6 +139,10 @@ class VitrinApp:
                   foreground=[("readonly", TEXT)])
         style.configure("TCheckbutton", background=BG, foreground=TEXT)
         style.map("TCheckbutton", background=[("active", BG)])
+        style.configure("Scope.TCheckbutton", background=PANEL, foreground=TEXT,
+                        font=("Segoe UI", 10), padding=(6, 5))
+        style.map("Scope.TCheckbutton", background=[("active", PANEL)],
+                  foreground=[("disabled", MUTED)])
 
     def _build(self):
         header = ttk.Frame(self.root, padding=(22, 18))
@@ -205,6 +209,7 @@ class VitrinApp:
         for index, key in enumerate(scope_keys):
             check = ttk.Checkbutton(
                 scope_grid, text=MISSION_SCOPES[key], variable=self.scope_vars[key],
+                style="Scope.TCheckbutton",
             )
             check.grid(row=index // 3, column=2 - (index % 3), sticky="e",
                        padx=12, pady=7)
