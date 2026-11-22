@@ -1,10 +1,10 @@
-# Owner-machine smoke test — Vitrin AI v0.3.9
+# Owner-machine smoke test — Vitrin AI v0.3.10
 
 This optional checklist verifies the portable build on the owner's actual Windows computer. It does not require CMD, PowerShell, Python commands, GitHub or Notion. Do not use real customer data or send real messages during the test.
 
 ## 1. Launch and basic UI
 
-1. Download the [v0.3.9 portable release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.5).
+1. Download the [v0.3.10 portable release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.5).
 2. Extract it to a normal folder (for example, `Desktop\\vitrin`).
 3. Open the extracted `Vitrin` folder and double-click `Vitrin.exe`.
 4. Confirm the Persian interface opens and these tabs can be selected: خانه، کارها و پروژه‌ها، تأیید پیام‌ها، اتصال‌ها، مسیر تحقق هدف، عملیات کسب‌وکار، هوش مصنوعی.
@@ -78,7 +78,7 @@ No real Eitaa message is sent in this release, even if an approval record is mar
 1. In the connections tab, open ChatGPT Web and sign in to the owner's existing free account in the `Vitrin-AI` Firefox profile.
 2. On the home tab, start one harmless scope (for example, channel content) and confirm Vitrin copies a mission prompt and opens ChatGPT Web.
 3. Paste the prompt into the visible ChatGPT page and send it manually. Do not include real customer messages or confidential data in this smoke test.
-4. Copy the returned answer, select the waiting mission in Vitrin, choose «ثبت پاسخ ChatGPT», paste the response and save.
+4. Copy the returned answer, select the waiting mission in Vitrin and choose «ثبت پاسخ ChatGPT». Vitrin should prefill the copied text; review it and save (or paste manually if the clipboard is unavailable).
 5. Confirm the mission changes to «تحویل‌شده» and a Markdown delivery file is created under `%LOCALAPPDATA%\VitrinAI\deliveries`.
 
 No API key, paid service, automatic browser control or output scraping is used. If the free ChatGPT usage limit is reached, leave the mission queued and retry later; never enable a paid fallback.
