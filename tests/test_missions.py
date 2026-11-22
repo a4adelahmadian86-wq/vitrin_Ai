@@ -19,6 +19,10 @@ def test_owner_directed_scope_creates_persisted_mission_and_outline(tmp_path: Pa
     assert mission["mode"] == "business"
     assert mission["status"] == "waiting_for_executor"
     assert len(mission["plan"]) >= 4
+    steps = missions.list_steps()
+    assert len(steps) == len(mission["plan"])
+    assert all(step["mission_id"] == mission_id for step in steps)
+    assert all(step["status"] == "waiting_for_executor" for step in steps)
     assert "عامل اجرای مأموریت" in mission["blocker"]
     assert missions.list_runs()[0]["id"] == mission_id
     store.close()
@@ -46,6 +50,7 @@ def test_custom_project_requires_brief_and_keeps_attachment_hash(tmp_path: Path,
     assert stored.read_text(encoding="utf-8") == source.read_text(encoding="utf-8")
     assert attachment["sha256"] == hashlib.sha256(stored.read_bytes()).hexdigest()
     assert len(mission["plan"]) >= 5
+    assert len([s for s in missions.list_steps() if s["mission_id"] == mission_id]) == len(mission["plan"])
     assert mission["status"] == "waiting_for_executor"
     store.close()
 
