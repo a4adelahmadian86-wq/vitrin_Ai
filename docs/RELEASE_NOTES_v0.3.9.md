@@ -19,3 +19,10 @@
 - Firefox, ChatGPT account access, and the Vitrin desktop app must be available.
 - PDF and other unsupported attachment formats still fail closed.
 - Eitaa inbound reading, outbound sending, publication, external notifications while the app is closed, and scheduled autonomous discovery are not enabled.
+
+## Verification
+- Linux CI: 77 passed, 1 skipped.
+- Windows test suite: passed.
+- Windows portable ZIP built successfully and packaged executable passed startup smoke test.
+- Published as GitHub prerelease v0.3.9.
+- The owner-machine smoke test is still required for the actual Firefox profile, signed-in ChatGPT session, clipboard flow, and GUI behavior.
