@@ -14,10 +14,10 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 
 ## M1 — Technical and operational feasibility (critical gate)
 - [x] Research lawful AI execution constraints and candidate zero-cost APIs; no provider selected yet.
-- [ ] Benchmark Groq Free Plan candidate models on Persian research/content, reasoning, code, file generation, and project delivery after owner authorization and setup.
-- [x] Add disabled-by-default Groq client, Windows DPAPI key encryption, owner-facing consent screen and manual connection test; no provider calls occur until all consent flags, a local key and a direct test action are present.
+- [x] Respect the owner's zero-cost-only decision: no API keys, paid providers, billing setup or paid fallback are part of the product path.
 - [ ] Check quotas, rate limits, privacy/data retention, terms, account eligibility, regional accessibility, uptime, and fallback options.
-- [x] Establish visible ChatGPT Web access through the named Firefox profile, with no scraping or extraction; unattended ChatGPT Web execution is blocked by current Terms.
+- [x] Establish visible ChatGPT Web access through the named Firefox profile.
+- [x] Add a human-mediated web handoff: prepare mission-specific prompts locally, copy to clipboard, open ChatGPT Web, import the owner's returned answer, and save a versioned Markdown artifact with SHA-256. No browser automation or output extraction.
 - [ ] Verify Eitaa Web behavior, account eligibility, channel/DM permissions, recipient consent, terms, rate limits, and actual send/receive behavior. EitaaYar is excluded.
 - [ ] Evaluate local persistence, scheduling, backups, owner notifications, and costs.
 - [ ] Record which requirements are feasible, conditionally feasible, or infeasible with evidence.
@@ -27,7 +27,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [x] Select local-first Windows desktop direction from owner decisions.
 - [x] Implement initial Persian desktop shell and double-click launcher.
 - [x] Redesign the desktop with a light theme and mission-first command center; remove manual task creation/status management from the primary owner workflow.
-- [x] Add persistent mission intake for business scopes and custom project briefs, with local document copies, SHA-256 manifests and deterministic initial outlines.\n- [x] Add a consent-gated internal mission executor, background dispatch, hash-verified text/DOCX input, local Markdown delivery artifacts, truthful state/audit updates, and owner-feedback revisions linked to the prior delivery. External actions remain disabled.
+- [x] Add persistent mission intake for business scopes and custom project briefs, with local document copies, SHA-256 manifests and deterministic initial outlines.\n- [x] Add a zero-cost ChatGPT Web handoff for missions, hash-verified text/DOCX input, local Markdown delivery artifacts, truthful state/audit updates, and owner-feedback revisions linked to the prior delivery. The owner must send and return the response through the visible website. External actions remain disabled.
 - [x] Implement local SQLite task and approval persistence.
 - [x] Add audited task lifecycle controls (queued/active/blocked/done/cancelled), mandatory completion/block/cancel/reopen notes, migration of existing task databases, and Persian desktop controls.
 - [x] Implement exact-message approval records and edit-as-new-request behavior.
@@ -37,7 +37,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [x] Add local business records for market evidence, customer segments, service offers, capability tests, leads, orders, proposals, projects/tasks, content drafts, QA reports and KPI snapshots, with validation and audit events.
 - [x] Add desktop workflows for market evidence, customer segments, capability tests, owner-controlled service activation, leads, orders, order assessment, proposal drafts, customer-acceptance records, projects/tasks, task-output evidence, manual QA and KPI snapshots. No external message is sent by these operations.
 - [x] Replace owner-authored task creation as the primary UX with a mission-first home screen: choose whole-business or scoped activity (personal messages, channel management, channel content), or submit a custom project brief with optional local documents. Persist mission intake, attachment hashes and an initial work outline; keep the activity list read-only.
-- [ ] Implement the autonomous orchestrator, capability/tool registry, permission checks, model-driven task decomposition, safe task execution, retries/recovery and evidence-backed completion. Mission intake currently records a plan and remains `waiting_for_executor`; it does not claim to execute AI work.
+- [ ] Implement the autonomous orchestrator, capability/tool registry, permission checks, model-driven task decomposition, safe task execution, retries/recovery and evidence-backed completion. Mission prompts are handed to ChatGPT Web; the owner manually sends and imports the response. This is not autonomous execution.
 - [x] Implement persistent pending approval queue and in-app popup while the desktop app is open; exact attachment byte hashes and payload verification are implemented.
 - [ ] Implement external alert delivery while the app is closed and verify its latency/reliability.
 - [x] Implement consistent SQLite backup snapshots, integrity verification, and 20-copy retention.
