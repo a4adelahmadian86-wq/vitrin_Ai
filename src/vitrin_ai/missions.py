@@ -150,6 +150,9 @@ class MissionManager:
             FOREIGN KEY(mission_id) REFERENCES mission_runs(id)
         );
         """)
+        columns = {row["name"] for row in self.db.execute("PRAGMA table_info(mission_runs)")}
+        if "parent_mission_id" not in columns:
+            self.db.execute("ALTER TABLE mission_runs ADD COLUMN parent_mission_id TEXT")
         self.db.commit()
 
     def create(
@@ -230,6 +233,55 @@ class MissionManager:
         except Exception:
             shutil.rmtree(base.parent, ignore_errors=True)
             raise
+
+    def create_revision(self, mission_id: str, feedback: str) -> str:
+        feedback = feedback.strip()
+        if not feedback:
+            raise MissionError("شرح اصلاحات را وارد کن.")
+        parent = self.get(mission_id)
+        if parent is None:
+            raise MissionError("مأموریت قبلی پیدا نشد.")
+        if parent["status"] != "completed":
+            raise MissionError("فقط خروجی تحویل‌شده قابل اصلاح است.")
+        rows = self.db.execute(
+            "SELECT result FROM mission_steps WHERE mission_id=? AND result<>'' ORDER BY sequence DESC",
+            (mission_id,),
+        ).fetchall()
+        if not rows:
+            raise MissionError("مرجع فایل تحویل قبلی پیدا نشد؛ امکان ساخت نسخه اصلاحی نیست.")
+        try:
+            delivery = json.loads(rows[0]["result"])
+            artifact_path = Path(delivery["artifact_path"])
+        except (ValueError, KeyError, TypeError):
+            raise MissionError("اطلاعات تحویل قبلی معتبر نیست.") from None
+        if not artifact_path.is_file():
+            raise MissionError("فایل تحویل قبلی در فضای محلی پیدا نشد.")
+        attachments = [item["stored_path"] for item in parent["attachments"]]
+        attachments.append(str(artifact_path))
+        brief = (
+            f"{parent['brief']}\\n\\n"
+            "## بازخورد مالک برای نسخه اصلاحی\\n"
+            f"{feedback}\\n\\n"
+            "نسخه تحویل قبلی را نیز در مستندات داری؛ ایرادها را برطرف کن و خروجی کامل و اصلاح‌شده ارائه بده."
+        )
+        revised_id = self.create(
+            scope=parent["scope"],
+            title=f"{parent['title']} — نسخه اصلاحی",
+            brief=brief,
+            attachment_paths=attachments,
+        )
+        now = utc_now()
+        self.db.execute(
+            "UPDATE mission_runs SET parent_mission_id=? WHERE id=?",
+            (mission_id, revised_id),
+        )
+        self.db.execute(
+            "INSERT INTO mission_events(mission_id,event_type,detail,created_at) VALUES(?,?,?,?)",
+            (revised_id, "mission.revision_created",
+             json.dumps({"parent_mission_id": mission_id, "feedback": feedback}, ensure_ascii=False), now),
+        )
+        self.db.commit()
+        return revised_id
 
     def list_runs(self, limit: int = 30) -> list[dict[str, Any]]:
         rows = self.db.execute(
