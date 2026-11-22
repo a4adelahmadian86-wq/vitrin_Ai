@@ -1,0 +1,82 @@
+import hashlib
+from pathlib import Path
+
+import pytest
+
+from vitrin_ai.missions import MissionManager
+from vitrin_ai.store import Store
+from vitrin_ai.web_handoff import ChatGPTWebHandoff, ChatGPTWebHandoffError
+
+
+def make_mission(tmp_path, *, attachment=None):
+    store = Store(tmp_path / "vitrin.sqlite3")
+    manager = MissionManager(store)
+    paths = [str(attachment)] if attachment else []
+    mission_id = manager.create(
+        scope="custom_project",
+        title="پروژه آزمایشی",
+        brief="یک خروجی کامل و قابل استفاده تهیه کن.",
+        attachment_paths=paths,
+    )
+    return store, manager, mission_id
+
+
+def test_prepare_handoff_contains_brief_and_verified_attachment(tmp_path):
+    source = tmp_path / "requirements.md"
+    source.write_text("# نیازمندی‌ها\nمتن مستندات", encoding="utf-8")
+    store, manager, mission_id = make_mission(tmp_path, attachment=source)
+    try:
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        prompt = handoff.prepare(mission_id)
+        assert "پروژه آزمایشی" in prompt
+        assert "متن مستندات" in prompt
+        assert "هیچ پیام" in prompt
+        assert manager.get(mission_id)["status"] == "waiting_for_web_response"
+    finally:
+        store.close()
+
+
+def test_prepare_fails_closed_when_attachment_hash_changed(tmp_path):
+    source = tmp_path / "requirements.md"
+    source.write_text("original", encoding="utf-8")
+    store, manager, mission_id = make_mission(tmp_path, attachment=source)
+    try:
+        mission = manager.get(mission_id)
+        Path(mission["attachments"][0]["stored_path"]).write_text("tampered", encoding="utf-8")
+        with pytest.raises(ChatGPTWebHandoffError, match="تغییر کرده"):
+            ChatGPTWebHandoff(store, tmp_path / "deliveries").prepare(mission_id)
+        assert manager.get(mission_id)["status"] == "waiting_for_executor"
+    finally:
+        store.close()
+
+
+def test_deliver_imports_owner_returned_response_and_records_hash(tmp_path):
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        handoff.prepare(mission_id)
+        response = "# نتیجه\n" + ("این یک خروجی واقعی و کامل است. " * 20)
+        result = handoff.deliver(mission_id, response)
+        path = Path(result["artifact_path"])
+        assert path.is_file()
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == result["artifact_sha256"]
+        assert "ChatGPT Web" in path.read_text(encoding="utf-8")
+        assert manager.get(mission_id)["status"] == "completed"
+        events = store.db.execute("SELECT event_type FROM mission_events WHERE mission_id=?", (mission_id,)).fetchall()
+        assert any(e["event_type"] == "mission.delivered_from_chatgpt_web" for e in events)
+    finally:
+        store.close()
+
+
+def test_deliver_rejects_short_response_and_wrong_state(tmp_path):
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        with pytest.raises(ChatGPTWebHandoffError, match="در انتظار پاسخ"):
+            handoff.deliver(mission_id, "short")
+        handoff.prepare(mission_id)
+        with pytest.raises(ChatGPTWebHandoffError, match="حداقل"):
+            handoff.deliver(mission_id, "short")
+        assert manager.get(mission_id)["status"] == "waiting_for_web_response"
+    finally:
+        store.close()

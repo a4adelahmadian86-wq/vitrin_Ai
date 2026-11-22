@@ -23,7 +23,7 @@ def test_owner_directed_scope_creates_persisted_mission_and_outline(tmp_path: Pa
     assert len(steps) == len(mission["plan"])
     assert all(step["mission_id"] == mission_id for step in steps)
     assert all(step["status"] == "waiting_for_executor" for step in steps)
-    assert "عامل اجرای مأموریت" in mission["blocker"]
+    assert "ChatGPT Web" in mission["blocker"]
     assert missions.list_runs()[0]["id"] == mission_id
     store.close()
 
