@@ -1,3 +1,5 @@
+"""Mission intake and work-package persistence for the v0.3.6 owner-first desktop."""
+
 from __future__ import annotations
 
 import hashlib
