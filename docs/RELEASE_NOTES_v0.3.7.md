@@ -20,7 +20,7 @@
 - Local operation requires the owner's Windows PC and Vitrin to remain running. This is not a 24/7 cloud service.
 
 ## Verification
-- CI: 85 tests expected (confirm the linked GitHub Actions run before relying on this package).
+- CI: full automated test suite must pass on the release commit.
 - Windows package: PyInstaller on Windows 2022 with executable startup smoke test.
 - Owner-machine smoke test remains necessary for Firefox profile, account sessions, DPAPI and real UI behavior.
 
