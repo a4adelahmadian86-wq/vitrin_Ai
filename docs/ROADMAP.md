@@ -26,6 +26,8 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 ## M2 — Local system foundation
 - [x] Select local-first Windows desktop direction from owner decisions.
 - [x] Implement initial Persian desktop shell and double-click launcher.
+- [x] Redesign the desktop with a light theme and mission-first command center; remove manual task creation/status management from the primary owner workflow.
+- [x] Add persistent mission intake for business scopes and custom project briefs, with local document copies, SHA-256 manifests and deterministic initial outlines. The executor remains unimplemented.
 - [x] Implement local SQLite task and approval persistence.
 - [x] Add audited task lifecycle controls (queued/active/blocked/done/cancelled), mandatory completion/block/cancel/reopen notes, migration of existing task databases, and Persian desktop controls.
 - [x] Implement exact-message approval records and edit-as-new-request behavior.
@@ -34,7 +36,8 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [x] Map each S01–S15 stage to approved W-01–W-15 and A-01–A-15 IDs, specialist acceptance criteria, decision gates and owner gates; display the selected stage's detail in the desktop UI.
 - [x] Add local business records for market evidence, customer segments, service offers, capability tests, leads, orders, proposals, projects/tasks, content drafts, QA reports and KPI snapshots, with validation and audit events.
 - [x] Add desktop workflows for market evidence, customer segments, capability tests, owner-controlled service activation, leads, orders, order assessment, proposal drafts, customer-acceptance records, projects/tasks, task-output evidence, manual QA and KPI snapshots. No external message is sent by these operations.
-- [ ] Implement the autonomous orchestrator, capability/tool registry, permission checks, and safe task execution. The deterministic business-record layer and manual order-to-project UI are present but do not themselves execute AI tasks.
+- [x] Replace owner-authored task creation as the primary UX with a mission-first home screen: choose whole-business or scoped activity (personal messages, channel management, channel content), or submit a custom project brief with optional local documents. Persist mission intake, attachment hashes and an initial work outline; keep the activity list read-only.
+- [ ] Implement the autonomous orchestrator, capability/tool registry, permission checks, model-driven task decomposition, safe task execution, retries/recovery and evidence-backed completion. Mission intake currently records a plan and remains `waiting_for_executor`; it does not claim to execute AI work.
 - [x] Implement persistent pending approval queue and in-app popup while the desktop app is open; exact attachment byte hashes and payload verification are implemented.
 - [ ] Implement external alert delivery while the app is closed and verify its latency/reliability.
 - [x] Implement consistent SQLite backup snapshots, integrity verification, and 20-copy retention.
