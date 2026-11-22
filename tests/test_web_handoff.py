@@ -1,5 +1,4 @@
 import hashlib
-import json
 from pathlib import Path
 
 import pytest
@@ -63,8 +62,8 @@ def test_deliver_imports_owner_returned_response_and_records_hash(tmp_path):
         assert hashlib.sha256(path.read_bytes()).hexdigest() == result["artifact_sha256"]
         assert "ChatGPT Web" in path.read_text(encoding="utf-8")
         assert manager.get(mission_id)["status"] == "completed"
-        assert any(e["event_type"] == "mission.delivered_from_chatgpt_web"
-                   for e in manager.list_events(mission_id))
+        events = store.db.execute("SELECT event_type FROM mission_events WHERE mission_id=?", (mission_id,)).fetchall()
+        assert any(e["event_type"] == "mission.delivered_from_chatgpt_web" for e in events)
     finally:
         store.close()
 
