@@ -476,9 +476,9 @@ class VitrinApp:
         for item in self.mission_tree.get_children():
             self.mission_tree.delete(item)
         labels = {
-            "waiting_for_executor": "در انتظار عامل اجرا",
+            "waiting_for_executor": "در صف اجرا",
             "running": "در حال اجرا", "blocked": "متوقف / نیازمند رفع مانع",
-            "completed": "تحویل‌شده", "failed": "ناموفق",
+            "completed": "تحویل‌شده", "failed": "نیازمند بررسی",
         }
         self._mission_cache = self.missions.list_runs()
         for mission in self._mission_cache:
@@ -489,12 +489,14 @@ class VitrinApp:
                         scope_label, mission["created_at"][:16], mission["title"]),
             )
         if self._mission_cache:
+            latest = self._mission_cache[0]
+            status_text = labels.get(latest["status"], latest["status"])
             self.mission_status.configure(
-                text="آخرین مأموریت ثبت شده است؛ وضعیت «در انتظار عامل اجرا» یعنی برنامه ذخیره شده اما هنوز هیچ اجرای خودکاری ادعا نمی‌شود."
+                text=f"آخرین مأموریت: {status_text} — {latest['title']}"
             )
         else:
             self.mission_status.configure(text="آماده دریافت مأموریت؛ هنوز مأموریتی ثبت نشده است.")
-        self.mission_detail.configure(text="برای دیدن شرح و برنامه، یک مأموریت را انتخاب کن." if self._mission_cache else "هنوز مأموریتی ثبت نشده است.")
+        self.mission_detail.configure(text="برای دیدن شرح، وضعیت و خروجی، یک مأموریت را انتخاب کن." if self._mission_cache else "هنوز مأموریتی ثبت نشده است.")
 
     def show_mission_detail(self, _event=None):
         selected = self.mission_tree.selection()
@@ -508,12 +510,18 @@ class VitrinApp:
             for item in mission["attachments"]
         ) or "بدون پیوست"
         plan = "\n".join(f"• {item}" for item in mission["plan"])
+        step_rows = self.store.db.execute(
+            "SELECT result FROM mission_steps WHERE mission_id=? AND result<>'' ORDER BY sequence",
+            (mission["id"],),
+        ).fetchall()
+        result_text = "\\n".join(row["result"] for row in step_rows)
         detail = (
-            f"شرح: {mission['brief'] or 'مأموریت کلی بر اساس حوزه انتخابی'}\n"
-            f"وضعیت: {mission['status']}\n"
-            f"مانع فعلی: {mission['blocker']}\n"
-            f"مستندات:\n{attachments}\n"
-            f"برنامه اولیه:\n{plan}"
+            f"شرح: {mission['brief'] or 'مأموریت کلی بر اساس حوزه انتخابی'}\\n"
+            f"وضعیت: {mission['status']}\\n"
+            f"مانع فعلی: {mission['blocker'] or 'بدون مانع ثبت‌شده'}\\n"
+            f"مستندات:\\n{attachments}\\n"
+            f"برنامه اولیه:\\n{plan}\\n"
+            f"نتیجه / مرجع تحویل:\\n{result_text or 'هنوز خروجی ثبت نشده است.'}"
         )
         self.mission_detail.configure(text=detail)
 
@@ -1879,10 +1887,15 @@ class VitrinApp:
             "queued": "در صف", "active": "در حال انجام", "blocked": "مسدود",
             "done": "تکمیل‌شده", "cancelled": "لغوشده",
         }
+        mission_step_labels = {
+            "waiting_for_executor": "در صف اجرا", "running": "در حال اجرا",
+            "completed": "تکمیل‌شده", "failed": "ناموفق", "blocked": "مسدود",
+        }
         for step in mission_steps:
             self.task_tree.insert(
                 "", "end", iid="mission-" + step["id"],
-                values=("در انتظار عامل اجرا", step["created_at"][:16],
+                values=(mission_step_labels.get(step["status"], step["status"]),
+                        step["created_at"][:16],
                         f"{step['mission_title']} — {step['title']}"),
             )
         for task in tasks:
