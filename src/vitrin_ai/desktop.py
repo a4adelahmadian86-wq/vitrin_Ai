@@ -425,6 +425,11 @@ class VitrinApp:
             font=("Segoe UI", 10),
         )
         response.pack(fill="both", expand=True, padx=18, pady=8)
+        try:
+            # Import only content the owner explicitly copied from the visible browser.
+            response.insert("1.0", self.root.clipboard_get())
+        except tk.TclError:
+            pass
         def save_response():
             value = response.get("1.0", "end").strip()
             try:
