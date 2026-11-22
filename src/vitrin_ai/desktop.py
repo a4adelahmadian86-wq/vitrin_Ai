@@ -1941,8 +1941,9 @@ class VitrinApp:
             "done": "تکمیل‌شده", "cancelled": "لغوشده",
         }
         mission_step_labels = {
-            "waiting_for_executor": "در صف اجرا", "running": "در حال اجرا",
-            "completed": "تکمیل‌شده", "failed": "ناموفق", "blocked": "مسدود",
+            "waiting_for_executor": "در صف اجرا", "planned": "برنامه‌ریزی‌شده؛ اجرا نشده",
+            "running": "در حال اجرا", "completed": "تکمیل‌شده",
+            "failed": "ناموفق", "blocked": "مسدود",
         }
         for step in mission_steps:
             self.task_tree.insert(
