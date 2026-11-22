@@ -416,7 +416,7 @@ class VitrinApp:
         )
         ttk.Label(
             window,
-            text="متن پاسخ را از Firefox کپی و اینجا جای‌گذاری کن. خروجی به‌صورت فایل Markdown نسخه‌بندی و هش‌گذاری می‌شود.",
+            text="پاسخ را در Firefox کپی کن؛ ویترین آن را از حافظه موقت وارد می‌کند. اگر خودکار وارد نشد، دستی جای‌گذاری کن. خروجی به‌صورت فایل Markdown نسخه‌بندی و هش‌گذاری می‌شود.",
             style="Muted.TLabel", wraplength=850, justify="right",
         ).pack(anchor="e", padx=18, pady=(0, 10))
         response = tk.Text(
