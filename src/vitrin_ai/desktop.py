@@ -286,7 +286,7 @@ class VitrinApp:
             )
         except (MissionError, OSError) as exc:
             messagebox.showerror("ثبت مأموریت ناموفق بود", str(exc), parent=self.root)
-            return
+            return None
         self.refresh_missions()
         self.refresh()
         mission = self.missions.get(mission_id)
@@ -298,6 +298,7 @@ class VitrinApp:
             f"برنامه اولیه:\\n{plan}",
             parent=self.root,
         )
+        return mission_id
 
     def open_project_intake(self):
         window = tk.Toplevel(self.root)
@@ -350,11 +351,11 @@ class VitrinApp:
             if not description:
                 messagebox.showwarning("شرح پروژه لازم است", "هدف و نتیجه مورد انتظار پروژه را بنویس.", parent=window)
                 return
-            self._create_mission(
+            mission_id = self._create_mission(
                 "custom_project", title=title_var.get(), brief=description,
                 attachments=tuple(attachments),
             )
-            if self.missions.list_runs(limit=1):
+            if mission_id:
                 window.destroy()
         ttk.Button(
             window, text="ثبت پروژه و آماده‌سازی برنامه اجرا",
@@ -1761,7 +1762,7 @@ class VitrinApp:
         approvals = self.store.list_approvals()
         self.task_count.configure(text=f"{len(tasks)}")
 
-        self.approval_count.configure(text=f"پیام‌های در انتظار: {sum(x['status']=='pending' for x in approvals)}")
+        self.approval_count.configure(text=f"{sum(x['status']=='pending' for x in approvals)}")
         for tree in (self.task_tree, self.approval_tree):
             for item in tree.get_children():
                 tree.delete(item)
