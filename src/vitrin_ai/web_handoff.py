@@ -119,17 +119,17 @@ class ChatGPTWebHandoff:
         return prompt
 
     def deliver(self, mission_id: str, response_text: str) -> dict[str, Any]:
-        response_text = response_text.strip()
-        if len(response_text) < self.MIN_RESPONSE_CHARS:
-            raise ChatGPTWebHandoffError(
-                f"پاسخ برای ثبت تحویل کوتاه است؛ حداقل {self.MIN_RESPONSE_CHARS} نویسه لازم است."
-            )
         row = self.db.execute("SELECT * FROM mission_runs WHERE id=?", (mission_id,)).fetchone()
         if row is None:
             raise MissionError("مأموریت پیدا نشد.")
         mission = dict(row)
         if mission["status"] != "waiting_for_web_response":
             raise ChatGPTWebHandoffError("این مأموریت در انتظار پاسخ ChatGPT Web نیست.")
+        response_text = response_text.strip()
+        if len(response_text) < self.MIN_RESPONSE_CHARS:
+            raise ChatGPTWebHandoffError(
+                f"پاسخ برای ثبت تحویل کوتاه است؛ حداقل {self.MIN_RESPONSE_CHARS} نویسه لازم است."
+            )
         folder = self.output_root / mission_id
         folder.mkdir(parents=True, exist_ok=True)
         version = 1 + len(list(folder.glob("delivery-v*.md")))
