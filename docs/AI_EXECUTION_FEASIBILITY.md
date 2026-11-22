@@ -66,8 +66,10 @@ Official references:
 - Added a standard-library OpenAI-compatible Groq client with a fixed endpoint and limited model allowlist.
 - Added Windows DPAPI encryption for the API key under the local user's profile; plaintext keys are not written to Git or chat.
 - The adapter is disabled unless all four owner confirmations and a local API key are present. The desktop UI now exposes these consent controls, the Groq Console launcher, masked key entry, DPAPI storage, and a manually-triggered test request.
-- No provider account has been created or connected, and no API request has been made.
 - The adapter has mock-based tests only; live Persian quality, rate limits, account eligibility and ZDR configuration remain untested.
+- The first bounded internal mission executor is wired to this adapter. Once the owner completes all four consent controls, stores a key locally, and passes the connection test, newly submitted missions can produce local Markdown deliverables in a background worker.
+- This is not a multi-agent or general business-automation system. The executor reads hash-verified text/structured-text and DOCX attachments; unsupported formats fail closed. It has no browser, Eitaa, outbound messaging, publication, payment or irreversible-action tools.
+- No provider account has been created or connected, and no live API request has been made in this development session; local setup and a live Persian-quality benchmark remain pending.
 
 ## Zero-cost AI provider research
 
