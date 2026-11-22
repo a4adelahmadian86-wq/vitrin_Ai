@@ -1,21 +1,18 @@
 from __future__ import annotations
 
-import queue
 import sys
-import threading
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
 from pathlib import Path
 from datetime import datetime
 
-from .browser import FirefoxProfile, EITAA_WEB, CHATGPT_WEB, GROQ_CONSOLE, PROFILE_NAME, app_data_dir
+from .browser import FirefoxProfile, EITAA_WEB, CHATGPT_WEB, PROFILE_NAME, app_data_dir
 from .store import Store, DatabaseIntegrityError
 from .backup import BackupScheduler
 from . import __version__
 from .workflow import WorkflowEngine, WorkflowError
 from .operations import BusinessOperations, OperationsError
-from .ai_provider import GroqFreeTierClient, AIProviderError
-from .secret_store import WindowsSecretStore, SecretStoreError
+from .web_handoff import ChatGPTWebHandoff, ChatGPTWebHandoffError
 from .missions import MissionManager, MissionError, MISSION_SCOPES
 
 
@@ -86,17 +83,13 @@ class VitrinApp:
         self.browser = FirefoxProfile(self.store.get_setting("firefox_profile_name", PROFILE_NAME))
         self._notified_pending = set()
         self._active_approval_popup = None
-        self._ai_test_queue = queue.Queue()
-        self._ai_test_running = False
-        self._mission_queue = queue.Queue()
-        self._mission_running: set[str] = set()
+        self.web_handoff = ChatGPTWebHandoff(self.store, app_data_dir() / "deliveries")
         self._style()
         self._build()
         self.refresh()
         if self.w02_import_error:
             messagebox.showwarning("ورود شواهد W02", self.w02_import_error, parent=self.root)
         self.root.after(1000, self._poll_pending_approvals)
-        self.root.after(500, self._poll_mission_results)
         self.root.after(5000, self._scheduled_backup_tick)
 
     def _style(self):
@@ -242,8 +235,9 @@ class VitrinApp:
         latest_top.pack(fill="x")
         ttk.Label(latest_top, text="مأموریت‌ها و وضعیت اجرا", style="Section.TLabel").pack(side="right")
         ttk.Button(latest_top, text="به‌روزرسانی", command=self.refresh_missions).pack(side="left")
-        ttk.Button(latest_top, text="اصلاح خروجی با بازخورد من", command=self.request_mission_revision,
+        ttk.Button(latest_top, text="ثبت پاسخ ChatGPT", command=self.import_chatgpt_response,
                    style="Accent.TButton").pack(side="left", padx=6)
+        ttk.Button(latest_top, text="اصلاح خروجی با بازخورد من", command=self.request_mission_revision).pack(side="left", padx=6)
         self.mission_tree = ttk.Treeview(
             latest, columns=("status", "scope", "created", "title"), show="headings", height=5,
         )
@@ -315,19 +309,14 @@ class VitrinApp:
             return
         self.refresh_missions()
         self.refresh()
-        launched = sum(1 for mission_id in created if self._dispatch_mission(mission_id))
+        launched = self._dispatch_mission(created[0]) if created else False
         self.refresh_missions()
         if launched:
-            self.mission_status.configure(text=f"{len(created)} مأموریت ثبت شد؛ {launched} مورد به موتور اجرای داخلی سپرده شد.")
-        else:
             self.mission_status.configure(
-                text=f"{len(created)} مأموریت در صف امن ثبت شد؛ برای اجرای AI، اتصال مجاز باید در بخش هوش مصنوعی آزموده شود."
+                text=f"{len(created)} مأموریت ثبت شد؛ نخستین پرامپت برای ChatGPT Web آماده است. مأموریت‌های بعدی پس از ثبت پاسخ فعال می‌شوند."
             )
-            messagebox.showinfo(
-                "مأموریت‌ها در صف امن هستند",
-                f"{len(created)} حوزه ثبت شد. برای اجرای خودکار، ابتدا اتصال مجاز هوش مصنوعی را در بخش «هوش مصنوعی» تکمیل و آزمایش کن. هیچ کار تکمیل‌شده‌ای جعل نمی‌شود.",
-                parent=self.root,
-            )
+        else:
+            self.mission_status.configure(text="مأموریت‌ها در صف امن باقی ماندند؛ آماده‌سازی ChatGPT انجام نشد.")
 
     def request_mission_revision(self):
         selected = self.mission_tree.selection()
@@ -381,65 +370,82 @@ class VitrinApp:
                    style="Accent.TButton").pack(pady=14)
 
     def _dispatch_mission(self, mission_id: str) -> bool:
-        if mission_id in self._mission_running:
-            return False
-        if self.store.get_setting("groq_connection_tested", "0") != "1":
-            return False
+        """Prepare one mission for manual execution in the owner's ChatGPT Web session."""
         try:
-            if not self._groq_client().configured():
-                return False
-        except Exception:
+            prompt = self.web_handoff.prepare(mission_id)
+            self.root.clipboard_clear()
+            self.root.clipboard_append(prompt)
+            self.root.update()
+        except Exception as exc:
+            messagebox.showerror("آماده‌سازی ChatGPT ناموفق بود", str(exc), parent=self.root)
             return False
-        self._mission_running.add(mission_id)
-        database_path = self.store.path
-
-        def worker():
-            worker_store = None
-            try:
-                worker_store = Store(database_path)
-                worker_client = GroqFreeTierClient(
-                    WindowsSecretStore(),
-                    owner_authorized=worker_store.get_setting("groq_owner_authorized", "0") == "1",
-                    free_tier_confirmed=worker_store.get_setting("groq_free_tier_confirmed", "0") == "1",
-                    zero_data_retention_confirmed=worker_store.get_setting("groq_zdr_confirmed", "0") == "1",
-                    us_processing_accepted=worker_store.get_setting("groq_us_processing_accepted", "0") == "1",
-                )
-                from .executor import MissionExecutor
-                executor = MissionExecutor(worker_store, worker_client, app_data_dir() / "deliveries")
-                result = executor.run(mission_id)
-                self._mission_queue.put((mission_id, True, result))
-            except Exception as exc:
-                self._mission_queue.put((mission_id, False, str(exc)))
-            finally:
-                if worker_store is not None:
-                    worker_store.close()
-
-        threading.Thread(target=worker, daemon=True).start()
+        self.open_browser(CHATGPT_WEB)
+        messagebox.showinfo(
+            "پرامپت آماده است",
+            "پرامپت مأموریت در حافظه موقت کپی شد و ChatGPT Web در نمایه ثابت Firefox باز شد.\n\n"
+            "۱) در ChatGPT کلیدهای Ctrl+V را بزن و پیام را ارسال کن.\n"
+            "۲) پس از دریافت پاسخ کامل، پاسخ را کپی کن.\n"
+            "۳) به ویترین برگرد و «ثبت پاسخ ChatGPT» را بزن و متن را وارد کن.\n\n"
+            "برای رعایت محدودیت‌های وب‌سایت، ارسال پیام و دریافت پاسخ به‌صورت خودکار انجام نمی‌شود.",
+            parent=self.root,
+        )
         return True
 
-    def _poll_mission_results(self):
-        try:
-            while True:
-                mission_id, success, result = self._mission_queue.get_nowait()
-                self._mission_running.discard(mission_id)
-                self.refresh_missions()
-                self.refresh()
-                if success:
-                    self.mission_status.configure(text="خروجی مأموریت آماده تحویل است.")
-                    messagebox.showinfo(
-                        "تحویل مأموریت آماده شد",
-                        f"فایل خروجی ساخته شد:\n{result['artifact_path']}\n\n"
-                        f"مدل: {result['model']}\n"
-                        "این تحویل شامل کار داخلی است؛ ارسال یا انتشار بیرونی انجام نشده است.",
-                        parent=self.root,
-                    )
-                else:
-                    self.mission_status.configure(text="اجرای مأموریت ناموفق بود؛ جزئیات در وضعیت مأموریت ثبت شد.")
-                    messagebox.showwarning("اجرای مأموریت متوقف شد", str(result), parent=self.root)
-        except queue.Empty:
-            pass
-        if self.root.winfo_exists():
-            self.root.after(500, self._poll_mission_results)
+    def import_chatgpt_response(self):
+        selected = self.mission_tree.selection()
+        if not selected:
+            messagebox.showinfo("انتخاب مأموریت", "مأموریت منتظر پاسخ را انتخاب کن.", parent=self.root)
+            return
+        mission_id = selected[0]
+        mission = self.missions.get(mission_id)
+        if not mission or mission["status"] != "waiting_for_web_response":
+            messagebox.showwarning("وضعیت مأموریت", "این مأموریت در انتظار پاسخ ChatGPT Web نیست.", parent=self.root)
+            return
+        window = tk.Toplevel(self.root)
+        window.title("ثبت پاسخ ChatGPT Web")
+        window.geometry("900x700")
+        window.minsize(700, 500)
+        window.configure(bg=BG)
+        window.transient(self.root)
+        ttk.Label(window, text="پاسخ کامل ChatGPT را وارد کن", style="Title.TLabel").pack(
+            anchor="e", padx=18, pady=(16, 8)
+        )
+        ttk.Label(
+            window,
+            text="متن پاسخ را از Firefox کپی و اینجا جای‌گذاری کن. خروجی به‌صورت فایل Markdown نسخه‌بندی و هش‌گذاری می‌شود.",
+            style="Muted.TLabel", wraplength=850, justify="right",
+        ).pack(anchor="e", padx=18, pady=(0, 10))
+        response = tk.Text(
+            window, wrap="word", bg=PANEL, fg=TEXT, insertbackground=TEXT,
+            selectbackground="#BFDBFE", relief="solid", bd=1, padx=12, pady=10,
+            font=("Segoe UI", 10),
+        )
+        response.pack(fill="both", expand=True, padx=18, pady=8)
+        def save_response():
+            value = response.get("1.0", "end").strip()
+            try:
+                result = self.web_handoff.deliver(mission_id, value)
+            except (ChatGPTWebHandoffError, MissionError, OSError) as exc:
+                messagebox.showerror("ثبت تحویل ناموفق بود", str(exc), parent=window)
+                return
+            window.destroy()
+            self.refresh_missions()
+            self.refresh()
+            self.mission_status.configure(text="پاسخ ChatGPT Web ثبت شد؛ خروجی داخلی آماده بررسی است.")
+            messagebox.showinfo(
+                "خروجی ثبت شد",
+                f"فایل تحویل ذخیره شد:\n{result['artifact_path']}\n\nSHA-256: {result['artifact_sha256']}",
+                parent=self.root,
+            )
+            next_mission = next(
+                (item for item in reversed(self.missions.list_runs())
+                 if item["status"] == "waiting_for_executor"),
+                None,
+            )
+            if next_mission:
+                self._dispatch_mission(next_mission["id"])
+        ttk.Button(window, text="ثبت و تحویل خروجی", command=save_response,
+                   style="Accent.TButton").pack(anchor="e", padx=18, pady=(6, 18))
 
     def _create_mission(self, scope: str, title: str = "", brief: str = "", attachments=()):
         try:
@@ -452,13 +458,9 @@ class VitrinApp:
         self.refresh_missions()
         self.refresh()
         if self._dispatch_mission(mission_id):
-            self.mission_status.configure(text="پروژه ثبت شد و اجرای داخلی آن در پس‌زمینه آغاز شد.")
+            self.mission_status.configure(text="پرامپت پروژه برای ChatGPT Web آماده شد؛ پاسخ را پس از اجرا در ویترین ثبت کن.")
         else:
-            messagebox.showinfo(
-                "پروژه در صف امن ثبت شد",
-                "شرح و مستندات پروژه ذخیره شدند. برای اجرای خودکار، اتصال مجاز هوش مصنوعی را در بخش «هوش مصنوعی» تکمیل و آزمایش کن.",
-                parent=self.root,
-            )
+            self.mission_status.configure(text="پروژه در صف امن باقی ماند؛ آماده‌سازی پرامپت انجام نشد.")
         return mission_id
 
     def open_project_intake(self):
@@ -530,6 +532,7 @@ class VitrinApp:
             self.mission_tree.delete(item)
         labels = {
             "waiting_for_executor": "در صف اجرا",
+            "waiting_for_web_response": "منتظر پاسخ ChatGPT Web",
             "running": "در حال اجرا", "blocked": "متوقف / نیازمند رفع مانع",
             "completed": "تحویل‌شده", "failed": "نیازمند بررسی",
         }
@@ -1659,157 +1662,41 @@ class VitrinApp:
         self.edit_approval_by_id(approval_id)
 
     def _ai_tab(self):
-        ttk.Label(self.ai_tab, text="اتصال هوش مصنوعی", style="Title.TLabel").pack(anchor="e", pady=(4, 12))
+        ttk.Label(self.ai_tab, text="هوش مصنوعی رایگان", style="Title.TLabel").pack(anchor="e", pady=(4, 12))
         warning = (
-            "گزینه فنی بررسی‌شده: Groq Free Plan؛ هنوز انتخاب یا فعال نشده است.\n"
-            "درخواست‌ها در زیرساخت Groq و مراکز داده آمریکا پردازش می‌شوند. پیش از استفاده باید "
-            "Zero Data Retention را در پنل آن فعال کنی.\n"
-            "حساب باید روی Free بماند؛ ارتقا به Developer و افزودن روش پرداخت می‌تواند هزینه ایجاد کند. "
-            "برنامه هرگز حساب را ارتقا نمی‌دهد و مسیر پولی جایگزین ندارد.\n"
-            "تا زمان تأیید همه موارد و ثبت کلید، هیچ درخواست API ارسال نمی‌شود. در نسخه آزمایشی "
-            "اطلاعات شخصی مشتری یا مکالمات خصوصی نباید به این سرویس فرستاده شوند.\n"
-            "ChatGPT Web فقط برای استفاده دستی در Firefox باز می‌شود و خروجی آن به‌صورت خودکار استخراج نمی‌شود."
+            "مسیر هوش مصنوعی ویترین، نسخه وب ChatGPT در Firefox نصب‌شده و نمایه ثابت Vitrin-AI است. "
+            "هیچ API، کلید جداگانه، سرویس پولی یا روش پرداختی استفاده نمی‌شود.\n"
+            "ویترین پرامپت مأموریت و مستندات پشتیبانی‌شده را آماده و در حافظه موقت کپی می‌کند؛ "
+            "ارسال پیام و بازگرداندن پاسخ باید در رابط قابل مشاهده ChatGPT و به دست مالک انجام شود.\n"
+            "ویترین نشست مرورگر را نمی‌خواند، کوکی یا رمز عبور را استخراج نمی‌کند و صفحه ChatGPT را "
+            "به‌صورت خودکار کنترل یا پاسخ را استخراج نمی‌کند. بنابراین این مسیر رایگان است، اما "
+            "اجرای کاملاً بی‌نیاز از دخالت کاربر هنوز ممکن نیست."
         )
         ttk.Label(self.ai_tab, text=warning, justify="right", style="Muted.TLabel",
-                  wraplength=850).pack(anchor="e", fill="x", pady=(0, 14))
-        consent_items = [
-            ("groq_owner_authorized", "اجازه استفاده از Groq API را می‌دهم"),
-            ("groq_free_tier_confirmed", "حساب را روی Free نگه می‌دارم و آن را ارتقا نمی‌دهم یا روش پرداخت اضافه نمی‌کنم"),
-            ("groq_zdr_confirmed", "Zero Data Retention را در تنظیمات حساب Groq فعال کرده‌ام"),
-            ("groq_us_processing_accepted", "پردازش درخواست‌ها در مراکز داده آمریکا را می‌پذیرم"),
-        ]
-        self.ai_consent_vars = {}
-        for key, label in consent_items:
-            variable = tk.BooleanVar(value=self.store.get_setting(key, "0") == "1")
-            self.ai_consent_vars[key] = variable
-            ttk.Checkbutton(self.ai_tab, text=label, variable=variable,
-                            command=self.save_ai_consent).pack(anchor="e", pady=4)
-        self.ai_status = ttk.Label(self.ai_tab, text="", style="Muted.TLabel", wraplength=850)
-        self.ai_status.pack(anchor="e", fill="x", pady=14)
+                  wraplength=900).pack(anchor="e", fill="x", pady=(0, 18))
+        self.ai_status = ttk.Label(
+            self.ai_tab,
+            text="ChatGPT Web: آماده استفاده از نمایه انتخاب‌شده Firefox؛ وضعیت ورود در خود مرورگر بررسی می‌شود.",
+            style="Muted.TLabel", wraplength=900,
+        )
+        self.ai_status.pack(anchor="e", fill="x", pady=12)
         controls = ttk.Frame(self.ai_tab)
         controls.pack(anchor="e", pady=8)
-        ttk.Button(controls, text="بازکردن کنسول Groq", command=lambda: self.open_browser(GROQ_CONSOLE)).pack(side="right", padx=4)
-        ttk.Button(controls, text="ثبت کلید API به‌صورت رمزگذاری‌شده", command=self.save_groq_key).pack(side="right", padx=4)
-        ttk.Button(controls, text="آزمایش اتصال", style="Accent.TButton", command=self.test_groq_connection).pack(side="right", padx=4)
-        ttk.Button(controls, text="حذف کلید ذخیره‌شده", command=self.delete_groq_key).pack(side="right", padx=4)
-        self.refresh_ai_status()
-
-    def _groq_client(self):
-        secret_store = WindowsSecretStore()
-        return GroqFreeTierClient(
-            secret_store,
-            owner_authorized=self.store.get_setting("groq_owner_authorized", "0") == "1",
-            free_tier_confirmed=self.store.get_setting("groq_free_tier_confirmed", "0") == "1",
-            zero_data_retention_confirmed=self.store.get_setting("groq_zdr_confirmed", "0") == "1",
-            us_processing_accepted=self.store.get_setting("groq_us_processing_accepted", "0") == "1",
-        )
-
-    def save_ai_consent(self):
-        for key, variable in self.ai_consent_vars.items():
-            self.store.set_setting(key, "1" if variable.get() else "0")
-        self.store.set_setting("groq_connection_tested", "0")
-        self.refresh_ai_status()
+        ttk.Button(
+            controls, text="باز کردن ChatGPT Web",
+            command=lambda: self.open_browser(CHATGPT_WEB), style="Accent.TButton",
+        ).pack(side="right", padx=4)
+        ttk.Button(
+            controls, text="ثبت پاسخ مأموریت انتخاب‌شده",
+            command=self.import_chatgpt_response,
+        ).pack(side="right", padx=4)
 
     def refresh_ai_status(self):
-        if not hasattr(self, "ai_status"):
-            return
-        keys = {
-            "groq_owner_authorized": "اجازه استفاده",
-            "groq_free_tier_confirmed": "تأیید حساب Free",
-            "groq_zdr_confirmed": "فعال‌سازی ZDR",
-            "groq_us_processing_accepted": "پذیرش پردازش آمریکا",
-        }
-        missing = [label for key, label in keys.items() if self.store.get_setting(key, "0") != "1"]
-        if missing:
-            self.ai_status.configure(text="غیرفعال؛ موارد تأییدنشده: " + "، ".join(missing))
-            return
-        try:
-            client = self._groq_client()
-            if not client.configured():
-                self.ai_status.configure(text="شرایط تأیید شده‌اند؛ کلید API هنوز در مخزن رمزگذاری‌شده ثبت نشده است.")
-            elif self.store.get_setting("groq_connection_tested", "0") == "1":
-                self.ai_status.configure(text="اتصال آزمایشی موفق بوده است؛ هنوز هیچ ورک‌فلو یا داده مشتری به این سرویس متصل نشده.")
-            else:
-                self.ai_status.configure(text="کلید ذخیره شده است؛ اتصال هنوز آزمایش نشده.")
-        except Exception as exc:
-            self.ai_status.configure(text=f"مخزن امن ویندوز در دسترس نیست: {exc}")
-
-    def save_groq_key(self):
-        if any(self.store.get_setting(key, "0") != "1" for key in self.ai_consent_vars):
-            messagebox.showwarning("اتصال غیرفعال", "ابتدا باید همه موارد رضایت و محدودیت هزینه را جداگانه تأیید کنی.", parent=self.root)
-            return
-        value = simpledialog.askstring(
-            "کلید API گروک", "کلید را در این پنجره محلی وارد کن؛ آن را در چت ارسال نکن:",
-            show="*", parent=self.root
-        )
-        if not value:
-            return
-        try:
-            WindowsSecretStore().set("groq_api_key", value)
-            self.store.set_setting("groq_connection_tested", "0")
-            messagebox.showinfo("ذخیره شد", "کلید به‌صورت رمزگذاری‌شده برای حساب ویندوز فعلی ذخیره شد.", parent=self.root)
-        except (SecretStoreError, OSError) as exc:
-            messagebox.showerror("ذخیره کلید ناموفق بود", str(exc), parent=self.root)
-        self.refresh_ai_status()
-
-    def delete_groq_key(self):
-        if not messagebox.askyesno("حذف کلید", "کلید ذخیره‌شده از رایانه حذف شود؟", parent=self.root):
-            return
-        try:
-            WindowsSecretStore().delete("groq_api_key")
-            self.store.set_setting("groq_connection_tested", "0")
-            messagebox.showinfo("حذف شد", "کلید رمزگذاری‌شده حذف شد.", parent=self.root)
-        except (SecretStoreError, OSError) as exc:
-            messagebox.showerror("حذف ناموفق بود", str(exc), parent=self.root)
-        self.refresh_ai_status()
-
-    def test_groq_connection(self):
-        try:
-            client = self._groq_client()
-            if not client.configured():
-                messagebox.showwarning("اتصال آماده نیست", "ابتدا همه موارد رضایت را تأیید و کلید API را ذخیره کن.", parent=self.root)
-                return
-        except Exception as exc:
-            messagebox.showerror("اتصال آماده نیست", str(exc), parent=self.root)
-            return
-        if self._ai_test_running:
-            return
-        if not messagebox.askyesno(
-            "آزمون یک درخواست API",
-            "یک درخواست آزمایشی کوتاه به Groq ارسال می‌شود. اگر حساب به طرح پولی ارتقا یافته باشد، ممکن است هزینه ایجاد شود. فقط در صورت اطمینان از Free بودن حساب ادامه بده.",
-            parent=self.root
-        ):
-            return
-        self._ai_test_running = True
-        self.ai_status.configure(text="در حال آزمایش اتصال؛ لطفاً منتظر بمان…")
-        def worker():
-            try:
-                result = client.complete(
-                    [{"role": "user", "content": "Reply with exactly: VITRIN_CONNECTION_OK"}],
-                    max_tokens=32, temperature=0,
-                )
-                self._ai_test_queue.put((True, result))
-            except Exception as exc:
-                self._ai_test_queue.put((False, str(exc)))
-        threading.Thread(target=worker, daemon=True).start()
-        self.root.after(250, self._poll_ai_test)
-
-    def _poll_ai_test(self):
-        try:
-            success, result = self._ai_test_queue.get_nowait()
-        except queue.Empty:
-            if self.root.winfo_exists():
-                self.root.after(250, self._poll_ai_test)
-            return
-        self._ai_test_running = False
-        if success:
-            self.store.set_setting("groq_connection_tested", "1")
-            self.ai_status.configure(text="اتصال آزمایشی موفق؛ هنوز ورک‌فلوهای کسب‌وکار به ارائه‌دهنده متصل نشده‌اند.")
-            messagebox.showinfo("آزمون موفق", f"پاسخ مدل: {result['text']}\nمدل: {result['model']}", parent=self.root)
-        else:
-            self.store.set_setting("groq_connection_tested", "0")
-            self.ai_status.configure(text=f"آزمون اتصال ناموفق: {result}")
-            messagebox.showerror("آزمون ناموفق", str(result), parent=self.root)
+        if hasattr(self, "ai_status"):
+            self.ai_status.configure(
+                text="اتصال رایگان از طریق ChatGPT Web و نمایه Firefox انجام می‌شود؛ "
+                     "ارسال پرامپت و دریافت پاسخ در رابط مرورگر به‌صورت دستی است."
+            )
 
     def update_task_status(self, status: str):
         selected = self.task_tree.selection()
