@@ -88,12 +88,15 @@ class VitrinApp:
         self._active_approval_popup = None
         self._ai_test_queue = queue.Queue()
         self._ai_test_running = False
+        self._mission_queue = queue.Queue()
+        self._mission_running: set[str] = set()
         self._style()
         self._build()
         self.refresh()
         if self.w02_import_error:
             messagebox.showwarning("ورود شواهد W02", self.w02_import_error, parent=self.root)
         self.root.after(1000, self._poll_pending_approvals)
+        self.root.after(500, self._poll_mission_results)
         self.root.after(5000, self._scheduled_backup_tick)
 
     def _style(self):
@@ -310,15 +313,80 @@ class VitrinApp:
             return
         self.refresh_missions()
         self.refresh()
-        self.mission_status.configure(
-            text=f"{len(created)} مأموریت ثبت شد؛ اجرای واقعی پس از اتصال عامل هوشمند و ابزارهای آزموده‌شده فعال می‌شود."
-        )
-        messagebox.showinfo(
-            "درخواست اجرا ثبت شد",
-            f"{len(created)} حوزه برای اجرا ثبت شد.\n\n"
-            "توجه: این نسخه هنوز عامل اجرایی متصل ندارد؛ بنابراین مأموریت‌ها در صف باقی می‌مانند و هیچ کاری به‌اشتباه انجام‌شده اعلام نمی‌شود.",
-            parent=self.root,
-        )
+        launched = sum(1 for mission_id in created if self._dispatch_mission(mission_id))
+        self.refresh_missions()
+        if launched:
+            self.mission_status.configure(text=f"{len(created)} مأموریت ثبت شد؛ {launched} مورد به موتور اجرای داخلی سپرده شد.")
+        else:
+            self.mission_status.configure(
+                text=f"{len(created)} مأموریت در صف امن ثبت شد؛ برای اجرای AI، اتصال مجاز باید در بخش هوش مصنوعی آزموده شود."
+            )
+            messagebox.showinfo(
+                "مأموریت‌ها در صف امن هستند",
+                f"{len(created)} حوزه ثبت شد. برای اجرای خودکار، ابتدا اتصال مجاز هوش مصنوعی را در بخش «هوش مصنوعی» تکمیل و آزمایش کن. هیچ کار تکمیل‌شده‌ای جعل نمی‌شود.",
+                parent=self.root,
+            )
+
+    def _dispatch_mission(self, mission_id: str) -> bool:
+        if mission_id in self._mission_running:
+            return False
+        if self.store.get_setting("groq_connection_tested", "0") != "1":
+            return False
+        try:
+            if not self._groq_client().configured():
+                return False
+        except Exception:
+            return False
+        self._mission_running.add(mission_id)
+        database_path = self.store.path
+
+        def worker():
+            worker_store = None
+            try:
+                worker_store = Store(database_path)
+                worker_client = GroqFreeTierClient(
+                    WindowsSecretStore(),
+                    owner_authorized=worker_store.get_setting("groq_owner_authorized", "0") == "1",
+                    free_tier_confirmed=worker_store.get_setting("groq_free_tier_confirmed", "0") == "1",
+                    zero_data_retention_confirmed=worker_store.get_setting("groq_zdr_confirmed", "0") == "1",
+                    us_processing_accepted=worker_store.get_setting("groq_us_processing_accepted", "0") == "1",
+                )
+                from .executor import MissionExecutor
+                executor = MissionExecutor(worker_store, worker_client, app_data_dir() / "deliveries")
+                result = executor.run(mission_id)
+                self._mission_queue.put((mission_id, True, result))
+            except Exception as exc:
+                self._mission_queue.put((mission_id, False, str(exc)))
+            finally:
+                if worker_store is not None:
+                    worker_store.close()
+
+        threading.Thread(target=worker, daemon=True).start()
+        return True
+
+    def _poll_mission_results(self):
+        try:
+            while True:
+                mission_id, success, result = self._mission_queue.get_nowait()
+                self._mission_running.discard(mission_id)
+                self.refresh_missions()
+                self.refresh()
+                if success:
+                    self.mission_status.configure(text="خروجی مأموریت آماده تحویل است.")
+                    messagebox.showinfo(
+                        "تحویل مأموریت آماده شد",
+                        f"فایل خروجی ساخته شد:\n{result['artifact_path']}\n\n"
+                        f"مدل: {result['model']}\n"
+                        "این تحویل شامل کار داخلی است؛ ارسال یا انتشار بیرونی انجام نشده است.",
+                        parent=self.root,
+                    )
+                else:
+                    self.mission_status.configure(text="اجرای مأموریت ناموفق بود؛ جزئیات در وضعیت مأموریت ثبت شد.")
+                    messagebox.showwarning("اجرای مأموریت متوقف شد", str(result), parent=self.root)
+        except queue.Empty:
+            pass
+        if self.root.winfo_exists():
+            self.root.after(500, self._poll_mission_results)
 
     def _create_mission(self, scope: str, title: str = "", brief: str = "", attachments=()):
         try:
@@ -330,15 +398,14 @@ class VitrinApp:
             return None
         self.refresh_missions()
         self.refresh()
-        mission = self.missions.get(mission_id)
-        plan = "\n".join(f"• {item}" for item in mission["plan"])
-        messagebox.showinfo(
-            "مأموریت ثبت شد",
-            "شرح مأموریت و برنامه اولیه در ویترین ذخیره شد.\n\n"
-            "اما اجرای خودکار هنوز شروع نشده است؛ عامل اجرا به مدل مورد تأیید و ابزارهای آزموده‌شده متصل نیست.\n\n"
-            f"برنامه اولیه:\n{plan}",
-            parent=self.root,
-        )
+        if self._dispatch_mission(mission_id):
+            self.mission_status.configure(text="پروژه ثبت شد و اجرای داخلی آن در پس‌زمینه آغاز شد.")
+        else:
+            messagebox.showinfo(
+                "پروژه در صف امن ثبت شد",
+                "شرح و مستندات پروژه ذخیره شدند. برای اجرای خودکار، اتصال مجاز هوش مصنوعی را در بخش «هوش مصنوعی» تکمیل و آزمایش کن.",
+                parent=self.root,
+            )
         return mission_id
 
     def open_project_intake(self):
