@@ -99,3 +99,30 @@ def test_executor_rejects_short_model_output(tmp_path, monkeypatch):
         executor.run(mission_id)
     assert manager.get(mission_id)["status"] == "failed"
     store.close()
+
+
+def test_owner_feedback_creates_linked_revision_with_previous_delivery(tmp_path, monkeypatch):
+    store, manager, mission_id = setup_mission(tmp_path, monkeypatch)
+    executor = MissionExecutor(store, FakeAI(), tmp_path / "deliveries")
+    first = executor.run(mission_id)
+
+    revised_id = manager.create_revision(mission_id, "بخش کنترل کیفیت را دقیق‌تر و مثال‌ها را کامل‌تر کن.")
+    revised = manager.get(revised_id)
+    assert revised["parent_mission_id"] == mission_id
+    assert "بخش کنترل کیفیت" in revised["brief"]
+    assert any(Path(item["stored_path"]).name == Path(first["artifact_path"]).name
+               for item in revised["attachments"])
+
+    second = executor.run(revised_id)
+    assert Path(second["artifact_path"]).is_file()
+    assert manager.get(revised_id)["status"] == "completed"
+    store.close()
+
+
+def test_revision_requires_completed_parent_and_nonempty_feedback(tmp_path, monkeypatch):
+    store, manager, mission_id = setup_mission(tmp_path, monkeypatch)
+    with pytest.raises(Exception, match="تحویل‌شده"):
+        manager.create_revision(mission_id, "اصلاح")
+    with pytest.raises(Exception, match="شرح اصلاحات"):
+        manager.create_revision(mission_id, " ")
+    store.close()
