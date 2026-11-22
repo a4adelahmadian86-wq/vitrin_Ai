@@ -1,5 +1,8 @@
 # Integration feasibility and constraints
 
+> **Decision update (2026-11-22):** This document's Groq/API evaluation is historical only and is not an active implementation path. The owner requires a strictly zero-cost product and selected ChatGPT Web in the persistent Firefox profile. The current implementation uses a manual prompt/response handoff; all API clients and API-key storage were removed. See `docs/ARCHITECTURE.md` and `docs/RELEASE_NOTES_v0.3.9.md` for the active decision.
+
+
 **Last reviewed:** 2026-11-21  
 **Status:** research findings; no live account or platform integration has been tested.
 
@@ -32,7 +35,7 @@ Official documentation repository references:
 - https://github.com/eitaa/Documentation/blob/main/docs/Develop/SendMassage.md
 - https://github.com/eitaa/Documentation/blob/main/docs/QuickStart.mdx
 
-## GroqCloud Free Plan — strongest current candidate, not enabled
+## GroqCloud Free Plan — historical candidate, rejected by the owner
 
 Groq's official documentation currently exposes a Free Plan Limits view and a Developer plan. The Free plan is quota-limited; exact limits are account/model-specific and may change. Current documentation lists model families including `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, and `qwen/qwen3.8-27b`. The OpenAI-compatible chat-completions API is technically suitable for a local Python adapter.
 
