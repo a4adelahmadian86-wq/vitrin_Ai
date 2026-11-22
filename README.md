@@ -40,11 +40,11 @@ The application uses the user's existing Firefox installation and its native pro
 - These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, DPAPI and GUI behavior.
 
 ## Not yet operational
-General autonomous business operation, scheduled source discovery, model-driven multi-agent task decomposition, automated market research, browser task automation, Eitaa inbound reading/sending, external notifications while the app is closed, autonomous customer/order execution, independent automated QA and unattended scheduling remain to be built and tested. The current executor generates bounded internal deliverables; it does not interact with external accounts or independently operate the business. The current order-to-project workflow is manual and does not execute customer work autonomously. Scheduled backups run only while Vitrin is open. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
+General autonomous business operation, scheduled source discovery, model-driven multi-agent task decomposition, automated market research, browser task automation, Eitaa inbound reading/sending, external notifications while the app is closed, autonomous customer/order execution, independent automated QA and unattended scheduling remain to be built and tested. The current ChatGPT Web handoff requires the owner to send each prepared prompt and import the response; it does not interact with external accounts or independently operate the business. The current order-to-project workflow is manual and does not execute customer work autonomously. Scheduled backups run only while Vitrin is open. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
 
 ## Constraints
 - Windows 10 64-bit; Python 3.14.10 is already installed.
-- Zero budget: no paid API, hosting or service without prior owner approval.
+- Zero budget: no paid API, paid model, paid hosting, subscription, billing setup or paid fallback.
 - No Ollama/local LLM.
 - Prompt library A-01..A-15/AUX is not the bot's runtime engine.
 - No outbound Eitaa message (including channel publication) without explicit approval of the exact destination, message and attachment hashes.
