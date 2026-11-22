@@ -290,12 +290,12 @@ class VitrinApp:
         self.refresh_missions()
         self.refresh()
         mission = self.missions.get(mission_id)
-        plan = "\\n".join(f"• {item}" for item in mission["plan"])
+        plan = "\n".join(f"• {item}" for item in mission["plan"])
         messagebox.showinfo(
             "مأموریت ثبت شد",
             "شرح مأموریت و برنامه اولیه در ویترین ذخیره شد.\n\n"
             "اما اجرای خودکار هنوز شروع نشده است؛ عامل اجرا به مدل مورد تأیید و ابزارهای آزموده‌شده متصل نیست.\n\n"
-            f"برنامه اولیه:\\n{plan}",
+            f"برنامه اولیه:\n{plan}",
             parent=self.root,
         )
         return mission_id
@@ -395,17 +395,17 @@ class VitrinApp:
         mission = self.missions.get(selected[0])
         if not mission:
             return
-        attachments = "\\n".join(
+        attachments = "\n".join(
             f"• {item['name']} — SHA-256: {item['sha256'][:16]}…"
             for item in mission["attachments"]
         ) or "بدون پیوست"
-        plan = "\\n".join(f"• {item}" for item in mission["plan"])
+        plan = "\n".join(f"• {item}" for item in mission["plan"])
         detail = (
-            f"شرح: {mission['brief'] or 'مأموریت کلی بر اساس حوزه انتخابی'}\\n"
-            f"وضعیت: {mission['status']}\\n"
-            f"مانع فعلی: {mission['blocker']}\\n"
-            f"مستندات:\\n{attachments}\\n"
-            f"برنامه اولیه:\\n{plan}"
+            f"شرح: {mission['brief'] or 'مأموریت کلی بر اساس حوزه انتخابی'}\n"
+            f"وضعیت: {mission['status']}\n"
+            f"مانع فعلی: {mission['blocker']}\n"
+            f"مستندات:\n{attachments}\n"
+            f"برنامه اولیه:\n{plan}"
         )
         self.mission_detail.configure(text=detail)
 
