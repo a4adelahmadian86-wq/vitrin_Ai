@@ -27,7 +27,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [x] Select local-first Windows desktop direction from owner decisions.
 - [x] Implement initial Persian desktop shell and double-click launcher.
 - [x] Redesign the desktop with a light theme and mission-first command center; remove manual task creation/status management from the primary owner workflow.
-- [x] Add persistent mission intake for business scopes and custom project briefs, with local document copies, SHA-256 manifests and deterministic initial outlines. The executor remains unimplemented.
+- [x] Add persistent mission intake for business scopes and custom project briefs, with local document copies, SHA-256 manifests and deterministic initial outlines.\n- [x] Add a consent-gated internal mission executor, background dispatch, hash-verified text/DOCX input, local Markdown delivery artifacts, truthful state/audit updates, and owner-feedback revisions linked to the prior delivery. External actions remain disabled.
 - [x] Implement local SQLite task and approval persistence.
 - [x] Add audited task lifecycle controls (queued/active/blocked/done/cancelled), mandatory completion/block/cancel/reopen notes, migration of existing task databases, and Persian desktop controls.
 - [x] Implement exact-message approval records and edit-as-new-request behavior.
