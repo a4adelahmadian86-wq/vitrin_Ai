@@ -13,7 +13,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 **Exit:** approved requirements baseline and traceability map.
 
 ## M1 — Technical and operational feasibility (critical gate)
-- [x] Research lawful AI execution constraints and candidate zero-cost APIs; no provider selected yet.
+- [x] Research AI execution constraints; owner selected the existing ChatGPT Web session as the only AI path, with no API or paid fallback.
 - [x] Respect the owner's zero-cost-only decision: no API keys, paid providers, billing setup or paid fallback are part of the product path.
 - [ ] Check quotas, rate limits, privacy/data retention, terms, account eligibility, regional accessibility, uptime, and fallback options.
 - [x] Establish visible ChatGPT Web access through the named Firefox profile.
@@ -21,7 +21,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [ ] Verify Eitaa Web behavior, account eligibility, channel/DM permissions, recipient consent, terms, rate limits, and actual send/receive behavior. EitaaYar is excluded.
 - [ ] Evaluate local persistence, scheduling, backups, owner notifications, and costs.
 - [ ] Record which requirements are feasible, conditionally feasible, or infeasible with evidence.
-**Exit:** feasibility report and architecture decision record. If no compliant AI runtime is available, stop architecture commitments and present realistic choices.
+**Exit:** visible ChatGPT Web handoff is available; unattended zero-cost AI execution remains unresolved and must not be represented as complete.
 
 ## M2 — Local system foundation
 - [x] Select local-first Windows desktop direction from owner decisions.
