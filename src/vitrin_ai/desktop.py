@@ -379,10 +379,14 @@ class VitrinApp:
         except Exception as exc:
             messagebox.showerror("آماده‌سازی ChatGPT ناموفق بود", str(exc), parent=self.root)
             return False
+        if self.mission_tree.exists(mission_id):
+            self.mission_tree.selection_set(mission_id)
+            self.mission_tree.focus(mission_id)
+            self.show_mission_detail()
         self.open_browser(CHATGPT_WEB)
         messagebox.showinfo(
             "پرامپت آماده است",
-            "پرامپت مأموریت در حافظه موقت کپی شد و ChatGPT Web در نمایه ثابت Firefox باز شد.\n\n"
+            "پرامپت مأموریت در حافظه موقت کپی شد و درخواست بازکردن ChatGPT Web در نمایه ثابت Firefox ارسال شد.\n\n"
             "۱) در ChatGPT کلیدهای Ctrl+V را بزن و پیام را ارسال کن.\n"
             "۲) پس از دریافت پاسخ کامل، پاسخ را کپی کن.\n"
             "۳) به ویترین برگرد و «ثبت پاسخ ChatGPT» را بزن و متن را وارد کن.\n\n"
@@ -412,7 +416,7 @@ class VitrinApp:
         )
         ttk.Label(
             window,
-            text="متن پاسخ را از Firefox کپی و اینجا جای‌گذاری کن. خروجی به‌صورت فایل Markdown نسخه‌بندی و هش‌گذاری می‌شود.",
+            text="پاسخ را در Firefox کپی کن؛ ویترین آن را از حافظه موقت وارد می‌کند. اگر خودکار وارد نشد، دستی جای‌گذاری کن. خروجی به‌صورت فایل Markdown نسخه‌بندی و هش‌گذاری می‌شود.",
             style="Muted.TLabel", wraplength=850, justify="right",
         ).pack(anchor="e", padx=18, pady=(0, 10))
         response = tk.Text(
@@ -421,6 +425,11 @@ class VitrinApp:
             font=("Segoe UI", 10),
         )
         response.pack(fill="both", expand=True, padx=18, pady=8)
+        try:
+            # Import only content the owner explicitly copied from the visible browser.
+            response.insert("1.0", self.root.clipboard_get())
+        except tk.TclError:
+            pass
         def save_response():
             value = response.get("1.0", "end").strip()
             try:
