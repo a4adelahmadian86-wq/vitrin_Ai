@@ -1759,8 +1759,9 @@ class VitrinApp:
 
     def refresh(self):
         tasks = self.store.list_tasks()
+        mission_steps = self.missions.list_steps()
         approvals = self.store.list_approvals()
-        self.task_count.configure(text=f"{len(tasks)}")
+        self.task_count.configure(text=f"{len(tasks) + len(mission_steps)}")
 
         self.approval_count.configure(text=f"{sum(x['status']=='pending' for x in approvals)}")
         for tree in (self.task_tree, self.approval_tree):
@@ -1770,6 +1771,12 @@ class VitrinApp:
             "queued": "در صف", "active": "در حال انجام", "blocked": "مسدود",
             "done": "تکمیل‌شده", "cancelled": "لغوشده",
         }
+        for step in mission_steps:
+            self.task_tree.insert(
+                "", "end", iid="mission-" + step["id"],
+                values=("در انتظار عامل اجرا", step["created_at"][:16],
+                        f"{step['mission_title']} — {step['title']}"),
+            )
         for task in tasks:
             status_label = task_status_labels.get(task["status"], task["status"])
             details = task["title"] + " — " + task["details"]
