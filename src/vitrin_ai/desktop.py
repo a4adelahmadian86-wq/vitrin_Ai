@@ -242,6 +242,8 @@ class VitrinApp:
         latest_top.pack(fill="x")
         ttk.Label(latest_top, text="مأموریت‌ها و وضعیت اجرا", style="Section.TLabel").pack(side="right")
         ttk.Button(latest_top, text="به‌روزرسانی", command=self.refresh_missions).pack(side="left")
+        ttk.Button(latest_top, text="اصلاح خروجی با بازخورد من", command=self.request_mission_revision,
+                   style="Accent.TButton").pack(side="left", padx=6)
         self.mission_tree = ttk.Treeview(
             latest, columns=("status", "scope", "created", "title"), show="headings", height=5,
         )
@@ -326,6 +328,57 @@ class VitrinApp:
                 f"{len(created)} حوزه ثبت شد. برای اجرای خودکار، ابتدا اتصال مجاز هوش مصنوعی را در بخش «هوش مصنوعی» تکمیل و آزمایش کن. هیچ کار تکمیل‌شده‌ای جعل نمی‌شود.",
                 parent=self.root,
             )
+
+    def request_mission_revision(self):
+        selected = self.mission_tree.selection()
+        if not selected:
+            messagebox.showinfo("انتخاب تحویل", "ابتدا مأموریت تحویل‌شده را انتخاب کن.", parent=self.root)
+            return
+        parent = self.missions.get(selected[0])
+        if not parent or parent["status"] != "completed":
+            messagebox.showwarning("تحویل آماده نیست", "فقط مأموریتی که خروجی آن تحویل شده قابل اصلاح است.", parent=self.root)
+            return
+        window = tk.Toplevel(self.root)
+        window.title("بازخورد و اصلاح خروجی")
+        window.geometry("720x480")
+        window.minsize(600, 400)
+        window.configure(bg=BG)
+        window.transient(self.root)
+        ttk.Label(window, text="چه چیزی باید اصلاح شود؟", style="Title.TLabel").pack(
+            anchor="e", padx=18, pady=(18, 8)
+        )
+        ttk.Label(
+            window,
+            text="ویترین نسخه تحویل قبلی و مستندات اصلی را به عامل می‌دهد و یک نسخه اصلاحی مستقل می‌سازد.",
+            style="Muted.TLabel", justify="right", wraplength=660,
+        ).pack(anchor="e", padx=18, pady=(0, 12))
+        feedback = tk.Text(
+            window, height=12, wrap="word", bg=PANEL, fg=TEXT, insertbackground=TEXT,
+            relief="solid", bd=1, padx=12, pady=10, font=("Segoe UI", 10),
+        )
+        feedback.pack(fill="both", expand=True, padx=18, pady=8)
+        def submit():
+            value = feedback.get("1.0", "end").strip()
+            if not value:
+                messagebox.showwarning("بازخورد لازم است", "توضیح اصلاحات را وارد کن.", parent=window)
+                return
+            try:
+                revised_id = self.missions.create_revision(parent["id"], value)
+            except (MissionError, OSError) as exc:
+                messagebox.showerror("ساخت نسخه اصلاحی ناموفق بود", str(exc), parent=window)
+                return
+            window.destroy()
+            self.refresh_missions()
+            if self._dispatch_mission(revised_id):
+                self.mission_status.configure(text="نسخه اصلاحی ساخته شد و اجرای آن در پس‌زمینه آغاز شد.")
+            else:
+                messagebox.showinfo(
+                    "نسخه اصلاحی در صف امن",
+                    "بازخورد و نسخه قبلی ثبت شدند. برای اجرای اصلاحات، اتصال مجاز هوش مصنوعی را آزمایش کن.",
+                    parent=self.root,
+                )
+        ttk.Button(window, text="ساخت نسخه اصلاحی و اجرا", command=submit,
+                   style="Accent.TButton").pack(pady=14)
 
     def _dispatch_mission(self, mission_id: str) -> bool:
         if mission_id in self._mission_running:
