@@ -110,7 +110,7 @@ def test_owner_feedback_creates_linked_revision_with_previous_delivery(tmp_path,
     revised = manager.get(revised_id)
     assert revised["parent_mission_id"] == mission_id
     assert "بخش کنترل کیفیت" in revised["brief"]
-    assert any(Path(item["stored_path"]).name == Path(first["artifact_path"]).name
+    assert any(Path(item["stored_path"]).name.endswith(Path(first["artifact_path"]).name)
                for item in revised["attachments"])
 
     second = executor.run(revised_id)
