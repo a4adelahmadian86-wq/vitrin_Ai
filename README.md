@@ -1,8 +1,8 @@
 # Vitrin AI — local business operations system
 
-## Latest Preview — v0.3.9
+## Latest Preview — v0.3.10
 
-[Download Vitrin-Windows-Portable.zip](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.9/Vitrin-Windows-Portable.zip) · [Release notes](docs/RELEASE_NOTES_v0.3.9.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.9)
+[Download Vitrin-Windows-Portable.zip](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.10/Vitrin-Windows-Portable.zip) · [Release notes](docs/RELEASE_NOTES_v0.3.10.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.10)
 
 
 ## Mission
@@ -33,9 +33,9 @@ The application uses the user's existing Firefox installation and its native pro
 - No outbound Eitaa messages are sent.
 
 ## Verified engineering status
-- Linux CI for release commit 143f74e: 77 passed, 1 skipped.
+- Linux CI for release commit 990a611: 77 passed, 1 skipped.
 - Windows test suite passed; PyInstaller portable build and packaged executable startup smoke test succeeded.
-- Release v0.3.9 is published as a GitHub prerelease.
+- Release v0.3.10 is published as a GitHub prerelease.
 - These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, DPAPI and GUI behavior.
 
 ## Not yet operational
