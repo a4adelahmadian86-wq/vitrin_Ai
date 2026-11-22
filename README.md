@@ -76,3 +76,8 @@ The final approved specialist workflow was recovered from the project Library an
 - [W07 synthetic content sample](docs/reference/W07_Sample_Content_Package.md) — internal text-only test, not a customer deliverable.
 
 W03–W07 are planning/test drafts only: no owner-selected segment, no customer outreach, no activated offer, no pricing commitment, and W07 is not passed.
+
+
+## Next product milestone — autonomous operation
+
+The approved owner-first direction and acceptance criteria are documented in [PRODUCT_AUTONOMY_SPEC.md](docs/PRODUCT_AUTONOMY_SPEC.md). The command center now supports selecting multiple business domains before starting; the whole-business scope takes precedence to avoid duplicate overlapping runs. This UI change records scoped missions only. Autonomous AI execution is still not operational and is never represented as completed work.
