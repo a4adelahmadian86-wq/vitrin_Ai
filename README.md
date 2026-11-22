@@ -1,6 +1,6 @@
 # Vitrin AI — local business operations system
 
-## Latest Preview — v0.3.6
+## Latest Preview — v0.3.6 (next build in progress)
 
 [Download Vitrin-Windows-Portable.zip](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.6/Vitrin-Windows-Portable.zip) · [Release notes](docs/RELEASE_NOTES_v0.3.6.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.6)
 
@@ -22,7 +22,7 @@ The application uses the user's existing Firefox installation and its native pro
 - Native 15-stage S01–S15 workflow state engine with dependency/evidence gates, mapped to approved W-01–W-15 and A-01–A-15. It supports audited revisions that reset dependent stages while preserving prior evidence.
 - Local business record layer for market evidence, customer segments, candidate services, capability tests, leads, orders, proposals, projects/tasks, content drafts, QA reports and KPI snapshots. Selecting a customer segment and activating a tested service require explicit owner decisions; project QA requires completed tasks and output references.
 - Business-operations workspace supports a manual, audited lead-to-project flow: market evidence, segments, capability tests, owner-activated offers, leads, orders, proposals, customer-acceptance evidence, projects/tasks, QA and KPI. Project QA is blocked until all tasks have output references.
-- Mission intake persists owner goals, selected scope, an initial outline and separate visible work packages, plus local document copies with SHA-256 manifests. Mission records and their work packages remain waiting_for_executor until an approved AI model and tested tools are connected. This is not autonomous execution.
+- Mission intake persists owner goals, selected scope, work packages and local document copies with SHA-256 manifests. A bounded internal executor is now implemented: after explicit Groq consent, encrypted local key storage and a successful connection test, new missions run in a background worker and produce local Markdown deliverables. TXT/Markdown/CSV/JSON/YAML/XML/HTML and DOCX attachments are hash-verified; unsupported formats fail closed. Owner feedback creates a linked revision that includes the previous delivery and original documents.
 - Exact-message approval records; editing creates a new pending request.
 - In-app approval popup while Vitrin is open; closing it is not approval and the request remains pending.
 - Attachment payloads bind to SHA-256 hashes of file bytes and can be re-verified before a future send.
@@ -39,7 +39,7 @@ The application uses the user's existing Firefox installation and its native pro
 - These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, and GUI behavior.
 
 ## Not yet operational
-Autonomous AI task execution, model-driven task decomposition, automated market research, browser task automation, Eitaa inbound reading/sending, external notifications while the app is closed, autonomous customer/order/project execution, independent automated QA, unattended scheduling and automated AI execution remain to be built and tested. Mission intake currently records the request and a deterministic outline, then waits for a real executor; it does not perform the work. The current order-to-project workflow is manual and does not execute customer work autonomously. Scheduled backups run only while Vitrin is open. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
+General autonomous business operation, scheduled source discovery, model-driven multi-agent task decomposition, automated market research, browser task automation, Eitaa inbound reading/sending, external notifications while the app is closed, autonomous customer/order execution, independent automated QA and unattended scheduling remain to be built and tested. The current executor generates bounded internal deliverables; it does not interact with external accounts or independently operate the business. The current order-to-project workflow is manual and does not execute customer work autonomously. Scheduled backups run only while Vitrin is open. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
 
 ## Constraints
 - Windows 10 64-bit; Python 3.14.10 is already installed.
