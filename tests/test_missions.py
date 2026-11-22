@@ -66,3 +66,26 @@ def test_invalid_scope_and_non_project_attachments_are_rejected(tmp_path: Path, 
     with pytest.raises(MissionError, match="فقط در حالت پروژه"):
         missions.create(scope="business", attachment_paths=[str(source)])
     store.close()
+
+
+
+@pytest.mark.parametrize(
+    "scope",
+    ["marketing", "sales", "customer_operations", "projects", "market_research"],
+)
+def test_additional_business_domains_are_independently_startable(
+    scope: str, tmp_path: Path, monkeypatch
+):
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / f"{scope}.sqlite3")
+    missions = MissionManager(store)
+
+    mission_id = missions.create(scope=scope)
+    mission = missions.get(mission_id)
+
+    assert mission is not None
+    assert mission["scope"] == scope
+    assert mission["mode"] == "business"
+    assert mission["status"] == "waiting_for_executor"
+    assert len(mission["plan"]) >= 4
+    store.close()
