@@ -1,0 +1,192 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import uuid
+from pathlib import Path
+from typing import Any
+
+from .browser import app_data_dir
+from .store import utc_now
+
+
+MISSION_SCOPES = {
+    "business": "همه فعالیت‌های کسب‌وکار",
+    "private_messages": "بررسی پیام‌های شخصی",
+    "channel_management": "مدیریت کانال و محتوای آن",
+    "channel_content": "فقط تولید محتوای کانال",
+    "custom_project": "پروژه اختصاصی",
+}
+
+PLAN_TEMPLATES = {
+    "business": [
+        "مرور وضعیت و شواهد موجود کسب‌وکار",
+        "شناسایی فرصت‌ها و اولویت‌های قابل اقدام",
+        "ارزیابی توان، محدودیت و ریسک هر اقدام",
+        "تهیه برنامه اجرایی و خروجی‌های قابل سنجش",
+        "اجرای کارهای مجاز و کنترل کیفیت",
+        "گزارش نتیجه و درخواست تصمیم‌های ضروری",
+    ],
+    "private_messages": [
+        "بررسی وضعیت اتصال و دسترسی مجاز به پیام‌های شخصی",
+        "دسته‌بندی پیام‌ها و استخراج موارد نیازمند توجه",
+        "تهیه پیش‌نویس پاسخ برای موارد لازم",
+        "نمایش پیام‌ها و پاسخ‌های پیشنهادی برای تصمیم مالک",
+    ],
+    "channel_management": [
+        "بررسی وضعیت کانال و محتوای منتشرشده",
+        "تحلیل موضوعات و نیاز مخاطب",
+        "تهیه تقویم و پیش‌نویس محتوای کانال",
+        "کنترل منبع، صحت و کیفیت محتوا",
+        "آماده‌سازی بسته انتشار و درخواست تأیید مالک",
+    ],
+    "channel_content": [
+        "تعیین موضوع و هدف محتوایی",
+        "جمع‌آوری منابع و بررسی صحت اطلاعات",
+        "تولید پیش‌نویس و نسخه‌های مناسب کانال",
+        "بازبینی نگارشی، factual و حقوق محتوا",
+        "ارائه نسخه نهایی برای تأیید انتشار",
+    ],
+    "custom_project": [
+        "خواندن شرح پروژه و مستندات پیوست",
+        "استخراج هدف، دامنه، معیار پذیرش و ابهام‌ها",
+        "ساخت برنامه و تقسیم پروژه به بسته‌های کاری",
+        "اجرای مرحله‌ای و ثبت نسخه خروجی‌ها",
+        "آزمون، بازبینی و اصلاح بر اساس بازخورد",
+        "تحویل نهایی همراه با گزارش و مستندات",
+    ],
+}
+
+
+class MissionError(ValueError):
+    pass
+
+
+class MissionManager:
+    """Persists owner-directed missions and their generated execution outlines.
+
+    This is an intake and orchestration record, not an autonomous executor.
+    Runs remain waiting_for_executor until a consented model and tested tools
+    are wired into the runtime.
+    """
+
+    def __init__(self, store):
+        self.store = store
+        self.db = store.db
+        self.db.executescript("""
+        CREATE TABLE IF NOT EXISTS mission_runs (
+            id TEXT PRIMARY KEY,
+            mode TEXT NOT NULL,
+            scope TEXT NOT NULL,
+            title TEXT NOT NULL,
+            brief TEXT NOT NULL DEFAULT '',
+            attachments_json TEXT NOT NULL DEFAULT '[]',
+            plan_json TEXT NOT NULL DEFAULT '[]',
+            status TEXT NOT NULL DEFAULT 'waiting_for_executor',
+            blocker TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS mission_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            mission_id TEXT NOT NULL,
+            event_type TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            FOREIGN KEY(mission_id) REFERENCES mission_runs(id)
+        );
+        """)
+        self.db.commit()
+
+    def create(
+        self,
+        *,
+        scope: str,
+        title: str = "",
+        brief: str = "",
+        attachment_paths: list[str] | tuple[str, ...] = (),
+    ) -> str:
+        if scope not in MISSION_SCOPES:
+            raise MissionError("حوزه مأموریت معتبر نیست.")
+        mode = "project" if scope == "custom_project" else "business"
+        brief = brief.strip()
+        title = title.strip()
+        if mode == "project" and not brief:
+            raise MissionError("برای پروژه اختصاصی، شرح هدف و نتیجه مورد انتظار الزامی است.")
+        if mode != "project" and (brief or attachment_paths):
+            raise MissionError("شرح پروژه و مستندات فقط در حالت پروژه اختصاصی پذیرفته می‌شود.")
+        if mode == "project" and not title:
+            title = brief.splitlines()[0][:100].strip() or "پروژه اختصاصی"
+
+        mission_id = uuid.uuid4().hex
+        base = app_data_dir() / "missions" / mission_id / "files"
+        copied: list[dict[str, Any]] = []
+        total_bytes = 0
+        try:
+            for raw in attachment_paths:
+                source = Path(raw).expanduser().resolve(strict=True)
+                if not source.is_file():
+                    raise MissionError(f"فایل پیوست معتبر نیست: {source.name}")
+                size = source.stat().st_size
+                total_bytes += size
+                if size > 100 * 1024 * 1024 or total_bytes > 300 * 1024 * 1024:
+                    raise MissionError("حجم پیوست‌ها بیش از حد مجاز است (۱۰۰ مگابایت برای هر فایل و ۳۰۰ مگابایت مجموع).")
+                base.mkdir(parents=True, exist_ok=True)
+                target = base / f"{len(copied)+1:02d}_{source.name}"
+                shutil.copy2(source, target)
+                digest = hashlib.sha256(target.read_bytes()).hexdigest()
+                copied.append({
+                    "name": source.name,
+                    "stored_path": str(target),
+                    "size_bytes": size,
+                    "sha256": digest,
+                })
+            now = utc_now()
+            plan = PLAN_TEMPLATES[scope]
+            blocker = (
+                "عامل اجرای مأموریت هنوز به مدل هوش مصنوعیِ مورد تأیید مالک و ابزارهای آزموده‌شده متصل نیست. "
+                "شرح و برنامه ذخیره شده‌اند، اما اجرای خودکار آغاز نشده است."
+            )
+            self.db.execute(
+                """INSERT INTO mission_runs
+                (id,mode,scope,title,brief,attachments_json,plan_json,status,blocker,created_at,updated_at)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (mission_id, mode, scope, title or MISSION_SCOPES[scope], brief,
+                 json.dumps(copied, ensure_ascii=False), json.dumps(plan, ensure_ascii=False),
+                 "waiting_for_executor", blocker, now, now),
+            )
+            self.db.execute(
+                """INSERT INTO mission_events(mission_id,event_type,detail,created_at)
+                VALUES(?,?,?,?)""",
+                (mission_id, "mission.created", json.dumps({
+                    "scope": scope, "title": title or MISSION_SCOPES[scope],
+                    "attachment_count": len(copied),
+                }, ensure_ascii=False), now),
+            )
+            self.db.commit()
+            return mission_id
+        except Exception:
+            shutil.rmtree(base.parent, ignore_errors=True)
+            raise
+
+    def list_runs(self, limit: int = 30) -> list[dict[str, Any]]:
+        rows = self.db.execute(
+            "SELECT * FROM mission_runs ORDER BY created_at DESC LIMIT ?", (limit,)
+        ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["attachments"] = json.loads(item.pop("attachments_json"))
+            item["plan"] = json.loads(item.pop("plan_json"))
+            result.append(item)
+        return result
+
+    def get(self, mission_id: str) -> dict[str, Any] | None:
+        row = self.db.execute("SELECT * FROM mission_runs WHERE id=?", (mission_id,)).fetchone()
+        if row is None:
+            return None
+        item = dict(row)
+        item["attachments"] = json.loads(item.pop("attachments_json"))
+        item["plan"] = json.loads(item.pop("plan_json"))
+        return item
