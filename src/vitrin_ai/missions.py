@@ -108,9 +108,8 @@ class MissionError(ValueError):
 class MissionManager:
     """Persists owner-directed missions and their generated execution outlines.
 
-    This is an intake and orchestration record, not an autonomous executor.
-    Runs remain waiting_for_executor until a consented model and tested tools
-    are wired into the runtime.
+    Missions are handed to the owner through the visible ChatGPT Web session;
+    no API or browser automation is used. The owner returns the response to Vitrin.
     """
 
     def __init__(self, store):
@@ -201,8 +200,7 @@ class MissionManager:
             now = utc_now()
             plan = PLAN_TEMPLATES[scope]
             blocker = (
-                "عامل اجرای مأموریت هنوز به مدل هوش مصنوعیِ مورد تأیید مالک و ابزارهای آزموده‌شده متصل نیست. "
-                "شرح و برنامه ذخیره شده‌اند، اما اجرای خودکار آغاز نشده است."
+                "مأموریت ثبت شده است و تا آماده‌سازی پرامپت برای ChatGPT Web در صف محلی می‌ماند."
             )
             self.db.execute(
                 """INSERT INTO mission_runs
