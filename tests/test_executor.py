@@ -45,6 +45,11 @@ def test_executor_delivers_artifact_and_records_audit(tmp_path, monkeypatch):
     assert artifact.is_file()
     assert "معیارهای تحویل" in artifact.read_text(encoding="utf-8")
     assert result["artifact_sha256"]
+    step_states = [row["status"] for row in store.db.execute(
+        "SELECT status FROM mission_steps WHERE mission_id=? ORDER BY sequence", (mission_id,)
+    ).fetchall()]
+    assert step_states[:-1] == ["planned"] * (len(step_states) - 1)
+    assert step_states[-1] == "completed"
     assert ai.calls
     assert store.db.execute(
         "SELECT COUNT(*) FROM mission_events WHERE mission_id=? AND event_type='mission.delivered'",
