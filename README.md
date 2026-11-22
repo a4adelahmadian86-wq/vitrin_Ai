@@ -33,10 +33,11 @@ The application uses the user's existing Firefox installation and its native pro
 - No outbound Eitaa messages are sent.
 
 ## Verified engineering status
-- Latest verified Linux CI for v0.3.6 (run 45019033019): 72 passed, 2 skipped.
-- Latest verified Windows test run (run 45019033031): 74 passed.
-- Windows portable package built successfully and the packaged executable passed the Windows-runner startup smoke test (release ZIP 15,006,684 bytes).
-- These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, and GUI behavior.
+- Linux CI for release commit e1e5c8c: 83 passed, 2 skipped.
+- Windows test suite: 85 passed.
+- Windows portable ZIP built successfully; packaged executable passed the Windows-runner startup smoke test.
+- Release v0.3.7 is published as a GitHub prerelease.
+- These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, DPAPI and GUI behavior.
 
 ## Not yet operational
 General autonomous business operation, scheduled source discovery, model-driven multi-agent task decomposition, automated market research, browser task automation, Eitaa inbound reading/sending, external notifications while the app is closed, autonomous customer/order execution, independent automated QA and unattended scheduling remain to be built and tested. The current executor generates bounded internal deliverables; it does not interact with external accounts or independently operate the business. The current order-to-project workflow is manual and does not execute customer work autonomously. Scheduled backups run only while Vitrin is open. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
