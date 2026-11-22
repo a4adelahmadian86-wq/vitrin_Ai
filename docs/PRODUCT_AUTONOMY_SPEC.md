@@ -156,3 +156,12 @@ The orchestrator must not invent capabilities or claim that a browser, Eitaa, mo
 - No reading Firefox cookies, passwords, tokens, or private browser storage.
 - GitHub is the versioned source of truth for downloadable releases.
 - The prompt library is reference material, not the runtime execution engine.
+
+
+## 8. Zero-cost AI and browser boundary
+
+- The owner requires the complete product path to remain free: no paid API, paid model, subscription, billing setup, or automatic paid fallback.
+- The selected AI surface is the owner's existing ChatGPT Free web session in the persistent Firefox profile.
+- Vitrin may prepare prompts locally, copy them to the clipboard, and open the visible ChatGPT page. The owner manually submits prompts and imports responses.
+- Vitrin must not read browser cookies, passwords, tokens, private storage, or automate/extract ChatGPT website output. Therefore this handoff is not unattended execution; do not claim otherwise.
+- If ChatGPT Free usage limits are reached, missions remain queued until the owner can continue. Never switch to a paid route.
