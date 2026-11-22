@@ -22,7 +22,7 @@ The application uses the user's existing Firefox installation and its native pro
 - Native 15-stage S01–S15 workflow state engine with dependency/evidence gates, mapped to approved W-01–W-15 and A-01–A-15. It supports audited revisions that reset dependent stages while preserving prior evidence.
 - Local business record layer for market evidence, customer segments, candidate services, capability tests, leads, orders, proposals, projects/tasks, content drafts, QA reports and KPI snapshots. Selecting a customer segment and activating a tested service require explicit owner decisions; project QA requires completed tasks and output references.
 - Business-operations workspace supports a manual, audited lead-to-project flow: market evidence, segments, capability tests, owner-activated offers, leads, orders, proposals, customer-acceptance evidence, projects/tasks, QA and KPI. Project QA is blocked until all tasks have output references.
-- Mission intake persists owner goals, selected scope, initial work outline, and local document copies with SHA-256 manifests. Mission records remain waiting_for_executor until an approved AI model and tested tools are connected. This is not autonomous execution.
+- Mission intake persists owner goals, selected scope, an initial outline and separate visible work packages, plus local document copies with SHA-256 manifests. Mission records and their work packages remain waiting_for_executor until an approved AI model and tested tools are connected. This is not autonomous execution.
 - Exact-message approval records; editing creates a new pending request.
 - In-app approval popup while Vitrin is open; closing it is not approval and the request remains pending.
 - Attachment payloads bind to SHA-256 hashes of file bytes and can be re-verified before a future send.
@@ -33,9 +33,9 @@ The application uses the user's existing Firefox installation and its native pro
 - No outbound Eitaa messages are sent.
 
 ## Verified engineering status
-- Latest verified Linux CI (run 44939459540): 69 passed, 2 skipped.
-- Latest verified Windows test run (run 44939459562): 71 passed.
-- Windows portable package built successfully; the packaged executable passed the Windows-runner startup smoke test (release ZIP 14,994,999 bytes).
+- Latest verified Linux CI for v0.3.6 (run 45019033019): 72 passed, 2 skipped.
+- Latest verified Windows test run (run 45019033031): 74 passed.
+- Windows portable package built successfully and the packaged executable passed the Windows-runner startup smoke test (release ZIP 15,006,684 bytes).
 - These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, and GUI behavior.
 
 ## Not yet operational
