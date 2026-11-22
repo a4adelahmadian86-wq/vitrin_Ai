@@ -36,7 +36,7 @@ The application uses the user's existing Firefox installation and its native pro
 - Linux CI for release commit e1e5c8c: 83 passed, 2 skipped.
 - Windows test suite: 85 passed.
 - Windows portable ZIP built successfully; packaged executable passed the Windows-runner startup smoke test.
-- Release v0.3.7 is published as a GitHub prerelease.
+- Release v0.3.8 is published as a GitHub prerelease.
 - These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, DPAPI and GUI behavior.
 
 ## Not yet operational
