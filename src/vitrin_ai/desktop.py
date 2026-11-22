@@ -379,10 +379,14 @@ class VitrinApp:
         except Exception as exc:
             messagebox.showerror("آماده‌سازی ChatGPT ناموفق بود", str(exc), parent=self.root)
             return False
+        if self.mission_tree.exists(mission_id):
+            self.mission_tree.selection_set(mission_id)
+            self.mission_tree.focus(mission_id)
+            self.show_mission_detail()
         self.open_browser(CHATGPT_WEB)
         messagebox.showinfo(
             "پرامپت آماده است",
-            "پرامپت مأموریت در حافظه موقت کپی شد و ChatGPT Web در نمایه ثابت Firefox باز شد.\n\n"
+            "پرامپت مأموریت در حافظه موقت کپی شد و درخواست بازکردن ChatGPT Web در نمایه ثابت Firefox ارسال شد.\n\n"
             "۱) در ChatGPT کلیدهای Ctrl+V را بزن و پیام را ارسال کن.\n"
             "۲) پس از دریافت پاسخ کامل، پاسخ را کپی کن.\n"
             "۳) به ویترین برگرد و «ثبت پاسخ ChatGPT» را بزن و متن را وارد کن.\n\n"
