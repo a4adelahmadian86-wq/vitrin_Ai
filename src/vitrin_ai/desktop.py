@@ -191,20 +191,34 @@ class VitrinApp:
             style="Muted.TLabel", justify="right", wraplength=1050,
         ).pack(anchor="e", fill="x", pady=(6, 14))
 
-        controls = ttk.Frame(hero)
+        scope_picker = ttk.Frame(hero, style="Panel.TFrame")
+        scope_picker.pack(fill="x", pady=(0, 14))
+        ttk.Label(scope_picker, text="چه بخش‌هایی را اجرا کنم؟ (امکان انتخاب چند بخش وجود دارد)",
+                  style="Section.TLabel").pack(anchor="e", pady=(0, 8))
+        self.scope_vars = {
+            key: tk.BooleanVar(value=(key == "business"))
+            for key in MISSION_SCOPES if key != "custom_project"
+        }
+        scope_grid = ttk.Frame(scope_picker, style="Panel.TFrame")
+        scope_grid.pack(fill="x")
+        scope_keys = list(self.scope_vars)
+        for index, key in enumerate(scope_keys):
+            check = ttk.Checkbutton(
+                scope_grid, text=MISSION_SCOPES[key], variable=self.scope_vars[key],
+            )
+            check.grid(row=index // 3, column=2 - (index % 3), sticky="e",
+                       padx=12, pady=7)
+        for column in range(3):
+            scope_grid.columnconfigure(column, weight=1, uniform="scope")
+
+        controls = ttk.Frame(hero, style="Panel.TFrame")
         controls.pack(fill="x")
-        self.mission_scope_var = tk.StringVar(value=MISSION_SCOPES["business"])
-        self.mission_scope_combo = ttk.Combobox(
-            controls, textvariable=self.mission_scope_var, state="readonly",
-            values=list(MISSION_SCOPES.values()), width=38, justify="right",
-        )
-        self.mission_scope_combo.pack(side="right", padx=(0, 10), ipady=4)
         ttk.Button(
-            controls, text="شروع مأموریت", command=self.start_selected_mission,
+            controls, text="شروع", command=self.start_selected_mission,
             style="Accent.TButton",
         ).pack(side="right")
         ttk.Button(
-            controls, text="سپردن پروژه اختصاصی", command=self.open_project_intake,
+            controls, text="اجرای پروژه اختصاصی", command=self.open_project_intake,
         ).pack(side="left", padx=4)
 
         self.mission_status = ttk.Label(
@@ -269,15 +283,37 @@ class VitrinApp:
         ).pack(anchor="e", fill="x", pady=(8, 0))
 
     def start_selected_mission(self):
-        selected = self.mission_scope_var.get()
-        scope = next((key for key, label in MISSION_SCOPES.items() if label == selected), None)
-        if scope is None:
-            messagebox.showwarning("انتخاب حوزه", "ابتدا حوزه مأموریت را انتخاب کن.", parent=self.root)
+        selected_scopes = [
+            key for key, variable in self.scope_vars.items() if variable.get()
+        ]
+        if not selected_scopes:
+            messagebox.showwarning(
+                "انتخاب حوزه", "حداقل یک بخش را انتخاب کن؛ یا اجرای کامل کسب‌وکار را فعال کن.",
+                parent=self.root,
+            )
             return
-        if scope == "custom_project":
-            self.open_project_intake()
+        # Whole-business mode subsumes the individual scopes and must not
+        # create duplicate overlapping mission records.
+        if "business" in selected_scopes:
+            selected_scopes = ["business"]
+        created = []
+        try:
+            for scope in selected_scopes:
+                created.append(self.missions.create(scope=scope))
+        except (MissionError, OSError) as exc:
+            messagebox.showerror("شروع اجرا ناموفق بود", str(exc), parent=self.root)
             return
-        self._create_mission(scope)
+        self.refresh_missions()
+        self.refresh()
+        self.mission_status.configure(
+            text=f"{len(created)} مأموریت ثبت شد؛ اجرای واقعی پس از اتصال عامل هوشمند و ابزارهای آزموده‌شده فعال می‌شود."
+        )
+        messagebox.showinfo(
+            "درخواست اجرا ثبت شد",
+            f"{len(created)} حوزه برای اجرا ثبت شد.\n\n"
+            "توجه: این نسخه هنوز عامل اجرایی متصل ندارد؛ بنابراین مأموریت‌ها در صف باقی می‌مانند و هیچ کاری به‌اشتباه انجام‌شده اعلام نمی‌شود.",
+            parent=self.root,
+        )
 
     def _create_mission(self, scope: str, title: str = "", brief: str = "", attachments=()):
         try:
