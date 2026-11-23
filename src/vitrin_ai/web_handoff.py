@@ -8,19 +8,19 @@ from typing import Any
 from xml.etree import ElementTree
 
 from .missions import MISSION_SCOPES, MissionError
+from .browser import AI_WEB_PROVIDERS, DEFAULT_AI_PROVIDER
 from .store import utc_now
 
 
-class ChatGPTWebHandoffError(RuntimeError):
-    """A safe, owner-mediated handoff to the signed-in ChatGPT website."""
+class WebAIHandoffError(RuntimeError):
+    """A safe, owner-mediated handoff to a selected free web AI provider."""
 
 
-class ChatGPTWebHandoff:
-    """Prepare prompts for ChatGPT Web and import owner-pasted responses.
+class WebAIHandoff:
+    """Prepare prompts for a selected web AI and import owner-copied responses.
 
-    Does not automate ChatGPT's website, inspect browser storage, read cookies,
-    or call a paid API. The owner sends the prompt and returns the response
-    through the visible Firefox UI.
+    Does not automate websites, inspect browser storage, read cookies, or call
+    APIs. The owner submits the prompt and returns the response through Firefox.
     """
 
     MAX_FILE_CHARS = 40_000
@@ -51,33 +51,36 @@ class ChatGPTWebHandoff:
         for item in mission["attachments"]:
             path = Path(item["stored_path"])
             if not path.is_file():
-                raise ChatGPTWebHandoffError(f"فایل مستندات پیدا نشد: {item['name']}")
+                raise WebAIHandoffError(f"فایل مستندات پیدا نشد: {item['name']}")
             if hashlib.sha256(path.read_bytes()).hexdigest() != item["sha256"]:
-                raise ChatGPTWebHandoffError(f"محتوای فایل پس از ثبت تغییر کرده است: {item['name']}")
+                raise WebAIHandoffError(f"محتوای فایل پس از ثبت تغییر کرده است: {item['name']}")
             suffix = path.suffix.lower()
             if suffix == ".docx":
                 text = self._extract_docx(path)
             elif suffix in {".md", ".txt", ".csv", ".json", ".yaml", ".yml", ".xml", ".html"}:
                 text = path.read_text(encoding="utf-8-sig")
             else:
-                raise ChatGPTWebHandoffError(
+                raise WebAIHandoffError(
                     f"قالب فایل «{item['name']}» هنوز استخراج متن آزموده‌شده ندارد؛ "
                     "برای جلوگیری از نادیده‌گرفتن مستندات، آماده‌سازی متوقف شد."
                 )
             text = text[:self.MAX_FILE_CHARS]
             total += len(text)
             if total > self.MAX_TOTAL_CONTEXT:
-                raise ChatGPTWebHandoffError("حجم متن مستندات از سقف امن پردازش این نسخه بیشتر است.")
+                raise WebAIHandoffError("حجم متن مستندات از سقف امن پردازش این نسخه بیشتر است.")
             chunks.append(f"\n--- سند: {item['name']} ---\n{text}")
         return "\n".join(chunks)
 
-    def prepare(self, mission_id: str) -> str:
+    def prepare(self, mission_id: str, provider_id: str = DEFAULT_AI_PROVIDER) -> str:
+        provider = AI_WEB_PROVIDERS.get(provider_id)
+        if provider is None:
+            raise WebAIHandoffError("سرویس‌دهنده هوش مصنوعی انتخاب‌شده معتبر نیست.")
         row = self.db.execute("SELECT * FROM mission_runs WHERE id=?", (mission_id,)).fetchone()
         if row is None:
             raise MissionError("مأموریت پیدا نشد.")
         mission = dict(row)
         if mission["status"] not in {"waiting_for_executor", "waiting_for_web_response"}:
-            raise ChatGPTWebHandoffError("این مأموریت در وضعیت آماده ارسال به ChatGPT Web نیست.")
+            raise WebAIHandoffError("این مأموریت در وضعیت آماده ارسال به ChatGPT Web نیست.")
         mission["attachments"] = json.loads(mission.pop("attachments_json"))
         mission["plan"] = json.loads(mission.pop("plan_json"))
         documents = self._read_attachments(mission)
@@ -104,7 +107,7 @@ class ChatGPTWebHandoff:
         now = utc_now()
         self.db.execute(
             "UPDATE mission_runs SET status='waiting_for_web_response',blocker=?,updated_at=? WHERE id=?",
-            ("پرامپت آماده است؛ پاسخ باید از صفحه ChatGPT در Firefox به ویترین برگردانده شود.", now, mission_id),
+            (f"پرامپت آماده است؛ پاسخ باید از صفحه {provider['label']} در Firefox به ویترین برگردانده شود.", now, mission_id),
         )
         self.db.execute(
             "UPDATE mission_steps SET status='planned',updated_at=? WHERE mission_id=?",
@@ -112,8 +115,8 @@ class ChatGPTWebHandoff:
         )
         self.db.execute(
             "INSERT INTO mission_events(mission_id,event_type,detail,created_at) VALUES(?,?,?,?)",
-            (mission_id, "mission.chatgpt_web_prompt_prepared",
-             "پرامپت برای ارسال دستی در ChatGPT Web آماده شد؛ هیچ API یا اتوماسیون وب استفاده نشد.", now),
+            (mission_id, "mission.web_ai_prompt_prepared",
+             json.dumps({"provider_id": provider_id, "provider_label": provider["label"]}, ensure_ascii=False), now),
         )
         self.db.commit()
         return prompt
@@ -124,10 +127,20 @@ class ChatGPTWebHandoff:
             raise MissionError("مأموریت پیدا نشد.")
         mission = dict(row)
         if mission["status"] != "waiting_for_web_response":
-            raise ChatGPTWebHandoffError("این مأموریت در انتظار پاسخ ChatGPT Web نیست.")
+            raise WebAIHandoffError("این مأموریت در انتظار پاسخ ChatGPT Web نیست.")
+        event = self.db.execute(
+            "SELECT detail FROM mission_events WHERE mission_id=? AND event_type='mission.web_ai_prompt_prepared' ORDER BY created_at DESC LIMIT 1",
+            (mission_id,),
+        ).fetchone()
+        try:
+            provider_info = json.loads(event["detail"]) if event else {}
+        except (TypeError, ValueError):
+            provider_info = {}
+        provider = AI_WEB_PROVIDERS.get(provider_info.get("provider_id", DEFAULT_AI_PROVIDER))
+        provider_label = provider_info.get("provider_label") or (provider["label"] if provider else "سرویس وب")
         response_text = response_text.strip()
         if len(response_text) < self.MIN_RESPONSE_CHARS:
-            raise ChatGPTWebHandoffError(
+            raise WebAIHandoffError(
                 f"پاسخ برای ثبت تحویل کوتاه است؛ حداقل {self.MIN_RESPONSE_CHARS} نویسه لازم است."
             )
         folder = self.output_root / mission_id
@@ -137,14 +150,14 @@ class ChatGPTWebHandoff:
         header = (
             f"# {mission['title']}\n\n- Mission: `{mission_id}`\n"
             f"- Scope: {MISSION_SCOPES.get(mission['scope'], mission['scope'])}\n"
-            "- AI: ChatGPT Web (owner-mediated; manually returned response)\n"
+            f"- AI: {provider_label} (owner-mediated; manually returned response)\n"
             f"- Imported: {utc_now()}\n\n---\n\n"
         )
         target.write_text(header + response_text + "\n", encoding="utf-8")
         result = {
             "artifact_path": str(target),
             "artifact_sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
-            "model": "ChatGPT Web (model not asserted)",
+            "model": provider_label,
             "usage": {},
         }
         now = utc_now()
@@ -157,7 +170,7 @@ class ChatGPTWebHandoff:
             """INSERT INTO mission_steps
             (id,mission_id,sequence,title,status,result,created_at,updated_at)
             VALUES(?,?,?,?,?,?,?,?)""",
-            (step_id, mission_id, sequence, "ثبت پاسخ و تحویل خروجی ChatGPT Web",
+            (step_id, mission_id, sequence, "ثبت پاسخ و تحویل خروجی هوش مصنوعی وب",
              "completed", json.dumps(result, ensure_ascii=False), now, now),
         )
         self.db.execute(
@@ -166,8 +179,13 @@ class ChatGPTWebHandoff:
         )
         self.db.execute(
             "INSERT INTO mission_events(mission_id,event_type,detail,created_at) VALUES(?,?,?,?)",
-            (mission_id, "mission.delivered_from_chatgpt_web",
+            (mission_id, "mission.delivered_from_web_ai",
              json.dumps(result, ensure_ascii=False), now),
         )
         self.db.commit()
         return result
+
+
+# Backwards-compatible names for older integrations/tests.
+ChatGPTWebHandoff = WebAIHandoff
+ChatGPTWebHandoffError = WebAIHandoffError
