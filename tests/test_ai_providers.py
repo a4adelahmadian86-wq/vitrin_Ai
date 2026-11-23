@@ -11,19 +11,17 @@ class FakeResponse:
         return False
 
 
-def test_default_provider_is_domestic_free_chat():
-    assert DEFAULT_AI_PROVIDER == "1xai"
-    assert "afarinai" in AI_WEB_PROVIDERS
-    assert "1xai" in AI_WEB_PROVIDERS
-    assert "globot" not in AI_WEB_PROVIDERS
-    assert "ChatGPT" not in AI_WEB_PROVIDERS
+def test_chatgpt_web_is_the_only_quality_first_free_provider():
+    assert DEFAULT_AI_PROVIDER == "chatgpt"
+    assert list(AI_WEB_PROVIDERS) == ["chatgpt"]
+    assert AI_WEB_PROVIDERS["chatgpt"]["url"] == "https://chatgpt.com/"
 
 
 def test_probe_reports_reachable_page(monkeypatch):
     import vitrin_ai.browser as browser
 
     monkeypatch.setattr(browser.urllib.request, "urlopen", lambda *args, **kwargs: FakeResponse())
-    ok, detail = probe_ai_provider("1xai")
+    ok, detail = probe_ai_provider("chatgpt")
     assert ok
     assert "200" in detail
 
@@ -35,7 +33,7 @@ def test_probe_reports_unreachable_page(monkeypatch):
     def fail(*args, **kwargs):
         raise urllib.error.URLError("blocked")
     monkeypatch.setattr(browser.urllib.request, "urlopen", fail)
-    ok, detail = probe_ai_provider("afarinai")
+    ok, detail = probe_ai_provider("chatgpt")
     assert not ok
     assert "دسترسی برقرار نشد" in detail
 
