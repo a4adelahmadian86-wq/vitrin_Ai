@@ -36,7 +36,7 @@ def probe_ai_provider(provider_id: str, timeout: float = 8.0) -> tuple[bool, str
         return False, "سرویس‌دهنده ناشناخته است."
     request = urllib.request.Request(
         provider["url"],
-        headers={"User-Agent": "VitrinAI/0.3.11 reachability-check"},
+        headers={"User-Agent": "VitrinAI/0.3.12 reachability-check"},
         method="GET",
     )
     try:
