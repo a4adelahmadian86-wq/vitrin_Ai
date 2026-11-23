@@ -60,7 +60,7 @@ def test_deliver_imports_owner_returned_response_and_records_hash(tmp_path):
         path = Path(result["artifact_path"])
         assert path.is_file()
         assert hashlib.sha256(path.read_bytes()).hexdigest() == result["artifact_sha256"]
-        assert "گلوبات" in path.read_text(encoding="utf-8")
+        assert "1xAi" in path.read_text(encoding="utf-8")
         assert manager.get(mission_id)["status"] == "completed"
         events = store.db.execute("SELECT event_type FROM mission_events WHERE mission_id=?", (mission_id,)).fetchall()
         assert any(e["event_type"] == "mission.delivered_from_web_ai" for e in events)
