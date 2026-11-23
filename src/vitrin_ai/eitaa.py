@@ -287,7 +287,7 @@ class EitaaInbox:
             if not message.text.strip():
                 continue
             if message.message_id.startswith("visible-") or not message.message_id:
-                fallback = "\\0".join((
+                fallback = chr(0).join((
                     message.conversation, message.sender, message.timestamp, message.text
                 ))
                 stable_id = hashlib.sha256(fallback.encode("utf-8")).hexdigest()
