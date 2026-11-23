@@ -100,5 +100,5 @@ def test_open_eitaa_automation_uses_only_dedicated_profile(tmp_path, monkeypatch
     assert "-no-remote" in args
     assert "-profile" in args
     assert str(profile_dir) in args
-    assert "-marionette" in args
+    assert "--marionette" in args
     assert browser_module.EITAA_WEB in args
