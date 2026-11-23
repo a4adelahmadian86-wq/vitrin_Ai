@@ -91,7 +91,7 @@ def test_handoff_remembers_selected_provider_across_response_import(tmp_path):
         response = "# نتیجه جایگزین\n" + ("پاسخ آزمایشی کامل. " * 30)
         result = handoff.deliver(mission_id, response)
         saved = Path(result["artifact_path"]).read_text(encoding="utf-8")
-        assert "1xAi" in saved
+        assert "ChatGPT Web" in saved
         assert result["model"].startswith("ChatGPT Web")
     finally:
         store.close()
