@@ -114,3 +114,26 @@ def test_inbox_deduplicates_fallback_messages_without_dom_id(tmp_path):
     assert inbox.ingest([msg]) == {"inserted": 1, "duplicates": 0}
     assert inbox.ingest([msg]) == {"inserted": 0, "duplicates": 1}
     store.close()
+
+
+def test_inspector_requires_official_eitaa_origin():
+    from vitrin_ai.eitaa import inspect_eitaa_page
+    class Client:
+        def execute_script(self, script):
+            return {"url": "https://example.com/", "ready": "complete"}
+    with pytest.raises(EitaaPageError, match="وب ایتا نیست"):
+        inspect_eitaa_page(Client())
+
+
+def test_inspector_reads_only_after_page_guard():
+    from vitrin_ai.eitaa import inspect_eitaa_page
+    class Client:
+        calls = 0
+        def execute_script(self, script):
+            self.calls += 1
+            if self.calls == 1:
+                return {"url": "https://web.eitaa.com/", "ready": "complete"}
+            return [{"message_id": "m1", "text": "سلام", "conversation": "c1"}]
+    client = Client()
+    assert inspect_eitaa_page(client)[0].text == "سلام"
+    assert client.calls == 2
