@@ -173,7 +173,7 @@ class FirefoxProfile:
             try:
                 profile_root.mkdir(parents=True, exist_ok=True)
                 completed = subprocess.run(
-                    [str(self.executable), "-CreateProfile", f"{self.profile_name} {profile_path}"],
+                    [str(self.executable), "-no-remote", "-CreateProfile", f"{self.profile_name} {profile_path}"],
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
                     text=True,
