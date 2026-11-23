@@ -9,7 +9,24 @@ from pathlib import Path
 
 
 EITAA_WEB = "https://web.eitaa.com/"
-CHATGPT_WEB = "https://chatgpt.com/"
+# Provider URLs are browser handoffs only; no site is automated or scraped.
+AI_WEB_PROVIDERS = {
+    "globot": {
+        "label": "گلوبات — چت رایگان نامحدود (طبق اعلام سرویس)",
+        "url": "https://www.globot.ir/",
+        "quota": "رایگان نامحدود برای چت‌بات پایه؛ امکانات دیگر ممکن است پولی باشند.",
+        "privacy": "سرویس ثالث؛ اطلاعات حساس مشتری را فقط با مجوز و پس از بررسی سیاست حریم خصوصی وارد کنید.",
+        "evidence": "سایت رسمی سرویس ایرانی بودن و پلن چت رایگان نامحدود را اعلام می‌کند؛ دسترسی از ISP مالک باید آزموده شود.",
+    },
+    "1xai": {
+        "label": "1xAi — اعتبار رایگان ماهانه",
+        "url": "https://1xai.ir/chat-farsi",
+        "quota": "اعتبار چت ۱۰۰٬۰۰۰ تومان در هر ۳۰ روز با سقف هفتگی؛ API در پلن رایگان تضمین نشده است.",
+        "privacy": "درگاه مستقل؛ متن گفتگو به ارائه‌دهنده مدل بالادستی منتقل می‌شود. برای داده محرمانه استفاده نشود.",
+        "evidence": "صفحه رسمی پلن رایگان و محدودیت‌ها را اعلام می‌کند؛ دسترسی از ISP مالک باید آزموده شود.",
+    },
+}
+DEFAULT_AI_PROVIDER = "globot"
 PROFILE_NAME = "Vitrin-AI"
 
 
