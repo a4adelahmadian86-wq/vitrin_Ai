@@ -105,6 +105,8 @@ class VitrinApp:
         style.configure("TLabel", background=BG, foreground=TEXT, font=("Segoe UI", 10))
         style.configure("Title.TLabel", font=("Segoe UI", 23, "bold"), foreground=TEXT)
         style.configure("Section.TLabel", font=("Segoe UI", 14, "bold"), foreground=TEXT)
+        style.configure("PanelSection.TLabel", background=PANEL, font=("Segoe UI", 14, "bold"), foreground=TEXT)
+        style.configure("PanelMuted.TLabel", background=PANEL, foreground=MUTED, font=("Segoe UI", 9))
         style.configure("Muted.TLabel", foreground=MUTED, font=("Segoe UI", 9))
         style.configure("Panel.TLabel", background=PANEL, foreground=TEXT, padding=18,
                          font=("Segoe UI", 11, "bold"))
@@ -147,143 +149,146 @@ class VitrinApp:
                   foreground=[("disabled", MUTED)])
 
     def _build(self):
-        header = ttk.Frame(self.root, padding=(22, 18))
+        header = ttk.Frame(self.root, padding=(28, 20))
         header.pack(fill="x")
         ttk.Label(header, text="ویترین", style="Title.TLabel").pack(side="right")
-        ttk.Label(header, text="سامانه مدیریت و اجرای کسب‌وکار هوشمند",
-                  style="Muted.TLabel").pack(side="right", padx=18)
-        self.health = ttk.Label(header, text="در حال بررسی وضعیت…", style="Muted.TLabel")
-        self.health.configure(text=f"نسخه {__version__} آزمایشی | اتصال‌ها هنوز روی رایانه مالک آزموده نشده‌اند")
+        ttk.Label(header, text="دستیار هوشمند کسب‌وکار", style="Muted.TLabel").pack(side="right", padx=14)
+        self.health = ttk.Label(header, text="محیط محلی ویترین | نسخه آزمایشی", style="Muted.TLabel")
         self.health.pack(side="left")
 
-        self.tabs = ttk.Notebook(self.root)
-        self.tabs.pack(fill="both", expand=True, padx=18, pady=(0, 18))
-        self.home = ttk.Frame(self.tabs, padding=18)
-        self.tasks = ttk.Frame(self.tabs, padding=18)
-        self.approvals = ttk.Frame(self.tabs, padding=18)
-        self.connections = ttk.Frame(self.tabs, padding=18)
-        self.workflow_tab = ttk.Frame(self.tabs, padding=18)
-        self.operations_tab = ttk.Frame(self.tabs, padding=18)
-        self.ai_tab = ttk.Frame(self.tabs, padding=18)
-        self.tabs.add(self.home, text="خانه")
-        self.tabs.add(self.tasks, text="کارها و پروژه‌ها")
-        self.tabs.add(self.approvals, text="تأیید پیام‌ها")
-        self.tabs.add(self.connections, text="اتصال‌ها")
-        self.tabs.add(self.workflow_tab, text="مسیر تحقق هدف")
-        self.tabs.add(self.operations_tab, text="عملیات کسب‌وکار")
-        self.tabs.add(self.ai_tab, text="هوش مصنوعی")
+        # Only the three owner-facing activities are shown in the main window.
+        # Technical workspaces stay internal and are not exposed as navigation.
+        self.home = ttk.Frame(self.root, padding=(28, 8, 28, 18))
+        self.home.pack(fill="both", expand=True)
+        self.tasks = ttk.Frame(self.root, padding=18)
+        self.approvals = ttk.Frame(self.root, padding=18)
+        self.connections = ttk.Frame(self.root, padding=18)
+        self.workflow_tab = ttk.Frame(self.root, padding=18)
+        self.operations_tab = ttk.Frame(self.root, padding=18)
+        self.ai_tab = ttk.Frame(self.root, padding=18)
+
         self._home_tab()
         self._tasks_tab()
-        self._approvals_tab()
         self._connections_tab()
         self._workflow_tab()
         self._operations_tab()
         self._ai_tab()
 
     def _home_tab(self):
-        # Compact command center: the owner should reach the common actions
-        # without hunting through secondary tabs.
-        ttk.Label(self.home, text="مرکز فرماندهی ویترین", style="Title.TLabel").pack(
-            anchor="e", pady=(2, 2)
-        )
+        intro = ttk.Frame(self.home)
+        intro.pack(fill="x", pady=(0, 14))
+        ttk.Label(intro, text="امروز چه کاری انجام دهیم؟", style="Title.TLabel").pack(anchor="e")
         ttk.Label(
-            self.home,
-            text="هدف را انتخاب کن؛ ویترین مأموریت را ثبت و مسیر اجرای مجاز را آماده می‌کند.",
-            style="Muted.TLabel",
-        ).pack(anchor="e", pady=(0, 10))
+            intro,
+            text="تو فقط پروژه را تعریف می‌کنی یا موارد نیازمند تصمیم را تأیید و اصلاح می‌کنی؛ کارهای داخلی باید بر عهده ویترین باشد.",
+            style="PanelMuted.TLabel", justify="right", wraplength=1080,
+        ).pack(anchor="e", pady=(4, 0))
 
-        shortcuts = ttk.Frame(self.home, style="Panel.TFrame", padding=10)
-        shortcuts.pack(fill="x", pady=(0, 10))
-        ttk.Button(shortcuts, text="شروع مأموریت", command=self.start_selected_mission,
-                   style="Accent.TButton").pack(side="right", padx=4)
-        ttk.Button(shortcuts, text="سپردن پروژه جدید", command=self.open_project_intake).pack(side="right", padx=4)
-        ttk.Button(shortcuts, text="تأیید پیام‌ها", command=lambda: self.tabs.select(self.approvals)).pack(side="right", padx=4)
-        ttk.Button(shortcuts, text="اتصال‌ها", command=lambda: self.tabs.select(self.connections)).pack(side="right", padx=4)
-        ttk.Button(shortcuts, text="هوش مصنوعی", command=lambda: self.tabs.select(self.ai_tab)).pack(side="right", padx=4)
+        actions = ttk.Frame(self.home)
+        actions.pack(fill="x", pady=(0, 14))
+        for col in range(3):
+            actions.columnconfigure(col, weight=1, uniform="owner-actions")
 
-        hero = ttk.Frame(self.home, style="Panel.TFrame", padding=14)
-        hero.pack(fill="x", pady=(0, 10))
-        ttk.Label(hero, text="دامنه مأموریت", style="Section.TLabel").pack(anchor="e")
+        project = ttk.Frame(actions, style="Panel.TFrame", padding=16)
+        project.grid(row=0, column=2, sticky="nsew", padx=(0, 6))
+        ttk.Label(project, text="۱. اجرای پروژه", style="PanelSection.TLabel").pack(anchor="e")
         ttk.Label(
-            hero,
-            text="پیش‌فرض: کل کسب‌وکار. اگر فقط یک بخش را می‌خواهی، تیک کل کسب‌وکار را بردار و حوزه دلخواه را انتخاب کن.",
-            style="Muted.TLabel", justify="right", wraplength=1050,
-        ).pack(anchor="e", fill="x", pady=(3, 8))
+            project, text="نتیجه موردنظرت را توضیح بده؛ برنامه‌ریزی و تقسیم کار باید بر عهده ویترین باشد.",
+            style="PanelMuted.TLabel", justify="right", wraplength=300,
+        ).pack(anchor="e", fill="x", pady=(8, 12))
+        ttk.Button(project, text="سپردن پروژه جدید", style="Accent.TButton",
+                   command=self.open_project_intake).pack(anchor="e")
 
-        self.scope_vars = {
-            key: tk.BooleanVar(value=(key == "business"))
-            for key in MISSION_SCOPES if key != "custom_project"
-        }
-        scope_grid = ttk.Frame(hero, style="Panel.TFrame")
-        scope_grid.pack(fill="x")
-        scope_keys = list(self.scope_vars)
-        for index, key in enumerate(scope_keys):
-            ttk.Checkbutton(
-                scope_grid, text=MISSION_SCOPES[key], variable=self.scope_vars[key],
-                style="Scope.TCheckbutton",
-            ).grid(row=index // 3, column=2 - (index % 3), sticky="e", padx=10, pady=3)
-        for column in range(3):
-            scope_grid.columnconfigure(column, weight=1, uniform="scope")
+        channel = ttk.Frame(actions, style="Panel.TFrame", padding=16)
+        channel.grid(row=0, column=1, sticky="nsew", padx=6)
+        ttk.Label(channel, text="۲. پیام در کانال", style="PanelSection.TLabel").pack(anchor="e")
+        ttk.Label(
+            channel, text="تهیه و انتشار پیام کانال؛ پیش از انتشار باید متن و مقصد را تأیید کنی.",
+            style="PanelMuted.TLabel", justify="right", wraplength=300,
+        ).pack(anchor="e", fill="x", pady=(8, 8))
+        ttk.Label(
+            channel, text="هنوز فعال نیست: اتصال و خواندن/ارسال ایتا پیاده‌سازی و آزموده نشده است.",
+            style="PanelMuted.TLabel", justify="right", wraplength=300,
+        ).pack(anchor="e", fill="x", pady=(0, 8))
+        ttk.Button(channel, text="در انتظار فعال‌سازی", state="disabled").pack(anchor="e")
 
+        private = ttk.Frame(actions, style="Panel.TFrame", padding=16)
+        private.grid(row=0, column=0, sticky="nsew", padx=(6, 0))
+        ttk.Label(private, text="۳. پیام شخصی", style="PanelSection.TLabel").pack(anchor="e")
+        ttk.Label(
+            private, text="بررسی پیام‌های دریافتی و آماده‌سازی پاسخ؛ ارسال فقط پس از تأیید تو.",
+            style="PanelMuted.TLabel", justify="right", wraplength=300,
+        ).pack(anchor="e", fill="x", pady=(8, 8))
+        ttk.Label(
+            private, text="هنوز فعال نیست: اتصال و خواندن/ارسال ایتا پیاده‌سازی و آزموده نشده است.",
+            style="PanelMuted.TLabel", justify="right", wraplength=300,
+        ).pack(anchor="e", fill="x", pady=(0, 8))
+        ttk.Button(private, text="در انتظار فعال‌سازی", state="disabled").pack(anchor="e")
+
+        status = ttk.Frame(self.home, style="Panel.TFrame", padding=12)
+        status.pack(fill="x", pady=(0, 12))
         self.mission_status = ttk.Label(
-            hero,
-            text="آماده شروع؛ پس از آماده‌شدن پرامپت، ارسال آن در ChatGPT و ثبت پاسخ هنوز با دخالت تو انجام می‌شود.",
-            style="Muted.TLabel", justify="right", wraplength=1050,
+            status,
+            text="وضعیت: آماده دریافت پروژه. اجرای هوش مصنوعی فعلاً از طریق ارسال و دریافت دستی در مرورگر انجام می‌شود.",
+            style="PanelMuted.TLabel", justify="right", wraplength=1080,
         )
-        self.mission_status.pack(anchor="e", fill="x", pady=(8, 0))
+        self.mission_status.pack(anchor="e", fill="x")
 
-        latest = ttk.Frame(self.home, style="Panel.TFrame", padding=12)
-        latest.pack(fill="both", expand=True, pady=(0, 10))
-        latest_top = ttk.Frame(latest, style="Panel.TFrame")
-        latest_top.pack(fill="x")
-        ttk.Label(latest_top, text="مأموریت‌ها و خروجی‌ها", style="Section.TLabel").pack(side="right")
-        ttk.Button(latest_top, text="به‌روزرسانی", command=self.refresh_missions).pack(side="left")
-        ttk.Button(latest_top, text="ثبت پاسخ ChatGPT", command=self.import_web_ai_response,
-                   style="Accent.TButton").pack(side="left", padx=5)
-        ttk.Button(latest_top, text="اصلاح خروجی", command=self.request_mission_revision).pack(side="left", padx=5)
-
-        self.mission_tree = ttk.Treeview(
-            latest, columns=("status", "scope", "created", "title"), show="headings", height=6,
+        approvals = ttk.Frame(self.home, style="Panel.TFrame", padding=12)
+        approvals.pack(fill="x", pady=(0, 12))
+        approval_header = ttk.Frame(approvals, style="Panel.TFrame")
+        approval_header.pack(fill="x", pady=(0, 8))
+        ttk.Label(approval_header, text="مواردی که تصمیم تو را می‌خواهند",
+                   style="PanelSection.TLabel").pack(side="right")
+        self.approval_count = ttk.Label(approval_header, text="۰ مورد", style="PanelMuted.TLabel")
+        self.approval_count.pack(side="left")
+        self.approval_tree = ttk.Treeview(
+            approvals, columns=("destination", "message", "status"), show="headings", height=3,
         )
         for key, label, width in (
-            ("status", "وضعیت", 170), ("scope", "حوزه", 210),
-            ("created", "زمان ثبت", 155), ("title", "مأموریت", 470),
+            ("destination", "مقصد", 220), ("message", "متن پیشنهادی", 660), ("status", "وضعیت", 110),
+        ):
+            self.approval_tree.heading(key, text=label)
+            self.approval_tree.column(key, width=width, anchor="e")
+        self.approval_tree.pack(fill="x")
+        approval_controls = ttk.Frame(approvals, style="Panel.TFrame")
+        approval_controls.pack(fill="x", pady=(8, 0))
+        ttk.Button(approval_controls, text="تأیید مورد انتخاب‌شده", style="Accent.TButton",
+                   command=lambda: self.decide("approved")).pack(side="right", padx=3)
+        ttk.Button(approval_controls, text="اصلاح متن یا مقصد",
+                   command=self.edit_approval).pack(side="right", padx=3)
+        ttk.Button(approval_controls, text="رد درخواست",
+                   command=lambda: self.decide("rejected")).pack(side="right", padx=3)
+
+        deliveries = ttk.Frame(self.home, style="Panel.TFrame", padding=12)
+        deliveries.pack(fill="both", expand=True)
+        delivery_header = ttk.Frame(deliveries, style="Panel.TFrame")
+        delivery_header.pack(fill="x", pady=(0, 8))
+        ttk.Label(delivery_header, text="پروژه‌ها و خروجی‌ها", style="PanelSection.TLabel").pack(side="right")
+        ttk.Button(delivery_header, text="ثبت پاسخ و بررسی خروجی",
+                   command=self.import_web_ai_response).pack(side="left", padx=3)
+        ttk.Button(delivery_header, text="درخواست اصلاح خروجی",
+                   command=self.request_mission_revision).pack(side="left", padx=3)
+        self.mission_tree = ttk.Treeview(
+            deliveries, columns=("status", "created", "title"), show="headings", height=5,
+        )
+        for key, label, width in (
+            ("status", "وضعیت", 180), ("created", "زمان", 170), ("title", "پروژه / خروجی", 680),
         ):
             self.mission_tree.heading(key, text=label)
             self.mission_tree.column(key, width=width, anchor="e")
-        self.mission_tree.pack(fill="both", expand=True, pady=(8, 5))
+        self.mission_tree.pack(fill="both", expand=True)
         self.mission_tree.bind("<<TreeviewSelect>>", self.show_mission_detail)
         self.mission_detail = ttk.Label(
-            latest, text="هنوز مأموریتی ثبت نشده است.", style="Muted.TLabel",
+            deliveries, text="هنوز پروژه‌ای ثبت نشده است.", style="PanelMuted.TLabel",
             justify="right", wraplength=1080,
         )
-        self.mission_detail.pack(anchor="e", fill="x", pady=(4, 0))
-
-        cards = ttk.Frame(self.home)
-        cards.pack(fill="x", pady=(0, 6))
-        for column in range(3):
-            cards.columnconfigure(column, weight=1, uniform="metric")
-
-        def metric_card(column, caption, value, note, value_style="Metric.TLabel"):
-            card = ttk.Frame(cards, style="Panel.TFrame", padding=(12, 8))
-            card.grid(row=0, column=column, sticky="nsew", padx=4, pady=2)
-            ttk.Label(card, text=caption, style="Muted.TLabel").pack(anchor="e")
-            value_label = ttk.Label(card, text=value, style=value_style)
-            value_label.pack(anchor="e", pady=(2, 0))
-            ttk.Label(card, text=note, style="Muted.TLabel").pack(anchor="e")
-            return value_label
-
-        self.task_count = metric_card(2, "فعالیت‌های ثبت‌شده", "۰", "گزارش کارها و خروجی‌ها")
-        self.approval_count = metric_card(1, "در انتظار تأیید", "۰", "ارسال بیرونی بدون تأیید ممنوع است")
-        self.system_status = metric_card(0, "محل اجرا", "این رایانه", "با خاموشی یا Sleep متوقف می‌شود")
+        self.mission_detail.pack(anchor="e", fill="x", pady=(8, 0))
 
         footer = ttk.Frame(self.home)
-        footer.pack(fill="x", pady=(3, 0))
-        self.backup_status = ttk.Label(footer, text="", style="Muted.TLabel")
-        self.backup_status.pack(side="right", padx=4)
-        ttk.Button(footer, text="پشتیبان‌گیری", command=self.backup_now).pack(side="left", padx=3)
-        ttk.Button(footer, text="بازیابی پشتیبان", command=self.restore_backup).pack(side="left", padx=3)
-        ttk.Button(footer, text="تنظیم پشتیبان زمان‌بندی‌شده", command=self.toggle_scheduled_backup).pack(side="left", padx=3)
+        footer.pack(fill="x", pady=(8, 0))
+        self.backup_status = ttk.Label(footer, text="", style="PanelMuted.TLabel")
+        self.backup_status.pack(side="right")
 
     def start_selected_mission(self):
         selected_scopes = [
