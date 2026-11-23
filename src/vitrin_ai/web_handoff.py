@@ -80,7 +80,7 @@ class WebAIHandoff:
             raise MissionError("مأموریت پیدا نشد.")
         mission = dict(row)
         if mission["status"] not in {"waiting_for_executor", "waiting_for_web_response"}:
-            raise WebAIHandoffError("این مأموریت در وضعیت آماده ارسال به ChatGPT Web نیست.")
+            raise WebAIHandoffError("این مأموریت در وضعیت آماده ارسال به سرویس وب نیست.")
         mission["attachments"] = json.loads(mission.pop("attachments_json"))
         mission["plan"] = json.loads(mission.pop("plan_json"))
         documents = self._read_attachments(mission)
@@ -127,7 +127,7 @@ class WebAIHandoff:
             raise MissionError("مأموریت پیدا نشد.")
         mission = dict(row)
         if mission["status"] != "waiting_for_web_response":
-            raise WebAIHandoffError("این مأموریت در انتظار پاسخ ChatGPT Web نیست.")
+            raise WebAIHandoffError("این مأموریت در انتظار پاسخ سرویس وب نیست.")
         event = self.db.execute(
             "SELECT detail FROM mission_events WHERE mission_id=? AND event_type='mission.web_ai_prompt_prepared' ORDER BY created_at DESC LIMIT 1",
             (mission_id,),
