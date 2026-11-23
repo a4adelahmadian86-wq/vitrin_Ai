@@ -4,6 +4,8 @@ import configparser
 import os
 import shutil
 import subprocess
+import urllib.request
+import urllib.error
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -28,6 +30,32 @@ AI_WEB_PROVIDERS = {
 }
 DEFAULT_AI_PROVIDER = "globot"
 PROFILE_NAME = "Vitrin-AI"
+
+
+def probe_ai_provider(provider_id: str, timeout: float = 8.0) -> tuple[bool, str]:
+    """Check only the provider landing page from this PC's current network.
+
+    This is a reachability check, not a VPN detector or an endorsement. It does
+    not submit mission data, sign in, or inspect the page content.
+    """
+    provider = AI_WEB_PROVIDERS.get(provider_id)
+    if provider is None:
+        return False, "سرویس‌دهنده ناشناخته است."
+    request = urllib.request.Request(
+        provider["url"],
+        headers={"User-Agent": "VitrinAI/0.3.11 reachability-check"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status = getattr(response, "status", 200)
+            return 200 <= status < 400, f"پاسخ HTTP {status}"
+    except urllib.error.HTTPError as exc:
+        # A landing page that responds with 401/403/429 is reachable, but
+        # may require sign-in or apply anti-bot/rate limits.
+        return exc.code in {401, 403, 429}, f"سایت پاسخ داد: HTTP {exc.code} (نیازمند بررسی ورود/محدودیت)"
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        return False, f"دسترسی برقرار نشد: {exc}"
 
 
 def app_data_dir() -> Path:
