@@ -12,9 +12,10 @@ class FakeResponse:
 
 
 def test_default_provider_is_domestic_free_chat():
-    assert DEFAULT_AI_PROVIDER == "globot"
-    assert "globot" in AI_WEB_PROVIDERS
+    assert DEFAULT_AI_PROVIDER == "1xai"
+    assert "afarinai" in AI_WEB_PROVIDERS
     assert "1xai" in AI_WEB_PROVIDERS
+    assert "globot" not in AI_WEB_PROVIDERS
     assert "ChatGPT" not in AI_WEB_PROVIDERS
 
 
