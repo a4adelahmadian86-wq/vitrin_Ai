@@ -28,3 +28,49 @@ def test_unregistered_profile_returns_none(tmp_path: Path):
     ini = tmp_path / "profiles.ini"
     ini.write_text("[Profile0]\nName=default\nIsRelative=1\nPath=Profiles/default\n")
     assert registered_profile_path("Vitrin-AI", ini) is None
+
+
+
+def test_ensure_profile_creates_only_dedicated_vitrin_profile(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from vitrin_ai import browser as browser_module
+    from vitrin_ai.browser import FirefoxProfile
+
+    ini = tmp_path / "profiles.ini"
+    ini.write_text(
+        "[Profile0]\nName=default-release\nIsRelative=1\nPath=Profiles/personal.default\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(browser_module, "firefox_profiles_ini", lambda: ini)
+    monkeypatch.setattr(browser_module, "firefox_executable", lambda: tmp_path / "firefox.exe")
+
+    def fake_run(args, **kwargs):
+        assert args[1] == "-CreateProfile"
+        name, raw_path = args[2].split(" ", 1)
+        assert name == "Vitrin-AI"
+        dedicated = Path(raw_path)
+        dedicated.mkdir(parents=True, exist_ok=True)
+        ini.write_text(
+            "[Profile0]\nName=default-release\nIsRelative=1\nPath=Profiles/personal.default\n"
+            "[Profile1]\nName=Vitrin-AI\nIsRelative=0\nPath=" + str(dedicated) + "\n",
+            encoding="utf-8",
+        )
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(browser_module.subprocess, "run", fake_run)
+    profile = FirefoxProfile()
+    assert profile.ensure_profile()
+    assert profile.profile_name == "Vitrin-AI"
+    assert profile.profile_dir == (tmp_path / "Profiles" / "vitrin-ai").resolve()
+    assert any(p.name == "default-release" for p in profile.refresh_profiles())
+
+
+def test_open_rejects_non_http_url(tmp_path, monkeypatch):
+    from vitrin_ai import browser as browser_module
+    from vitrin_ai.browser import FirefoxProfile
+
+    monkeypatch.setattr(browser_module, "firefox_executable", lambda: tmp_path / "firefox.exe")
+    profile = FirefoxProfile()
+    assert not profile.open("javascript:alert(1)")
+    assert "نشانی" in profile.last_error
