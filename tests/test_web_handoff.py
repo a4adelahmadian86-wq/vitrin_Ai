@@ -80,3 +80,17 @@ def test_deliver_rejects_short_response_and_wrong_state(tmp_path):
         assert manager.get(mission_id)["status"] == "waiting_for_web_response"
     finally:
         store.close()
+
+
+def test_handoff_remembers_selected_provider_across_response_import(tmp_path):
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        handoff.prepare(mission_id, provider_id="1xai")
+        response = "# نتیجه جایگزین\n" + ("پاسخ آزمایشی کامل. " * 30)
+        result = handoff.deliver(mission_id, response)
+        saved = Path(result["artifact_path"]).read_text(encoding="utf-8")
+        assert "1xAi" in saved
+        assert result["model"].startswith("1xAi")
+    finally:
+        store.close()
