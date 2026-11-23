@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import socket
 import re
+import hashlib
 from dataclasses import dataclass
 from typing import Any
 
@@ -285,7 +286,14 @@ class EitaaInbox:
         for message in messages:
             if not message.message_id or not message.text.strip():
                 continue
-            key = f"{message.conversation}:{message.message_id}"
+            if message.message_id.startswith("visible-") or not message.message_id:
+                fallback = "\\0".join((
+                    message.conversation, message.sender, message.timestamp, message.text
+                ))
+                stable_id = hashlib.sha256(fallback.encode("utf-8")).hexdigest()
+            else:
+                stable_id = message.message_id
+            key = f"{message.conversation}:{stable_id}"
             assessment = assess_message(message.text)
             cursor = self.db.execute(
                 """INSERT OR IGNORE INTO eitaa_messages
