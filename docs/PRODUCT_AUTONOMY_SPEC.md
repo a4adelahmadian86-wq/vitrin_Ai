@@ -139,7 +139,7 @@ The orchestrator must not invent capabilities or claim that a browser, Eitaa, mo
 1. Preserve and verify the v0.3.6 baseline and owner-machine constraints.
 2. Refine the home screen into the Start-first command center and scope selector.
 3. Define the orchestration/run model, domain registry, specialist contract, and persistent run/event states.
-4. Use the owner-selected ChatGPT Web handoff without API keys or paid providers; model-driven planning remains limited by the manual send/return boundary.
+4. Use the owner-selected Iran-oriented free web AI provider handoff without API keys or paid providers; model-driven planning remains limited by the manual send/return boundary.
 5. Implement read-only source adapters and safe internal operations first.
 6. Implement project-agent execution, artifact storage, QA, delivery, and revision loops.
 7. Implement inbound Eitaa reading and outbound approval-gated transport only after adapter tests.
@@ -161,7 +161,7 @@ The orchestrator must not invent capabilities or claim that a browser, Eitaa, mo
 ## 11. Zero-cost AI and browser boundary
 
 - The owner requires the complete product path to remain free: no paid API, paid model, subscription, billing setup, or automatic paid fallback.
-- The selected AI surface is the owner's existing ChatGPT Free web session in the persistent Firefox profile.
-- Vitrin may prepare prompts locally, copy them to the clipboard, and open the visible ChatGPT page. The owner manually submits prompts and imports responses.
-- Vitrin must not read browser cookies, passwords, tokens, private storage, or automate/extract ChatGPT website output. Therefore this handoff is not unattended execution; do not claim otherwise.
-- If ChatGPT Free usage limits are reached, missions remain queued until the owner can continue. Never switch to a paid route.
+- The selected AI surface is a selectable free web chat service in the persistent Firefox profile; Globot is the default and 1xAi is a limited monthly-credit alternative.
+- Vitrin may prepare prompts locally, copy them to the clipboard, and open the visible selected provider. The owner manually submits prompts and imports responses.
+- Vitrin must not read browser cookies, passwords, tokens, private storage, or automate/extract provider website output. Therefore this handoff is not unattended execution; do not claim otherwise.
+- If the selected provider's free quota is reached, missions remain queued until the owner can continue or choose another free provider. Never switch to a paid route.
