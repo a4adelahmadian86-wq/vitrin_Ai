@@ -316,10 +316,10 @@ class VitrinApp:
         self.refresh_missions()
         if launched:
             self.mission_status.configure(
-                text=f"{len(created)} مأموریت ثبت شد؛ نخستین پرامپت برای ChatGPT Web آماده است. مأموریت‌های بعدی پس از ثبت پاسخ فعال می‌شوند."
+                text=f"{len(created)} مأموریت ثبت شد؛ نخستین پرامپت برای {AI_WEB_PROVIDERS[self.ai_provider_id]['label']} آماده است. مأموریت‌های بعدی پس از ثبت پاسخ فعال می‌شوند."
             )
         else:
-            self.mission_status.configure(text="مأموریت‌ها در صف امن باقی ماندند؛ آماده‌سازی ChatGPT انجام نشد.")
+            self.mission_status.configure(text="مأموریت‌ها در صف امن باقی ماندند؛ آماده‌سازی سرویس وب انجام نشد.")
 
     def request_mission_revision(self):
         selected = self.mission_tree.selection()
@@ -545,7 +545,7 @@ class VitrinApp:
             self.mission_tree.delete(item)
         labels = {
             "waiting_for_executor": "در صف اجرا",
-            "waiting_for_web_response": "منتظر پاسخ ChatGPT Web",
+            "waiting_for_web_response": "منتظر پاسخ هوش مصنوعی وب",
             "running": "در حال اجرا", "blocked": "متوقف / نیازمند رفع مانع",
             "completed": "تحویل‌شده", "failed": "نیازمند بررسی",
         }
@@ -671,7 +671,8 @@ class VitrinApp:
         row.pack(anchor="e", pady=8)
         ttk.Button(row, text="باز کردن ایتا وب", command=lambda: self.open_browser(EITAA_WEB),
                    style="Accent.TButton").pack(side="right", padx=5)
-        ttk.Button(row, text="باز کردن ChatGPT", command=lambda: self.open_browser(CHATGPT_WEB)).pack(side="right", padx=5)
+        ttk.Button(row, text="باز کردن سرویس هوش مصنوعی منتخب",
+                   command=self.open_selected_ai_provider).pack(side="right", padx=5)
         self._refresh_firefox_profiles()
 
     def _refresh_firefox_profiles(self):
@@ -1675,40 +1676,89 @@ class VitrinApp:
         self.edit_approval_by_id(approval_id)
 
     def _ai_tab(self):
-        ttk.Label(self.ai_tab, text="هوش مصنوعی رایگان", style="Title.TLabel").pack(anchor="e", pady=(4, 12))
+        ttk.Label(self.ai_tab, text="هوش مصنوعی رایگان و قابل‌دسترسی از ایران",
+                  style="Title.TLabel").pack(anchor="e", pady=(4, 12))
         warning = (
-            "مسیر هوش مصنوعی ویترین، نسخه وب ChatGPT در Firefox نصب‌شده و نمایه ثابت Vitrin-AI است. "
-            "هیچ API، کلید جداگانه، سرویس پولی یا روش پرداختی استفاده نمی‌شود.\n"
-            "ویترین پرامپت مأموریت و مستندات پشتیبانی‌شده را آماده و در حافظه موقت کپی می‌کند؛ "
-            "ارسال پیام و بازگرداندن پاسخ باید در رابط قابل مشاهده ChatGPT و به دست مالک انجام شود.\n"
-            "ویترین نشست مرورگر را نمی‌خواند، کوکی یا رمز عبور را استخراج نمی‌کند و صفحه ChatGPT را "
-            "به‌صورت خودکار کنترل یا پاسخ را استخراج نمی‌کند. بنابراین این مسیر رایگان است، اما "
-            "اجرای کاملاً بی‌نیاز از دخالت کاربر هنوز ممکن نیست."
+            "سرویس پیش‌فرض گلوبات است؛ وب‌سایت رسمی آن چت‌بات پایه رایگان نامحدود را اعلام می‌کند. "
+            "گزینه دوم 1xAi اعتبار چت رایگان دوره‌ای دارد، اما سهمیه آن محدود است و API رایگان دائمی محسوب نمی‌شود.\n"
+            "ChatGPT/OpenAI در فهرست رسمی کشورهای پشتیبانی‌شده ایران را ندارد؛ بنابراین دیگر مسیر پیش‌فرض یا توصیه‌شده ویترین نیست.\n"
+            "این سرویس‌ها وب‌سایت‌های ثالث‌اند. اطلاعات محرمانه، پیام خصوصی مشتری، رمز، اطلاعات مالی یا اسناد حساس را "
+            "بدون بررسی سیاست حریم خصوصی و مجوز لازم در آن‌ها وارد نکن.\n"
+            "ویترین فقط پرامپت را آماده و کپی می‌کند؛ ارسال و بازگرداندن پاسخ دستی است. هیچ API، هزینه، پرداخت، "
+            "اتوماسیون سایت یا استخراج پاسخ استفاده نمی‌شود."
         )
         ttk.Label(self.ai_tab, text=warning, justify="right", style="Muted.TLabel",
-                  wraplength=900).pack(anchor="e", fill="x", pady=(0, 18))
+                  wraplength=980).pack(anchor="e", fill="x", pady=(0, 14))
+        selector = ttk.Frame(self.ai_tab)
+        selector.pack(anchor="e", fill="x", pady=6)
+        ttk.Label(selector, text="سرویس‌دهنده:", style="Section.TLabel").pack(side="right", padx=6)
+        labels = {key: value["label"] for key, value in AI_WEB_PROVIDERS.items()}
+        self.ai_provider_var = tk.StringVar(value=labels.get(self.ai_provider_id, labels[DEFAULT_AI_PROVIDER]))
+        self.ai_provider_combo = ttk.Combobox(
+            selector, textvariable=self.ai_provider_var, state="readonly",
+            values=list(labels.values()), width=48, justify="right",
+        )
+        self.ai_provider_combo.pack(side="right", padx=5)
+        self.ai_provider_combo.bind("<<ComboboxSelected>>", self._save_ai_provider)
+        ttk.Button(selector, text="باز کردن سایت", command=self.open_selected_ai_provider,
+                   style="Accent.TButton").pack(side="right", padx=5)
+        ttk.Button(selector, text="آزمون دسترسی همین اینترنت", command=self.probe_selected_ai_provider).pack(side="right", padx=5)
+        self.ai_provider_info = ttk.Label(
+            self.ai_tab, text="", style="Muted.TLabel", justify="right", wraplength=980
+        )
+        self.ai_provider_info.pack(anchor="e", fill="x", pady=8)
         self.ai_status = ttk.Label(
             self.ai_tab,
-            text="ChatGPT Web: آماده استفاده از نمایه انتخاب‌شده Firefox؛ وضعیت ورود در خود مرورگر بررسی می‌شود.",
-            style="Muted.TLabel", wraplength=900,
+            text="برای بررسی واقعی دسترسی، VPN را خاموش کن و «آزمون دسترسی همین اینترنت» را بزن.",
+            style="Muted.TLabel", wraplength=980,
         )
-        self.ai_status.pack(anchor="e", fill="x", pady=12)
+        self.ai_status.pack(anchor="e", fill="x", pady=8)
         controls = ttk.Frame(self.ai_tab)
         controls.pack(anchor="e", pady=8)
-        ttk.Button(
-            controls, text="باز کردن ChatGPT Web",
-            command=lambda: self.open_browser(CHATGPT_WEB), style="Accent.TButton",
-        ).pack(side="right", padx=4)
-        ttk.Button(
-            controls, text="ثبت پاسخ مأموریت انتخاب‌شده",
-            command=self.import_chatgpt_response,
-        ).pack(side="right", padx=4)
+        ttk.Button(controls, text="ثبت پاسخ مأموریت انتخاب‌شده",
+                   command=self.import_web_ai_response).pack(side="right", padx=4)
+        self._show_ai_provider_info()
+
+    def _save_ai_provider(self, _event=None):
+        label = self.ai_provider_var.get()
+        self.ai_provider_id = next(
+            (key for key, value in AI_WEB_PROVIDERS.items() if value["label"] == label),
+            DEFAULT_AI_PROVIDER,
+        )
+        self.store.set_setting("ai_web_provider", self.ai_provider_id)
+        self._show_ai_provider_info()
+        self.refresh_ai_status()
+
+    def _show_ai_provider_info(self):
+        if not hasattr(self, "ai_provider_info"):
+            return
+        provider = AI_WEB_PROVIDERS[self.ai_provider_id]
+        self.ai_provider_info.configure(
+            text=f"{provider['quota']}\n{provider['privacy']}\n{provider['evidence']}"
+        )
+
+    def open_selected_ai_provider(self):
+        provider = AI_WEB_PROVIDERS[self.ai_provider_id]
+        if not self.open_browser(provider["url"]):
+            messagebox.showerror("بازکردن سایت ناموفق بود", self.browser.last_error, parent=self.root)
+
+    def probe_selected_ai_provider(self):
+        self.ai_status.configure(text="در حال بررسی دسترسی سایت از اینترنت فعلی این رایانه…")
+        self.root.update_idletasks()
+        ok, detail = probe_ai_provider(self.ai_provider_id)
+        stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
+        status = "پاسخ دریافت شد" if ok else "دسترسی تأیید نشد"
+        self.ai_status.configure(
+            text=f"{status} — {detail} — زمان آزمون: {stamp}. "
+                 "این آزمون فقط دسترسی صفحه اصلی را می‌سنجد و VPN را تشخیص نمی‌دهد؛ "
+                 "برای آزمون بدون فیلترشکن، خودت VPN را خاموش نگه دار."
+        )
 
     def refresh_ai_status(self):
         if hasattr(self, "ai_status"):
             self.ai_status.configure(
-                text="اتصال رایگان از طریق ChatGPT Web و نمایه Firefox انجام می‌شود؛ "
-                     "ارسال پرامپت و دریافت پاسخ در رابط مرورگر به‌صورت دستی است."
+                text="مسیر فعلی: سرویس وب منتخب در Firefox؛ ارسال پرامپت و بازگرداندن پاسخ دستی است. "
+                     "آزمون دسترسی باید از شبکه واقعی داخل ایران و با VPN خاموش انجام شود."
             )
 
     def update_task_status(self, status: str):
