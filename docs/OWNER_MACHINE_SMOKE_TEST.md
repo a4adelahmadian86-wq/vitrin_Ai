@@ -60,7 +60,7 @@ Scheduled backups run only while Vitrin is open. Closing the app or putting the 
 1. Open the connections tab.
 2. Use the Firefox Profile Manager action to create/select the dedicated profile named `Vitrin-AI` in the existing Firefox installation.
 3. Refresh the profile list and register the selected profile in Vitrin.
-4. Open the selected free web AI provider and Eitaa Web from Vitrin. Sign in manually in Firefox if needed.
+4. Open the ChatGPT Web and Eitaa Web from Vitrin. Sign in manually in Firefox if needed.
 
 Vitrin must not read Firefox cookies, passwords, tokens or private browser storage. The selected web AI is a visible, human-operated browser surface; it is not an automated API connection.
 
@@ -75,13 +75,13 @@ No real Eitaa message is sent in this release, even if an approval record is mar
 
 ## 8. Free web AI provider handoff (no API)
 
-1. In the connections tab, open the selected provider (Globot by default) and sign in if required in the `Vitrin-AI` Firefox profile.
+1. In the connections tab, open the ChatGPT Web and sign in if required in the `Vitrin-AI` Firefox profile.
 2. On the home tab, start one harmless scope (for example, channel content) and confirm Vitrin copies a mission prompt and opens the selected provider.
 3. Paste the prompt into the visible provider page and send it manually. Do not include real customer messages or confidential data in this smoke test.
 4. Copy the returned answer, select the waiting mission in Vitrin and choose «ثبت پاسخ هوش مصنوعی». Vitrin should prefill the copied text; review it and save (or paste manually if the clipboard is unavailable).
 5. Confirm the mission changes to «تحویل‌شده» and a Markdown delivery file is created under `%LOCALAPPDATA%\VitrinAI\deliveries`.
 
-No API key, paid service, automatic browser control or output scraping is used. If the selected provider's free quota is reached, leave the mission queued or switch to another free provider; never enable a paid fallback. Run the provider reachability test with VPN disabled on the actual Iranian ISP.
+No API key, paid service, automatic browser control or output scraping is used. If the ChatGPT Free usage/model limit is reached, leave the mission queued or switch to no alternative provider; never enable a paid fallback. Run the ChatGPT Web reachability test on the owner's actual connection. Confirm sign-in and one harmless manual text exchange in Firefox; the landing-page probe alone is insufficient.
 
 ## 9. Report back
 
