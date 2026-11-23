@@ -46,7 +46,8 @@ def test_ensure_profile_creates_only_dedicated_vitrin_profile(tmp_path, monkeypa
     monkeypatch.setattr(browser_module, "firefox_executable", lambda: tmp_path / "firefox.exe")
 
     def fake_run(args, **kwargs):
-        assert args[1] == "-no-remote"\n        assert args[2] == "-CreateProfile"
+        assert args[1] == "-no-remote"
+        assert args[2] == "-CreateProfile"
         name, raw_path = args[3].split(" ", 1)
         assert name == "Vitrin-AI"
         dedicated = Path(raw_path)
