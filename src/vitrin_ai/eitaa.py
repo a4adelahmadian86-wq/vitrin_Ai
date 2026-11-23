@@ -1,0 +1,340 @@
+"""Owner-supervised Eitaa Web inbox primitives over the installed Firefox.
+
+This module never reads browser profile files, cookies, passwords or tokens.
+It only inspects the currently visible DOM in a Firefox session explicitly
+started with Marionette enabled. Eitaa's live DOM selectors must be validated
+against the owner's current Eitaa Web version before enabling ingestion.
+"""
+from __future__ import annotations
+
+import json
+import socket
+import re
+import hashlib
+from dataclasses import dataclass
+from typing import Any
+
+
+class EitaaConnectionError(RuntimeError):
+    """Firefox Marionette is unavailable or returned an unexpected response."""
+
+
+class EitaaPageError(RuntimeError):
+    """The active Firefox page is not a usable Eitaa Web page."""
+
+
+@dataclass(frozen=True)
+class VisibleMessage:
+    message_id: str
+    conversation: str
+    sender: str
+    text: str
+    timestamp: str = ""
+    kind: str = "unknown"
+
+
+@dataclass(frozen=True)
+class MessageAssessment:
+    category: str
+    urgency: str
+    needs_reply: bool
+    reason: str
+    method: str = "rules-v1"
+
+
+class MarionetteClient:
+    """Small synchronous Marionette protocol client; no third-party dependency."""
+
+    def __init__(self, host: str = "127.0.0.1", port: int = 2828, timeout: float = 5.0):
+        self.host, self.port, self.timeout = host, port, timeout
+        self.sock: socket.socket | None = None
+        self._next_id = 1
+        self.session_id: str | None = None
+
+    def connect(self) -> dict[str, Any]:
+        if self.sock is not None:
+            raise EitaaConnectionError("اتصال Firefox از قبل برقرار است.")
+        try:
+            sock = socket.create_connection((self.host, self.port), timeout=self.timeout)
+            sock.settimeout(self.timeout)
+            self.sock = sock
+            greeting = self._receive()
+        except OSError as exc:
+            self.close()
+            raise EitaaConnectionError(
+                "به کنترل‌گر داخلی Firefox متصل نشدیم. Firefox باید با قابلیت Marionette "
+                "و فقط با نمایه Vitrin-AI اجرا شده باشد."
+            ) from exc
+        if not isinstance(greeting, dict) or greeting.get("applicationType") != "gecko":
+            self.close()
+            raise EitaaConnectionError("پاسخ Firefox معتبر نیست؛ اتصال ایمن متوقف شد.")
+        return greeting
+
+    def _receive(self) -> Any:
+        if self.sock is None:
+            raise EitaaConnectionError("اتصال Firefox برقرار نیست.")
+        prefix = bytearray()
+        while True:
+            char = self.sock.recv(1)
+            if not char:
+                raise EitaaConnectionError("اتصال Firefox هنگام دریافت پاسخ قطع شد.")
+            if char == b":":
+                break
+            if not char.isdigit() or len(prefix) > 9:
+                raise EitaaConnectionError("قالب پیام Marionette معتبر نیست.")
+            prefix.extend(char)
+        if not prefix:
+            raise EitaaConnectionError("طول پیام Marionette خالی است.")
+        length = int(prefix.decode("ascii"))
+        if length > 8_000_000:
+            raise EitaaConnectionError("پاسخ Firefox بیش از حد بزرگ است.")
+        body = bytearray()
+        while len(body) < length:
+            chunk = self.sock.recv(min(65536, length - len(body)))
+            if not chunk:
+                raise EitaaConnectionError("پاسخ Firefox ناقص دریافت شد.")
+            body.extend(chunk)
+        try:
+            return json.loads(body.decode("utf-8"))
+        except (UnicodeError, json.JSONDecodeError) as exc:
+            raise EitaaConnectionError("پاسخ Firefox قابل خواندن نیست.") from exc
+
+    def _send(self, value: list[Any]) -> None:
+        if self.sock is None:
+            raise EitaaConnectionError("اتصال Firefox برقرار نیست.")
+        body = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        self.sock.sendall(str(len(body)).encode("ascii") + b":" + body)
+
+    def command(self, name: str, params: dict[str, Any] | None = None) -> Any:
+        message_id = self._next_id
+        self._next_id += 1
+        self._send([0, message_id, name, params or {}])
+        response = self._receive()
+        if not isinstance(response, list) or len(response) != 4 or response[0] != 1:
+            raise EitaaConnectionError("ساختار پاسخ Firefox معتبر نیست.")
+        if response[1] != message_id:
+            raise EitaaConnectionError("شناسه پاسخ Firefox با درخواست مطابقت ندارد.")
+        if response[2] is not None:
+            error = response[2]
+            detail = error.get("message", "خطای نامشخص") if isinstance(error, dict) else str(error)
+            raise EitaaConnectionError(f"Firefox درخواست را نپذیرفت: {detail}")
+        return response[3]
+
+    def start_session(self) -> None:
+        result = self.command("WebDriver:NewSession", {})
+        self.session_id = result.get("sessionId") if isinstance(result, dict) else None
+        if not self.session_id:
+            raise EitaaConnectionError("Firefox نشست کنترل معتبری ایجاد نکرد.")
+
+    def navigate(self, url: str) -> None:
+        if not url.startswith("https://web.eitaa.com/"):
+            raise ValueError("Vitrin فقط اجازه بازکردن دامنه رسمی وب ایتا را دارد.")
+        self.command("WebDriver:Navigate", {"url": url})
+
+    def execute_script(self, script: str) -> Any:
+        if not self.session_id:
+            raise EitaaConnectionError("نشست Firefox آغاز نشده است.")
+        result = self.command(
+            "WebDriver:ExecuteScript",
+            {"script": script, "args": [], "newSandbox": True},
+        )
+        return result.get("value") if isinstance(result, dict) else result
+
+    def close(self) -> None:
+        if self.sock is not None:
+            try:
+                self.sock.close()
+            except OSError:
+                pass
+            self.sock = None
+        self.session_id = None
+
+    def end_session(self) -> None:
+        if self.sock is None:
+            return
+        if self.session_id:
+            try:
+                self.command("WebDriver:DeleteSession", {})
+            except (EitaaConnectionError, OSError):
+                pass
+        self.close()
+
+    def __enter__(self) -> "MarionetteClient":
+        self.connect()
+        self.start_session()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.end_session()
+
+
+# This deliberately reads only visible message-like nodes. Selectors are a
+# compatibility starting point, not a claim that Eitaa's current DOM is verified.
+VISIBLE_MESSAGES_SCRIPT = r"""
+return (() => {
+  const selectors = [
+    '[data-message-id]', '[data-mid]', '.im_message_wrap',
+    '.im_message_outer_wrap', '.message'
+  ];
+  const nodes = [...new Set(selectors.flatMap(s => [...document.querySelectorAll(s)]))];
+  const visible = el => {
+    const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && s.display !== 'none' &&
+      s.visibility !== 'hidden' && el.innerText && el.innerText.trim();
+  };
+  return nodes.filter(visible).slice(-300).map((el, i) => ({
+    message_id: el.getAttribute('data-message-id') || el.getAttribute('data-mid') ||
+      el.id || ('visible-' + i),
+    conversation: el.closest('[data-peer-id], [data-chat-id]')?.getAttribute('data-peer-id') ||
+      el.closest('[data-peer-id], [data-chat-id]')?.getAttribute('data-chat-id') || '',
+    sender: el.querySelector('.im_message_author, .message-author, [data-sender]')?.innerText?.trim() || '',
+    text: (el.querySelector('.im_message_text, .message-text, [data-message-text]') || el).innerText.trim(),
+    timestamp: el.querySelector('time, [data-timestamp]')?.getAttribute('datetime') ||
+      el.querySelector('time, [data-timestamp]')?.innerText?.trim() || '',
+    kind: el.closest('[data-peer-id]') ? 'private_or_group' :
+      (el.closest('[data-chat-id]') ? 'chat' : 'unknown')
+  })).filter(m => m.text);
+})();
+"""
+
+
+def parse_visible_messages(payload: Any) -> list[VisibleMessage]:
+    if not isinstance(payload, list):
+        raise EitaaPageError("ساختار پیام‌های قابل مشاهده ایتا شناسایی نشد.")
+    messages: list[VisibleMessage] = []
+    for item in payload:
+        if not isinstance(item, dict):
+            continue
+        text = str(item.get("text") or "").strip()
+        if not text:
+            continue
+        messages.append(VisibleMessage(
+            message_id=str(item.get("message_id") or ""),
+            conversation=str(item.get("conversation") or ""),
+            sender=str(item.get("sender") or ""),
+            text=text[:12000],
+            timestamp=str(item.get("timestamp") or ""),
+            kind=str(item.get("kind") or "unknown"),
+        ))
+    return messages
+
+
+def assess_message(text: str) -> MessageAssessment:
+    """Transparent Persian keyword triage; not an LLM or semantic understanding."""
+    normalized = re.sub(r"\s+", " ", (text or "").strip().lower())
+    if not normalized:
+        return MessageAssessment("empty", "low", False, "متن پیام خالی است.")
+    spam = ("تبلیغات", "کسب درآمد تضمینی", "روی لینک کلیک", "جایزه رایگان", "ربات افزایش")
+    urgent = ("فوری", "اضطراری", "امروز", "همین الان", "سریع")
+    question = ("؟", "?", "لطفا", "لطفاً", "میخواهم", "می‌خواهم", "چطور", "چگونه",
+                "قیمت", "هزینه", "سفارش", "خرید", "ثبت نام", "ثبت‌نام", "مشکل")
+    if any(token in normalized for token in spam):
+        return MessageAssessment("spam_candidate", "low", False, "عبارت‌های رایج تبلیغاتی دیده شد؛ بازبینی انسانی لازم است.")
+    is_urgent = any(token in normalized for token in urgent)
+    if any(token in normalized for token in question):
+        return MessageAssessment("customer_request", "high" if is_urgent else "normal", True,
+                                 "نشانه پرسش یا درخواست در متن دیده شد.")
+    if is_urgent:
+        return MessageAssessment("needs_review", "high", True, "عبارت فوریت دیده شد؛ معنی پیام باید بررسی شود.")
+    return MessageAssessment("general", "normal", False, "نشانه قطعی درخواست در قواعد ساده پیدا نشد.")
+
+
+def inspect_eitaa_page(client: MarionetteClient) -> list[VisibleMessage]:
+    state = client.execute_script(
+        "return {url: location.href, title: document.title, ready: document.readyState};"
+    )
+    if not isinstance(state, dict) or not str(state.get("url", "")).startswith("https://web.eitaa.com/"):
+        raise EitaaPageError("صفحه فعال Firefox وب ایتا نیست؛ هیچ داده‌ای خوانده نشد.")
+    if state.get("ready") not in {"interactive", "complete"}:
+        raise EitaaPageError("صفحه ایتا هنوز آماده نیست؛ چند لحظه بعد دوباره تلاش کنید.")
+    return parse_visible_messages(client.execute_script(VISIBLE_MESSAGES_SCRIPT))
+
+
+class EitaaInbox:
+    """Deduplicated local inbox records; never performs network or send actions."""
+
+    def __init__(self, store):
+        self.store = store
+        self.db = store.db
+        self.db.executescript("""
+        CREATE TABLE IF NOT EXISTS eitaa_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            message_key TEXT NOT NULL UNIQUE,
+            conversation_id TEXT NOT NULL DEFAULT '',
+            sender TEXT NOT NULL DEFAULT '',
+            body TEXT NOT NULL,
+            received_at TEXT NOT NULL DEFAULT '',
+            conversation_kind TEXT NOT NULL DEFAULT 'unknown',
+            category TEXT NOT NULL,
+            urgency TEXT NOT NULL,
+            needs_reply INTEGER NOT NULL CHECK(needs_reply IN (0,1)),
+            assessment_reason TEXT NOT NULL,
+            review_status TEXT NOT NULL DEFAULT 'unreviewed'
+                CHECK(review_status IN ('unreviewed','reviewed','dismissed')),
+            first_seen_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_eitaa_messages_review
+            ON eitaa_messages(review_status, first_seen_at DESC);
+        """)
+        self.db.commit()
+
+    def ingest(self, messages: list[VisibleMessage]) -> dict[str, int]:
+        from .store import utc_now
+        inserted = 0
+        duplicates = 0
+        now = utc_now()
+        for message in messages:
+            if not message.text.strip():
+                continue
+            if message.message_id.startswith("visible-") or not message.message_id:
+                fallback = chr(0).join((
+                    message.conversation, message.sender, message.timestamp, message.text
+                ))
+                stable_id = hashlib.sha256(fallback.encode("utf-8")).hexdigest()
+            else:
+                stable_id = message.message_id
+            key = f"{message.conversation}:{stable_id}"
+            assessment = assess_message(message.text)
+            cursor = self.db.execute(
+                """INSERT OR IGNORE INTO eitaa_messages
+                   (message_key,conversation_id,sender,body,received_at,conversation_kind,
+                    category,urgency,needs_reply,assessment_reason,first_seen_at)
+                   VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (key, message.conversation, message.sender, message.text,
+                 message.timestamp, message.kind, assessment.category, assessment.urgency,
+                 int(assessment.needs_reply), assessment.reason, now),
+            )
+            if cursor.rowcount:
+                inserted += 1
+                self.store._event("eitaa.message_received", key, assessment.category)
+            else:
+                duplicates += 1
+        self.db.commit()
+        return {"inserted": inserted, "duplicates": duplicates}
+
+    def list_messages(self, *, review_status: str | None = None,
+                      limit: int = 200) -> list[dict[str, Any]]:
+        limit = max(1, min(int(limit), 1000))
+        if review_status and review_status not in {"unreviewed", "reviewed", "dismissed"}:
+            raise ValueError("وضعیت بازبینی پیام نامعتبر است.")
+        if review_status:
+            rows = self.db.execute(
+                "SELECT * FROM eitaa_messages WHERE review_status=? ORDER BY id DESC LIMIT ?",
+                (review_status, limit),
+            )
+        else:
+            rows = self.db.execute(
+                "SELECT * FROM eitaa_messages ORDER BY id DESC LIMIT ?", (limit,)
+            )
+        return [dict(row) for row in rows]
+
+    def mark_reviewed(self, message_id: int, *, dismissed: bool = False) -> None:
+        status = "dismissed" if dismissed else "reviewed"
+        cursor = self.db.execute(
+            "UPDATE eitaa_messages SET review_status=? WHERE id=? AND review_status='unreviewed'",
+            (status, int(message_id)),
+        )
+        if cursor.rowcount != 1:
+            raise ValueError("پیام پیدا نشد یا قبلاً بازبینی شده است.")
+        self.store._event("eitaa.message_reviewed", str(message_id), status)
+        self.db.commit()

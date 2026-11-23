@@ -75,3 +75,30 @@ def test_open_rejects_non_http_url(tmp_path, monkeypatch):
     profile = FirefoxProfile()
     assert not profile.open("javascript:alert(1)")
     assert "نشانی" in profile.last_error
+
+
+def test_open_eitaa_automation_uses_only_dedicated_profile(tmp_path, monkeypatch):
+    from vitrin_ai import browser as browser_module
+    from vitrin_ai.browser import FirefoxProfile, FirefoxProfileInfo
+
+    profile_dir = tmp_path / "vitrin-profile"
+    profile_dir.mkdir()
+    monkeypatch.setattr(browser_module, "firefox_executable", lambda: tmp_path / "firefox.exe")
+    browser = FirefoxProfile()
+    browser.profile_dir = profile_dir
+    browser.ensure_profile = lambda: True
+    calls = []
+    class Process:
+        def wait(self, timeout):
+            raise browser_module.subprocess.TimeoutExpired("firefox", timeout)
+    monkeypatch.setattr(
+        browser_module.subprocess, "Popen",
+        lambda args, **kwargs: (calls.append((args, kwargs)) or Process()),
+    )
+    assert browser.open_eitaa_automation()
+    args = calls[0][0]
+    assert "-no-remote" in args
+    assert "-profile" in args
+    assert str(profile_dir) in args
+    assert "--marionette" in args
+    assert browser_module.EITAA_WEB in args

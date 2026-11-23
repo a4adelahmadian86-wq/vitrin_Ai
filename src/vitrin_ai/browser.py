@@ -3,6 +3,7 @@ from __future__ import annotations
 import configparser
 import os
 import shutil
+import socket
 import subprocess
 import urllib.request
 import urllib.error
@@ -196,6 +197,50 @@ class FirefoxProfile:
         self.profile_dir = profile.path
         self.last_error = ""
         return True
+
+    def open_eitaa_automation(self) -> bool:
+        """Launch the installed Firefox with Marionette on the isolated Vitrin profile."""
+        if self.executable is None:
+            self.last_error = "Firefox نصب‌شده پیدا نشد."
+            return False
+        if not self.ensure_profile():
+            return False
+        try:
+            probe = socket.create_connection(("127.0.0.1", 2828), timeout=0.2)
+            probe.close()
+        except OSError:
+            pass
+        else:
+            self.last_error = (
+                "درگاه کنترل Firefox از قبل اشغال است. برای جلوگیری از اتصال اشتباه به مرورگر دیگر، "
+                "پنجره‌های Firefox کنترل‌شده را ببند و دوباره تلاش کن."
+            )
+            return False
+        try:
+            process = subprocess.Popen(
+                [str(self.executable), "-no-remote", "-profile", str(self.profile_dir),
+                 "--marionette", "-new-window", EITAA_WEB],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            try:
+                return_code = process.wait(timeout=1.0)
+            except subprocess.TimeoutExpired:
+                self.last_error = ""
+                return True
+            if return_code not in (0, None):
+                self.last_error = (
+                    "Firefox نتوانست نمایه اختصاصی را برای اتصال کنترل‌شده باز کند. "
+                    "همه پنجره‌های Firefox با نمایه Vitrin-AI را ببندید و دوباره تلاش کنید."
+                )
+                return False
+            self.last_error = (
+                "فرآیند Firefox سریع بسته شد. بررسی کنید نمایه Vitrin-AI در پنجره دیگری باز نباشد."
+            )
+            return False
+        except OSError as exc:
+            self.last_error = f"اجرای Firefox در حالت کنترل‌شده ناموفق بود: {exc}"
+            return False
 
     def open(self, url: str) -> bool:
         if not url.startswith(("https://", "http://")):
