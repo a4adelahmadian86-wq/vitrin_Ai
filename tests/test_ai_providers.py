@@ -23,7 +23,7 @@ def test_probe_reports_reachable_page(monkeypatch):
     import vitrin_ai.browser as browser
 
     monkeypatch.setattr(browser.urllib.request, "urlopen", lambda *args, **kwargs: FakeResponse())
-    ok, detail = probe_ai_provider("globot")
+    ok, detail = probe_ai_provider("1xai")
     assert ok
     assert "200" in detail
 
@@ -35,7 +35,7 @@ def test_probe_reports_unreachable_page(monkeypatch):
     def fail(*args, **kwargs):
         raise urllib.error.URLError("blocked")
     monkeypatch.setattr(browser.urllib.request, "urlopen", fail)
-    ok, detail = probe_ai_provider("1xai")
+    ok, detail = probe_ai_provider("afarinai")
     assert not ok
     assert "دسترسی برقرار نشد" in detail
 
