@@ -1,56 +1,55 @@
 # Eitaa inbox integration — engineering status
 
-## What this increment adds
+## Implemented in v0.3.16 pilot
 
-- A dependency-free Firefox Marionette socket client. It talks only to the local
-  Firefox remote-control endpoint on loopback; it does not inspect Firefox
-  profile files or extract credentials, cookies, tokens, or session databases.
-- A page guard that refuses to inspect pages outside
+- Dependency-free Firefox Marionette socket client over loopback.
+- Controlled launch of the installed Firefox binary with the dedicated
+  Vitrin-AI profile and the documented `--marionette` option.
+- Guard against an already occupied local Marionette port.
+- Origin guard: page inspection is refused unless the active page is
   `https://web.eitaa.com/`.
-- A visible-DOM message snapshot parser with bounded message text.
-- A transparent Persian keyword triage function. It is explicitly a rules
-  engine, not semantic AI and not a substitute for human review.
-- Protocol, parsing, and triage unit tests.
+- Bounded snapshot of candidate visible message-like DOM nodes.
+- Deduplicated local SQLite inbox records, Persian keyword triage, review
+  status, and audit events.
+- Persian desktop controls to launch the controlled browser, manually read
+  the visible page, inspect a small sample, and mark a record reviewed.
 
-## What is not yet proven / enabled
+## Not verified / not implemented
 
-This code is an integration foundation, **not a verified Eitaa connector**.
+This is an **experimental supervised pilot**, not a verified Eitaa connector.
 The selectors in `VISIBLE_MESSAGES_SCRIPT` are compatibility candidates and
-have not been validated against a live authenticated Eitaa Web session. Eitaa
-may render different markup for private chats, groups, and channels, and may
-change it without notice. The current desktop UI is not yet wired to this
-module. No background polling, local inbox persistence, channel enumeration,
-message sending, or attachment handling is enabled by this increment.
+have not been validated against a live authenticated Eitaa Web session. The
+owner must compare extracted sender, conversation, message text and IDs with a
+harmless test conversation before trusting the data.
 
-Before enabling message ingestion, run a supervised compatibility test on the
-owner's machine using the dedicated Vitrin-AI Firefox profile and a test
-conversation. Verify that each extracted message maps to the correct
-conversation, sender, timestamp, and message ID, and that no unrelated page
-content is captured. Do not use real customer conversations for initial tests.
+The reader inspects only the currently visible page. It does not enumerate or
+visit every private conversation or channel. Background polling, channel
+discovery, complete private inbox ingestion, attachments, semantic AI,
+automatic reply generation, and outbound message transport are not enabled.
+The classifier is a transparent keyword ruleset, not an LLM.
 
 ## Safety boundaries
 
-- Never automate login or read browser secrets.
-- Never send a message automatically. Sending remains disabled until a
-  separate transport is implemented, tested, and gated by approval of the
-  exact destination, text, and attachment hashes.
-- Never treat keyword classification as deep understanding. Ambiguous messages
-  must be marked for human review.
-- Do not forward customer content to ChatGPT Web or another third party without
-  a separately documented owner decision and privacy review.
-- If Firefox remote control is unavailable, fail visibly; do not silently fall
-  back to scraping, profile inspection, or another browser.
+- Never automate login or read browser profile files, cookies, passwords,
+  tokens, or session databases.
+- Do not forward customer content to ChatGPT Web or another third party
+  without a separately documented owner decision and privacy review.
+- Never send a message automatically. Outbound Eitaa messaging remains
+  disabled; a future transport must bind approval to the exact destination,
+  message text and attachment hashes.
+- If Firefox remote control is unavailable, fail visibly. Do not fall back to
+  private APIs, profile scraping, or another browser.
+- Inbox records are stored in the local Vitrin SQLite database.
 
-## Acceptance gates for the next increment
+## Owner-machine acceptance gates
 
-1. Launch the installed Firefox with Marionette enabled on loopback using only
-   the Vitrin-AI profile, while leaving the personal/default profile untouched.
-2. Connect to an authenticated Eitaa Web test session without reading secrets.
-3. Validate private-chat selectors and channel selectors independently.
-4. Persist deduplicated inbound records locally with source and timestamp.
-5. Show Persian status, error, unread counts, and review queue in the owner UI.
-6. Prove approval binding to the exact destination and message payload.
-7. Keep outbound transport disabled until a live test confirms the approved
-   message reaches only the approved destination.
+1. Close any existing Firefox window using the Vitrin-AI profile.
+2. In Vitrin, open the Connections section and start the controlled Firefox.
+3. Sign in to Eitaa manually and open one harmless test private conversation.
+4. Press the read button and compare the shown samples with the exact
+   conversation, sender, text and timestamps in Eitaa.
+5. Repeat with a test channel only after private-chat extraction is verified.
+6. Report any missing, duplicated, or misattributed messages before enabling
+   scheduled polling or building channel traversal.
 
 A passing unit-test suite does not satisfy these live acceptance gates.
