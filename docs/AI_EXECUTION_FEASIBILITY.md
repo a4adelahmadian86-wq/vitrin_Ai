@@ -20,9 +20,9 @@ Official references:
 ## Firefox profile
 
 - Firefox officially supports creating a named profile with `-CreateProfile`, launching a named profile with `-P`, and opening a tab with `-new-tab`.
-- The adapter now registers a profile named **Vitrin-AI** in Firefox's profile registry and launches it by name.
+- The adapter now creates the dedicated **Vitrin-AI** profile through Firefox's supported `-CreateProfile` command when it is missing, then launches it by name. It never reuses the default/personal profile.
 - It never reads cookies, passwords, tokens, or profile databases.
-- The actual Windows machine test is still pending; path discovery, Firefox version, and interaction with an already-running Firefox instance must be confirmed on the owner's computer.
+- Windows CI covers profile bootstrap logic with a mocked Firefox process. The actual owner's-machine test is still pending; Firefox version and routing to an already-running Firefox instance must be confirmed on the owner's computer.
 
 ## Eitaa
 
