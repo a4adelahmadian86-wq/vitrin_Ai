@@ -13,22 +13,15 @@ from pathlib import Path
 EITAA_WEB = "https://web.eitaa.com/"
 # Provider URLs are browser handoffs only; no site is automated or scraped.
 AI_WEB_PROVIDERS = {
-    "1xai": {
-        "label": "1xAi — اعتبار رایگان ماهانه و مدل‌های مشخص",
-        "url": "https://1xai.ir/chat-farsi",
-        "quota": "پلن رایگان: ۱۰۰٬۰۰۰ تومان اعتبار چت در هر ۳۰ روز با سقف هفتگی ۳۰٬۰۰۰ تومان؛ مدل‌های سبک مشخص. پس از اتمام اعتبار هیچ هزینه‌ای مجاز نیست.",
-        "privacy": "درگاه مستقل؛ متن گفتگو برای تولید پاسخ به سرویس‌دهنده مدل بالادستی فرستاده می‌شود. اطلاعات محرمانه یا داده مشتری را وارد نکن.",
-        "evidence": "صفحه رسمی، نسخه وب، سه پیام آزمایشی روزانه بدون ثبت‌نام و سهمیه رایگان دوره‌ای را اعلام می‌کند؛ دسترسی ISP مالک باید آزموده شود.",
-    },
-    "afarinai": {
-        "label": "آفرین AI — مدل رایگان با سقف مصرف ۳ ساعته",
-        "url": "https://afarinai.ir/chat",
-        "quota": "مدل رایگان با سقف مصرف هر ۳ ساعت و سقف هفتگی؛ مقدار مصرف در خود سایت نمایش داده می‌شود. بعد از سقف فقط صبر کن؛ اعتبار پولی مصرف نکن.",
-        "privacy": "سرویس ثالث؛ طبق صفحه حریم خصوصی، پیام برای سرویس مدل انتخابی فرستاده می‌شود. اطلاعات محرمانه یا داده مشتری را وارد نکن.",
-        "evidence": "سایت رسمی نسخه وب، شروع بدون ثبت‌نام و مدل رایگان دوره‌ای را اعلام می‌کند؛ دسترسی ISP مالک باید آزموده شود.",
+    "chatgpt": {
+        "label": "ChatGPT Web — گزینه اصلی رایگان",
+        "url": "https://chatgpt.com/",
+        "quota": "طرح Free: گفت‌وگوی متنی رایگان؛ سقف مدل‌ها و ابزارهای پیشرفته ممکن است تغییر کند. در صورت رسیدن به محدودیت، تا زمان بازنشانی صبر کن.",
+        "privacy": "سرویس مستقیم OpenAI است. داده‌های واردشده تابع تنظیمات و سیاست داده ChatGPT هستند؛ اطلاعات محرمانه یا داده مشتری را بدون مجوز و بررسی تنظیمات حریم خصوصی وارد نکن.",
+        "evidence": "صفحه رسمی OpenAI استفاده رایگان از ChatGPT و گفت‌وگوی متنی روزمره را اعلام می‌کند؛ سرعت و دسترسی مدل به ظرفیت و محدودیت حساب بستگی دارد. دسترسی شبکه مالک باید روی همین رایانه آزموده شود.",
     },
 }
-DEFAULT_AI_PROVIDER = "1xai"
+DEFAULT_AI_PROVIDER = "chatgpt"
 PROFILE_NAME = "Vitrin-AI"
 
 
@@ -43,7 +36,7 @@ def probe_ai_provider(provider_id: str, timeout: float = 8.0) -> tuple[bool, str
         return False, "سرویس‌دهنده ناشناخته است."
     request = urllib.request.Request(
         provider["url"],
-        headers={"User-Agent": "VitrinAI/0.3.11 reachability-check"},
+        headers={"User-Agent": "VitrinAI/0.3.12 reachability-check"},
         method="GET",
     )
     try:
