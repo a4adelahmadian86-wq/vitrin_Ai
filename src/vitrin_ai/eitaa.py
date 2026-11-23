@@ -155,7 +155,7 @@ class MarionetteClient:
         if self.session_id:
             try:
                 self.command("WebDriver:DeleteSession", {})
-            except EitaaConnectionError:
+            except (EitaaConnectionError, OSError):
                 pass
         self.close()
 
