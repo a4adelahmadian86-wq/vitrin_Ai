@@ -2,7 +2,7 @@
 
 ## Latest Preview — v0.3.13
 
-[Download Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.12/Vitrin.exe) · [Release notes](docs/RELEASE_NOTES_v0.3.12.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.12)
+[Download Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.13/Vitrin.exe) · [Release notes](docs/RELEASE_NOTES_v0.3.13.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.13)
 
 
 ## Mission
