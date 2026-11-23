@@ -6,13 +6,13 @@ from tkinter import ttk, messagebox, simpledialog, filedialog
 from pathlib import Path
 from datetime import datetime
 
-from .browser import FirefoxProfile, EITAA_WEB, CHATGPT_WEB, PROFILE_NAME, app_data_dir
+from .browser import (FirefoxProfile, EITAA_WEB, PROFILE_NAME, app_data_dir, AI_WEB_PROVIDERS, DEFAULT_AI_PROVIDER, probe_ai_provider)
 from .store import Store, DatabaseIntegrityError
 from .backup import BackupScheduler
 from . import __version__
 from .workflow import WorkflowEngine, WorkflowError
 from .operations import BusinessOperations, OperationsError
-from .web_handoff import ChatGPTWebHandoff, ChatGPTWebHandoffError
+from .web_handoff import WebAIHandoff, WebAIHandoffError
 from .missions import MissionManager, MissionError, MISSION_SCOPES
 
 
@@ -83,7 +83,10 @@ class VitrinApp:
         self.browser = FirefoxProfile(self.store.get_setting("firefox_profile_name", PROFILE_NAME))
         self._notified_pending = set()
         self._active_approval_popup = None
-        self.web_handoff = ChatGPTWebHandoff(self.store, app_data_dir() / "deliveries")
+        self.web_handoff = WebAIHandoff(self.store, app_data_dir() / "deliveries")
+        self.ai_provider_id = self.store.get_setting("ai_web_provider", DEFAULT_AI_PROVIDER)
+        if self.ai_provider_id not in AI_WEB_PROVIDERS:
+            self.ai_provider_id = DEFAULT_AI_PROVIDER
         self._style()
         self._build()
         self.refresh()
@@ -235,7 +238,7 @@ class VitrinApp:
         latest_top.pack(fill="x")
         ttk.Label(latest_top, text="مأموریت‌ها و وضعیت اجرا", style="Section.TLabel").pack(side="right")
         ttk.Button(latest_top, text="به‌روزرسانی", command=self.refresh_missions).pack(side="left")
-        ttk.Button(latest_top, text="ثبت پاسخ ChatGPT", command=self.import_chatgpt_response,
+        ttk.Button(latest_top, text="ثبت پاسخ هوش مصنوعی", command=self.import_web_ai_response,
                    style="Accent.TButton").pack(side="left", padx=6)
         ttk.Button(latest_top, text="اصلاح خروجی با بازخورد من", command=self.request_mission_revision).pack(side="left", padx=6)
         self.mission_tree = ttk.Treeview(
@@ -370,32 +373,32 @@ class VitrinApp:
                    style="Accent.TButton").pack(pady=14)
 
     def _dispatch_mission(self, mission_id: str) -> bool:
-        """Prepare one mission for manual execution in the owner's ChatGPT Web session."""
+        """Prepare one mission for manual execution in the selected free web AI."""
         try:
-            prompt = self.web_handoff.prepare(mission_id)
+            prompt = self.web_handoff.prepare(mission_id, self.ai_provider_id)
             self.root.clipboard_clear()
             self.root.clipboard_append(prompt)
             self.root.update()
         except Exception as exc:
-            messagebox.showerror("آماده‌سازی ChatGPT ناموفق بود", str(exc), parent=self.root)
+            messagebox.showerror("آماده‌سازی هوش مصنوعی ناموفق بود", str(exc), parent=self.root)
             return False
         if self.mission_tree.exists(mission_id):
             self.mission_tree.selection_set(mission_id)
             self.mission_tree.focus(mission_id)
             self.show_mission_detail()
-        self.open_browser(CHATGPT_WEB)
+        self.open_browser(AI_WEB_PROVIDERS[self.ai_provider_id]["url"])
         messagebox.showinfo(
             "پرامپت آماده است",
-            "پرامپت مأموریت در حافظه موقت کپی شد و درخواست بازکردن ChatGPT Web در نمایه ثابت Firefox ارسال شد.\n\n"
-            "۱) در ChatGPT کلیدهای Ctrl+V را بزن و پیام را ارسال کن.\n"
+            f"پرامپت مأموریت برای {AI_WEB_PROVIDERS[self.ai_provider_id]['label']} در حافظه موقت کپی شد و صفحه در نمایه ثابت Firefox باز شد.\n\n"
+            "۱) در سایت بازشده Ctrl+V را بزن و پیام را خودت ارسال کن.\n"
             "۲) پس از دریافت پاسخ کامل، پاسخ را کپی کن.\n"
-            "۳) به ویترین برگرد و «ثبت پاسخ ChatGPT» را بزن و متن را وارد کن.\n\n"
-            "برای رعایت محدودیت‌های وب‌سایت، ارسال پیام و دریافت پاسخ به‌صورت خودکار انجام نمی‌شود.",
+            "۳) به ویترین برگرد و «ثبت پاسخ هوش مصنوعی» را بزن.\n\n"
+            "ویترین هیچ سایت خارجی را خودکار کنترل یا از آن پاسخ استخراج نمی‌کند.",
             parent=self.root,
         )
         return True
 
-    def import_chatgpt_response(self):
+    def import_web_ai_response(self):
         selected = self.mission_tree.selection()
         if not selected:
             messagebox.showinfo("انتخاب مأموریت", "مأموریت منتظر پاسخ را انتخاب کن.", parent=self.root)
@@ -403,15 +406,15 @@ class VitrinApp:
         mission_id = selected[0]
         mission = self.missions.get(mission_id)
         if not mission or mission["status"] != "waiting_for_web_response":
-            messagebox.showwarning("وضعیت مأموریت", "این مأموریت در انتظار پاسخ ChatGPT Web نیست.", parent=self.root)
+            messagebox.showwarning("وضعیت مأموریت", "این مأموریت در انتظار پاسخ سرویس هوش مصنوعی وب نیست.", parent=self.root)
             return
         window = tk.Toplevel(self.root)
-        window.title("ثبت پاسخ ChatGPT Web")
+        window.title("ثبت پاسخ هوش مصنوعی وب")
         window.geometry("900x700")
         window.minsize(700, 500)
         window.configure(bg=BG)
         window.transient(self.root)
-        ttk.Label(window, text="پاسخ کامل ChatGPT را وارد کن", style="Title.TLabel").pack(
+        ttk.Label(window, text="پاسخ کامل سرویس هوش مصنوعی را وارد کن", style="Title.TLabel").pack(
             anchor="e", padx=18, pady=(16, 8)
         )
         ttk.Label(
@@ -434,13 +437,13 @@ class VitrinApp:
             value = response.get("1.0", "end").strip()
             try:
                 result = self.web_handoff.deliver(mission_id, value)
-            except (ChatGPTWebHandoffError, MissionError, OSError) as exc:
+            except (WebAIHandoffError, MissionError, OSError) as exc:
                 messagebox.showerror("ثبت تحویل ناموفق بود", str(exc), parent=window)
                 return
             window.destroy()
             self.refresh_missions()
             self.refresh()
-            self.mission_status.configure(text="پاسخ ChatGPT Web ثبت شد؛ خروجی داخلی آماده بررسی است.")
+            self.mission_status.configure(text="پاسخ سرویس وب ثبت شد؛ خروجی داخلی آماده بررسی است.")
             messagebox.showinfo(
                 "خروجی ثبت شد",
                 f"فایل تحویل ذخیره شد:\n{result['artifact_path']}\n\nSHA-256: {result['artifact_sha256']}",
@@ -468,7 +471,7 @@ class VitrinApp:
         self.refresh()
         if self._dispatch_mission(mission_id):
             self.refresh_missions()
-            self.mission_status.configure(text="پرامپت پروژه برای ChatGPT Web آماده شد؛ پاسخ را پس از اجرا در ویترین ثبت کن.")
+            self.mission_status.configure(text="پرامپت پروژه برای سرویس وب آماده شد؛ پاسخ را پس از اجرا در ویترین ثبت کن.")
         else:
             self.mission_status.configure(text="پروژه در صف امن باقی ماند؛ آماده‌سازی پرامپت انجام نشد.")
         return mission_id
@@ -725,7 +728,7 @@ class VitrinApp:
         self.store.set_setting("firefox_profile_name", name)
         self.profile_status.configure(
             text=f"نمایه «{name}» برای ویترین ثبت شد.\nمسیر: {self.browser.profile_dir}\n"
-                 "از این پس دکمه‌های ایتا و ChatGPT از همین نمایه استفاده می‌کنند."
+                 "از این پس دکمه‌های ایتا و سرویس هوش مصنوعی از همین نمایه استفاده می‌کنند."
         )
     def _workflow_tab(self):
         top = ttk.Frame(self.workflow_tab)
