@@ -74,3 +74,31 @@ def test_persian_rule_triage_is_explicit_and_non_llm():
     assert assess_message("فوری لطفاً امروز تماس بگیرید").urgency == "high"
     assert assess_message("جایزه رایگان روی لینک کلیک").category == "spam_candidate"
     assert assess_message("سلام وقت بخیر").needs_reply is False
+
+
+def test_inbox_persists_and_deduplicates_messages(tmp_path):
+    from vitrin_ai.eitaa import EitaaInbox, VisibleMessage
+    from vitrin_ai.store import Store
+
+    store = Store(tmp_path / "vitrin.sqlite3")
+    inbox = EitaaInbox(store)
+    msg = VisibleMessage("m-1", "chat-1", "مشتری", "قیمت چقدر است؟", "2026-11-23", "private")
+    assert inbox.ingest([msg, msg]) == {"inserted": 1, "duplicates": 1}
+    records = inbox.list_messages(review_status="unreviewed")
+    assert len(records) == 1
+    assert records[0]["category"] == "customer_request"
+    inbox.mark_reviewed(records[0]["id"])
+    assert inbox.list_messages(review_status="unreviewed") == []
+    assert inbox.list_messages(review_status="reviewed")[0]["review_status"] == "reviewed"
+    store.close()
+
+
+def test_inbox_rejects_invalid_review_state(tmp_path):
+    from vitrin_ai.eitaa import EitaaInbox
+    from vitrin_ai.store import Store
+
+    store = Store(tmp_path / "vitrin.sqlite3")
+    inbox = EitaaInbox(store)
+    with pytest.raises(ValueError, match="وضعیت بازبینی"):
+        inbox.list_messages(review_status="sent")
+    store.close()
