@@ -3,6 +3,7 @@ from __future__ import annotations
 import configparser
 import os
 import shutil
+import socket
 import subprocess
 import urllib.request
 import urllib.error
@@ -205,9 +206,20 @@ class FirefoxProfile:
         if not self.ensure_profile():
             return False
         try:
+            probe = socket.create_connection(("127.0.0.1", 2828), timeout=0.2)
+            probe.close()
+        except OSError:
+            pass
+        else:
+            self.last_error = (
+                "درگاه کنترل Firefox از قبل اشغال است. برای جلوگیری از اتصال اشتباه به مرورگر دیگر، "
+                "پنجره‌های Firefox کنترل‌شده را ببند و دوباره تلاش کن."
+            )
+            return False
+        try:
             process = subprocess.Popen(
                 [str(self.executable), "-no-remote", "-profile", str(self.profile_dir),
-                 "-marionette", "-new-window", EITAA_WEB],
+                 "--marionette", "-new-window", EITAA_WEB],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
