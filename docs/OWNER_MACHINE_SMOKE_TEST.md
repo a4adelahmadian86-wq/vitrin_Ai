@@ -81,7 +81,7 @@ No real Eitaa message is sent in this release, even if an approval record is mar
 4. Copy the returned answer, select the waiting mission in Vitrin and choose «ثبت پاسخ هوش مصنوعی». Vitrin should prefill the copied text; review it and save (or paste manually if the clipboard is unavailable).
 5. Confirm the mission changes to «تحویل‌شده» and a Markdown delivery file is created under `%LOCALAPPDATA%\VitrinAI\deliveries`.
 
-No API key, paid service, automatic browser control or output scraping is used. If the ChatGPT Free usage/model limit is reached, leave the mission queued or switch to no alternative provider; never enable a paid fallback. Run the ChatGPT Web reachability test on the owner's actual connection. Confirm sign-in and one harmless manual text exchange in Firefox; the landing-page probe alone is insufficient.
+No API key, paid service, automatic browser control or output scraping is used. If the ChatGPT Free usage/model limit is reached, leave the mission queued until the free limit resets; do not switch to a paid service. Run the ChatGPT Web reachability test on the owner's actual connection. Confirm sign-in and one harmless manual text exchange in Firefox; the landing-page probe alone is insufficient.
 
 ## 9. Report back
 
