@@ -61,7 +61,7 @@ def test_deliver_imports_owner_returned_response_and_records_hash(tmp_path):
         path = Path(result["artifact_path"])
         assert path.is_file()
         assert hashlib.sha256(path.read_bytes()).hexdigest() == result["artifact_sha256"]
-        assert "1xAi" in path.read_text(encoding="utf-8")
+        assert "ChatGPT Web" in path.read_text(encoding="utf-8")
         assert manager.get(mission_id)["status"] == "completed"
         events = store.db.execute("SELECT event_type FROM mission_events WHERE mission_id=?", (mission_id,)).fetchall()
         assert any(e["event_type"] == "mission.delivered_from_web_ai" for e in events)
@@ -87,11 +87,11 @@ def test_handoff_remembers_selected_provider_across_response_import(tmp_path):
     store, manager, mission_id = make_mission(tmp_path)
     try:
         handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
-        handoff.prepare(mission_id, provider_id="1xai")
+        handoff.prepare(mission_id, provider_id="chatgpt")
         response = "# نتیجه جایگزین\n" + ("پاسخ آزمایشی کامل. " * 30)
         result = handoff.deliver(mission_id, response)
         saved = Path(result["artifact_path"]).read_text(encoding="utf-8")
         assert "1xAi" in saved
-        assert result["model"].startswith("1xAi")
+        assert result["model"].startswith("ChatGPT Web")
     finally:
         store.close()
