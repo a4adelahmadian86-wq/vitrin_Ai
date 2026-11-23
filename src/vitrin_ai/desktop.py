@@ -387,7 +387,8 @@ class VitrinApp:
             self.mission_tree.selection_set(mission_id)
             self.mission_tree.focus(mission_id)
             self.show_mission_detail()
-        self.open_browser(AI_WEB_PROVIDERS[self.ai_provider_id]["url"])
+        if not self.open_browser(AI_WEB_PROVIDERS[self.ai_provider_id]["url"]):
+            return False
         messagebox.showinfo(
             "پرامپت آماده است",
             f"پرامپت مأموریت برای {AI_WEB_PROVIDERS[self.ai_provider_id]['label']} در حافظه موقت کپی شد و صفحه در نمایه ثابت Firefox باز شد.\n\n"
@@ -1862,19 +1863,23 @@ class VitrinApp:
             messagebox.showerror("ویرایش ناموفق", str(exc), parent=self.root)
         self.refresh()
 
-    def open_browser(self, url: str):
-        if not self.browser.open(url):
-            if "ثبت نشده است" in self.browser.last_error:
-                if messagebox.askyesno(
-                    "نمایه Firefox آماده نیست",
-                    self.browser.last_error + "\n\nآیا مدیر نمایه‌های Firefox باز شود؟",
-                    parent=self.root,
-                ):
-                    self._open_firefox_profile_manager()
-            else:
-                messagebox.showerror("اتصال Firefox برقرار نشد",
-                                     self.browser.last_error or "Firefox نتوانست نمایه انتخاب‌شده را باز کند.",
-                                     parent=self.root)
+    def open_browser(self, url: str) -> bool:
+        if self.browser.open(url):
+            return True
+        if "ثبت نشده است" in self.browser.last_error:
+            if messagebox.askyesno(
+                "نمایه Firefox آماده نیست",
+                self.browser.last_error + "\n\nآیا مدیر نمایه‌های Firefox باز شود؟",
+                parent=self.root,
+            ):
+                self._open_firefox_profile_manager()
+        else:
+            messagebox.showerror(
+                "بازکردن ChatGPT در Firefox ناموفق بود",
+                self.browser.last_error or "Firefox نتوانست صفحه موردنظر را باز کند.",
+                parent=self.root,
+            )
+        return False
 
     def refresh(self):
         tasks = self.store.list_tasks()
