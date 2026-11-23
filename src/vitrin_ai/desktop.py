@@ -14,6 +14,7 @@ from .workflow import WorkflowEngine, WorkflowError
 from .operations import BusinessOperations, OperationsError
 from .web_handoff import WebAIHandoff, WebAIHandoffError
 from .missions import MissionManager, MissionError, MISSION_SCOPES
+from .eitaa import EitaaInbox, MarionetteClient, inspect_eitaa_page, EitaaConnectionError, EitaaPageError
 
 
 def resource_path(relative: str) -> Path:
@@ -71,6 +72,7 @@ class VitrinApp:
         self.workflow = WorkflowEngine(self.store)
         self.operations = BusinessOperations(self.store)
         self.missions = MissionManager(self.store)
+        self.eitaa_inbox = EitaaInbox(self.store)
         self.w02_evidence_path = resource_path("docs/reference/W02_Market_Evidence.csv")
         self.w02_import_error = ""
         try:
@@ -675,7 +677,91 @@ class VitrinApp:
                    style="Accent.TButton").pack(side="right", padx=5)
         ttk.Button(row, text="باز کردن سرویس هوش مصنوعی منتخب",
                    command=self.open_selected_ai_provider).pack(side="right", padx=5)
+
+        eitaa_card = ttk.Frame(self.connections, padding=18, style="TFrame")
+        eitaa_card.pack(fill="x", pady=(16, 6))
+        ttk.Label(eitaa_card, text="آزمایش خواندن پیام‌های ایتا", style="Section.TLabel").pack(anchor="e")
+        ttk.Label(
+            eitaa_card,
+            text="این اتصال آزمایشی فقط پیام‌های قابل‌مشاهده در صفحه وب ایتا را می‌خواند و در پایگاه محلی ذخیره می‌کند. "
+                 "ابتدا Firefox اختصاصی را در حالت کنترل‌شده باز کن، ورود را خودت انجام بده و سپس خواندن را اجرا کن. "
+                 "در این مرحله هیچ پیامی ارسال نمی‌شود و تشخیص موضوع فقط قاعده‌محور است.",
+            style="Muted.TLabel", justify="right", wraplength=900,
+        ).pack(anchor="e", fill="x", pady=(6, 12))
+        eitaa_actions = ttk.Frame(eitaa_card)
+        eitaa_actions.pack(fill="x")
+        ttk.Button(
+            eitaa_actions, text="۱. اجرای Firefox کنترل‌شده",
+            command=self.start_eitaa_automation, style="Accent.TButton",
+        ).pack(side="right", padx=5)
+        ttk.Button(
+            eitaa_actions, text="۲. خواندن پیام‌های قابل مشاهده",
+            command=self.read_eitaa_messages,
+        ).pack(side="right", padx=5)
+        self.eitaa_status = ttk.Label(
+            eitaa_card,
+            text="وضعیت: هنوز اتصال آزمایشی اجرا نشده است. نمایه شخصی Firefox دست‌نخورده می‌ماند.",
+            style="Muted.TLabel", justify="right", wraplength=900,
+        )
+        self.eitaa_status.pack(anchor="e", fill="x", pady=(12, 0))
         self._refresh_firefox_profiles()
+
+    def start_eitaa_automation(self):
+        if self.browser.profile_name != PROFILE_NAME:
+            messagebox.showwarning(
+                "نمایه اختصاصی لازم است",
+                "برای اتصال کنترل‌شده، ابتدا نمایه Vitrin-AI را انتخاب و ثبت کن. نمایه شخصی را انتخاب نکن.",
+                parent=self.root,
+            )
+            return
+        if not self.browser.open_eitaa_automation():
+            messagebox.showerror("اجرای Firefox کنترل‌شده ناموفق بود", self.browser.last_error, parent=self.root)
+            return
+        self.eitaa_status.configure(
+            text="Firefox اختصاصی با کنترل‌گر محلی باز شد. ورود به ایتا را خودت انجام بده؛ سپس «خواندن پیام‌های قابل مشاهده» را بزن. "
+                 "اگر این نمایه قبلاً در پنجره دیگری باز بوده، آن را ببند و دوباره اجرا کن."
+        )
+
+    def read_eitaa_messages(self):
+        self.eitaa_status.configure(text="در حال اتصال به Firefox محلی و بررسی صفحه وب ایتا…")
+        self.root.update_idletasks()
+        client = MarionetteClient(timeout=4.0)
+        try:
+            client.connect()
+            client.start_session()
+            messages = inspect_eitaa_page(client)
+            counts = self.eitaa_inbox.ingest(messages)
+            latest = messages[:5]
+            preview = "\\n".join(
+                f"• {item.sender or 'فرستنده نامشخص'}: {item.text[:90]}"
+                for item in latest
+            ) or "هیچ پیام قابل‌مشاهده‌ای با انتخاب‌گرهای آزمایشی پیدا نشد."
+            self.eitaa_status.configure(
+                text=f"آزمون DOM انجام شد: {counts['inserted']} پیام جدید، "
+                     f"{counts['duplicates']} مورد تکراری؛ مجموع قابل‌خواندن در این نوبت: {len(messages)}. "
+                     "انتخاب‌گرها هنوز روی حساب و نسخه فعلی شما تأیید نشده‌اند؛ نتیجه را نمونه‌برداری و صحت‌سنجی کن.\\n"
+                     + preview
+            )
+            if not messages:
+                messagebox.showwarning(
+                    "پیامی استخراج نشد",
+                    "از صفحه فعلی پیام قابل‌خواندن پیدا نشد. ممکن است ورود کامل نشده باشد، گفت‌وگویی باز نباشد "
+                    "یا ساختار DOM ایتا با انتخاب‌گرهای آزمایشی تفاوت داشته باشد. این نتیجه به معنی خالی بودن صندوق نیست.",
+                    parent=self.root,
+                )
+            else:
+                messagebox.showinfo(
+                    "خواندن آزمایشی انجام شد",
+                    f"{counts['inserted']} پیام جدید در پایگاه محلی ثبت شد.\\n\\n"
+                    "لطفاً نمونه‌های نمایش‌داده‌شده را با گفت‌وگوی واقعی مقایسه کن. "
+                    "تا وقتی شناسه گفتگو، فرستنده و متن دقیق تأیید نشده‌اند، این داده‌ها مبنای پاسخ‌گویی خودکار نیستند.",
+                    parent=self.root,
+                )
+        except (EitaaConnectionError, EitaaPageError, OSError, ValueError) as exc:
+            self.eitaa_status.configure(text=f"اتصال/خواندن انجام نشد: {exc}")
+            messagebox.showerror("خواندن ایتا ناموفق بود", str(exc), parent=self.root)
+        finally:
+            client.end_session()
 
     def _refresh_firefox_profiles(self):
         profiles = self.browser.refresh_profiles()
