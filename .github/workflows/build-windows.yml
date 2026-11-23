@@ -39,20 +39,8 @@ jobs:
         shell: pwsh
         run: |
           pyinstaller --noconfirm --clean --windowed --onefile --name Vitrin --paths src --add-data "docs/reference/W02_Market_Evidence.csv;docs/reference" src/vitrin_launcher.py
-          @'
-          ویترین — نسخه آزمایشی دسکتاپ ویندوز
-
-          اجرا:
-          1) پوشه Vitrin را از فایل ZIP خارج کنید.
-          2) روی Vitrin.exe دوبار کلیک کنید.
-
-          داده‌ها و پایگاه محلی در %LOCALAPPDATA%\\VitrinAI ذخیره می‌شوند.
-          نمایه مورد استفاده در فهرست رسمی نمایه‌های Firefox انتخاب می‌شود؛ ویترین نصب جداگانه‌ای از Firefox ایجاد نمی‌کند.
-          این نسخه هنوز ارسال واقعی ایتا یا اجرای خودکار AI ندارد.
-          برای اتصال‌ها، مالک باید در Firefox وارد حساب‌های خود شود.
-          '@ | Set-Content -Encoding UTF8 dist/Vitrin/راهنمای-اجرا.txt
-          $app = Start-Process -FilePath (Resolve-Path "dist/Vitrin/Vitrin.exe") -PassThru
-          Start-Sleep -Seconds 5
+          $app = Start-Process -FilePath (Resolve-Path "dist/Vitrin.exe") -PassThru
+          Start-Sleep -Seconds 15
           if ($app.HasExited) {
             throw "Packaged Vitrin.exe exited during startup smoke test (exit code: $($app.ExitCode))."
           }
