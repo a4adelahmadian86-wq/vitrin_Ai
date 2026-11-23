@@ -102,3 +102,15 @@ def test_inbox_rejects_invalid_review_state(tmp_path):
     with pytest.raises(ValueError, match="وضعیت بازبینی"):
         inbox.list_messages(review_status="sent")
     store.close()
+
+
+def test_inbox_deduplicates_fallback_messages_without_dom_id(tmp_path):
+    from vitrin_ai.eitaa import EitaaInbox, VisibleMessage
+    from vitrin_ai.store import Store
+
+    store = Store(tmp_path / "vitrin.sqlite3")
+    inbox = EitaaInbox(store)
+    msg = VisibleMessage("", "chat-1", "مشتری", "پیام بدون شناسه", "", "unknown")
+    assert inbox.ingest([msg]) == {"inserted": 1, "duplicates": 0}
+    assert inbox.ingest([msg]) == {"inserted": 0, "duplicates": 1}
+    store.close()
