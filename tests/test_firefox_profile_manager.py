@@ -17,15 +17,36 @@ def test_list_registered_profiles_returns_all_profiles_and_default(tmp_path, mon
     assert profiles[1].path == (tmp_path / "Profiles" / "vitrin.default").resolve()
 
 
-def test_missing_profile_is_not_created_automatically(tmp_path, monkeypatch):
+def test_missing_profile_is_created_automatically(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
     ini = tmp_path / "profiles.ini"
-    ini.write_text("[Profile0]\nName=personal\nIsRelative=1\nPath=Profiles/personal\n", encoding="utf-8")
+    ini.write_text(
+        "[Profile0]\nName=personal\nIsRelative=1\nPath=Profiles/personal\n",
+        encoding="utf-8",
+    )
     monkeypatch.setattr(browser, "firefox_profiles_ini", lambda: ini)
-    monkeypatch.setattr(browser, "firefox_executable", lambda: Path("firefox.exe"))
+    monkeypatch.setattr(browser, "firefox_executable", lambda: tmp_path / "firefox.exe")
+
+    def fake_run(args, **kwargs):
+        assert args[1] == "-no-remote"
+        assert args[2] == "-CreateProfile"
+        name, raw_path = args[3].split(" ", 1)
+        assert name == "Vitrin-AI"
+        dedicated = Path(raw_path)
+        dedicated.mkdir(parents=True, exist_ok=True)
+        ini.write_text(
+            "[Profile0]\nName=personal\nIsRelative=1\nPath=Profiles/personal\n"
+            "[Profile1]\nName=Vitrin-AI\nIsRelative=0\nPath=" + str(dedicated) + "\n",
+            encoding="utf-8",
+        )
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(browser.subprocess, "run", fake_run)
     profile = browser.FirefoxProfile("Vitrin-AI")
-    assert profile.open("https://example.com/") is False
-    assert "ثبت نشده است" in profile.last_error
-    assert not (tmp_path / "VitrinAI").exists()
+    assert profile.ensure_profile() is True
+    assert profile.profile_dir == (tmp_path / "Profiles" / "vitrin-ai").resolve()
+    assert any(item.name == "personal" for item in profile.refresh_profiles())
 
 
 def test_profile_manager_uses_existing_firefox_executable(tmp_path, monkeypatch):
