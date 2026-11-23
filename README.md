@@ -1,8 +1,8 @@
 # Vitrin AI — local business operations system
 
-## Latest Preview — v0.3.14
+## Latest Preview — v0.3.15
 
-[Download Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.14/Vitrin.exe) · [Release notes](docs/RELEASE_NOTES_v0.3.14.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.14)
+[Download Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.15/Vitrin.exe) · [Release notes](docs/RELEASE_NOTES_v0.3.15.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.15)
 
 
 ## Mission
@@ -13,7 +13,7 @@ The problem/needs document is the business source of truth. Vitrin remains indep
 ## Owner experience
 The target product is a Persian RTL Windows desktop application. Routine use happens inside Vitrin; the owner should not need CMD, PowerShell, Python commands, GitHub, Notion, a database console or provider dashboards.
 
-The application uses the user's existing Firefox installation and its native profile registry (`profiles.ini`). The owner can open Firefox Profile Manager, create or select a profile (recommended name: **Vitrin-AI**), and register that choice in Vitrin. Vitrin does not install another Firefox copy or silently create an unregistered profile. The selected profile is persisted locally and reused. Eitaa is accessed through Eitaa Web (https://web.eitaa.com/), not EitaaYar. The selected free web AI provider opens in the selected profile. The application does not read cookies, passwords, tokens or private browser storage.
+The application uses the user's existing Firefox installation and its native profile registry (`profiles.ini`). If the dedicated **Vitrin-AI** profile is missing, Vitrin creates it automatically through Firefox's supported command-line option; the personal/default profile is left untouched. The selected profile is persisted locally and reused. Eitaa is accessed through Eitaa Web (https://web.eitaa.com/), not EitaaYar. The selected free web AI provider opens in the dedicated profile. The application does not read cookies, passwords, tokens or private browser storage. Eitaa is accessed through Eitaa Web (https://web.eitaa.com/), not EitaaYar. The selected free web AI provider opens in the selected profile. The application does not read cookies, passwords, tokens or private browser storage.
 
 ## Current local foundation
 - Single-file Windows desktop app: double-click `Vitrin.exe`; it is built with PyInstaller one-file mode and does not require extracting an application folder.
@@ -27,7 +27,7 @@ The application uses the user's existing Firefox installation and its native pro
 - In-app approval popup while Vitrin is open; closing it is not approval and the request remains pending.
 - Attachment payloads bind to SHA-256 hashes of file bytes and can be re-verified before a future send.
 - Verified SQLite backups are created manually, on normal exit and on a configurable schedule while Vitrin is open (default 24 hours); latest 20 are retained. On startup, an integrity failure triggers an owner-selected, validated snapshot recovery path that preserves the corrupt database and its WAL/SHM sidecars. The schedule can be toggled and set from 1 to 720 hours.
-- Firefox profile discovery, native Profile Manager launch, owner-selected profile persistence, and launcher for Eitaa Web and selected free web AI providers.
+- Firefox profile discovery, isolated Vitrin-AI profile bootstrap, native Profile Manager launch, owner-selected profile persistence, and launcher for Eitaa Web and selected free web AI providers.
 - No AI API key, API subscription, paid model provider, or billing setup is used. Web AI access is through the owner's Firefox session; Vitrin does not read browser secrets or automate provider websites.
 - W02 desk research contains 63 evidence records, including 50 buyer-side project records across RGB, Karlancer and ParsCoders; the CSV is imported into the local evidence store on first startup and can be re-synced from the operations tab. This is not proof of payment or field-validated demand.
 - No outbound Eitaa messages are sent.
@@ -35,11 +35,11 @@ The application uses the user's existing Firefox installation and its native pro
 ## Verified engineering status
 - Linux CI for 
 - Windows test suite passed; PyInstaller portable build and packaged executable startup smoke test succeeded.
-- Release v0.3.14 is built and published by the Windows release workflow after its tests and startup smoke test pass.
+- Release v0.3.15 is built and published by the Windows release workflow after its Windows tests and packaged executable startup smoke test pass.
 - These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, DPAPI and GUI behavior.
 
 ## Not yet operational
-General autonomous business operation, scheduled source discovery, model-driven multi-agent task decomposition, automated market research, browser task automation, Eitaa inbound reading/sending, external notifications while the app is closed, autonomous customer/order execution, independent automated QA and unattended scheduling remain to be built and tested. The current free web AI handoff requires the owner to send each prepared prompt and import the response; it does not interact with external accounts or independently operate the business. The current order-to-project workflow is manual and does not execute customer work autonomously. Scheduled backups run only while Vitrin is open. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
+General autonomous business operation, scheduled source discovery, model-driven multi-agent task decomposition, automated market research, browser task automation, Eitaa inbound reading/sending, external notifications while the app is closed, autonomous customer/order execution, independent automated QA and unattended scheduling remain to be built and tested. The current free ChatGPT Web handoff prepares the prompt, copies it to the clipboard and opens the page; the owner still submits the prompt and imports the response. Vitrin does not programmatically extract ChatGPT output or operate external accounts. The current order-to-project workflow is manual and does not execute customer work autonomously. Scheduled backups run only while Vitrin is open. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
 
 ## Constraints
 - Windows 10 64-bit; Python 3.14.10 is already installed.
