@@ -38,7 +38,7 @@ jobs:
       - name: Build portable desktop application
         shell: pwsh
         run: |
-          pyinstaller --noconfirm --clean --windowed --onedir --name Vitrin --paths src --add-data "docs/reference/W02_Market_Evidence.csv;docs/reference" src/vitrin_launcher.py
+          pyinstaller --noconfirm --clean --windowed --onefile --name Vitrin --paths src --add-data "docs/reference/W02_Market_Evidence.csv;docs/reference" src/vitrin_launcher.py
           @'
           ویترین — نسخه آزمایشی دسکتاپ ویندوز
 
@@ -57,11 +57,11 @@ jobs:
             throw "Packaged Vitrin.exe exited during startup smoke test (exit code: $($app.ExitCode))."
           }
           Stop-Process -Id $app.Id -Force
-          Compress-Archive -Path dist/Vitrin -DestinationPath dist/Vitrin-Windows-Portable.zip -Force
+
       - uses: actions/upload-artifact@v4
         with:
-          name: Vitrin-Windows-Portable
-          path: dist/Vitrin-Windows-Portable.zip
+          name: Vitrin-Windows-EXE
+          path: dist/Vitrin.exe
           retention-days: 90
       - name: Read package version
         id: version
@@ -80,4 +80,4 @@ jobs:
           name: "Vitrin AI v${{ steps.version.outputs.version }} (preview)"
           prerelease: true
           generate_release_notes: true
-          files: dist/Vitrin-Windows-Portable.zip
+          files: dist/Vitrin.exe
