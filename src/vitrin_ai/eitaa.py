@@ -284,7 +284,7 @@ class EitaaInbox:
         duplicates = 0
         now = utc_now()
         for message in messages:
-            if not message.message_id or not message.text.strip():
+            if not message.text.strip():
                 continue
             if message.message_id.startswith("visible-") or not message.message_id:
                 fallback = "\\0".join((
