@@ -732,15 +732,15 @@ class VitrinApp:
             messages = inspect_eitaa_page(client)
             counts = self.eitaa_inbox.ingest(messages)
             latest = messages[:5]
-            preview = "\\n".join(
+            preview = chr(10).join(
                 f"• {item.sender or 'فرستنده نامشخص'}: {item.text[:90]}"
                 for item in latest
             ) or "هیچ پیام قابل‌مشاهده‌ای با انتخاب‌گرهای آزمایشی پیدا نشد."
             self.eitaa_status.configure(
                 text=f"آزمون DOM انجام شد: {counts['inserted']} پیام جدید، "
                      f"{counts['duplicates']} مورد تکراری؛ مجموع قابل‌خواندن در این نوبت: {len(messages)}. "
-                     "انتخاب‌گرها هنوز روی حساب و نسخه فعلی شما تأیید نشده‌اند؛ نتیجه را نمونه‌برداری و صحت‌سنجی کن.\\n"
-                     + preview
+                     "انتخاب‌گرها هنوز روی حساب و نسخه فعلی شما تأیید نشده‌اند؛ نتیجه را نمونه‌برداری و صحت‌سنجی کن."
+                     + chr(10) + preview
             )
             if not messages:
                 messagebox.showwarning(
