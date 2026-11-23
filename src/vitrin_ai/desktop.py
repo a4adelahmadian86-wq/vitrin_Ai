@@ -704,6 +704,22 @@ class VitrinApp:
             style="Muted.TLabel", justify="right", wraplength=900,
         )
         self.eitaa_status.pack(anchor="e", fill="x", pady=(12, 0))
+        self.eitaa_tree = ttk.Treeview(
+            eitaa_card, columns=("category", "sender", "message"), show="headings", height=6,
+        )
+        for key, label, width in (
+            ("category", "دسته‌بندی اولیه", 150),
+            ("sender", "فرستنده", 150),
+            ("message", "متن پیام", 620),
+        ):
+            self.eitaa_tree.heading(key, text=label)
+            self.eitaa_tree.column(key, width=width, anchor="e")
+        self.eitaa_tree.pack(fill="both", expand=True, pady=(10, 6))
+        ttk.Button(
+            eitaa_card, text="علامت‌گذاری به‌عنوان بازبینی‌شده",
+            command=self.mark_eitaa_message_reviewed,
+        ).pack(anchor="e", pady=(2, 0))
+        self.refresh_eitaa_inbox()
         self._refresh_firefox_profiles()
 
     def start_eitaa_automation(self):
@@ -731,6 +747,7 @@ class VitrinApp:
             client.start_session()
             messages = inspect_eitaa_page(client)
             counts = self.eitaa_inbox.ingest(messages)
+            self.refresh_eitaa_inbox()
             latest = messages[:5]
             preview = chr(10).join(
                 f"• {item.sender or 'فرستنده نامشخص'}: {item.text[:90]}"
@@ -762,6 +779,36 @@ class VitrinApp:
             messagebox.showerror("خواندن ایتا ناموفق بود", str(exc), parent=self.root)
         finally:
             client.end_session()
+
+    def refresh_eitaa_inbox(self):
+        if not hasattr(self, "eitaa_tree"):
+            return
+        for item in self.eitaa_tree.get_children():
+            self.eitaa_tree.delete(item)
+        labels = {
+            "customer_request": "درخواست احتمالی",
+            "spam_candidate": "تبلیغ احتمالی",
+            "needs_review": "نیازمند بررسی",
+            "general": "عمومی",
+            "empty": "خالی",
+        }
+        for item in self.eitaa_inbox.list_messages(review_status="unreviewed", limit=100):
+            self.eitaa_tree.insert(
+                "", "end", iid=str(item["id"]),
+                values=(labels.get(item["category"], item["category"]),
+                        item["sender"] or "نامشخص", item["body"][:240]),
+            )
+
+    def mark_eitaa_message_reviewed(self):
+        selected = self.eitaa_tree.selection()
+        if not selected:
+            messagebox.showinfo("انتخاب پیام", "ابتدا یک پیام را از صندوق محلی انتخاب کن.", parent=self.root)
+            return
+        try:
+            self.eitaa_inbox.mark_reviewed(int(selected[0]))
+            self.refresh_eitaa_inbox()
+        except ValueError as exc:
+            messagebox.showerror("بازبینی پیام", str(exc), parent=self.root)
 
     def _refresh_firefox_profiles(self):
         profiles = self.browser.refresh_profiles()
