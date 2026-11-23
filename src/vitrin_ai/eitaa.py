@@ -247,3 +247,86 @@ def inspect_eitaa_page(client: MarionetteClient) -> list[VisibleMessage]:
     if state.get("ready") not in {"interactive", "complete"}:
         raise EitaaPageError("صفحه ایتا هنوز آماده نیست؛ چند لحظه بعد دوباره تلاش کنید.")
     return parse_visible_messages(client.execute_script(VISIBLE_MESSAGES_SCRIPT))
+
+
+class EitaaInbox:
+    """Deduplicated local inbox records; never performs network or send actions."""
+
+    def __init__(self, store):
+        self.store = store
+        self.db = store.db
+        self.db.executescript("""
+        CREATE TABLE IF NOT EXISTS eitaa_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            message_key TEXT NOT NULL UNIQUE,
+            conversation_id TEXT NOT NULL DEFAULT '',
+            sender TEXT NOT NULL DEFAULT '',
+            body TEXT NOT NULL,
+            received_at TEXT NOT NULL DEFAULT '',
+            conversation_kind TEXT NOT NULL DEFAULT 'unknown',
+            category TEXT NOT NULL,
+            urgency TEXT NOT NULL,
+            needs_reply INTEGER NOT NULL CHECK(needs_reply IN (0,1)),
+            assessment_reason TEXT NOT NULL,
+            review_status TEXT NOT NULL DEFAULT 'unreviewed'
+                CHECK(review_status IN ('unreviewed','reviewed','dismissed')),
+            first_seen_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_eitaa_messages_review
+            ON eitaa_messages(review_status, first_seen_at DESC);
+        """)
+        self.db.commit()
+
+    def ingest(self, messages: list[VisibleMessage]) -> dict[str, int]:
+        from .store import utc_now
+        inserted = 0
+        duplicates = 0
+        now = utc_now()
+        for message in messages:
+            if not message.message_id or not message.text.strip():
+                continue
+            key = f"{message.conversation}:{message.message_id}"
+            assessment = assess_message(message.text)
+            cursor = self.db.execute(
+                """INSERT OR IGNORE INTO eitaa_messages
+                   (message_key,conversation_id,sender,body,received_at,conversation_kind,
+                    category,urgency,needs_reply,assessment_reason,first_seen_at)
+                   VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (key, message.conversation, message.sender, message.text,
+                 message.timestamp, message.kind, assessment.category, assessment.urgency,
+                 int(assessment.needs_reply), assessment.reason, now),
+            )
+            if cursor.rowcount:
+                inserted += 1
+                self.store._event("eitaa.message_received", key, assessment.category)
+            else:
+                duplicates += 1
+        self.db.commit()
+        return {"inserted": inserted, "duplicates": duplicates}
+
+    def list_messages(self, *, review_status: str | None = None,
+                      limit: int = 200) -> list[dict[str, Any]]:
+        limit = max(1, min(int(limit), 1000))
+        if review_status and review_status not in {"unreviewed", "reviewed", "dismissed"}:
+            raise ValueError("وضعیت بازبینی پیام نامعتبر است.")
+        if review_status:
+            rows = self.db.execute(
+                "SELECT * FROM eitaa_messages WHERE review_status=? ORDER BY id DESC LIMIT ?",
+                (review_status, limit),
+            )
+        else:
+            rows = self.db.execute(
+                "SELECT * FROM eitaa_messages ORDER BY id DESC LIMIT ?", (limit,)
+            )
+        return [dict(row) for row in rows]
+
+    def mark_reviewed(self, message_id: int, *, dismissed: bool = False) -> None:
+        status = "dismissed" if dismissed else "reviewed"
+        cursor = self.db.execute(
+            "UPDATE eitaa_messages SET review_status=? WHERE id=? AND review_status='unreviewed'",
+            (status, int(message_id)),
+        )
+        if cursor.rowcount != 1:
+            raise ValueError("پیام پیدا نشد یا قبلاً بازبینی شده است.")
+        self.store._event("eitaa.message_reviewed", str(message_id), status)
+        self.db.commit()
