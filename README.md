@@ -1,8 +1,8 @@
 # Vitrin AI — local business operations system
 
-## Latest Preview — v0.3.12
+## Latest Preview — v0.3.13
 
-[Download Vitrin-Windows-Portable.zip](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.12/Vitrin-Windows-Portable.zip) · [Release notes](docs/RELEASE_NOTES_v0.3.12.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.12)
+[Download Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.12/Vitrin.exe) · [Release notes](docs/RELEASE_NOTES_v0.3.12.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.12)
 
 
 ## Mission
@@ -16,7 +16,7 @@ The target product is a Persian RTL Windows desktop application. Routine use hap
 The application uses the user's existing Firefox installation and its native profile registry (`profiles.ini`). The owner can open Firefox Profile Manager, create or select a profile (recommended name: **Vitrin-AI**), and register that choice in Vitrin. Vitrin does not install another Firefox copy or silently create an unregistered profile. The selected profile is persisted locally and reused. Eitaa is accessed through Eitaa Web (https://web.eitaa.com/), not EitaaYar. The selected free web AI provider opens in the selected profile. The application does not read cookies, passwords, tokens or private browser storage.
 
 ## Current local foundation
-- Portable Windows desktop app: extract the ZIP and double-click `Vitrin/Vitrin.exe`.
+- Single-file Windows desktop app: double-click `Vitrin.exe`; it is built with PyInstaller one-file mode and does not require extracting an application folder.
 - Persian desktop shell with a redesigned light theme and mission-first command center. The owner selects a business scope or submits a custom project brief and local documents; internal task creation is no longer the expected owner workflow.
 - Local SQLite persistence under `%LOCALAPPDATA%\VitrinAI`, outside the repository.
 - Native 15-stage S01–S15 workflow state engine with dependency/evidence gates, mapped to approved W-01–W-15 and A-01–A-15. It supports audited revisions that reset dependent stages while preserving prior evidence.
@@ -33,9 +33,9 @@ The application uses the user's existing Firefox installation and its native pro
 - No outbound Eitaa messages are sent.
 
 ## Verified engineering status
-- Linux CI for release commit 990a611: 77 passed, 1 skipped.
+- Linux CI for 
 - Windows test suite passed; PyInstaller portable build and packaged executable startup smoke test succeeded.
-- Release v0.3.11 is published as a GitHub prerelease.
+- Release v0.3.13 is built and published by the Windows release workflow after its tests and startup smoke test pass.
 - These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, DPAPI and GUI behavior.
 
 ## Not yet operational
