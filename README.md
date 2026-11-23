@@ -1,6 +1,6 @@
 # Vitrin AI — local business operations system
 
-## Latest Preview — v0.3.11
+## Latest Preview — v0.3.12
 
 [Download Vitrin-Windows-Portable.zip](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.11/Vitrin-Windows-Portable.zip) · [Release notes](docs/RELEASE_NOTES_v0.3.11.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.11)
 
@@ -22,7 +22,7 @@ The application uses the user's existing Firefox installation and its native pro
 - Native 15-stage S01–S15 workflow state engine with dependency/evidence gates, mapped to approved W-01–W-15 and A-01–A-15. It supports audited revisions that reset dependent stages while preserving prior evidence.
 - Local business record layer for market evidence, customer segments, candidate services, capability tests, leads, orders, proposals, projects/tasks, content drafts, QA reports and KPI snapshots. Selecting a customer segment and activating a tested service require explicit owner decisions; project QA requires completed tasks and output references.
 - Business-operations workspace supports a manual, audited lead-to-project flow: market evidence, segments, capability tests, owner-activated offers, leads, orders, proposals, customer-acceptance evidence, projects/tasks, QA and KPI. Project QA is blocked until all tasks have output references.
-- Mission intake persists owner goals, selected scope, work packages and local document copies with SHA-256 manifests. The zero-cost AI path prepares a mission-specific prompt, copies it to the clipboard and opens the selected provider (1xAi by default) in the persistent Firefox profile. The owner sends the prompt in the visible website, then pastes the returned answer into Vitrin for a versioned Markdown delivery. TXT/Markdown/CSV/JSON/YAML/XML/HTML and DOCX attachments are hash-verified; unsupported formats fail closed. Owner feedback creates a linked revision that includes the previous delivery and original documents. This is a human-mediated web handoff, not unattended AI execution.
+- Mission intake persists owner goals, selected scope, work packages and local document copies with SHA-256 manifests. The zero-cost AI path prepares a mission-specific prompt, copies it to the clipboard and opens ChatGPT Web in the persistent Firefox profile. The owner submits the prompt and imports the answer manually. The owner sends the prompt in the visible website, then pastes the returned answer into Vitrin for a versioned Markdown delivery. TXT/Markdown/CSV/JSON/YAML/XML/HTML and DOCX attachments are hash-verified; unsupported formats fail closed. Owner feedback creates a linked revision that includes the previous delivery and original documents. This is a human-mediated web handoff, not unattended AI execution.
 - Exact-message approval records; editing creates a new pending request.
 - In-app approval popup while Vitrin is open; closing it is not approval and the request remains pending.
 - Attachment payloads bind to SHA-256 hashes of file bytes and can be re-verified before a future send.
