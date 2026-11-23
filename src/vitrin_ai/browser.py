@@ -29,7 +29,6 @@ AI_WEB_PROVIDERS = {
     },
 }
 DEFAULT_AI_PROVIDER = "1xai"
-DEFAULT_AI_PROVIDER = "globot"
 PROFILE_NAME = "Vitrin-AI"
 
 
