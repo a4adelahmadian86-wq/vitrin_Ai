@@ -4,13 +4,58 @@ import configparser
 import os
 import shutil
 import subprocess
+import urllib.request
+import urllib.error
 from dataclasses import dataclass
 from pathlib import Path
 
 
 EITAA_WEB = "https://web.eitaa.com/"
-CHATGPT_WEB = "https://chatgpt.com/"
+# Provider URLs are browser handoffs only; no site is automated or scraped.
+AI_WEB_PROVIDERS = {
+    "1xai": {
+        "label": "1xAi — اعتبار رایگان ماهانه و مدل‌های مشخص",
+        "url": "https://1xai.ir/chat-farsi",
+        "quota": "پلن رایگان: ۱۰۰٬۰۰۰ تومان اعتبار چت در هر ۳۰ روز با سقف هفتگی ۳۰٬۰۰۰ تومان؛ مدل‌های سبک مشخص. پس از اتمام اعتبار هیچ هزینه‌ای مجاز نیست.",
+        "privacy": "درگاه مستقل؛ متن گفتگو برای تولید پاسخ به سرویس‌دهنده مدل بالادستی فرستاده می‌شود. اطلاعات محرمانه یا داده مشتری را وارد نکن.",
+        "evidence": "صفحه رسمی، نسخه وب، سه پیام آزمایشی روزانه بدون ثبت‌نام و سهمیه رایگان دوره‌ای را اعلام می‌کند؛ دسترسی ISP مالک باید آزموده شود.",
+    },
+    "afarinai": {
+        "label": "آفرین AI — مدل رایگان با سقف مصرف ۳ ساعته",
+        "url": "https://afarinai.ir/chat",
+        "quota": "مدل رایگان با سقف مصرف هر ۳ ساعت و سقف هفتگی؛ مقدار مصرف در خود سایت نمایش داده می‌شود. بعد از سقف فقط صبر کن؛ اعتبار پولی مصرف نکن.",
+        "privacy": "سرویس ثالث؛ طبق صفحه حریم خصوصی، پیام برای سرویس مدل انتخابی فرستاده می‌شود. اطلاعات محرمانه یا داده مشتری را وارد نکن.",
+        "evidence": "سایت رسمی نسخه وب، شروع بدون ثبت‌نام و مدل رایگان دوره‌ای را اعلام می‌کند؛ دسترسی ISP مالک باید آزموده شود.",
+    },
+}
+DEFAULT_AI_PROVIDER = "1xai"
 PROFILE_NAME = "Vitrin-AI"
+
+
+def probe_ai_provider(provider_id: str, timeout: float = 8.0) -> tuple[bool, str]:
+    """Check only the provider landing page from this PC's current network.
+
+    This is a reachability check, not a VPN detector or an endorsement. It does
+    not submit mission data, sign in, or inspect the page content.
+    """
+    provider = AI_WEB_PROVIDERS.get(provider_id)
+    if provider is None:
+        return False, "سرویس‌دهنده ناشناخته است."
+    request = urllib.request.Request(
+        provider["url"],
+        headers={"User-Agent": "VitrinAI/0.3.11 reachability-check"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status = getattr(response, "status", 200)
+            return 200 <= status < 400, f"پاسخ HTTP {status}"
+    except urllib.error.HTTPError as exc:
+        # A landing page that responds with 401/403/429 is reachable, but
+        # may require sign-in or apply anti-bot/rate limits.
+        return exc.code in {401, 403, 429}, f"سایت پاسخ داد: HTTP {exc.code} (نیازمند بررسی ورود/محدودیت)"
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        return False, f"دسترسی برقرار نشد: {exc}"
 
 
 def app_data_dir() -> Path:

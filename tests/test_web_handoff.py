@@ -31,6 +31,7 @@ def test_prepare_handoff_contains_brief_and_verified_attachment(tmp_path):
         assert "پروژه آزمایشی" in prompt
         assert "متن مستندات" in prompt
         assert "هیچ پیام" in prompt
+        assert "هیچ اعتبار پولی" in prompt
         assert manager.get(mission_id)["status"] == "waiting_for_web_response"
     finally:
         store.close()
@@ -60,10 +61,10 @@ def test_deliver_imports_owner_returned_response_and_records_hash(tmp_path):
         path = Path(result["artifact_path"])
         assert path.is_file()
         assert hashlib.sha256(path.read_bytes()).hexdigest() == result["artifact_sha256"]
-        assert "ChatGPT Web" in path.read_text(encoding="utf-8")
+        assert "1xAi" in path.read_text(encoding="utf-8")
         assert manager.get(mission_id)["status"] == "completed"
         events = store.db.execute("SELECT event_type FROM mission_events WHERE mission_id=?", (mission_id,)).fetchall()
-        assert any(e["event_type"] == "mission.delivered_from_chatgpt_web" for e in events)
+        assert any(e["event_type"] == "mission.delivered_from_web_ai" for e in events)
     finally:
         store.close()
 
@@ -78,5 +79,19 @@ def test_deliver_rejects_short_response_and_wrong_state(tmp_path):
         with pytest.raises(ChatGPTWebHandoffError, match="حداقل"):
             handoff.deliver(mission_id, "short")
         assert manager.get(mission_id)["status"] == "waiting_for_web_response"
+    finally:
+        store.close()
+
+
+def test_handoff_remembers_selected_provider_across_response_import(tmp_path):
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        handoff.prepare(mission_id, provider_id="1xai")
+        response = "# نتیجه جایگزین\n" + ("پاسخ آزمایشی کامل. " * 30)
+        result = handoff.deliver(mission_id, response)
+        saved = Path(result["artifact_path"]).read_text(encoding="utf-8")
+        assert "1xAi" in saved
+        assert result["model"].startswith("1xAi")
     finally:
         store.close()
