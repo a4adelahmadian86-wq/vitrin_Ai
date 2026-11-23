@@ -20,3 +20,8 @@ The reachability test runs from the owner's own PC. A successful probe only mean
 
 ## Sources and decision record
 See [Iran free AI tools research](IRAN_FREE_AI_TOOLS.md).
+
+## Provider selection correction
+- The Firefox default is 1xAi web chat: three daily trial messages and a recurring 100,000-Toman monthly allowance with a 30,000-Toman weekly cap.
+- Afarin AI is the alternative: its free model has a 3-hour and weekly usage cap. After the free quota, wait for reset; do not spend paid credits.
+- Globot was excluded from the Firefox handoff because its official website currently directs users to an Android app, not a browser chat surface.
