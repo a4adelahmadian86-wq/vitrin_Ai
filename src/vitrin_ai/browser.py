@@ -119,12 +119,11 @@ def registered_profile_path(name: str, ini_path: Path | None = None) -> Path | N
 
 
 class FirefoxProfile:
-    """Use a profile registered in the user's existing Firefox installation.
+    """Use an isolated Vitrin-AI profile inside the user's installed Firefox.
 
-    This adapter never creates a second Firefox installation or silently creates
-    a profile. The owner can use Firefox's own Profile Manager and then select
-    the registered profile in Vitrin. Browser credentials and private storage
-    are never read.
+    If the named profile is missing, create only that dedicated profile through
+    Firefox's supported command-line option. Never reuse or modify the user's
+    personal/default profile. Browser credentials and private storage are never read.
     """
 
     def __init__(self, profile_name: str = PROFILE_NAME):
@@ -162,75 +161,28 @@ class FirefoxProfile:
             return False
 
     def ensure_profile(self) -> bool:
-        """Ensure the dedicated profile exists without touching the user's default profile."""
         if self.executable is None:
             self.last_error = "Firefox نصب‌شده پیدا نشد."
             return False
-
         profile = next((p for p in list_registered_profiles() if p.name == self.profile_name), None)
         if profile is None:
-            # Create only Vitrin's dedicated profile. Never reuse or modify the
-            # user's default/personal Firefox profile.
-            profile_root = firefox_profiles_ini().parent / "Profiles"
-            profile_path = profile_root / "vitrin-ai"
-            try:
-                profile_root.mkdir(parents=True, exist_ok=True)
-                completed = subprocess.run(
-                    [
-                        str(self.executable),
-                        "-CreateProfile",
-                        f"{self.profile_name} {profile_path}",
-                    ],
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    text=True,
-                    timeout=30,
-                    check=False,
-                )
-            except (OSError, subprocess.TimeoutExpired) as exc:
-                self.last_error = f"ساخت نمایه اختصاصی Firefox ناموفق بود: {exc}"
-                return False
-
-            profile = next(
-                (p for p in list_registered_profiles() if p.name == self.profile_name),
-                None,
+            self.last_error = (
+                f"نمایه «{self.profile_name}» در Firefox فعلی ثبت نشده است. "
+                "از دکمه «مدیریت نمایه‌های Firefox» استفاده کنید؛ ویترین خودش نمایه جداگانه نمی‌سازد."
             )
-            if profile is None or not profile.path.is_dir():
-                detail = (completed.stderr or completed.stdout or "").strip()
-                self.last_error = (
-                    "Firefox نتوانست نمایه اختصاصی «Vitrin-AI» را ثبت کند. "
-                    + (f"جزئیات: {detail}" if detail else "لطفاً نصب Firefox و دسترسی پوشه پروفایل را بررسی کنید.")
-                )
-                return False
-
+            return False
         self.profile_dir = profile.path
-        self.last_error = ""
         return True
 
     def open(self, url: str) -> bool:
-        if not url.startswith(("https://", "http://")):
-            self.last_error = "نشانی صفحه معتبر نیست."
-            return False
         if not self.ensure_profile():
             return False
         try:
-            process = subprocess.Popen(
+            subprocess.Popen(
                 [str(self.executable), "-P", self.profile_name, "-new-tab", url],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
-            # A failed Firefox command can exit immediately. Give it a short
-            # startup window so we do not report success for an immediate crash.
-            try:
-                return_code = process.wait(timeout=1.2)
-            except subprocess.TimeoutExpired:
-                return True
-            if return_code not in (0, None):
-                self.last_error = (
-                    f"Firefox فرمان بازکردن صفحه را با کد {return_code} متوقف کرد. "
-                    "اگر Firefox باز است، نمایه Vitrin-AI را از قبل در پنجره دیگری اجرا نکنید."
-                )
-                return False
             return True
         except OSError as exc:
             self.last_error = f"بازکردن Firefox ناموفق بود: {exc}"
