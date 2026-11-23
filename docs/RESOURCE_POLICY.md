@@ -4,7 +4,7 @@
 - Windows 10, 64-bit.
 - Python 3.14.10 and pip are already installed.
 - Use the Python standard library for the core wherever possible.
-- No local LLM, Ollama, Docker, WSL, database server, API key, paid API, paid AI provider, subscription, billing setup or paid fallback. Use only selectable web chat services that advertise a free tier and can be checked from the owner's own network. The default is Globot's free basic chat; 1xAi is an optional limited monthly-credit fallback. Neither is treated as a verified no-VPN connection until the owner runs the local reachability test with VPN off.
+- No local LLM, Ollama, Docker, WSL, database server, API key, paid API, paid AI provider, subscription, billing setup or paid fallback. Use only selectable web chat services that advertise a free tier and can be checked from the owner's own network. The default is 1xAi's free monthly-credit web chat; Afarin AI is an optional free model with a 3-hour and weekly usage cap. Neither is treated as a verified no-VPN connection until the owner runs the local reachability test with VPN off.
 - SQLite is included with Python.
 - Keep the coordinator lightweight and idle when not in use.
 - Launch browser work only when requested.
