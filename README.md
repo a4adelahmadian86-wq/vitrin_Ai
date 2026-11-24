@@ -33,7 +33,8 @@ The application uses the user's existing Firefox installation and its native pro
 - No outbound Eitaa messages are sent. The experimental reader only inspects visible message-like DOM nodes in the currently open Eitaa Web page; it is not a verified all-inbox or channel reader.
 
 ## Verified engineering status
-- v0.3.17 passed 109 Windows tests and packaged successfully, but its process-alive smoke test did not catch a Tk initialization exception reported by the owner. v0.3.18 adds a Windows integration test that constructs the real `VitrinApp`, runs the initial refresh, and verifies the task counter and main UI trees before packaging. The v0.3.18 build is not considered released until that test and the packaged startup check both pass.
+- v0.3.18 verified on Windows: **110 tests passed**, including a real Tk application-construction/initial-refresh regression test that checks the task counter and primary UI trees. PyInstaller one-file packaging and the packaged executable's 15-second startup smoke test also passed; the GitHub Release asset is published.
+- Published `Vitrin.exe`: 14,968,774 bytes · SHA-256: `f8265d5a9dacb2dea7f1dcfab53b4f86970b227c5bc56b89929d279e2665ea3e`.
 - Automated CI does not replace the required owner-machine acceptance test for Firefox profile isolation, the authenticated Eitaa session, and actual GUI behavior. Eitaa DOM selectors remain unverified until the owner compares extracted records with a harmless live test conversation.
 
 ## Not yet operational
