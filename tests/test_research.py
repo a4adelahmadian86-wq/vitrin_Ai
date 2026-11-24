@@ -122,6 +122,10 @@ def test_persist_research_results_returns_success_without_callback_error():
             assert mission_id == "mission-1"
             return len(sources)
 
+        def save_research_pages(self, mission_id, pages):
+            assert mission_id == "mission-1"
+            return len(pages)
+
     count, error = persist_research_results(Missions(), "mission-1", [])
     assert count == 0
     assert error == ""
