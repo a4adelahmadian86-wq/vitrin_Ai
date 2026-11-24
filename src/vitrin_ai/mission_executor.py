@@ -264,6 +264,30 @@ class GroqMissionExecutor:
         )
         self.missions.db.commit()
 
+    def _read_verified_artifact(self, result: dict[str, Any]) -> str:
+        """Read a stage artifact only when its stored SHA-256 still matches."""
+        try:
+            path = Path(result["artifact_path"])
+            expected = str(result["artifact_sha256"])
+            payload = path.read_bytes()
+        except (KeyError, TypeError, OSError) as exc:
+            raise MissionExecutionError(
+                "یکی از خروجی‌های مرحله‌ای پیدا نشد یا قابل خواندن نیست؛ "
+                "برای جلوگیری از ادامه با سابقه ناقص، مأموریت متوقف شد."
+            ) from exc
+        actual = hashlib.sha256(payload).hexdigest()
+        if not expected or actual != expected:
+            raise MissionExecutionError(
+                "یک خروجی مرحله‌ای پس از ذخیره تغییر کرده یا خراب شده است؛ "
+                "تمامیت فایل تأیید نشد و ادامه مأموریت مسدود شد."
+            )
+        try:
+            return payload.decode("utf-8")
+        except UnicodeError as exc:
+            raise MissionExecutionError(
+                "رمزگذاری یکی از خروجی‌های مرحله‌ای معتبر نیست؛ ادامه مأموریت مسدود شد."
+            ) from exc
+
     def _prior_artifacts(self, mission_id: str) -> list[str]:
         rows = self.missions.db.execute(
             """SELECT result FROM mission_steps
@@ -274,11 +298,15 @@ class GroqMissionExecutor:
         for row in rows:
             try:
                 info = json.loads(row["result"])
-                path = Path(info["artifact_path"])
-                if path.is_file():
-                    artifacts.append(path.read_text(encoding="utf-8"))
-            except (ValueError, KeyError, TypeError, OSError):
-                continue
+            except (ValueError, TypeError) as exc:
+                raise MissionExecutionError(
+                    "سوابق یک مرحله تکمیل‌شده ساختار معتبر ندارد؛ ادامه مأموریت مسدود شد."
+                ) from exc
+            if not isinstance(info, dict):
+                raise MissionExecutionError(
+                    "سوابق یک مرحله تکمیل‌شده معتبر نیست؛ ادامه مأموریت مسدود شد."
+                )
+            artifacts.append(self._read_verified_artifact(info))
         return artifacts
 
     def _run_stage(
@@ -312,10 +340,10 @@ class GroqMissionExecutor:
             json.dumps({"stage": index + 1, "title": title, "attempt": attempt},
                        ensure_ascii=False),
         )
-        prompt = self._stage_prompt(
-            mission, index, title, self._prior_artifacts(mission_id)
-        )
         try:
+            prompt = self._stage_prompt(
+                mission, index, title, self._prior_artifacts(mission_id)
+            )
             response = self.provider.complete(
                 task_type=task_type, prompt=prompt, data_class="public", max_tokens=MAX_STAGE_OUTPUT_TOKENS,
             )
@@ -461,11 +489,7 @@ class GroqMissionExecutor:
             if mission["scope"] == "business" else
             "- این مأموریت به تحقیق عمومی Firefox متصل نبوده است.\n"
         )
-        sections = []
-        for result in stage_results:
-            path = Path(result["artifact_path"])
-            if path.is_file():
-                sections.append(path.read_text(encoding="utf-8"))
+        sections = [self._read_verified_artifact(result) for result in stage_results]
         header = (
             f"# {mission['title']}\n\n"
             f"- مأموریت: `{mission_id}`\n"
