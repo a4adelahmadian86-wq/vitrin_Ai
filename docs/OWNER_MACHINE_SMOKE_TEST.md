@@ -1,10 +1,10 @@
-# Owner-machine smoke test — Vitrin AI v0.3.27
+# Owner-machine smoke test — Vitrin AI v0.3.28
 
 This optional checklist verifies the portable build on the owner's actual Windows computer. It does not require CMD, PowerShell, Python commands, GitHub or Notion. Do not use real customer data or send real messages during the test.
 
 ## 1. Launch and basic UI
 
-1. Download the [v0.3.27 portable executable](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.27/Vitrin.exe).
+1. Download the [v0.3.28 portable executable](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.28/Vitrin.exe).
 2. Save `Vitrin.exe` in a normal folder (for example, `Desktop\\vitrin`).
 3. Double-click `Vitrin.exe`; no source ZIP or Python installation step is needed.
 4. Confirm the Persian interface opens. On the home screen, confirm the primary «شروع» button is visible, the default scope is «همه فعالیت‌های کسب‌وکار», and the selector can choose a narrower domain. Confirm the project intake, approval panel and activity list are visible.
@@ -136,13 +136,13 @@ A passing CI suite cannot validate live Eitaa selectors. If the preview is missi
 4. Approve only if the manifest is accurate and contains no private or confidential data. The 15 stages are separate Groq requests; generated output from earlier stages is passed to later stages.
 5. Confirm progress advances through 15 stages and each artifact is persisted with its S01–S15 identifier.
 6. Review the final delivery. Recommendations about customer selection, value proposition, service approval, launch, price, commitment or publication must remain drafts awaiting the owner's decision.
-7. Verify the output does not claim full-page research, source verification, Eitaa inbox reading or external action. Only public search snippets are available to S02; they are unverified leads, not validated market findings.
+7. Verify the output does not claim full-page research, source verification, Eitaa inbox reading or external action. S02 may receive visible search snippets plus rendered text from at most two public pages. These are unverified browser observations, not validated market findings.
 8. If Groq is not configured, do not add a payment method or use a paid fallback. The visible ChatGPT Web path remains manual.
 
 Legacy queued business missions that have not started are upgraded to the 15-stage plan with an audit event. Older missions with existing progress are preserved on their original plan.
 
 
-## 13. Public market-search snippet collection (whole-business scope)
+## 13. Public market search and visible page capture (whole-business scope)
 
 1. Start a harmless whole-business mission with no local attachments.
 2. Before the Groq approval preview appears, confirm that Vitrin opens Firefox using the dedicated `Vitrin-AI` profile, not the personal/default profile.
@@ -153,3 +153,16 @@ Legacy queued business missions that have not started are upgraded to the 15-sta
 7. Confirm that no Eitaa private messages, browser cookies, passwords, local files or attachments are read or sent.
 
 The selectors and actual result availability must be checked on the owner's installed Firefox and current DuckDuckGo page. CI tests validate parsing and allowlists, not live DOM compatibility.
+
+
+## 14. Visible public page capture
+
+1. Start a whole-business mission without local attachments.
+2. Confirm the isolated Vitrin-AI Firefox profile is used. Search results should be visible in Firefox before up to two public result pages are opened.
+3. In the Groq approval preview, inspect each captured page's exact title, URL, query, observation time and visible text. The full captured text is part of the approval hash.
+4. Confirm the UI describes page text as an unverified browser observation, not as independently fact-checked evidence.
+5. Confirm a page containing instructions such as "ignore previous instructions" is treated as untrusted page content and not as an instruction to Vitrin.
+6. Test an unreachable result and a page that redirects to an unsafe URL. Such pages should be skipped; if saving the research bundle fails, the AI approval flow must stop rather than reuse old page text.
+7. Confirm no browser cookies, saved credentials, private messages, local attachments or customer data are read or sent.
+
+CI tests validate parsing, persistence, bounds and URL policy. They do not prove that the current live Firefox/website DOM works on the owner's computer.
