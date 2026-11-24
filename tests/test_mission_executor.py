@@ -232,6 +232,9 @@ def test_business_mission_runs_all_specialist_stages_with_stage_specific_rules(t
 
     assert mission["plan"] == [stage.title for stage in STAGES]
     assert result["stage_count"] == 15
+    assert result["stages"][0]["stage_id"] == "S01"
+    assert result["stages"][1]["stage_id"] == "S02"
+    assert "S02 — تحقیق بازار" in Path(result["stages"][1]["artifact_path"]).read_text(encoding="utf-8")
     assert len(provider.calls) == 15
     assert provider.calls[0]["task_type"] == "strategy"
     assert provider.calls[1]["task_type"] == "research"
