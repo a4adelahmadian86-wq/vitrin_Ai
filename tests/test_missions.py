@@ -89,3 +89,22 @@ def test_additional_business_domains_are_independently_startable(
     assert mission["status"] == "waiting_for_executor"
     assert len(mission["plan"]) >= 4
     store.close()
+
+
+def test_whole_business_mission_uses_all_fifteen_specialist_stages(tmp_path: Path, monkeypatch):
+    from vitrin_ai.workflow import STAGES
+
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    missions = MissionManager(store)
+
+    mission_id = missions.create(scope="business")
+    mission = missions.get(mission_id)
+
+    assert mission is not None
+    assert len(STAGES) == 15
+    assert mission["plan"] == [stage.title for stage in STAGES]
+    assert len(missions.list_steps()) == 15
+    assert all(step["status"] == "waiting_for_executor" for step in missions.list_steps())
+    assert "ChatGPT Web" not in mission["blocker"]
+    store.close()
