@@ -298,10 +298,51 @@ class MissionManager:
         ).fetchall()
         return [dict(row) for row in rows]
 
+    def _upgrade_pristine_business_plan(self, row: Any) -> None:
+        if row["scope"] != "business" or row["status"] != "waiting_for_executor":
+            return
+        current_plan = [stage.title for stage in STAGES]
+        old_plan = json.loads(row["plan_json"])
+        if old_plan == current_plan:
+            return
+        steps = self.db.execute(
+            "SELECT * FROM mission_steps WHERE mission_id=? ORDER BY sequence",
+            (row["id"],),
+        ).fetchall()
+        if len(steps) != len(old_plan) or any(
+            step["status"] != "waiting_for_executor" or step["result"]
+            for step in steps
+        ):
+            return
+        now = utc_now()
+        self.db.execute("DELETE FROM mission_steps WHERE mission_id=?", (row["id"],))
+        for index, title in enumerate(current_plan, start=1):
+            self.db.execute(
+                """INSERT INTO mission_steps
+                   (id,mission_id,sequence,title,status,created_at,updated_at)
+                   VALUES(?,?,?,?,?,?,?)""",
+                (f"{row['id']}:{index}", row["id"], index, title,
+                 "waiting_for_executor", now, now),
+            )
+        self.db.execute(
+            "UPDATE mission_runs SET plan_json=?,updated_at=? WHERE id=?",
+            (json.dumps(current_plan, ensure_ascii=False), now, row["id"]),
+        )
+        self.db.execute(
+            """INSERT INTO mission_events(mission_id,event_type,detail,created_at)
+               VALUES(?,?,?,?)""",
+            (row["id"], "mission.plan_upgraded",
+             json.dumps({"from_stage_count": len(old_plan),
+                         "to_stage_count": len(current_plan)}, ensure_ascii=False), now),
+        )
+        self.db.commit()
+
     def get(self, mission_id: str) -> dict[str, Any] | None:
         row = self.db.execute("SELECT * FROM mission_runs WHERE id=?", (mission_id,)).fetchone()
         if row is None:
             return None
+        self._upgrade_pristine_business_plan(row)
+        row = self.db.execute("SELECT * FROM mission_runs WHERE id=?", (mission_id,)).fetchone()
         item = dict(row)
         item["attachments"] = json.loads(item.pop("attachments_json"))
         item["plan"] = json.loads(item.pop("plan_json"))
