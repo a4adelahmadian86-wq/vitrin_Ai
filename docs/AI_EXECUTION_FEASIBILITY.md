@@ -1,7 +1,7 @@
 # AI execution feasibility and privacy decision
 
 **Reviewed:** 2026-11-24  
-**Status (2026-11-24):** Groq adapter, owner-controlled setup/benchmark UI, and a guarded sequential multi-stage mission executor and the fixed 15-stage whole-business workflow are merged into `main` for v0.3.24. No account has been connected, no API key has been received, ZDR is not verified, and no live request or Persian quality benchmark has run.
+**Status (2026-11-24):** Groq adapter, owner-controlled setup/benchmark UI, guarded sequential multi-stage executor, and fixed 15-stage whole-business workflow are merged into `main` for v0.3.24. No account has been connected, no API key has been received, ZDR is not verified, and no live request or Persian quality benchmark has run.
 
 ## Current architecture and constraints
 
