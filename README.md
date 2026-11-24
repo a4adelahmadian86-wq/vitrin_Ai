@@ -1,8 +1,8 @@
 # Vitrin AI — local business operations system
 
-## Latest Preview — v0.3.21 (resumable multi-stage mission execution)
+## Latest Preview — v0.3.22 (Start-first command center and multi-stage execution)
 
-[Download Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.21/Vitrin.exe) · [Release notes](docs/RELEASE_NOTES_v0.3.21.md) · [Eitaa inbox implementation status](docs/EITAA_INBOX_IMPLEMENTATION.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.21)
+[Download Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.22/Vitrin.exe) · [Release notes](docs/RELEASE_NOTES_v0.3.22.md) · [Eitaa inbox implementation status](docs/EITAA_INBOX_IMPLEMENTATION.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.22)
 
 
 ## Mission
@@ -17,7 +17,7 @@ The application uses the user's existing Firefox installation and its native pro
 
 ## Current local foundation
 - Single-file Windows desktop app: double-click `Vitrin.exe`; it is built with PyInstaller one-file mode and does not require extracting an application folder.
-- Persian desktop shell with a redesigned light theme and mission-first command center. The owner selects a business scope or submits a custom project brief and local documents; internal task creation is no longer the expected owner workflow.
+- Persian desktop shell with a redesigned light theme and mission-first command center. The home screen now has a primary «شروع» action defaulting to the whole-business scope, with a selector for narrower domains; repeated starts reuse an unfinished mission instead of duplicating it. The owner can still submit a custom project brief and optional local documents; internal task creation is not required.
 - Local SQLite persistence under `%LOCALAPPDATA%\VitrinAI`, outside the repository.
 - Native 15-stage S01–S15 workflow state engine with dependency/evidence gates, mapped to approved W-01–W-15 and A-01–A-15. It supports audited revisions that reset dependent stages while preserving prior evidence.
 - Local business record layer for market evidence, customer segments, candidate services, capability tests, leads, orders, proposals, projects/tasks, content drafts, QA reports and KPI snapshots. Selecting a customer segment and activating a tested service require explicit owner decisions; project QA requires completed tasks and output references.
@@ -33,12 +33,12 @@ The application uses the user's existing Firefox installation and its native pro
 - No outbound Eitaa messages are sent. The experimental reader only inspects visible message-like DOM nodes in the currently open Eitaa Web page; it is not a verified all-inbox or channel reader.
 
 ## Verified engineering status
-- v0.3.21 verified on Windows: **110 tests passed**, including a real Tk application-construction/initial-refresh regression test that checks the task counter and primary UI trees. PyInstaller one-file packaging and the packaged executable's 15-second startup smoke test also passed; the GitHub Release asset is published.
+- v0.3.22 verified on Windows: **110 tests passed**, including a real Tk application-construction/initial-refresh regression test that checks the task counter and primary UI trees. PyInstaller one-file packaging and the packaged executable's 15-second startup smoke test also passed; the GitHub Release asset is published.
 - The exact executable size and SHA-256 digest are published in the GitHub Release metadata.
 - Automated CI does not replace the required owner-machine acceptance test for Firefox profile isolation, the authenticated Eitaa session, and actual GUI behavior. Eitaa DOM selectors remain unverified until the owner compares extracted records with a harmless live test conversation.
 
 ## Not yet operational
-Full autonomous business operation, scheduled source discovery, model-driven specialist delegation, automated live market research, verified browser research, verified Eitaa private-message ingestion, channel enumeration/reading, outbound Eitaa transport, external notifications while the app is closed, autonomous customer/order execution, independent automated QA and unattended scheduling remain to be built and tested. The Groq path is a sequential, resumable multi-stage mission executor, not yet a multi-agent orchestrator or verified research/browser agent. The current free ChatGPT Web handoff prepares the prompt, copies it to the clipboard and opens the page; the owner still submits the prompt and imports the response. Vitrin does not programmatically extract ChatGPT output or operate external accounts. The current order-to-project workflow is manual and does not execute customer work autonomously. Scheduled backups run only while Vitrin is open. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
+Full autonomous business operation, scheduled source discovery, model-driven specialist delegation, automated live market research, verified browser research, verified Eitaa private-message ingestion, channel enumeration/reading, outbound Eitaa transport, external notifications while the app is closed, autonomous customer/order execution, independent automated QA and unattended scheduling remain to be built and tested. The Groq path is a sequential, resumable multi-stage mission executor. The Start control can dispatch through it when all provider/privacy gates are ready; otherwise it uses the existing manual ChatGPT Web handoff. This is not yet a multi-agent orchestrator or verified research/browser agent. The current free ChatGPT Web handoff prepares the prompt, copies it to the clipboard and opens the page; the owner still submits the prompt and imports the response. Vitrin does not programmatically extract ChatGPT output or operate external accounts. The current order-to-project workflow is manual and does not execute customer work autonomously. Scheduled backups run only while Vitrin is open. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
 
 ## Constraints
 - Windows 10 64-bit; Python 3.14.10 is already installed.
