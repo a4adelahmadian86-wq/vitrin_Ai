@@ -144,6 +144,19 @@ class MissionManager:
             updated_at TEXT NOT NULL,
             FOREIGN KEY(mission_id) REFERENCES mission_runs(id)
         );
+        CREATE TABLE IF NOT EXISTS mission_research_sources (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            mission_id TEXT NOT NULL,
+            query TEXT NOT NULL,
+            engine TEXT NOT NULL,
+            title TEXT NOT NULL,
+            url TEXT NOT NULL,
+            snippet TEXT NOT NULL DEFAULT '',
+            collected_at TEXT NOT NULL,
+            evidence_level TEXT NOT NULL DEFAULT 'search_snippet_unverified',
+            FOREIGN KEY(mission_id) REFERENCES mission_runs(id),
+            UNIQUE(mission_id, url)
+        );
         """)
         columns = {row["name"] for row in self.db.execute("PRAGMA table_info(mission_runs)")}
         if "parent_mission_id" not in columns:
@@ -288,6 +301,48 @@ class MissionManager:
             item["plan"] = json.loads(item.pop("plan_json"))
             result.append(item)
         return result
+
+    def save_research_sources(self, mission_id: str, sources: list[Any]) -> int:
+        """Replace only this mission's candidate public-search sources."""
+        if self.get(mission_id) is None:
+            raise MissionError("مأموریت برای ثبت منابع تحقیق پیدا نشد.")
+        normalized = []
+        for source in sources:
+            item = source if isinstance(source, dict) else source.__dict__
+            required = ("query", "engine", "title", "url", "snippet", "collected_at")
+            if any(not str(item.get(key, "")).strip() for key in required):
+                raise MissionError("یکی از منابع تحقیق ناقص است؛ ثبت منابع متوقف شد.")
+            if item.get("evidence_level", "search_snippet_unverified") != "search_snippet_unverified":
+                raise MissionError("سطح اعتبار منبع جست‌وجو نامعتبر است.")
+            normalized.append(item)
+        self.db.execute("DELETE FROM mission_research_sources WHERE mission_id=?", (mission_id,))
+        for item in normalized:
+            self.db.execute(
+                """INSERT INTO mission_research_sources
+                (mission_id,query,engine,title,url,snippet,collected_at,evidence_level)
+                VALUES(?,?,?,?,?,?,?,?)""",
+                (mission_id, item["query"], item["engine"], item["title"], item["url"],
+                 item["snippet"], item["collected_at"], "search_snippet_unverified"),
+            )
+        self.db.execute(
+            """INSERT INTO mission_events(mission_id,event_type,detail,created_at)
+               VALUES(?,?,?,?)""",
+            (mission_id, "mission.research_sources_saved",
+             json.dumps({"count": len(normalized), "evidence_level": "search_snippet_unverified"},
+                        ensure_ascii=False), utc_now()),
+        )
+        self.db.commit()
+        return len(normalized)
+
+    def list_research_sources(self, mission_id: str) -> list[dict[str, Any]]:
+        if self.get(mission_id) is None:
+            raise MissionError("مأموریت پیدا نشد.")
+        rows = self.db.execute(
+            """SELECT query,engine,title,url,snippet,collected_at,evidence_level
+               FROM mission_research_sources WHERE mission_id=? ORDER BY collected_at,url""",
+            (mission_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
 
     def list_steps(self, limit: int = 200) -> list[dict[str, Any]]:
         rows = self.db.execute(

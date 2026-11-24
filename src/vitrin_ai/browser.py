@@ -242,6 +242,46 @@ class FirefoxProfile:
             self.last_error = f"اجرای Firefox در حالت کنترل‌شده ناموفق بود: {exc}"
             return False
 
+    def open_public_research(self, query: str | None = None) -> bool:
+        """Launch isolated Vitrin-AI Firefox with Marionette on a public search page."""
+        from .research import build_search_url
+        if self.executable is None:
+            self.last_error = "Firefox نصب‌شده پیدا نشد."
+            return False
+        if not self.ensure_profile():
+            return False
+        try:
+            probe = socket.create_connection(("127.0.0.1", 2828), timeout=0.2)
+            probe.close()
+        except OSError:
+            pass
+        else:
+            self.last_error = (
+                "درگاه کنترل Firefox از قبل اشغال است؛ برای جلوگیری از اتصال به مرورگر دیگر، "
+                "Firefox کنترل‌شده را ببند و دوباره تلاش کن."
+            )
+            return False
+        url = build_search_url(query or "بازار کسب و کارهای کوچک ایران")
+        try:
+            process = subprocess.Popen(
+                [str(self.executable), "-no-remote", "-profile", str(self.profile_dir),
+                 "--marionette", "-new-window", url],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            try:
+                code = process.wait(timeout=1.0)
+            except subprocess.TimeoutExpired:
+                self.last_error = ""
+                return True
+            self.last_error = (
+                "Firefox نتوانست نمایه اختصاصی را باز نگه دارد."
+                if code not in (0, None) else "فرآیند Firefox سریع بسته شد."
+            )
+            return False
+        except OSError as exc:
+            self.last_error = f"اجرای Firefox برای تحقیق عمومی ناموفق بود: {exc}"
+            return False
+
     def open(self, url: str) -> bool:
         if not url.startswith(("https://", "http://")):
             self.last_error = "نشانی صفحه معتبر نیست."
