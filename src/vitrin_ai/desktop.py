@@ -16,6 +16,7 @@ from .operations import BusinessOperations, OperationsError
 from .web_handoff import WebAIHandoff, WebAIHandoffError
 from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAPISecretStore, PRIMARY_MODEL, EVALUATION_ONLY_MODELS
 from .missions import MissionManager, MissionError, MISSION_SCOPES
+from .mission_executor import GroqMissionExecutor, MissionExecutionError
 from .eitaa import EitaaInbox, MarionetteClient, inspect_eitaa_page, EitaaConnectionError, EitaaPageError
 
 
@@ -89,6 +90,8 @@ class VitrinApp:
         self._active_approval_popup = None
         self.web_handoff = WebAIHandoff(self.store, app_data_dir() / "deliveries")
         self.groq_ai = GroqAIProvider(self.store, WindowsDPAPISecretStore(app_data_dir() / "secrets" / "groq.key.dpapi"))
+        self.mission_executor = GroqMissionExecutor(self.missions, self.groq_ai, app_data_dir() / "deliveries")
+        self._api_mission_running = set()
         self.ai_provider_id = self.store.get_setting("ai_web_provider", DEFAULT_AI_PROVIDER)
         # Migrate the previous application-selected defaults to ChatGPT Web.
         # This catalogue intentionally contains only the quality-first free path.
@@ -274,6 +277,9 @@ class VitrinApp:
                    command=self.import_web_ai_response).pack(side="left", padx=3)
         ttk.Button(delivery_header, text="درخواست اصلاح خروجی",
                    command=self.request_mission_revision).pack(side="left", padx=3)
+        ttk.Button(delivery_header, text="اجرای مأموریت با API رایگان",
+                   command=self.execute_selected_mission_with_groq,
+                   style="Accent.TButton").pack(side="left", padx=3)
         self.mission_tree = ttk.Treeview(
             deliveries, columns=("status", "created", "title"), show="headings", height=5,
         )
@@ -335,6 +341,77 @@ class VitrinApp:
             )
         else:
             self.mission_status.configure(text="مأموریت‌ها در صف امن باقی ماندند؛ آماده‌سازی سرویس وب انجام نشد.")
+
+
+    def execute_selected_mission_with_groq(self):
+        selected = self.mission_tree.selection()
+        if not selected:
+            messagebox.showinfo("انتخاب مأموریت", "ابتدا یک مأموریت در انتظار اجرا را انتخاب کن.", parent=self.root)
+            return
+        mission_id = selected[0]
+        mission = self.missions.get(mission_id)
+        if not mission or mission["status"] != "waiting_for_executor":
+            messagebox.showwarning("وضعیت مأموریت", "فقط مأموریت‌های در صف اجرا از این مسیر قابل اجرا هستند.", parent=self.root)
+            return
+        if mission["attachments"]:
+            messagebox.showwarning(
+                "ارسال پیوست مسدود است",
+                "این مأموریت فایل پیوست دارد. برای جلوگیری از ارسال ناخواسته فایل‌ها، اجرای API در این نسخه برای آن مجاز نیست. از مسیر دستی مرورگر استفاده کن.",
+                parent=self.root,
+            )
+            return
+        if mission_id in self._api_mission_running:
+            messagebox.showinfo("در حال اجرا", "این مأموریت هم‌اکنون در حال اجراست.", parent=self.root)
+            return
+        brief = mission["brief"] or "شرح اختصاصی وارد نشده است."
+        preview = brief[:900] + ("…" if len(brief) > 900 else "")
+        approved = messagebox.askyesno(
+            "تأیید ارسال متن مأموریت به Groq",
+            "فقط در صورتی ادامه بده که متن زیر کاملاً عمومی یا ناشناس‌سازی‌شده باشد و هیچ داده شخصی، "
+            "مشتری، محرمانه، مالی، رمز یا اطلاعات حساس نداشته باشد.\n\n"
+            "فقط متن عنوان، شرح و برنامه مأموریت به Groq در آمریکا ارسال می‌شود؛ هیچ فایل پیوست یا "
+            "اطلاعات محلی دیگری ارسال نمی‌شود. این تأیید فقط برای همین مأموریت است.\n\n"
+            f"عنوان: {mission['title']}\nشرح: {preview}\n\nارسال همین متن را تأیید می‌کنی؟",
+            parent=self.root,
+        )
+        if not approved:
+            return
+        self._api_mission_running.add(mission_id)
+        self.mission_status.configure(text="مأموریت به Groq ارسال شد؛ در حال پردازش…")
+
+        def worker():
+            try:
+                result = self.mission_executor.execute(
+                    mission_id, owner_confirmed_public_data=True,
+                )
+                error = None
+            except Exception as exc:
+                result = None
+                error = str(exc)
+
+            def finish():
+                self._api_mission_running.discard(mission_id)
+                self.refresh_missions()
+                self.refresh()
+                if error:
+                    self.mission_status.configure(text=f"اجرای API انجام نشد: {error}")
+                    messagebox.showwarning("اجرای مأموریت متوقف شد", error, parent=self.root)
+                else:
+                    self.mission_status.configure(text="خروجی مأموریت با Groq ثبت شد؛ ادعاها و منابع باید بازبینی شوند.")
+                    messagebox.showinfo(
+                        "خروجی آماده بازبینی است",
+                        f"فایل خروجی:\n{result['artifact_path']}\n\n"
+                        f"مدل: {result['model']}\n"
+                        f"SHA-256: {result['artifact_sha256']}\n\n"
+                        "این خروجی تأییدشده یا راستی‌آزمایی‌شده محسوب نمی‌شود؛ پیش از استفاده، منابع و ادعاها را بررسی کن.",
+                        parent=self.root,
+                    )
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                pass
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def request_mission_revision(self):
         selected = self.mission_tree.selection()
