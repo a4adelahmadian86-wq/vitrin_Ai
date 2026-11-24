@@ -1,7 +1,7 @@
 # AI execution feasibility and privacy decision
 
 **Reviewed:** 2026-11-24  
-**Status (2026-11-24):** Groq adapter, guarded sequential multi-stage executor, fixed 15-stage whole-business workflow, mission-scoped public search snippets, and bounded visible public-page text capture for S02 are merged into `main` for v0.3.28. Live Firefox owner-machine acceptance is still pending. No Groq account has been connected, no API key has been received, ZDR is not verified, and no live request or Persian quality benchmark has run.
+**Status (2026-11-24):** Groq adapter, guarded sequential multi-stage executor, fixed 15-stage whole-business workflow, mission-scoped public search snippets, and bounded visible public-page text capture for S02, and deterministic source-citation/output-quality gates are merged into `main` for v0.3.29. Live Firefox owner-machine acceptance is still pending. No Groq account has been connected, no API key has been received, ZDR is not verified, and no live request or Persian quality benchmark has run.
 
 ## Current architecture and constraints
 
@@ -104,3 +104,12 @@ No customer messages, owner-confidential documents, credentials, financial data,
 - ChatGPT Web remains a visible, human-operated research/drafting surface in the dedicated Firefox profile.
 - The application must not scrape ChatGPT pages, read private browser storage, extract session tokens, or automate copying model output.
 - Firefox profile, cookies, credentials, and local runtime data remain outside Git.
+
+
+## Deterministic output quality checks (v0.3.29)
+
+- Each generated stage artifact records a machine-readable static check result, method, findings and cited/approved URLs.
+- S02 output is blocked if it cites any URL outside the exact public Firefox source set included in the owner's approval manifest. If no sources were captured, S02 cannot introduce a URL as if it were evidence.
+- Missing explicit citations when approved sources exist is a warning, not proof that the text is correct.
+- S14 is always marked `review_required`; an AI-generated QA report is not an independent QA reviewer.
+- All artifacts still require owner review. Static checks do not validate factual claims, calculations, legal/safety compliance, Persian quality, or whether a source itself is trustworthy.
