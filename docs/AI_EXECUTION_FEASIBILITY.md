@@ -1,7 +1,7 @@
 # AI execution feasibility and privacy decision
 
 **Reviewed:** 2026-11-24  
-**Status:** Groq adapter and owner-controlled setup/benchmark UI added on branch `feat/privacy-first-groq-ai`; no account has been created, no API key has been received, ZDR is not verified, and no live request or Persian quality benchmark has run.
+**Status:** Groq adapter and owner-controlled setup/benchmark UI merged into `main` and published in v0.3.17; no account has been connected, no API key has been received, ZDR is not verified, and no live request or Persian quality benchmark has run.
 
 ## Current architecture and constraints
 
