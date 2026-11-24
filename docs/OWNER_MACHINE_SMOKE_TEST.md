@@ -1,10 +1,10 @@
-# Owner-machine smoke test — Vitrin AI v0.3.26
+# Owner-machine smoke test — Vitrin AI v0.3.27
 
 This optional checklist verifies the portable build on the owner's actual Windows computer. It does not require CMD, PowerShell, Python commands, GitHub or Notion. Do not use real customer data or send real messages during the test.
 
 ## 1. Launch and basic UI
 
-1. Download the [v0.3.26 portable executable](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.26/Vitrin.exe).
+1. Download the [v0.3.27 portable executable](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.27/Vitrin.exe).
 2. Save `Vitrin.exe` in a normal folder (for example, `Desktop\\vitrin`).
 3. Double-click `Vitrin.exe`; no source ZIP or Python installation step is needed.
 4. Confirm the Persian interface opens. On the home screen, confirm the primary «شروع» button is visible, the default scope is «همه فعالیت‌های کسب‌وکار», and the selector can choose a narrower domain. Confirm the project intake, approval panel and activity list are visible.
