@@ -1,4 +1,4 @@
-"""Owner-authorized Groq execution for public/anonymized missions only."""
+"""Owner-authorized, resumable multi-stage Groq execution for public data only."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .ai_provider import AIProviderError, GroqAIProvider
-from .missions import MISSION_SCOPES, MissionManager, MissionError
+from .ai_provider import AIProviderError
+from .missions import MISSION_SCOPES, MissionManager
 from .store import utc_now
 
 
@@ -25,143 +25,315 @@ TASK_TYPES = {
     "custom_project": "project",
 }
 
+MAX_STAGE_CONTEXT_CHARS = 16000
+MAX_STAGE_ATTEMPTS = 2
+
 
 class MissionExecutionError(RuntimeError):
     """Safe, user-readable failure for a blocked or failed mission run."""
 
 
 class GroqMissionExecutor:
-    """Execute a mission through Groq after a per-mission public-data confirmation.
+    """Run a mission as resumable sequential stages after exact owner approval.
 
-    Local attachments are deliberately excluded. A mission with attachments must
-    continue through the existing owner-mediated handoff until a separate,
-    explicit attachment-classification/consent workflow exists.
+    Only the approved mission metadata and model-generated public stage artifacts
+    are sent to Groq. Local attachments are excluded and block this route.
+    Every stage is persisted before moving to the next one. A failed stage can be
+    retried once; completed stages are never silently repeated.
     """
 
-    def __init__(self, missions: MissionManager, provider: GroqAIProvider, output_root: Path):
+    def __init__(self, missions: MissionManager, provider, output_root: Path):
         self.missions = missions
         self.provider = provider
         self.output_root = Path(output_root)
+        self._ensure_schema()
 
-    def build_prompt(self, mission_id: str) -> str:
-        """Return the exact outbound payload for owner review; never include attachments."""
+    def _ensure_schema(self) -> None:
+        columns = {
+            row["name"]
+            for row in self.missions.db.execute("PRAGMA table_info(mission_steps)")
+        }
+        if "attempts" not in columns:
+            self.missions.db.execute(
+                "ALTER TABLE mission_steps ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0"
+            )
+            self.missions.db.commit()
+
+    def _mission(self, mission_id: str) -> dict[str, Any]:
         mission = self.missions.get(mission_id)
         if mission is None:
             raise MissionExecutionError("مأموریت پیدا نشد.")
         if mission["status"] != "waiting_for_executor":
-            raise MissionExecutionError("این مأموریت در وضعیت آماده اجرای API نیست.")
+            raise MissionExecutionError("این مأموریت در وضعیت آماده اجرا نیست.")
         if mission["attachments"]:
             raise MissionExecutionError(
                 "این مأموریت پیوست محلی دارد؛ برای جلوگیری از ارسال ناخواسته فایل‌ها، "
-                "اجرای API مسدود است. از مسیر دستی مرورگر استفاده کن."
+                "اجرای API مسدود است. از مسیر دستی و بازبینی‌شده استفاده کن."
             )
-        if TASK_TYPES.get(mission["scope"]) is None:
+        if mission["scope"] not in TASK_TYPES:
             raise MissionExecutionError("حوزه مأموریت برای اجرای API تعریف نشده است.")
+        if not mission["plan"]:
+            raise MissionExecutionError("مأموریت مرحله اجرایی ندارد.")
+        return mission
+
+    def build_approval_manifest(self, mission_id: str) -> str:
+        """Exact consent preview for the complete multi-stage data flow."""
+        mission = self._mission(mission_id)
         scope_label = MISSION_SCOPES.get(mission["scope"], mission["scope"])
-        plan = "\n".join(f"- {step}" for step in mission["plan"])
+        stages = "\n".join(
+            f"{index}. {title}" for index, title in enumerate(mission["plan"], start=1)
+        )
         return (
-            "به‌عنوان عامل اجرایی Vitrin، این مأموریت را تا حد امکان واقعاً انجام بده. "
-            "واقعیت، فرضیه و پیشنهاد را جدا کن؛ منبع، داده یا اقدام انجام‌نشده جعل نکن. "
-            "اگر برای تحقیق زنده یا دسترسی خارجی ابزار نداری، محدودیت را دقیق اعلام کن. "
-            "هیچ پیام، انتشار، تماس، خرید، پرداخت یا تعهد بیرونی انجام نده؛ فقط پیش‌نویس بساز. "
-            "خروجی فارسی و کامل باشد و شامل خلاصه، اقدامات واقعاً انجام‌شده، خروجی‌ها، "
-            "منابع/شواهد (در صورت وجود)، کنترل کیفیت، محدودیت‌ها و تصمیم‌های لازم از مالک باشد.\n\n"
+            "این مجوز فقط برای اجرای چندمرحله‌ای همین مأموریت با سرویس Groq است. "
+            "متن این مأموریت و خروجی‌های تولیدشده در هر مرحله، به‌ترتیب به همان سرویس "
+            "ارسال می‌شوند تا مرحله بعد انجام شود. هیچ فایل پیوست، پیام خصوصی، رمز، "
+            "اطلاعات مشتری یا داده محرمانه‌ای از رایانه خوانده یا ارسال نمی‌شود. "
+            "اگر شرح مأموریت شامل داده خصوصی یا محرمانه است، اجرا را متوقف کن. "
+            "هیچ پیام، انتشار، تماس، خرید، پرداخت یا تعهد بیرونی انجام نده؛ فقط خروجی "
+            "داخلی و پیش‌نویس تولید کن. هر مرحله جداگانه ذخیره می‌شود و اجرای ناموفق "
+            "از همان مرحله قابل ادامه است. منابع، وب‌سایت‌ها و داده‌های زنده فقط وقتی "
+            "قابل ادعا هستند که صریحاً در ورودی موجود باشند؛ وب‌گردی زنده در این مسیر "
+            "وجود ندارد و ساختن منبع یا آمار ممنوع است.\n\n"
             f"# مأموریت: {mission['title']}\n"
             f"حوزه: {scope_label}\n"
-            f"شرح: {mission['brief'] or 'بررسی مستقل این حوزه بر اساس اطلاعات عمومی موجود'}\n\n"
-            f"## برنامه اولیه\n{plan}\n\n"
-            "توجه: هیچ فایل پیوست یا داده خصوصی از رایانه ارسال نشده است. "
-            "اگر اطلاعات کافی در متن وجود ندارد، کمبود را شفاف گزارش کن."
+            f"شرح: {mission['brief'] or 'برای این مأموریت شرح تکمیلی ثبت نشده است.'}\n\n"
+            f"## مراحل مصوب\n{stages}\n\n"
+            "## محدودیت داده و دسترسی\n"
+            "این اجرا به پایگاه داده خصوصی، صندوق پیام ایتا، کانال، فایل‌های محلی، "
+            "حساب‌های مشتری یا مرورگر دسترسی ندارد. برای حوزه‌هایی مانند پیام شخصی، "
+            "مدیریت کانال و مشتری، فقط چارچوب و پیش‌نویس عمومی قابل تولید است؛ "
+            "تحلیل داده واقعی تا زمان اتصال رسمی و مجاز آن داده‌ها انجام نمی‌شود.\n\n"
+            "با تأیید این متن، مالک اجرای همه مراحل بالا و ارسال خروجی‌های تولیدشده "
+            "به‌عنوان زمینه مرحله بعد را برای همین مأموریت مجاز می‌کند."
         )
 
-    def execute(
-        self, mission_id: str, *, approved_payload_sha256: str | None = None
-    ) -> dict[str, Any]:
-        if not approved_payload_sha256:
-            raise MissionExecutionError(
-                "ارسال مأموریت بدون تأیید هشِ متن کاملِ بازبینی‌شده مجاز نیست."
+    def _stage_prompt(
+        self, mission: dict[str, Any], index: int, title: str, prior: list[str]
+    ) -> str:
+        context = "\n\n".join(prior)
+        if len(context) > MAX_STAGE_CONTEXT_CHARS:
+            context = context[-MAX_STAGE_CONTEXT_CHARS:]
+            context = (
+                "[بخش قدیمی‌تر سوابق مراحل برای رعایت سقف متن حذف شده است.]\n"
+                + context
             )
-        mission = self.missions.get(mission_id)
-        if mission is None:
-            raise MissionExecutionError("مأموریت پیدا نشد.")
-        if mission["status"] != "waiting_for_executor":
-            raise MissionExecutionError("این مأموریت در وضعیت آماده اجرای API نیست.")
-        prompt = self.build_prompt(mission_id)
-        actual_digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
-        if actual_digest != approved_payload_sha256:
+        return (
+            "نقش تو متخصص اجرایی مرحله‌ای ویترین خلاق است. فقط همین مرحله را انجام بده؛ "
+            "خروجی باید قابل استفاده در مرحله بعد، ساختاریافته و فارسی باشد. "
+            "واقعیت، فرضیه، پیشنهاد و مجهول را جدا کن. منبع، تاریخ، آمار، مصاحبه، "
+            "دسترسی یا اقدام انجام‌نشده را جعل نکن. اگر برای نتیجه معتبر به وب‌گردی، "
+            "پیام‌های واقعی، داده مشتری، فایل یا ابزار بیرونی نیاز است که در این زمینه "
+            "وجود ندارد، صریحاً بنویس «مسدود به علت نبود داده/دسترسی» و به‌جای جعل "
+            "نتیجه، دقیقاً داده و گام بعدی لازم را مشخص کن. هیچ تعهد یا اقدام بیرونی "
+            "انجام نده. در پایان، موارد قابل راستی‌آزمایی و مجهولات را فهرست کن.\n\n"
+            f"# مأموریت: {mission['title']}\n"
+            f"حوزه: {MISSION_SCOPES.get(mission['scope'], mission['scope'])}\n"
+            f"شرح: {mission['brief'] or 'شرح تکمیلی ارائه نشده است.'}\n\n"
+            f"# مرحله {index + 1}: {title}\n"
+            "## خروجی مراحل قبلی (متن تولیدشده توسط همین اجرای AI، نه مدرک مستقل)\n"
+            f"{context or 'مرحله اول است؛ خروجی قبلی وجود ندارد.'}\n\n"
+            "## الزام خروجی\n"
+            "۱) نتیجه همین مرحله؛ ۲) کارهای واقعاً انجام‌شده؛ ۳) شواهد و منابع موجود "
+            "یا اعلام نبود آن‌ها؛ ۴) محدودیت و ریسک؛ ۵) معیار تحویل به مرحله بعد. "
+            "از تکرار کامل متن مراحل قبلی خودداری کن."
+        )
+
+    def _event(self, mission_id: str, event_type: str, detail: str) -> None:
+        self.missions.db.execute(
+            """INSERT INTO mission_events(mission_id,event_type,detail,created_at)
+               VALUES(?,?,?,?)""",
+            (mission_id, event_type, detail, utc_now()),
+        )
+        self.missions.db.commit()
+
+    def _prior_artifacts(self, mission_id: str) -> list[str]:
+        rows = self.missions.db.execute(
+            """SELECT result FROM mission_steps
+               WHERE mission_id=? AND status='completed' ORDER BY sequence""",
+            (mission_id,),
+        ).fetchall()
+        artifacts: list[str] = []
+        for row in rows:
+            try:
+                info = json.loads(row["result"])
+                path = Path(info["artifact_path"])
+                if path.is_file():
+                    artifacts.append(path.read_text(encoding="utf-8"))
+            except (ValueError, KeyError, TypeError, OSError):
+                continue
+        return artifacts
+
+    def _run_stage(
+        self, mission: dict[str, Any], index: int, title: str, task_type: str
+    ) -> dict[str, Any]:
+        mission_id = mission["id"]
+        step_id = f"{mission_id}:{index + 1}"
+        step = self.missions.db.execute(
+            "SELECT * FROM mission_steps WHERE id=? AND mission_id=?",
+            (step_id, mission_id),
+        ).fetchone()
+        if step is None:
+            raise MissionExecutionError(f"مرحله {index + 1} در پایگاه داده پیدا نشد.")
+        if step["status"] == "completed":
+            return json.loads(step["result"])
+        if int(step["attempts"]) >= MAX_STAGE_ATTEMPTS:
             raise MissionExecutionError(
-                "متن مأموریت پس از بازبینی تغییر کرده است؛ تأیید تازه لازم است."
+                f"مرحله «{title}» پس از {MAX_STAGE_ATTEMPTS} تلاش ناموفق متوقف شده است؛ "
+                "برای جلوگیری از تکرار بی‌پایان، بازنگری لازم است."
+            )
+
+        attempt = int(step["attempts"]) + 1
+        now = utc_now()
+        self.missions.db.execute(
+            "UPDATE mission_steps SET status='running',attempts=?,updated_at=? WHERE id=?",
+            (attempt, now, step_id),
+        )
+        self.missions.db.commit()
+        self._event(
+            mission_id, "mission.stage_started",
+            json.dumps({"stage": index + 1, "title": title, "attempt": attempt},
+                       ensure_ascii=False),
+        )
+        prompt = self._stage_prompt(
+            mission, index, title, self._prior_artifacts(mission_id)
+        )
+        try:
+            response = self.provider.complete(
+                task_type=task_type, prompt=prompt, data_class="public", max_tokens=3000,
+            )
+            content = response.get("content")
+            model = response.get("model")
+            usage = response.get("usage") or {}
+            if not isinstance(content, str) or not content.strip() or not isinstance(model, str):
+                raise MissionExecutionError("پاسخ مدل برای این مرحله ساختار معتبر نداشت.")
+            folder = self.output_root / mission_id / "stages"
+            folder.mkdir(parents=True, exist_ok=True)
+            artifact = folder / f"stage-{index + 1:02d}-attempt-{attempt}.md"
+            header = (
+                f"# مرحله {index + 1}: {title}\n\n"
+                f"- مأموریت: {mission_id}\n"
+                f"- مدل: {model}\n"
+                f"- تلاش: {attempt}\n"
+                "- وضعیت راستی‌آزمایی: خروجی AI؛ شواهد مستقل محسوب نمی‌شود.\n"
+                "- مرور وب زنده یا دسترسی به حساب‌ها در این مرحله انجام نشده است.\n\n---\n\n"
+            )
+            artifact.write_text(header + content.strip() + "\n", encoding="utf-8")
+            result = {
+                "stage": index + 1,
+                "title": title,
+                "attempt": attempt,
+                "artifact_path": str(artifact),
+                "artifact_sha256": hashlib.sha256(artifact.read_bytes()).hexdigest(),
+                "model": model,
+                "usage": {
+                    "prompt_tokens": int(usage.get("prompt_tokens", 0) or 0),
+                    "completion_tokens": int(usage.get("completion_tokens", 0) or 0),
+                    "total_tokens": int(usage.get("total_tokens", 0) or 0),
+                },
+            }
+            self.missions.db.execute(
+                "UPDATE mission_steps SET status='completed',result=?,updated_at=? WHERE id=?",
+                (json.dumps(result, ensure_ascii=False), utc_now(), step_id),
+            )
+            self.missions.db.commit()
+            self._event(
+                mission_id, "mission.stage_completed",
+                json.dumps(result, ensure_ascii=False),
+            )
+            return result
+        except Exception as exc:
+            safe_error = (
+                str(exc) if isinstance(exc, (AIProviderError, MissionExecutionError))
+                else "خطای غیرمنتظره در اجرای این مرحله؛ جزئیات فنی/محتوای درخواست پنهان شد."
+            )
+            self.missions.db.execute(
+                "UPDATE mission_steps SET status='failed',updated_at=? WHERE id=?",
+                (utc_now(), step_id),
+            )
+            self.missions.db.execute(
+                "UPDATE mission_runs SET blocker=?,updated_at=? WHERE id=?",
+                (safe_error, utc_now(), mission_id),
+            )
+            self.missions.db.commit()
+            self._event(
+                mission_id, "mission.stage_failed",
+                json.dumps({"stage": index + 1, "title": title,
+                            "attempt": attempt, "error": safe_error},
+                           ensure_ascii=False),
+            )
+            raise MissionExecutionError(
+                f"مرحله «{title}» انجام نشد: {safe_error}"
+            ) from None
+
+    def execute(
+        self, mission_id: str, *, approved_scope_sha256: str | None = None, progress_callback=None
+    ) -> dict[str, Any]:
+        if not approved_scope_sha256:
+            raise MissionExecutionError(
+                "اجرای مأموریت بدون تأیید هشِ دامنه کاملِ بازبینی‌شده مجاز نیست."
+            )
+        mission = self._mission(mission_id)
+        manifest = self.build_approval_manifest(mission_id)
+        actual_digest = hashlib.sha256(manifest.encode("utf-8")).hexdigest()
+        if actual_digest != approved_scope_sha256:
+            raise MissionExecutionError(
+                "دامنه مأموریت پس از بازبینی تغییر کرده است؛ تأیید تازه لازم است."
             )
         if not self.provider.is_ready():
             raise MissionExecutionError(
-                "اتصال Groq آماده نیست؛ چهار تأیید حریم خصوصی و کلید محلی باید ثبت شده باشند."
+                "اتصال Groq آماده نیست؛ تأییدهای حریم خصوصی و کلید محلی باید ثبت شده باشند."
             )
-        task_type = TASK_TYPES[mission["scope"]]
-        try:
-            response = self.provider.complete(
-                task_type=task_type,
-                prompt=prompt,
-                data_class="public",
-                max_tokens=8000,
-            )
-        except AIProviderError as exc:
-            raise MissionExecutionError(str(exc)) from None
-        except Exception:
-            raise MissionExecutionError(
-                "اجرای مأموریت ناموفق شد؛ جزئیات فنی یا محتوای درخواست ثبت/نمایش داده نشد."
-            ) from None
 
-        content = response.get("content")
-        model = response.get("model")
-        usage = response.get("usage") or {}
-        if not isinstance(content, str) or not content.strip() or not isinstance(model, str):
-            raise MissionExecutionError("پاسخ مدل ساختار معتبر نداشت؛ مأموریت تکمیل نشد.")
+        task_type = TASK_TYPES[mission["scope"]]
+        stage_results = []
+        for index, title in enumerate(mission["plan"]):
+            if progress_callback:
+                progress_callback(index + 1, len(mission["plan"]), title, "running")
+            try:
+                result = self._run_stage(mission, index, title, task_type)
+            except MissionExecutionError:
+                if progress_callback:
+                    progress_callback(index + 1, len(mission["plan"]), title, "failed")
+                raise
+            stage_results.append(result)
+            if progress_callback:
+                progress_callback(index + 1, len(mission["plan"]), title, "completed")
 
         folder = self.output_root / mission_id
         folder.mkdir(parents=True, exist_ok=True)
         version = 1 + len(list(folder.glob("delivery-v*.md")))
         target = folder / f"delivery-v{version}.md"
+        sections = []
+        for result in stage_results:
+            path = Path(result["artifact_path"])
+            if path.is_file():
+                sections.append(path.read_text(encoding="utf-8"))
         header = (
             f"# {mission['title']}\n\n"
-            f"- Mission: `{mission_id}`\n"
-            f"- AI model: {model}\n"
-            f"- Execution: Groq API; owner-confirmed public/anonymized text only\n"
-            f"- Imported: {utc_now()}\n"
-            "- Verification: AI-generated; claims and external sources require owner review\n\n---\n\n"
+            f"- مأموریت: `{mission_id}`\n"
+            f"- اجرای چندمرحله‌ای با Groq؛ مراحل: {len(stage_results)}\n"
+            "- وضعیت: پیش‌نویس AI؛ ادعاها و منابع نیازمند راستی‌آزمایی مالک‌اند.\n"
+            "- محدودیت: هیچ مرور زنده وب، خواندن صندوق پیام یا اقدام بیرونی انجام نشده است.\n\n"
+            "---\n\n"
         )
-        target.write_text(header + content.strip() + "\n", encoding="utf-8")
+        target.write_text(header + "\n\n---\n\n".join(sections), encoding="utf-8")
         result = {
             "artifact_path": str(target),
             "artifact_sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
-            "model": model,
+            "model": stage_results[-1]["model"] if stage_results else "",
+            "stage_count": len(stage_results),
+            "stages": stage_results,
             "usage": {
-                "prompt_tokens": int(usage.get("prompt_tokens", 0) or 0),
-                "completion_tokens": int(usage.get("completion_tokens", 0) or 0),
-                "total_tokens": int(usage.get("total_tokens", 0) or 0),
+                key: sum(item["usage"][key] for item in stage_results)
+                for key in ("prompt_tokens", "completion_tokens", "total_tokens")
             },
         }
         now = utc_now()
-        sequence = self.missions.db.execute(
-            "SELECT COALESCE(MAX(sequence),0)+1 FROM mission_steps WHERE mission_id=?",
-            (mission_id,),
-        ).fetchone()[0]
-        step_id = f"{mission_id}:groq-delivery:{version}"
-        self.missions.db.execute(
-            """INSERT INTO mission_steps
-            (id,mission_id,sequence,title,status,result,created_at,updated_at)
-            VALUES(?,?,?,?,?,?,?,?)""",
-            (step_id, mission_id, sequence, "اجرای مأموریت با Groq و ثبت خروجی",
-             "completed", json.dumps(result, ensure_ascii=False), now, now),
-        )
         self.missions.db.execute(
             "UPDATE mission_runs SET status='completed',blocker='',updated_at=? WHERE id=?",
             (now, mission_id),
         )
-        self.missions.db.execute(
-            """INSERT INTO mission_events(mission_id,event_type,detail,created_at)
-            VALUES(?,?,?,?)""",
-            (mission_id, "mission.groq_api_delivered",
-             json.dumps(result, ensure_ascii=False), now),
-        )
         self.missions.db.commit()
+        self._event(mission_id, "mission.groq_multistage_delivered",
+                    json.dumps(result, ensure_ascii=False))
         return result
