@@ -5,8 +5,10 @@
 - Python 3.14.10 and pip are already installed.
 - Use the Python standard library for the core wherever possible.
 - Zero budget: no local LLM, Ollama, Docker, WSL, database server, API key, paid API, paid AI provider, subscription, billing setup, or paid fallback.
-- Primary AI path: ChatGPT Web at https://chatgpt.com/ using the owner's existing free account in the installed Firefox browser. The official Free tier includes everyday text chat; model access, advanced tools, rate limits and response speed can vary. When a free limit is reached, wait for reset. Never upgrade, pay, or silently switch to a paid path.
-- No alternative provider is bundled as a recommended fallback until it has been evaluated for answer quality, free-tier conditions, privacy, speed and actual reachability on the owner's connection.
+- ChatGPT Web remains a manual handoff only. A privacy-gated Groq API pilot is being prepared, not yet activated. The API is locked until the owner has explicitly authorized Groq, confirmed Free-only status, personally enabled ZDR, accepted U.S. processing, and stored a key locally. No mission or customer data is sent before these conditions and live quality tests pass.
+- GPT-OSS 120B is the primary model candidate for quality-sensitive tasks. Qwen 3.8 27B is Preview and evaluation-only; it is not a production fallback. Model routing remains provisional until a Persian benchmark is completed.
+- No paid provider, paid model, billing setup, paid fallback, or automatic upgrade is permitted. A 429 or provider failure must stop the request; do not switch to another provider or tier.
+- Only public or anonymized data may be sent through the current API adapter. Customer-private and confidential data are rejected even after the consent gates are enabled.
 - SQLite is included with Python.
 - Keep the coordinator lightweight and idle when not in use.
 - Launch browser work only when requested.

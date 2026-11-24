@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+import threading
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
 from pathlib import Path
@@ -13,6 +14,7 @@ from . import __version__
 from .workflow import WorkflowEngine, WorkflowError
 from .operations import BusinessOperations, OperationsError
 from .web_handoff import WebAIHandoff, WebAIHandoffError
+from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAPISecretStore, PRIMARY_MODEL, EVALUATION_ONLY_MODELS
 from .missions import MissionManager, MissionError, MISSION_SCOPES
 from .eitaa import EitaaInbox, MarionetteClient, inspect_eitaa_page, EitaaConnectionError, EitaaPageError
 
@@ -86,6 +88,7 @@ class VitrinApp:
         self._notified_pending = set()
         self._active_approval_popup = None
         self.web_handoff = WebAIHandoff(self.store, app_data_dir() / "deliveries")
+        self.groq_ai = GroqAIProvider(self.store, WindowsDPAPISecretStore(app_data_dir() / "secrets" / "groq.key.dpapi"))
         self.ai_provider_id = self.store.get_setting("ai_web_provider", DEFAULT_AI_PROVIDER)
         # Migrate the previous application-selected defaults to ChatGPT Web.
         # This catalogue intentionally contains only the quality-first free path.
@@ -291,6 +294,15 @@ class VitrinApp:
         footer.pack(fill="x", pady=(8, 0))
         self.backup_status = ttk.Label(footer, text="", style="PanelMuted.TLabel")
         self.backup_status.pack(side="right")
+        ttk.Button(footer, text="تنظیم اتصال هوش مصنوعی", command=self.show_ai_settings).pack(side="left")
+
+    def show_ai_settings(self):
+        self.home.pack_forget()
+        self.ai_tab.pack(fill="both", expand=True)
+
+    def show_home(self):
+        self.ai_tab.pack_forget()
+        self.home.pack(fill="both", expand=True)
 
     def start_selected_mission(self):
         selected_scopes = [
@@ -1811,14 +1823,16 @@ class VitrinApp:
         self.edit_approval_by_id(approval_id)
 
     def _ai_tab(self):
-        ttk.Label(self.ai_tab, text="هوش مصنوعی رایگان و قابل‌دسترسی از ایران",
+        ttk.Button(self.ai_tab, text="بازگشت به صفحه اصلی", command=self.show_home).pack(anchor="w", pady=(0, 8))
+        ttk.Label(self.ai_tab, text="مسیرهای هوش مصنوعی و وضعیت اتصال",
                   style="Title.TLabel").pack(anchor="e", pady=(4, 12))
         warning = (
             "مسیر اصلی هوش مصنوعی: ChatGPT Web با حساب رایگان شما در Firefox و نمایه ثابت Vitrin-AI. "
             "گفت‌وگوی متنی رایگان است؛ دسترسی مدل‌ها و ابزارها، سرعت و محدودیت‌ها ممکن است با ظرفیت و سیاست حساب تغییر کند. "
             "اگر محدودیت رایگان تمام شد، صبر کن تا بازنشانی شود؛ هیچ ارتقا، پرداخت یا گزینه پولی را فعال نکن.\\n"
-            "ویترین هیچ API یا کلید پولی ندارد. فقط صفحه ChatGPT را در Firefox باز می‌کند؛ ارسال پرامپت و بازگرداندن پاسخ در این نسخه دستی است. "
-            "آزمون اتصال فقط پاسخ صفحه را بررسی می‌کند و ورود حساب یا امکان ارسال پیام را تضمین نمی‌کند.\\n"
+            "ویترین ارسال یا استخراج خودکار پاسخ ChatGPT را انجام نمی‌دهد؛ این مسیر دستی است. "
+            "مسیر API رایگان Groq جداگانه و تا تکمیل تأییدهای حریم خصوصی، ZDR، طرح رایگان و کلید محلی قفل می‌ماند. "
+            "آزمون دسترسی سایت فقط پاسخ صفحه را بررسی می‌کند و ورود حساب یا امکان ارسال پیام را تضمین نمی‌کند.\\n"
             "متن و فایل ارسالی به سرویس OpenAI می‌رود. اطلاعات محرمانه، پیام خصوصی مشتری، رمز یا داده مالی را بدون مجوز و بررسی تنظیمات حریم خصوصی وارد نکن."
         )
         ttk.Label(self.ai_tab, text=warning, justify="right", style="Muted.TLabel",
@@ -1852,6 +1866,107 @@ class VitrinApp:
         ttk.Button(controls, text="ثبت پاسخ مأموریت انتخاب‌شده",
                    command=self.import_web_ai_response).pack(side="right", padx=4)
         self._show_ai_provider_info()
+        self._build_groq_controls()
+
+    def _build_groq_controls(self):
+        panel = ttk.LabelFrame(self.ai_tab, text="اتصال API با کنترل حریم خصوصی", padding=12)
+        panel.pack(fill="x", pady=12)
+        ttk.Label(panel, text=(
+            "Groq استنتاج را پیش‌فرض نگه نمی‌دارد، اما ممکن است برای پایش خطا/سوءاستفاده تا ۳۰ روز ثبت کند. "
+            "ZDR این ثبت را غیرفعال می‌کند. پردازش ابری در آمریکا انجام می‌شود. "
+            "داده خصوصی مشتری و اطلاعات محرمانه در این نسخه همیشه مسدود است."
+        ), style="Muted.TLabel", justify="right", wraplength=950).pack(anchor="e", fill="x")
+        consent = self.groq_ai.consent()
+        self.groq_consent_vars = {
+            "provider_authorized": tk.BooleanVar(value=consent.provider_authorized),
+            "free_tier_confirmed": tk.BooleanVar(value=consent.free_tier_confirmed),
+            "zdr_confirmed": tk.BooleanVar(value=consent.zdr_confirmed),
+            "us_processing_accepted": tk.BooleanVar(value=consent.us_processing_accepted),
+        }
+        labels = {
+            "provider_authorized": "استفاده از Groq را می‌پذیرم.",
+            "free_tier_confirmed": "حساب فقط روی Free می‌ماند؛ روش پرداخت یا ارتقای پولی فعال نمی‌کنم.",
+            "zdr_confirmed": "فعال‌بودن ZDR را شخصاً در حساب Groq بررسی و تأیید کرده‌ام.",
+            "us_processing_accepted": "پردازش ابری در آمریکا را می‌پذیرم.",
+        }
+        for key, label in labels.items():
+            ttk.Checkbutton(panel, text=label, variable=self.groq_consent_vars[key]).pack(anchor="e", pady=2)
+        row = ttk.Frame(panel)
+        row.pack(fill="x", pady=6)
+        ttk.Label(row, text="کلید API (رمزگذاری‌شده با Windows DPAPI):").pack(side="right", padx=5)
+        self.groq_key_var = tk.StringVar()
+        ttk.Entry(row, textvariable=self.groq_key_var, show="•", width=42).pack(side="right", padx=5)
+        actions = ttk.Frame(panel)
+        actions.pack(anchor="e")
+        ttk.Button(actions, text="ذخیره تأییدها و کلید", command=self.save_groq_settings).pack(side="right", padx=4)
+        ttk.Button(actions, text="آزمون اتصال و کیفیت فارسی", command=self.run_groq_benchmark,
+                   style="Accent.TButton").pack(side="right", padx=4)
+        ttk.Button(actions, text="حذف کلید", command=self.delete_groq_key).pack(side="right", padx=4)
+        ttk.Button(actions, text="تنظیم ZDR", command=lambda: self.open_browser(
+            "https://console.groq.com/settings/data-controls"
+        )).pack(side="right", padx=4)
+        ttk.Button(actions, text="ساخت کلید API", command=lambda: self.open_browser(
+            "https://console.groq.com/keys"
+        )).pack(side="right", padx=4)
+        self.groq_status = ttk.Label(panel, text=(
+            "کلید ذخیره شده است." if self.groq_ai.secret_store.path.is_file()
+            else "اتصال تا تکمیل چهار تأیید و ثبت کلید قفل است."
+        ), style="Muted.TLabel", wraplength=950, justify="right")
+        self.groq_status.pack(anchor="e", fill="x", pady=5)
+
+    def save_groq_settings(self):
+        consent = AIConsent(**{key: bool(var.get()) for key, var in self.groq_consent_vars.items()})
+        try:
+            self.groq_ai.set_consent(consent)
+            key = self.groq_key_var.get().strip()
+            if key:
+                if not consent.complete:
+                    raise AIProviderError("برای ثبت کلید، هر چهار تأیید باید کامل باشد.")
+                self.groq_ai.save_api_key(key)
+                self.groq_key_var.set("")
+            self.groq_status.configure(text=(
+                "تنظیمات ذخیره شد. وضعیت واقعی ZDR از API قابل راستی‌آزمایی نیست و تیک آن ثبت تأیید مالک است."
+            ))
+        except AIProviderError as exc:
+            messagebox.showerror("تنظیم هوش مصنوعی", str(exc), parent=self.root)
+
+    def delete_groq_key(self):
+        self.groq_ai.clear_api_key()
+        self.groq_status.configure(text="کلید رمزگذاری‌شده از رایانه حذف شد.")
+
+    def run_groq_benchmark(self):
+        if not self.groq_ai.is_ready():
+            messagebox.showwarning("اتصال قفل است", "چهار تأیید را ثبت و کلید API را ذخیره کن.", parent=self.root)
+            return
+        self.groq_status.configure(text="آزمون مصنوعی فارسی در حال اجراست؛ داده مشتری ارسال نمی‌شود.")
+        cases = [
+            ("نگارش فارسی", "یک پیام کوتاه و حرفه‌ای فارسی برای معرفی یک ابزار نرم‌افزاری بنویس؛ ادعای اثبات‌نشده نداشته باش."),
+            ("تحلیل", "سه فرضیه برای افت تعامل یک کانال بنویس و برای هرکدام راه راستی‌آزمایی پیشنهاد بده. فرضیه را از واقعیت جدا کن."),
+            ("دقت دستور", "فقط JSON معتبر با کلیدهای summary و risks برگردان؛ summary فارسی و risks آرایه‌ای شامل دو مورد باشد."),
+        ]
+        models = [PRIMARY_MODEL, *EVALUATION_ONLY_MODELS]
+        def worker():
+            try:
+                rows = []
+                for model in models:
+                    for label, prompt in cases:
+                        result = self.groq_ai.evaluate(model=model, prompt=prompt)
+                        rows.append(f"## {model} — {label}\n{result['content']}\n")
+                from datetime import datetime
+                folder = app_data_dir() / "ai-evaluations"
+                folder.mkdir(parents=True, exist_ok=True)
+                target = folder / f"persian-benchmark-{datetime.now().strftime('%Y%m%d-%H%M%S')}.md"
+                target.write_text(
+                    "# آزمون مصنوعی کیفیت فارسی\n\n"
+                    "این آزمون مقایسه اولیه است، نه گواهی کیفیت. Qwen فقط نامزد ارزیابی است و وارد مسیر تولیدی نشده.\n\n"
+                    + "\n".join(rows), encoding="utf-8"
+                )
+                self.root.after(0, lambda: self.groq_status.configure(text=f"گزارش آزمون ذخیره شد: {target}"))
+                self.root.after(0, lambda: messagebox.showinfo("آزمون پایان یافت", f"گزارش شش پاسخ مصنوعی:\n{target}", parent=self.root))
+            except Exception as exc:
+                safe = str(exc)
+                self.root.after(0, lambda: self.groq_status.configure(text=f"آزمون متوقف شد: {safe}"))
+        threading.Thread(target=worker, daemon=True).start()
 
     def _save_ai_provider(self, _event=None):
         label = self.ai_provider_var.get()
