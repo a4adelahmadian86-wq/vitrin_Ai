@@ -309,3 +309,49 @@ def test_business_s02_blocks_unapproved_citation_before_downstream_stages(tmp_pa
     assert missions.get(mission_id)["status"] == "waiting_for_executor"
     assert len(provider.calls) == 2
     store.close()
+
+
+def test_tampered_prior_stage_artifact_blocks_resume_and_marks_current_stage_failed(tmp_path, monkeypatch):
+    class FailsOnceProvider(FakeProvider):
+        def __init__(self):
+            super().__init__()
+            self.fail_second = True
+
+        def complete(self, **kwargs):
+            self.calls.append(kwargs)
+            if len(self.calls) == 2 and self.fail_second:
+                self.fail_second = False
+                raise RuntimeError("simulated temporary failure")
+            return {
+                "model": "openai/gpt-oss-120b",
+                "content": "خروجی مرحله با متن کافی برای ادامه روند.",
+                "usage": {"prompt_tokens": 1, "completion_tokens": 2, "total_tokens": 3},
+            }
+
+    store, missions, mission_id = make_mission(tmp_path, monkeypatch)
+    provider = FailsOnceProvider()
+    executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
+    digest = hashlib.sha256(executor.build_approval_manifest(mission_id).encode("utf-8")).hexdigest()
+
+    with pytest.raises(MissionExecutionError, match="مرحله"):
+        executor.execute(mission_id, approved_scope_sha256=digest)
+
+    first = missions.db.execute(
+        "SELECT result FROM mission_steps WHERE mission_id=? AND sequence=1",
+        (mission_id,),
+    ).fetchone()
+    first_result = __import__("json").loads(first["result"])
+    Path(first_result["artifact_path"]).write_text("tampered", encoding="utf-8")
+
+    with pytest.raises(MissionExecutionError, match="تمامیت فایل"):
+        executor.execute(mission_id, approved_scope_sha256=digest)
+
+    rows = missions.db.execute(
+        "SELECT sequence,status FROM mission_steps WHERE mission_id=? ORDER BY sequence",
+        (mission_id,),
+    ).fetchall()
+    assert rows[0]["status"] == "completed"
+    assert rows[1]["status"] == "failed"
+    assert len(provider.calls) == 2
+    assert missions.get(mission_id)["status"] == "waiting_for_executor"
+    store.close()
