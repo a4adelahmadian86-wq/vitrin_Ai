@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+import hashlib
 import threading
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
@@ -353,65 +354,98 @@ class VitrinApp:
         if not mission or mission["status"] != "waiting_for_executor":
             messagebox.showwarning("وضعیت مأموریت", "فقط مأموریت‌های در صف اجرا از این مسیر قابل اجرا هستند.", parent=self.root)
             return
-        if mission["attachments"]:
-            messagebox.showwarning(
-                "ارسال پیوست مسدود است",
-                "این مأموریت فایل پیوست دارد. برای جلوگیری از ارسال ناخواسته فایل‌ها، اجرای API در این نسخه برای آن مجاز نیست. از مسیر دستی مرورگر استفاده کن.",
-                parent=self.root,
-            )
-            return
         if mission_id in self._api_mission_running:
             messagebox.showinfo("در حال اجرا", "این مأموریت هم‌اکنون در حال اجراست.", parent=self.root)
             return
-        brief = mission["brief"] or "شرح اختصاصی وارد نشده است."
-        preview = brief[:900] + ("…" if len(brief) > 900 else "")
-        approved = messagebox.askyesno(
-            "تأیید ارسال متن مأموریت به Groq",
-            "فقط در صورتی ادامه بده که متن زیر کاملاً عمومی یا ناشناس‌سازی‌شده باشد و هیچ داده شخصی، "
-            "مشتری، محرمانه، مالی، رمز یا اطلاعات حساس نداشته باشد.\n\n"
-            "فقط متن عنوان، شرح و برنامه مأموریت به Groq در آمریکا ارسال می‌شود؛ هیچ فایل پیوست یا "
-            "اطلاعات محلی دیگری ارسال نمی‌شود. این تأیید فقط برای همین مأموریت است.\n\n"
-            f"عنوان: {mission['title']}\nشرح: {preview}\n\nارسال همین متن را تأیید می‌کنی؟",
-            parent=self.root,
-        )
-        if not approved:
+        try:
+            exact_payload = self.mission_executor.build_prompt(mission_id)
+        except MissionExecutionError as exc:
+            messagebox.showwarning("اجرای API مسدود است", str(exc), parent=self.root)
             return
-        self._api_mission_running.add(mission_id)
-        self.mission_status.configure(text="مأموریت به Groq ارسال شد؛ در حال پردازش…")
+        payload_digest = hashlib.sha256(exact_payload.encode("utf-8")).hexdigest()
 
-        def worker():
-            try:
-                result = self.mission_executor.execute(
-                    mission_id, owner_confirmed_public_data=True,
-                )
-                error = None
-            except Exception as exc:
-                result = None
-                error = str(exc)
+        # The owner reviews the complete exact payload, not a shortened summary.
+        review = tk.Toplevel(self.root)
+        review.title("بازبینی دقیق اطلاعات ارسالی به Groq")
+        review.geometry("900x720")
+        review.minsize(680, 520)
+        review.configure(bg=BG)
+        review.transient(self.root)
+        review.grab_set()
+        ttk.Label(
+            review, text="متن کامل ارسالی به سرویس هوش مصنوعی",
+            style="Title.TLabel",
+        ).pack(anchor="e", padx=18, pady=(16, 6))
+        ttk.Label(
+            review,
+            text="تمام متن زیر به Groq ارسال می‌شود. هیچ پیوستی ارسال نمی‌شود. اگر حتی بخشی از متن خصوصی، محرمانه یا مربوط به مشتری است، پنجره را ببند و اجرا نکن.",
+            style="Muted.TLabel", justify="right", wraplength=850,
+        ).pack(anchor="e", padx=18, pady=(0, 8))
+        body = ttk.Frame(review)
+        body.pack(fill="both", expand=True, padx=18, pady=6)
+        scrollbar = ttk.Scrollbar(body)
+        scrollbar.pack(side="right", fill="y")
+        payload_view = tk.Text(
+            body, wrap="word", bg=PANEL, fg=TEXT, relief="solid", bd=1,
+            padx=12, pady=10, font=("Segoe UI", 10),
+            yscrollcommand=scrollbar.set,
+        )
+        payload_view.pack(side="left", fill="both", expand=True)
+        scrollbar.configure(command=payload_view.yview)
+        payload_view.insert("1.0", exact_payload)
+        payload_view.configure(state="disabled")
+        ttk.Label(
+            review, text=f"SHA-256 متن بازبینی‌شده: {payload_digest}",
+            style="Muted.TLabel",
+        ).pack(anchor="e", padx=18, pady=(4, 8))
 
-            def finish():
-                self._api_mission_running.discard(mission_id)
-                self.refresh_missions()
-                self.refresh()
-                if error:
-                    self.mission_status.configure(text=f"اجرای API انجام نشد: {error}")
-                    messagebox.showwarning("اجرای مأموریت متوقف شد", error, parent=self.root)
-                else:
-                    self.mission_status.configure(text="خروجی مأموریت با Groq ثبت شد؛ ادعاها و منابع باید بازبینی شوند.")
-                    messagebox.showinfo(
-                        "خروجی آماده بازبینی است",
-                        f"فایل خروجی:\n{result['artifact_path']}\n\n"
-                        f"مدل: {result['model']}\n"
-                        f"SHA-256: {result['artifact_sha256']}\n\n"
-                        "این خروجی تأییدشده یا راستی‌آزمایی‌شده محسوب نمی‌شود؛ پیش از استفاده، منابع و ادعاها را بررسی کن.",
-                        parent=self.root,
+        controls = ttk.Frame(review)
+        controls.pack(fill="x", padx=18, pady=(0, 16))
+        ttk.Button(controls, text="انصراف", command=review.destroy).pack(side="right", padx=4)
+
+        def confirm_and_run():
+            review.destroy()
+            self._api_mission_running.add(mission_id)
+            self.mission_status.configure(text="متن دقیق تأیید شد؛ درخواست Groq در حال پردازش است…")
+
+            def worker():
+                try:
+                    result = self.mission_executor.execute(
+                        mission_id, approved_payload_sha256=payload_digest,
                     )
-            try:
-                self.root.after(0, finish)
-            except tk.TclError:
-                pass
+                    error = None
+                except Exception as exc:
+                    result = None
+                    error = str(exc)
 
-        threading.Thread(target=worker, daemon=True).start()
+                def finish():
+                    self._api_mission_running.discard(mission_id)
+                    self.refresh_missions()
+                    self.refresh()
+                    if error:
+                        self.mission_status.configure(text=f"اجرای API انجام نشد: {error}")
+                        messagebox.showwarning("اجرای مأموریت متوقف شد", error, parent=self.root)
+                    else:
+                        self.mission_status.configure(text="خروجی مأموریت با Groq ثبت شد؛ ادعاها و منابع باید بازبینی شوند.")
+                        messagebox.showinfo(
+                            "خروجی آماده بازبینی است",
+                            f"فایل خروجی:\\n{result['artifact_path']}\\n\\n"
+                            f"مدل: {result['model']}\\n"
+                            f"SHA-256: {result['artifact_sha256']}\\n\\n"
+                            "این خروجی تأییدشده یا راستی‌آزمایی‌شده محسوب نمی‌شود؛ پیش از استفاده، منابع و ادعاها را بررسی کن.",
+                            parent=self.root,
+                        )
+                try:
+                    self.root.after(0, finish)
+                except tk.TclError:
+                    pass
+
+            threading.Thread(target=worker, daemon=True).start()
+
+        ttk.Button(
+            controls, text="تأیید ارسال همین متن کامل به Groq",
+            command=confirm_and_run, style="Accent.TButton",
+        ).pack(side="left", padx=4)
 
     def request_mission_revision(self):
         selected = self.mission_tree.selection()
