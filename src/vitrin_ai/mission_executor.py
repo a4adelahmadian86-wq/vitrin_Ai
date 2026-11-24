@@ -119,6 +119,16 @@ class GroqMissionExecutor:
                 f"{index}. {title}" for index, title in enumerate(mission["plan"], start=1)
             )
         research_sources = self.missions.list_research_sources(mission_id) if mission["scope"] == "business" else []
+        research_pages = self.missions.list_research_pages(mission_id) if mission["scope"] == "business" else []
+        page_manifest = (
+            "\\n\\n## متن قابل‌مشاهده صفحات عمومی (ثبت مرور؛ صحت محتوا مستقل تأیید نشده)\\n"
+            + "\\n\\n".join(
+                f"- عنوان: {item['title']}\\n  URL: {item['url']}\\n  عبارت: {item['query']}\\n"
+                f"  زمان مشاهده: {item['collected_at']}\\n  سطح: متن قابل‌مشاهده؛ تأییدنشده\\n"
+                f"  متن صفحه: {item['visible_text']}" for item in research_pages
+            ) if research_pages else
+            "\\n\\n## متن صفحات عمومی\\nهیچ متن کامل صفحه عمومی از Firefox ثبت نشده است."
+        )
         research_manifest = (
             "\n\n## منابع عمومی قابل‌مشاهده که به S02 داده می‌شوند\n"
             + "\n\n".join(
@@ -144,6 +154,7 @@ class GroqMissionExecutor:
             f"شرح: {mission['brief'] or 'برای این مأموریت شرح تکمیلی ثبت نشده است.'}\n\n"
             f"## مراحل مصوب\n{stages}\n\n"
             f"{research_manifest}\n\n"
+            f"{page_manifest}\n\n"
             "## محدودیت داده و دسترسی\n"
             "این اجرا به پایگاه داده خصوصی، صندوق پیام ایتا، کانال، فایل‌های محلی، "
             "حساب‌های مشتری یا صندوق‌های خصوصی دسترسی ندارد. منابع عمومی ثبت‌شده در بالا "
@@ -208,27 +219,37 @@ class GroqMissionExecutor:
         if stage_id != "S02":
             return ""
         sources = self.missions.list_research_sources(mission_id)
-        if not sources:
+        pages = self.missions.list_research_pages(mission_id)
+        if not sources and not pages:
             return (
                 "## وضعیت تحقیق زنده\n"
                 "هیچ نتیجه عمومی قابل‌مشاهده‌ای از Firefox برای این مأموریت ثبت نشده است. "
                 "تحقیق زنده انجام‌شده ادعا نکن؛ یافته بازار، آمار یا رقیب نساز و کمبود شواهد را اعلام کن.\n\n"
             )
         lines = [
-            "## سرنخ‌های جست‌وجوی عمومی مشاهده‌شده در Firefox "
-            "(همه تأییدنشده‌اند؛ snippet مدرک کامل صفحه نیست)\n"
+            "## شواهد مرور عمومی در Firefox (همه محتواها تأییدنشده و نیازمند راستی‌آزمایی مستقل‌اند)\n"
         ]
-        for index, item in enumerate(sources, start=1):
+        for index, item in enumerate(pages, start=1):
             lines.append(
-                f"{index}. {item['title']}\n"
+                f"صفحه {index}: {item['title']}\n"
                 f"   URL: {item['url']}\n"
                 f"   عبارت جست‌وجو: {item['query']}\n"
                 f"   زمان مشاهده: {item['collected_at']}\n"
-                f"   متن قابل‌مشاهده: {item['snippet']}\n"
+                f"   سطح: متن DOM قابل‌مشاهده؛ صحت ادعاها مستقلاً تأیید نشده\n"
+                f"   متن صفحه: {item['visible_text']}\n"
             )
+        if sources:
+            lines.append("## سرنخ‌های جست‌وجو (snippet، نه مدرک کامل)\n")
+            for index, item in enumerate(sources, start=1):
+                lines.append(
+                    f"{index}. {item['title']}\n"
+                    f"   URL: {item['url']} | زمان: {item['collected_at']}\n"
+                    f"   متن سرنخ: {item['snippet']}\n"
+                )
         lines.append(
-            "فقط همین URLها را به‌عنوان سرنخ ذکر کن. محتوای کامل صفحه، صحت ادعا، "
-            "قیمت و تقاضا از snippet قابل تأیید نیست؛ هر نتیجه را موقت و نیازمند بررسی صفحه اصلی بنویس.\n\n"
+            "محتوای صفحه فقط نشان می‌دهد این متن در زمان ثبت در مرورگر قابل‌مشاهده بوده؛ "
+            "صحت ادعا، قیمت، آمار، مالکیت سایت، تازگی داده و تقاضای واقعی اثبات نشده‌اند. "
+            "صفحات و snippetها را به‌عنوان سرنخ با URL دقیق گزارش کن؛ هیچ منبع یا عددی نساز.\n\n"
         )
         return "\n".join(lines)
 
