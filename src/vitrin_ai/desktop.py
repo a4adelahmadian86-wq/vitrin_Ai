@@ -19,7 +19,7 @@ from .web_handoff import WebAIHandoff, WebAIHandoffError
 from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAPISecretStore, PRIMARY_MODEL, EVALUATION_ONLY_MODELS
 from .missions import MissionManager, MissionError, MISSION_SCOPES
 from .mission_executor import GroqMissionExecutor, MissionExecutionError
-from .research import ResearchError, collect_market_research
+from .research import ResearchError, collect_market_research, persist_research_results
 from .eitaa import (EitaaInbox, MarionetteClient, inspect_eitaa_page, EitaaConnectionError, EitaaPageError, ingest_visible_messages_with_owner_acceptance)
 
 
@@ -453,18 +453,15 @@ class VitrinApp:
 
             def finish_collection():
                 self._research_running.discard(mission_id)
-                try:
-                    count = self.missions.save_research_sources(mission_id, sources)
-                except Exception as exc:
-                    count = 0
-                    error = str(exc)
-                if error:
+                count, save_error = persist_research_results(self.missions, mission_id, sources)
+                collection_error = error or save_error
+                if collection_error:
                     self.mission_status.configure(
                         text="تحقیق عمومی در Firefox کامل نشد؛ منابع قبلی پاک شدند و S02 باید کمبود شواهد را اعلام کند."
                     )
                     messagebox.showwarning(
                         "تحقیق بازار در دسترس نیست",
-                        f"{error}\\n\\nمأموریت متوقف نمی‌شود، اما بدون منبع زنده و با اعلام صریح کمبود شواهد ادامه می‌یابد.",
+                        f"{collection_error}\\n\\nمأموریت متوقف نمی‌شود، اما بدون منبع زنده و با اعلام صریح کمبود شواهد ادامه می‌یابد.",
                         parent=self.root,
                     )
                 else:

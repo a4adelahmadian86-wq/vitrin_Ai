@@ -8,6 +8,7 @@ from vitrin_ai.research import (
     build_search_url,
     collect_market_research,
     parse_visible_results,
+    persist_research_results,
 )
 from vitrin_ai.missions import MissionManager
 from vitrin_ai.mission_executor import GroqMissionExecutor
@@ -110,3 +111,25 @@ def test_s02_explicitly_reports_absent_live_sources(tmp_path, monkeypatch):
     assert "هیچ نتیجه عمومی قابل‌مشاهده‌ای" in text
     assert "ادعا نکن" in text
     store.close()
+
+
+
+def test_persist_research_results_returns_success_without_callback_error():
+    class Missions:
+        def save_research_sources(self, mission_id, sources):
+            assert mission_id == "mission-1"
+            return len(sources)
+
+    count, error = persist_research_results(Missions(), "mission-1", [])
+    assert count == 0
+    assert error == ""
+
+
+def test_persist_research_results_converts_storage_failure_to_visible_error():
+    class Missions:
+        def save_research_sources(self, mission_id, sources):
+            raise RuntimeError("storage unavailable")
+
+    count, error = persist_research_results(Missions(), "mission-1", [])
+    assert count == 0
+    assert error == "storage unavailable"
