@@ -1,3 +1,4 @@
+import hashlib
 from pathlib import Path
 
 import pytest
@@ -47,7 +48,7 @@ def test_groq_execution_rejects_missing_or_changed_payload_approval(tmp_path, mo
         executor.execute(mission_id)
 
     reviewed = executor.build_prompt(mission_id)
-    digest = __import__("hashlib").sha256(reviewed.encode("utf-8")).hexdigest()
+    digest = hashlib.sha256(reviewed.encode("utf-8")).hexdigest()
     missions.db.execute("UPDATE mission_runs SET title=? WHERE id=?", ("عنوان تغییر یافته", mission_id))
     missions.db.commit()
     with pytest.raises(MissionExecutionError, match="تغییر کرده"):
@@ -75,7 +76,7 @@ def test_public_mission_executes_and_persists_audited_delivery(tmp_path, monkeyp
     provider = FakeProvider()
     executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
 
-    result = executor.execute(mission_id, approved_payload_sha256=__import__("hashlib").sha256(executor.build_prompt(mission_id).encode("utf-8")).hexdigest())
+    result = executor.execute(mission_id, approved_payload_sha256=hashlib.sha256(executor.build_prompt(mission_id).encode("utf-8")).hexdigest())
 
     artifact = Path(result["artifact_path"])
     assert artifact.is_file()
@@ -101,7 +102,7 @@ def test_local_attachments_are_never_sent_to_groq(tmp_path, monkeypatch):
     executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
 
     with pytest.raises(MissionExecutionError, match="پیوست محلی"):
-        executor.execute(mission_id, owner_confirmed_public_data=True)
+        executor.execute(mission_id, approved_payload_sha256=hashlib.sha256(executor.build_prompt(mission_id).encode("utf-8")).hexdigest())
 
     assert provider.calls == []
     assert missions.get(mission_id)["status"] == "waiting_for_executor"
@@ -113,7 +114,7 @@ def test_unready_provider_keeps_mission_queued(tmp_path, monkeypatch):
     executor = GroqMissionExecutor(missions, FakeProvider(ready=False), tmp_path / "deliveries")
 
     with pytest.raises(MissionExecutionError, match="آماده نیست"):
-        executor.execute(mission_id, owner_confirmed_public_data=True)
+        executor.execute(mission_id, approved_payload_sha256=hashlib.sha256(executor.build_prompt(mission_id).encode("utf-8")).hexdigest())
 
     assert missions.get(mission_id)["status"] == "waiting_for_executor"
     store.close()
@@ -124,9 +125,9 @@ def test_completed_mission_cannot_be_executed_twice(tmp_path, monkeypatch):
     provider = FakeProvider()
     executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
 
-    executor.execute(mission_id, owner_confirmed_public_data=True)
+    executor.execute(mission_id, approved_payload_sha256=hashlib.sha256(executor.build_prompt(mission_id).encode("utf-8")).hexdigest())
     with pytest.raises(MissionExecutionError, match="وضعیت آماده"):
-        executor.execute(mission_id, owner_confirmed_public_data=True)
+        executor.execute(mission_id, approved_payload_sha256=hashlib.sha256(executor.build_prompt(mission_id).encode("utf-8")).hexdigest())
 
     assert len(provider.calls) == 1
     store.close()
