@@ -41,7 +41,7 @@ def _validate_public_page_url(raw_url: str):
             or port not in (None, 443) or host == "localhost"
             or host.endswith(_BLOCKED_PUBLIC_HOST_SUFFIXES)
             or not re.fullmatch(
-                r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?",
+                r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?",
                 host,
             )):
         raise ValueError("مرور صفحه فقط برای نشانی عمومی HTTPS مجاز است.")
