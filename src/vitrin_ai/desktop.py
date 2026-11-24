@@ -370,11 +370,17 @@ class VitrinApp:
                     self.mission_tree.selection_set(mission_id)
                     self.mission_tree.focus(mission_id)
                     self.show_mission_detail()
-                if active["status"] == "waiting_for_executor" and self.groq_ai.is_ready():
-                    self.execute_selected_mission_with_groq(mission_id)
+                if active["status"] == "waiting_for_executor":
+                    if self.groq_ai.is_ready():
+                        self.execute_selected_mission_with_groq(mission_id)
+                    else:
+                        self._dispatch_mission(mission_id)
+                        self.mission_status.configure(
+                            text="مأموریت ناتمام قبلی دوباره انتخاب شد؛ برای جلوگیری از کار تکراری، مأموریت تازه ساخته نشد."
+                        )
                 else:
                     self.mission_status.configure(
-                        text="برای این حوزه از قبل مأموریت ناتمامی وجود دارد؛ همان مأموریت انتخاب شد تا کار تکراری ساخته نشود."
+                        text="این حوزه از قبل مأموریتی در انتظار بازگشت پاسخ دارد؛ همان مورد انتخاب شد و مأموریت تازه ساخته نشد."
                     )
                 return
 
