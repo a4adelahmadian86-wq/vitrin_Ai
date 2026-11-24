@@ -7,7 +7,7 @@ from urllib.parse import urlsplit, urlunsplit
 from typing import Any
 
 
-_URL_PATTERN = re.compile(r"https?://[^\\s<>\\]\[()\"']+", re.IGNORECASE)
+_URL_PATTERN = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
 _TRAILING_URL_PUNCTUATION = ".,،؛:!?؟)]}>»"
 
 
