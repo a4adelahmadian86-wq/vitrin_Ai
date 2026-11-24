@@ -47,12 +47,12 @@ def test_groq_execution_rejects_missing_or_changed_payload_approval(tmp_path, mo
     with pytest.raises(MissionExecutionError, match="هش"):
         executor.execute(mission_id)
 
-    reviewed = executor.build_prompt(mission_id)
+    reviewed = executor.build_approval_manifest(mission_id)
     digest = hashlib.sha256(reviewed.encode("utf-8")).hexdigest()
     missions.db.execute("UPDATE mission_runs SET title=? WHERE id=?", ("عنوان تغییر یافته", mission_id))
     missions.db.commit()
     with pytest.raises(MissionExecutionError, match="تغییر کرده"):
-        executor.execute(mission_id, approved_payload_sha256=digest)
+        executor.execute(mission_id, approved_scope_sha256=digest)
 
     assert provider.calls == []
     store.close()
@@ -63,7 +63,7 @@ def test_mission_requires_exact_payload_approval(tmp_path, monkeypatch):
     provider = FakeProvider()
     executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
 
-    with pytest.raises(MissionExecutionError, match="هشِ متن کامل"):
+    with pytest.raises(MissionExecutionError, match="دامنه کامل"):
         executor.execute(mission_id)
 
     assert provider.calls == []
@@ -76,7 +76,7 @@ def test_public_mission_executes_and_persists_audited_delivery(tmp_path, monkeyp
     provider = FakeProvider()
     executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
 
-    result = executor.execute(mission_id, approved_payload_sha256=hashlib.sha256(executor.build_prompt(mission_id).encode("utf-8")).hexdigest())
+    result = executor.execute(mission_id, approved_scope_sha256=hashlib.sha256(executor.build_approval_manifest(mission_id).encode("utf-8")).hexdigest())
 
     artifact = Path(result["artifact_path"])
     assert artifact.is_file()
@@ -108,7 +108,7 @@ def test_local_attachments_are_never_sent_to_groq(tmp_path, monkeypatch):
     executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
 
     with pytest.raises(MissionExecutionError, match="پیوست محلی"):
-        executor.execute(mission_id, approved_payload_sha256=hashlib.sha256(executor.build_prompt(mission_id).encode("utf-8")).hexdigest())
+        executor.execute(mission_id, approved_scope_sha256=hashlib.sha256(executor.build_approval_manifest(mission_id).encode("utf-8")).hexdigest())
 
     assert provider.calls == []
     assert missions.get(mission_id)["status"] == "waiting_for_executor"
@@ -120,7 +120,7 @@ def test_unready_provider_keeps_mission_queued(tmp_path, monkeypatch):
     executor = GroqMissionExecutor(missions, FakeProvider(ready=False), tmp_path / "deliveries")
 
     with pytest.raises(MissionExecutionError, match="آماده نیست"):
-        executor.execute(mission_id, approved_payload_sha256=hashlib.sha256(executor.build_prompt(mission_id).encode("utf-8")).hexdigest())
+        executor.execute(mission_id, approved_scope_sha256=hashlib.sha256(executor.build_approval_manifest(mission_id).encode("utf-8")).hexdigest())
 
     assert missions.get(mission_id)["status"] == "waiting_for_executor"
     store.close()
@@ -131,9 +131,9 @@ def test_completed_mission_cannot_be_executed_twice(tmp_path, monkeypatch):
     provider = FakeProvider()
     executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
 
-    executor.execute(mission_id, approved_payload_sha256=hashlib.sha256(executor.build_prompt(mission_id).encode("utf-8")).hexdigest())
+    executor.execute(mission_id, approved_scope_sha256=hashlib.sha256(executor.build_approval_manifest(mission_id).encode("utf-8")).hexdigest())
     with pytest.raises(MissionExecutionError, match="وضعیت آماده"):
-        executor.execute(mission_id, approved_payload_sha256=hashlib.sha256(executor.build_prompt(mission_id).encode("utf-8")).hexdigest())
+        executor.execute(mission_id, approved_scope_sha256=hashlib.sha256(executor.build_approval_manifest(mission_id).encode("utf-8")).hexdigest())
 
     assert len(provider.calls) == len(missions.get(mission_id)["plan"])
     store.close()
@@ -160,10 +160,10 @@ def test_failed_stage_is_resumable_and_completed_stages_are_not_repeated(tmp_pat
     store, missions, mission_id = make_mission(tmp_path, monkeypatch)
     provider = FailsOnceProvider()
     executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
-    digest = hashlib.sha256(executor.build_prompt(mission_id).encode("utf-8")).hexdigest()
+    digest = hashlib.sha256(executor.build_approval_manifest(mission_id).encode("utf-8")).hexdigest()
 
     with pytest.raises(MissionExecutionError, match="مرحله"):
-        executor.execute(mission_id, approved_payload_sha256=digest)
+        executor.execute(mission_id, approved_scope_sha256=digest)
 
     rows = missions.db.execute(
         "SELECT sequence,status,attempts FROM mission_steps WHERE mission_id=? ORDER BY sequence",
@@ -175,7 +175,7 @@ def test_failed_stage_is_resumable_and_completed_stages_are_not_repeated(tmp_pat
     assert rows[1]["attempts"] == 1
     assert missions.get(mission_id)["status"] == "waiting_for_executor"
 
-    result = executor.execute(mission_id, approved_payload_sha256=digest)
+    result = executor.execute(mission_id, approved_scope_sha256=digest)
     rows = missions.db.execute(
         "SELECT sequence,status,attempts FROM mission_steps WHERE mission_id=? ORDER BY sequence",
         (mission_id,),
@@ -197,14 +197,14 @@ def test_stage_retry_limit_is_enforced(tmp_path, monkeypatch):
     store, missions, mission_id = make_mission(tmp_path, monkeypatch)
     provider = AlwaysFailsProvider()
     executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
-    digest = hashlib.sha256(executor.build_prompt(mission_id).encode("utf-8")).hexdigest()
+    digest = hashlib.sha256(executor.build_approval_manifest(mission_id).encode("utf-8")).hexdigest()
 
     for _ in range(2):
         with pytest.raises(MissionExecutionError, match="مرحله"):
-            executor.execute(mission_id, approved_payload_sha256=digest)
+            executor.execute(mission_id, approved_scope_sha256=digest)
 
     with pytest.raises(MissionExecutionError, match="پس از 2 تلاش"):
-        executor.execute(mission_id, approved_payload_sha256=digest)
+        executor.execute(mission_id, approved_scope_sha256=digest)
 
     assert len(provider.calls) == 2
     assert missions.get(mission_id)["status"] == "waiting_for_executor"
