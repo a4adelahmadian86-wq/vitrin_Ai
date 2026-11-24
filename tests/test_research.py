@@ -1,0 +1,112 @@
+from pathlib import Path
+
+import pytest
+
+from vitrin_ai.research import (
+    ResearchError,
+    SearchResult,
+    build_search_url,
+    collect_market_research,
+    parse_visible_results,
+)
+from vitrin_ai.missions import MissionManager
+from vitrin_ai.mission_executor import GroqMissionExecutor
+from vitrin_ai.store import Store
+from vitrin_ai.workflow import STAGES
+
+
+def test_build_search_url_encodes_query_and_rejects_unknown_engine():
+    url = build_search_url("بازار هوش مصنوعی ایران")
+    assert url.startswith("https://html.duckduckgo.com/html/?q=")
+    assert "%20" in url or "+" in url
+    with pytest.raises(ResearchError):
+        build_search_url("test", "unknown")
+
+
+def test_parse_visible_results_filters_unsafe_urls_and_deduplicates():
+    payload = [
+        {"title": "منبع اول", "url": "https://example.com/a#fragment", "snippet": " متن اول "},
+        {"title": "تکراری", "url": "https://example.com/a", "snippet": "تکرار"},
+        {"title": "HTTP", "url": "http://example.org", "snippet": "رد شود"},
+        {"title": "لوکال", "url": "https://127.0.0.1/private", "snippet": "رد شود"},
+        {"title": "آی‌پی خصوصی", "url": "https://192.168.1.2/x", "snippet": "رد شود"},
+        {"title": "بدون عنوان", "url": "https://example.net", "snippet": "رد شود"},
+    ]
+    result = parse_visible_results(payload, "آزمون", collected_at="2026-11-24T10:00:00+00:00")
+    assert len(result) == 1
+    assert result[0].url == "https://example.com/a"
+    assert result[0].evidence_level == "search_snippet_unverified"
+    assert result[0].collected_at == "2026-11-24T10:00:00+00:00"
+
+
+def test_parse_visible_results_enforces_limit_and_snippet_bound():
+    payload = [
+        {"title": f"منبع {i}", "url": f"https://example{i}.com", "snippet": "x" * 2000}
+        for i in range(12)
+    ]
+    results = parse_visible_results(payload, "query", limit=100)
+    assert len(results) == 8
+    assert len(results[0].snippet) == 1200
+
+
+def test_collector_fails_closed_when_no_visible_search_results():
+    class BrokenClient:
+        def navigate_public_research(self, url):
+            raise OSError("offline")
+
+        def execute_script(self, script):
+            return []
+
+    with pytest.raises(ResearchError, match="هیچ نتیجه"):
+        collect_market_research(BrokenClient(), ["یک جست‌وجو"])
+
+
+def test_mission_sources_are_isolated_and_bound_into_approval_and_s02(tmp_path, monkeypatch):
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    missions = MissionManager(store)
+    mission_id = missions.create(scope="business", title="مدیریت کسب‌وکار")
+    other_id = missions.create(scope="business", title="مأموریت دیگر")
+    source = SearchResult(
+        query="تقاضای اتوماسیون کسب‌وکار ایران",
+        engine="duckduckgo",
+        title="نمونه منبع بازار",
+        url="https://example.com/market",
+        snippet="نشانه‌ای از نیاز احتمالی؛ تأییدنشده",
+        collected_at="2026-11-24T10:00:00+00:00",
+    )
+    assert missions.save_research_sources(mission_id, [source]) == 1
+    assert missions.list_research_sources(other_id) == []
+
+    executor = GroqMissionExecutor(missions, object(), tmp_path / "deliveries")
+    manifest = executor.build_approval_manifest(mission_id)
+    assert "https://example.com/market" in manifest
+    assert "سرنخ جست‌وجو؛ تأییدنشده" in manifest
+
+    mission = missions.get(mission_id)
+    prompt = executor._stage_prompt(mission, 1, STAGES[1].title, [])
+    assert "نمونه منبع بازار" in prompt
+    assert "https://example.com/market" in prompt
+    assert "تأییدنشده" in prompt
+
+    # Changing the stored snippet changes the exact payload that requires consent.
+    old_manifest = manifest
+    changed = SearchResult(
+        query=source.query, engine=source.engine, title=source.title, url=source.url,
+        snippet="متن تغییر یافته", collected_at=source.collected_at,
+    )
+    missions.save_research_sources(mission_id, [changed])
+    assert executor.build_approval_manifest(mission_id) != old_manifest
+    store.close()
+
+
+def test_s02_explicitly_reports_absent_live_sources(tmp_path, monkeypatch):
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    missions = MissionManager(store)
+    mission_id = missions.create(scope="business", title="مدیریت کسب‌وکار")
+    executor = GroqMissionExecutor(missions, object(), tmp_path / "deliveries")
+    text = executor._research_context(mission_id, "S02")
+    assert "هیچ نتیجه عمومی قابل‌مشاهده‌ای" in text
+    assert "ادعا نکن" in text
+    store.close()
