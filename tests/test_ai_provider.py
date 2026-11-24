@@ -97,7 +97,11 @@ def test_successful_request_uses_fixed_endpoint_and_primary_model(monkeypatch, t
         seen["timeout"] = timeout
         return Response()
 
-    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    class FakeOpener:
+        def open(self, request, timeout):
+            return fake_urlopen(request, timeout)
+
+    monkeypatch.setattr("urllib.request.build_opener", lambda *args: FakeOpener())
     result = provider.complete(task_type="research", prompt="فقط داده عمومی", data_class="public")
     assert seen["url"] == "https://api.groq.com/openai/v1/chat/completions"
     assert seen["body"]["model"] == PRIMARY_MODEL
@@ -116,7 +120,11 @@ def test_rate_limit_fails_closed_without_retry_or_fallback(monkeypatch, tmp_path
             "https://api.groq.com/openai/v1/chat/completions", 429, "limited", {}, None
         )
 
-    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    class FakeOpener:
+        def open(self, request, timeout):
+            return fake_urlopen(request, timeout)
+
+    monkeypatch.setattr("urllib.request.build_opener", lambda *args: FakeOpener())
     with pytest.raises(AIProviderError, match="هیچ مسیر پولی"):
         provider.complete(task_type="writing", prompt="متن عمومی")
     assert len(calls) == 1
@@ -131,7 +139,11 @@ def test_provider_does_not_echo_http_error_body(monkeypatch, tmp_path):
             __import__("io").BytesIO(b"secret request content"),
         )
 
-    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    class FakeOpener:
+        def open(self, request, timeout):
+            return fake_urlopen(request, timeout)
+
+    monkeypatch.setattr("urllib.request.build_opener", lambda *args: FakeOpener())
     with pytest.raises(AIProviderError) as exc:
         provider.complete(task_type="research", prompt="public")
     assert "secret request content" not in str(exc.value)
@@ -150,3 +162,18 @@ def test_consent_changes_are_persisted_without_storing_secrets_in_settings(tmp_p
     provider.save_api_key("gsk_another_valid_test_key_123456789")
     assert provider.is_ready()
     assert all("gsk_" not in value for value in store.values.values())
+
+
+def test_windows_dpapi_secret_roundtrip(tmp_path):
+    import os
+    from vitrin_ai.ai_provider import WindowsDPAPISecretStore
+
+    if os.name != "nt":
+        pytest.skip("Windows DPAPI is available only on Windows")
+    secret = WindowsDPAPISecretStore(tmp_path / "secret.dpapi")
+    original = "gsk_windows_dpapi_roundtrip_test_123456789"
+    secret.save(original)
+    assert secret.path.read_bytes() != original.encode("utf-8")
+    assert secret.load() == original
+    secret.delete()
+    assert not secret.path.exists()
