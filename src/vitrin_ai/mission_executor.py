@@ -118,6 +118,16 @@ class GroqMissionExecutor:
             stages = "\n".join(
                 f"{index}. {title}" for index, title in enumerate(mission["plan"], start=1)
             )
+        research_sources = self.missions.list_research_sources(mission_id) if mission["scope"] == "business" else []
+        research_manifest = (
+            "\\n\\n## منابع عمومی قابل‌مشاهده که به S02 داده می‌شوند\\n"
+            + "\\n\\n".join(
+                f"- عنوان: {item['title']}\\n  URL: {item['url']}\\n  عبارت: {item['query']}\\n"
+                f"  زمان مشاهده: {item['collected_at']}\\n  سطح: سرنخ جست‌وجو؛ تأییدنشده\\n"
+                f"  متن قابل‌مشاهده: {item['snippet']}" for item in research_sources
+            ) if research_sources else
+            "\\n\\n## منابع زنده\\nهیچ منبع عمومی از Firefox به این مأموریت متصل نشده است."
+        )
         return (
             "این مجوز فقط برای اجرای چندمرحله‌ای همین مأموریت با سرویس Groq است. "
             "متن این مأموریت و خروجی‌های تولیدشده در هر مرحله، به‌ترتیب به همان سرویس "
@@ -133,6 +143,7 @@ class GroqMissionExecutor:
             f"حوزه: {scope_label}\n"
             f"شرح: {mission['brief'] or 'برای این مأموریت شرح تکمیلی ثبت نشده است.'}\n\n"
             f"## مراحل مصوب\n{stages}\n\n"
+            f"{research_manifest}\\n\\n"
             "## محدودیت داده و دسترسی\n"
             "این اجرا به پایگاه داده خصوصی، صندوق پیام ایتا، کانال، فایل‌های محلی، "
             "حساب‌های مشتری یا مرورگر دسترسی ندارد. برای حوزه‌هایی مانند پیام شخصی، "
@@ -183,6 +194,7 @@ class GroqMissionExecutor:
             f"شرح: {mission['brief'] or 'شرح تکمیلی ارائه نشده است.'}\n\n"
             f"# مرحله {index + 1}: {title}\n"
             f"{stage_guidance}"
+            + self._research_context(mission["id"], business_stage.id if business_stage else "")
             "## خروجی مراحل قبلی (متن تولیدشده توسط همین اجرای AI، نه مدرک مستقل)\n"
             f"{context or 'مرحله اول است؛ خروجی قبلی وجود ندارد.'}\n\n"
             "## الزام خروجی\n"
@@ -190,6 +202,34 @@ class GroqMissionExecutor:
             "یا اعلام نبود آن‌ها؛ ۴) محدودیت و ریسک؛ ۵) معیار تحویل به مرحله بعد. "
             "از تکرار کامل متن مراحل قبلی خودداری کن."
         )
+
+    def _research_context(self, mission_id: str, stage_id: str) -> str:
+        if stage_id != "S02":
+            return ""
+        sources = self.missions.list_research_sources(mission_id)
+        if not sources:
+            return (
+                "## وضعیت تحقیق زنده\\n"
+                "هیچ نتیجه عمومی قابل‌مشاهده‌ای از Firefox برای این مأموریت ثبت نشده است. "
+                "تحقیق زنده انجام‌شده ادعا نکن؛ یافته بازار، آمار یا رقیب نساز و کمبود شواهد را اعلام کن.\\n\\n"
+            )
+        lines = [
+            "## سرنخ‌های جست‌وجوی عمومی مشاهده‌شده در Firefox "
+            "(همه تأییدنشده‌اند؛ snippet مدرک کامل صفحه نیست)\\n"
+        ]
+        for index, item in enumerate(sources, start=1):
+            lines.append(
+                f"{index}. {item['title']}\\n"
+                f"   URL: {item['url']}\\n"
+                f"   عبارت جست‌وجو: {item['query']}\\n"
+                f"   زمان مشاهده: {item['collected_at']}\\n"
+                f"   متن قابل‌مشاهده: {item['snippet']}\\n"
+            )
+        lines.append(
+            "فقط همین URLها را به‌عنوان سرنخ ذکر کن. محتوای کامل صفحه، صحت ادعا، "
+            "قیمت و تقاضا از snippet قابل تأیید نیست؛ هر نتیجه را موقت و نیازمند بررسی صفحه اصلی بنویس.\\n\\n"
+        )
+        return "\\n".join(lines)
 
     def _event(self, mission_id: str, event_type: str, detail: str) -> None:
         self.missions.db.execute(
