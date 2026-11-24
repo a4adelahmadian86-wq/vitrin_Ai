@@ -1,12 +1,12 @@
-# Owner-machine smoke test — Vitrin AI v0.3.10
+# Owner-machine smoke test — Vitrin AI v0.3.21
 
 This optional checklist verifies the portable build on the owner's actual Windows computer. It does not require CMD, PowerShell, Python commands, GitHub or Notion. Do not use real customer data or send real messages during the test.
 
 ## 1. Launch and basic UI
 
-1. Download the [v0.3.10 portable release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.5).
-2. Extract it to a normal folder (for example, `Desktop\\vitrin`).
-3. Open the extracted `Vitrin` folder and double-click `Vitrin.exe`.
+1. Download the [v0.3.21 portable executable](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.21/Vitrin.exe).
+2. Save `Vitrin.exe` in a normal folder (for example, `Desktop\\vitrin`).
+3. Double-click `Vitrin.exe`; no source ZIP or Python installation step is needed.
 4. Confirm the Persian interface opens and these tabs can be selected: خانه، کارها و پروژه‌ها، تأیید پیام‌ها، اتصال‌ها، مسیر تحقق هدف، عملیات کسب‌وکار، هوش مصنوعی.
 
 ## 2. W02 market evidence
@@ -83,7 +83,19 @@ No real Eitaa message is sent in this release, even if an approval record is mar
 
 No API key, paid service, automatic browser control or output scraping is used. If the ChatGPT Free usage/model limit is reached, leave the mission queued until the free limit resets; do not switch to a paid service. Run the ChatGPT Web reachability test on the owner's actual connection. Confirm sign-in and one harmless manual text exchange in Firefox; the landing-page probe alone is insufficient.
 
-## 9. Report back
+## 9. Multi-stage Groq mission (synthetic/public data only)
+
+1. Open the AI settings and verify all four privacy/cost confirmations yourself: Groq authorization, Free tier/no billing, ZDR enabled in the provider console, and U.S. processing acceptance. Do not enable a confirmation unless it is true in your account.
+2. Enter the API key only in Vitrin's local settings. Never paste it into ChatGPT, GitHub, a message, or this checklist.
+3. Use a harmless public-only market-research mission with no attachments. Do not use real customer messages, confidential business material, or private files.
+4. Select the queued mission and choose the Groq multi-stage execution action.
+5. Read the entire mission scope and data-flow preview. It authorizes multiple sequential requests; generated output from each stage is sent back to Groq as context for the next stage. Cancel if any private or confidential information appears.
+6. Confirm the stage counter advances, each stage is persisted, and the final Markdown delivery is created under `%LOCALAPPDATA%\\VitrinAI\\deliveries`.
+7. If a stage fails, confirm the mission remains resumable and a retry does not repeat already completed stages. Do not interpret model output as verified market research: this path has no live web browsing or Eitaa inbox access.
+
+If Groq is unavailable, its free quota is exhausted, or any privacy condition cannot be verified, leave the mission queued. No paid fallback is allowed.
+
+## 10. Report back
 
 If something fails, report only:
 - which numbered step failed;
