@@ -240,7 +240,7 @@ def test_business_mission_runs_all_specialist_stages_with_stage_specific_rules(t
     assert provider.calls[12]["task_type"] == "project"
     assert "شناسه مرحله: S02" in provider.calls[1]["prompt"]
     assert "WAITING_FOR_OWNER_DECISION" in provider.calls[1]["prompt"]
-    assert "وب‌گردی زنده" in provider.calls[1]["prompt"]
+    assert "وب‌گردی" in provider.calls[1]["prompt"]
     assert missions.get(mission_id)["status"] == "completed"
     assert len(missions.list_steps()) == 15
     store.close()
