@@ -457,9 +457,9 @@ class GroqMissionExecutor:
         version = 1 + len(list(folder.glob("delivery-v*.md")))
         target = folder / f"delivery-v{version}.md"
         research_summary = (
-            + research_summary
+            "- تحقیق S02: حداکثر دو صفحه عمومی و چند snippet قابل‌مشاهده از Firefox ثبت شده‌اند؛ این موارد مستقل راستی‌آزمایی نشده‌اند.\n"
             if mission["scope"] == "business" else
-            "- این مأموریت به تحقیق عمومی Firefox متصل نبوده است.\\n"
+            "- این مأموریت به تحقیق عمومی Firefox متصل نبوده است.\n"
         )
         sections = []
         for result in stage_results:
@@ -471,7 +471,7 @@ class GroqMissionExecutor:
             f"- مأموریت: `{mission_id}`\n"
             f"- اجرای چندمرحله‌ای با Groq؛ مراحل: {len(stage_results)}\n"
             "- وضعیت: پیش‌نویس AI؛ ادعاها و منابع نیازمند راستی‌آزمایی مالک‌اند.\n"
-            "- تحقیق S02: حداکثر دو صفحه عمومی و چند snippet قابل‌مشاهده از Firefox ثبت شده‌اند؛ این موارد مستقل راستی‌آزمایی نشده‌اند.\n"
+            + research_summary
             "- کنترل کیفیت: فقط کنترل‌های ایستای ساختار/ارجاع اجرا شده‌اند؛ QA مستقل انسانی یا فنی انجام نشده است.\n"
             "- محدودیت: صندوق پیام ایتا، کانال‌ها، حساب‌های مشتری و اقدام بیرونی در دسترس نیستند.\n\n"
             "---\n\n"
