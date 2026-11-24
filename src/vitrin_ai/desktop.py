@@ -614,6 +614,8 @@ class VitrinApp:
         top = ttk.Frame(self.tasks)
         top.pack(fill="x", pady=(0, 12))
         ttk.Label(top, text="فعالیت‌ها و خروجی‌ها", style="Title.TLabel").pack(side="right")
+        self.task_count = ttk.Label(top, text="۰ فعالیت", style="Muted.TLabel")
+        self.task_count.pack(side="left")
         ttk.Label(
             self.tasks,
             text="این صفحه برای مشاهده گزارش فعالیت‌هایی است که ویترین تولید می‌کند؛ لازم نیست کارها را دستی تعریف یا وضعیتشان را مدیریت کنی.",
