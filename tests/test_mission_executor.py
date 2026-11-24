@@ -1,4 +1,5 @@
 import hashlib
+import json
 from pathlib import Path
 
 import pytest
@@ -340,7 +341,7 @@ def test_tampered_prior_stage_artifact_blocks_resume_and_marks_current_stage_fai
         "SELECT result FROM mission_steps WHERE mission_id=? AND sequence=1",
         (mission_id,),
     ).fetchone()
-    first_result = __import__("json").loads(first["result"])
+    first_result = json.loads(first["result"])
     Path(first_result["artifact_path"]).write_text("tampered", encoding="utf-8")
 
     with pytest.raises(MissionExecutionError, match="تمامیت فایل"):
