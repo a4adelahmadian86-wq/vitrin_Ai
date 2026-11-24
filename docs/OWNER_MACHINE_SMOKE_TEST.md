@@ -110,3 +110,19 @@ If something fails, report only:
 - whether Vitrin stayed open or closed.
 
 Do not send passwords, verification codes, API keys, customer messages or screenshots containing private data.
+
+
+## Eitaa visible-message ingestion acceptance
+
+This is a supervised visible-page reader, not full inbox synchronization.
+
+1. Launch the dedicated Vitrin-AI Firefox profile from the Connections tab and sign in to Eitaa manually.
+2. Open one harmless test conversation. Avoid using confidential or customer-sensitive messages for the first selector check.
+3. In Vitrin, choose “خواندن پیام‌های قابل مشاهده”. On the first run of this app version, compare the preview with the exact Eitaa page: conversation identity, sender, timestamp and message text.
+4. First test declining the confirmation. Verify that Vitrin reports no new records saved.
+5. Run again and accept only if every displayed field matches. Verify that the displayed number of new and duplicate records is plausible.
+6. Open another conversation and repeat the sample check after a new app version. A version update requires a fresh acceptance.
+7. Do not infer that the entire private inbox or any channel has been read. Only visible message-like DOM nodes on the currently open page are inspected.
+8. Do not enable automated replies, scheduled traversal or outbound sending. Those capabilities remain disabled.
+
+A passing CI suite cannot validate live Eitaa selectors. If the preview is missing, duplicated or misattributed, cancel and report the mismatch; do not treat it as a valid inbox record.
