@@ -11,6 +11,7 @@ from typing import Any
 
 from .browser import app_data_dir
 from .store import utc_now
+from .workflow import STAGES
 
 
 MISSION_SCOPES = {
@@ -27,14 +28,9 @@ MISSION_SCOPES = {
 }
 
 PLAN_TEMPLATES = {
-    "business": [
-        "مرور وضعیت و شواهد موجود کسب‌وکار",
-        "شناسایی فرصت‌ها و اولویت‌های قابل اقدام",
-        "ارزیابی توان، محدودیت و ریسک هر اقدام",
-        "تهیه برنامه اجرایی و خروجی‌های قابل سنجش",
-        "اجرای کارهای مجاز و کنترل کیفیت",
-        "گزارش نتیجه و درخواست تصمیم‌های ضروری",
-    ],
+    # Whole-business execution follows the complete, governed 15-stage registry.
+    # Every output remains a draft; the executor never grants owner decisions.
+    "business": [stage.title for stage in STAGES],
     "private_messages": [
         "بررسی وضعیت اتصال و دسترسی مجاز به پیام‌های شخصی",
         "دسته‌بندی پیام‌ها و استخراج موارد نیازمند توجه",
