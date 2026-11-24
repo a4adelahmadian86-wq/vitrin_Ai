@@ -6,6 +6,7 @@ import pytest
 from vitrin_ai.mission_executor import GroqMissionExecutor, MissionExecutionError
 from vitrin_ai.missions import MissionManager
 from vitrin_ai.store import Store
+from vitrin_ai.research import SearchResult
 
 
 class FakeProvider:
@@ -262,4 +263,47 @@ def test_stage_prompt_bounds_prior_context_for_free_tier_token_budget(tmp_path, 
     assert MAX_STAGE_OUTPUT_TOKENS == 1800
     assert len(prompt) < MAX_STAGE_CONTEXT_CHARS + 6000
     assert "بخش قدیمی‌تر سوابق" in prompt
+    store.close()
+
+
+def test_business_s02_blocks_unapproved_citation_before_downstream_stages(tmp_path, monkeypatch):
+    class HallucinatingS02Provider(FakeProvider):
+        def complete(self, **kwargs):
+            self.calls.append(kwargs)
+            if len(self.calls) == 2:
+                content = "گزارش بازار با ارجاع https://invented.example/market"
+            else:
+                content = "خروجی مرحله اول با توضیح کافی برای ثبت و ادامه روند."
+            return {
+                "model": "openai/gpt-oss-120b",
+                "content": content,
+                "usage": {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30},
+            }
+
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "business.sqlite3")
+    missions = MissionManager(store)
+    mission_id = missions.create(scope="business", title="مدیریت کسب‌وکار")
+    missions.save_research_sources(mission_id, [
+        SearchResult(
+            query="بازار ایران", engine="duckduckgo", title="منبع مجاز",
+            url="https://approved.example/report", snippet="سرنخ تأییدنشده",
+            collected_at="2026-11-24T10:00:00+00:00",
+        )
+    ])
+    provider = HallucinatingS02Provider()
+    executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
+    digest = hashlib.sha256(executor.build_approval_manifest(mission_id).encode("utf-8")).hexdigest()
+
+    with pytest.raises(MissionExecutionError, match="کنترل ایستای کیفیت"):
+        executor.execute(mission_id, approved_scope_sha256=digest)
+
+    rows = missions.db.execute(
+        "SELECT sequence,status FROM mission_steps WHERE mission_id=? ORDER BY sequence",
+        (mission_id,),
+    ).fetchall()
+    assert rows[0]["status"] == "completed"
+    assert rows[1]["status"] == "failed"
+    assert missions.get(mission_id)["status"] == "waiting_for_executor"
+    assert len(provider.calls) == 2
     store.close()
