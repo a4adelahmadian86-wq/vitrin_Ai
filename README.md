@@ -1,8 +1,8 @@
 # Vitrin AI — local business operations system
 
-## Latest Preview — v0.3.23 (Start-first command center and owner-verified Eitaa ingestion)
+## Latest Preview — v0.3.24 (15-stage whole-business execution and owner-verified Eitaa ingestion)
 
-[Download Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.23/Vitrin.exe) · [Release notes](docs/RELEASE_NOTES_v0.3.23.md) · [Eitaa inbox implementation status](docs/EITAA_INBOX_IMPLEMENTATION.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.23)
+[Download Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.24/Vitrin.exe) · [Release notes](docs/RELEASE_NOTES_v0.3.24.md) · [Eitaa inbox implementation status](docs/EITAA_INBOX_IMPLEMENTATION.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.24)
 
 
 ## Mission
@@ -33,7 +33,7 @@ The application uses the user's existing Firefox installation and its native pro
 - No outbound Eitaa messages are sent. The experimental reader only inspects visible message-like DOM nodes in the currently open Eitaa Web page; it is not a verified all-inbox or channel reader.
 
 ## Verified engineering status
-- v0.3.23: Linux CI tests passed; Windows test suite and PyInstaller one-file packaging passed. The first-ingestion approval helper has automated coverage. Live Eitaa DOM correctness and the actual authenticated Firefox session still require owner-machine acceptance.
+- v0.3.24: Linux CI tests passed; Windows test suite and PyInstaller one-file packaging passed. The first-ingestion approval helper has automated coverage. Live Eitaa DOM correctness and the actual authenticated Firefox session still require owner-machine acceptance.
 - The exact executable size and SHA-256 digest are published in the GitHub Release metadata.
 - Automated CI does not replace the required owner-machine acceptance test for Firefox profile isolation, the authenticated Eitaa session, and actual GUI behavior. Eitaa DOM selectors remain unverified until the owner compares extracted records with a harmless live test conversation.
 

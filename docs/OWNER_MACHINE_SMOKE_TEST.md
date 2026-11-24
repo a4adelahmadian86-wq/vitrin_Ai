@@ -1,10 +1,10 @@
-# Owner-machine smoke test — Vitrin AI v0.3.23
+# Owner-machine smoke test — Vitrin AI v0.3.24
 
 This optional checklist verifies the portable build on the owner's actual Windows computer. It does not require CMD, PowerShell, Python commands, GitHub or Notion. Do not use real customer data or send real messages during the test.
 
 ## 1. Launch and basic UI
 
-1. Download the [v0.3.23 portable executable](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.23/Vitrin.exe).
+1. Download the [v0.3.24 portable executable](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.24/Vitrin.exe).
 2. Save `Vitrin.exe` in a normal folder (for example, `Desktop\\vitrin`).
 3. Double-click `Vitrin.exe`; no source ZIP or Python installation step is needed.
 4. Confirm the Persian interface opens. On the home screen, confirm the primary «شروع» button is visible, the default scope is «همه فعالیت‌های کسب‌وکار», and the selector can choose a narrower domain. Confirm the project intake, approval panel and activity list are visible.
@@ -126,3 +126,17 @@ This is a supervised visible-page reader, not full inbox synchronization.
 8. Do not enable automated replies, scheduled traversal or outbound sending. Those capabilities remain disabled.
 
 A passing CI suite cannot validate live Eitaa selectors. If the preview is missing, duplicated or misattributed, cancel and report the mismatch; do not treat it as a valid inbox record.
+
+
+## 12. Whole-business 15-stage mission (Groq configured only)
+
+1. Use a harmless public-only test. Do not attach local files or include private/customer data.
+2. Confirm the default scope is «همه فعالیت‌های کسب‌وکار» and press «شروع».
+3. If Groq is configured and all four consent gates are genuinely satisfied, inspect the complete scope manifest. It must list S01 through S15, each with purpose, expected deliverable, dependencies, acceptance criteria and owner-decision gate.
+4. Approve only if the manifest is accurate and contains no private or confidential data. The 15 stages are separate Groq requests; generated output from earlier stages is passed to later stages.
+5. Confirm progress advances through 15 stages and each artifact is persisted with its S01–S15 identifier.
+6. Review the final delivery. Recommendations about customer selection, value proposition, service approval, launch, price, commitment or publication must remain drafts awaiting the owner's decision.
+7. Verify the output does not claim live market research, source verification, Eitaa inbox reading or external action. This execution route has no live web browsing or Eitaa account access.
+8. If Groq is not configured, do not add a payment method or use a paid fallback. The visible ChatGPT Web path remains manual.
+
+Legacy queued business missions that have not started are upgraded to the 15-stage plan with an audit event. Older missions with existing progress are preserved on their original plan.
