@@ -2135,7 +2135,7 @@ class VitrinApp:
         tasks = self.store.list_tasks()
         mission_steps = self.missions.list_steps()
         approvals = self.store.list_approvals()
-        self.task_count.configure(text=f"{len(tasks) + len(mission_steps)}")
+        self.task_count.configure(text=f"{len(tasks) + len(mission_steps)} فعالیت")
 
         self.approval_count.configure(text=f"{sum(x['status']=='pending' for x in approvals)}")
         for tree in (self.task_tree, self.approval_tree):
