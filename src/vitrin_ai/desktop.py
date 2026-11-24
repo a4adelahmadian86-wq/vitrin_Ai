@@ -93,6 +93,7 @@ class VitrinApp:
         self.groq_ai = GroqAIProvider(self.store, WindowsDPAPISecretStore(app_data_dir() / "secrets" / "groq.key.dpapi"))
         self.mission_executor = GroqMissionExecutor(self.missions, self.groq_ai, app_data_dir() / "deliveries")
         self._api_mission_running = set()
+        self._start_running = False
         self.ai_provider_id = self.store.get_setting("ai_web_provider", DEFAULT_AI_PROVIDER)
         # Migrate the previous application-selected defaults to ChatGPT Web.
         # This catalogue intentionally contains only the quality-first free path.
@@ -192,6 +193,42 @@ class VitrinApp:
             text="تو فقط پروژه را تعریف می‌کنی یا موارد نیازمند تصمیم را تأیید و اصلاح می‌کنی؛ کارهای داخلی باید بر عهده ویترین باشد.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         ).pack(anchor="e", pady=(4, 0))
+
+        start_panel = ttk.Frame(self.home, style="Panel.TFrame", padding=16)
+        start_panel.pack(fill="x", pady=(0, 14))
+        ttk.Label(
+            start_panel, text="شروع خودکار کار ویترین",
+            style="PanelSection.TLabel",
+        ).pack(anchor="e")
+        ttk.Label(
+            start_panel,
+            text="به‌صورت پیش‌فرض کل کسب‌وکار بررسی می‌شود. اگر لازم است، یک حوزه محدود انتخاب کن. ویترین برنامه و مراحل داخلی را خودش می‌سازد؛ اقدام بیرونی همچنان نیازمند تأیید دقیق توست.",
+            style="PanelMuted.TLabel", justify="right", wraplength=1080,
+        ).pack(anchor="e", fill="x", pady=(5, 10))
+        scope_row = ttk.Frame(start_panel, style="Panel.TFrame")
+        scope_row.pack(fill="x")
+        scope_options = [
+            (key, label) for key, label in MISSION_SCOPES.items()
+            if key != "custom_project"
+        ]
+        self._scope_by_label = {label: key for key, label in scope_options}
+        self.scope_choice = tk.StringVar(value=MISSION_SCOPES["business"])
+        self.scope_combo = ttk.Combobox(
+            scope_row, textvariable=self.scope_choice,
+            values=[label for _, label in scope_options],
+            state="readonly", width=34, justify="right",
+        )
+        self.scope_combo.pack(side="right", padx=(0, 10))
+        self.start_button = ttk.Button(
+            scope_row, text="شروع", style="Accent.TButton",
+            command=self.start_selected_mission,
+        )
+        self.start_button.pack(side="right")
+        ttk.Label(
+            scope_row,
+            text="حوزه‌های پیام ایتا تا زمان تأیید اتصال، فقط برنامه و پیش‌نویس تولید می‌کنند؛ خواندن واقعی پیام هنوز فعال نیست.",
+            style="PanelMuted.TLabel", justify="right", wraplength=650,
+        ).pack(side="left", padx=10)
 
         actions = ttk.Frame(self.home)
         actions.pack(fill="x", pady=(0, 14))
@@ -312,44 +349,70 @@ class VitrinApp:
         self.home.pack(fill="both", expand=True)
 
     def start_selected_mission(self):
-        selected_scopes = [
-            key for key, variable in self.scope_vars.items() if variable.get()
-        ]
-        if not selected_scopes:
-            messagebox.showwarning(
-                "انتخاب حوزه", "حداقل یک بخش را انتخاب کن؛ یا اجرای کامل کسب‌وکار را فعال کن.",
-                parent=self.root,
-            )
+        if self._start_running:
             return
-        # Whole-business mode subsumes the individual scopes and must not
-        # create duplicate overlapping mission records.
-        if "business" in selected_scopes:
-            selected_scopes = ["business"]
-        created = []
+        scope = self._scope_by_label.get(self.scope_choice.get(), "business")
+        self._start_running = True
+        self.start_button.configure(state="disabled")
         try:
-            for scope in selected_scopes:
-                created.append(self.missions.create(scope=scope))
-        except (MissionError, OSError) as exc:
-            messagebox.showerror("شروع اجرا ناموفق بود", str(exc), parent=self.root)
-            return
-        self.refresh_missions()
-        self.refresh()
-        launched = self._dispatch_mission(created[0]) if created else False
-        self.refresh_missions()
-        if launched:
-            self.mission_status.configure(
-                text=f"{len(created)} مأموریت ثبت شد؛ نخستین پرامپت برای {AI_WEB_PROVIDERS[self.ai_provider_id]['label']} آماده است. مأموریت‌های بعدی پس از ثبت پاسخ فعال می‌شوند."
+            active = next(
+                (
+                    item for item in self.missions.list_runs()
+                    if item["scope"] == scope
+                    and item["status"] in {"waiting_for_executor", "waiting_for_web_response"}
+                ),
+                None,
             )
-        else:
-            self.mission_status.configure(text="مأموریت‌ها در صف امن باقی ماندند؛ آماده‌سازی سرویس وب انجام نشد.")
+            if active:
+                mission_id = active["id"]
+                self.refresh_missions()
+                if self.mission_tree.exists(mission_id):
+                    self.mission_tree.selection_set(mission_id)
+                    self.mission_tree.focus(mission_id)
+                    self.show_mission_detail()
+                if active["status"] == "waiting_for_executor" and self.groq_ai.is_ready():
+                    self.execute_selected_mission_with_groq(mission_id)
+                else:
+                    self.mission_status.configure(
+                        text="برای این حوزه از قبل مأموریت ناتمامی وجود دارد؛ همان مأموریت انتخاب شد تا کار تکراری ساخته نشود."
+                    )
+                return
+
+            try:
+                mission_id = self.missions.create(scope=scope)
+            except (MissionError, OSError) as exc:
+                messagebox.showerror("شروع اجرا ناموفق بود", str(exc), parent=self.root)
+                return
+            self.refresh_missions()
+            self.refresh()
+            if self.mission_tree.exists(mission_id):
+                self.mission_tree.selection_set(mission_id)
+                self.mission_tree.focus(mission_id)
+                self.show_mission_detail()
+
+            if self.groq_ai.is_ready():
+                self.execute_selected_mission_with_groq(mission_id)
+            else:
+                launched = self._dispatch_mission(mission_id)
+                if launched:
+                    self.mission_status.configure(
+                        text="مأموریت شروع شد و پرامپت در مرورگر آماده است؛ ارسال و بازگرداندن پاسخ ChatGPT همچنان دستی است."
+                    )
+                else:
+                    self.mission_status.configure(
+                        text="مأموریت در صف امن باقی ماند؛ اتصال هوش مصنوعی آماده نشد."
+                    )
+        finally:
+            self._start_running = False
+            self.start_button.configure(state="normal")
 
 
-    def execute_selected_mission_with_groq(self):
+    def execute_selected_mission_with_groq(self, mission_id: str | None = None):
         selected = self.mission_tree.selection()
-        if not selected:
+        if mission_id is None and not selected:
             messagebox.showinfo("انتخاب مأموریت", "ابتدا یک مأموریت در انتظار اجرا را انتخاب کن.", parent=self.root)
             return
-        mission_id = selected[0]
+        mission_id = mission_id or selected[0]
         mission = self.missions.get(mission_id)
         if not mission or mission["status"] != "waiting_for_executor":
             messagebox.showwarning("وضعیت مأموریت", "فقط مأموریت‌های در صف اجرا از این مسیر قابل اجرا هستند.", parent=self.root)
