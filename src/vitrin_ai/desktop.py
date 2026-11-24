@@ -1892,6 +1892,12 @@ class VitrinApp:
         ttk.Button(actions, text="آزمون اتصال و کیفیت فارسی", command=self.run_groq_benchmark,
                    style="Accent.TButton").pack(side="right", padx=4)
         ttk.Button(actions, text="حذف کلید", command=self.delete_groq_key).pack(side="right", padx=4)
+        ttk.Button(actions, text="تنظیم ZDR", command=lambda: self.open_browser(
+            "https://console.groq.com/settings/data-controls"
+        )).pack(side="right", padx=4)
+        ttk.Button(actions, text="ساخت کلید API", command=lambda: self.open_browser(
+            "https://console.groq.com/keys"
+        )).pack(side="right", padx=4)
         self.groq_status = ttk.Label(panel, text=(
             "کلید ذخیره شده است." if self.groq_ai.secret_store.path.is_file()
             else "اتصال تا تکمیل چهار تأیید و ثبت کلید قفل است."
