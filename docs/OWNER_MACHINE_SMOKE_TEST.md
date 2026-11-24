@@ -73,7 +73,14 @@ Vitrin must not read Firefox cookies, passwords, tokens or private browser stora
 
 No real Eitaa message is sent in this release, even if an approval record is marked approved. Do not use a real customer or channel message for this smoke test.
 
-## 8. Start-first workflow and duplicate protection\n\n1. Leave the scope selector on «همه فعالیت‌های کسب‌وکار» and press «شروع».\n2. Confirm one mission is created and dispatched through the configured AI path. If Groq privacy gates and key are ready, review the multi-stage data-flow approval. Otherwise, the visible ChatGPT Web handoff opens and requires manual submission/import.\n3. While the same mission is unfinished, press «شروع» again. Confirm Vitrin selects the existing unfinished mission instead of creating a duplicate.\n4. Select a narrower scope and start it once; confirm the mission title/scope matches the selected domain.\n\n## 9. Free web AI provider handoff (no API)
+## 8. Start-first workflow and duplicate protection
+
+1. Leave the scope selector on «همه فعالیت‌های کسب‌وکار» and press «شروع».
+2. Confirm one mission is created and dispatched through the configured AI path. If Groq privacy gates and key are ready, review the multi-stage data-flow approval. Otherwise, the visible ChatGPT Web handoff opens and requires manual submission/import.
+3. While the same mission is unfinished, press «شروع» again. Confirm Vitrin selects the existing unfinished mission instead of creating a duplicate.
+4. Select a narrower scope and start it once; confirm the mission title/scope matches the selected domain.
+
+## 9. Free web AI provider handoff (no API)
 
 1. In the connections tab, open the ChatGPT Web and sign in if required in the `Vitrin-AI` Firefox profile.
 2. On the home tab, start one harmless scope (for example, channel content) and confirm Vitrin copies a mission prompt and opens the selected provider.
