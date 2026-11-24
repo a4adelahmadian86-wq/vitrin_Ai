@@ -72,13 +72,25 @@ class WindowsDPAPISecretStore:
         destination = DATA_BLOB()
         crypt32 = ctypes.windll.crypt32
         kernel32 = ctypes.windll.kernel32
+        crypt32.CryptProtectData.argtypes = [
+            ctypes.POINTER(DATA_BLOB), ctypes.c_wchar_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(DATA_BLOB),
+        ]
+        crypt32.CryptProtectData.restype = ctypes.c_int
+        crypt32.CryptUnprotectData.argtypes = [
+            ctypes.POINTER(DATA_BLOB), ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(DATA_BLOB),
+        ]
+        crypt32.CryptUnprotectData.restype = ctypes.c_int
+        kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+        kernel32.LocalFree.restype = ctypes.c_void_p
         if decrypt:
             ok = crypt32.CryptUnprotectData(
-                ctypes.byref(source), None, None, None, None, 0, ctypes.byref(destination)
+                ctypes.byref(source), None, None, None, None, 0x1, ctypes.byref(destination)
             )
         else:
             ok = crypt32.CryptProtectData(
-                ctypes.byref(source), "Vitrin AI Groq API key", None, None, None, 0,
+                ctypes.byref(source), "Vitrin AI Groq API key", None, None, None, 0x1,
                 ctypes.byref(destination)
             )
         if not ok:
@@ -195,7 +207,8 @@ class GroqAIProvider:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            opener = urllib.request.build_opener(_NoRedirectHandler)
+            with opener.open(request, timeout=self.timeout) as response:
                 raw = response.read(2_000_001)
                 if len(raw) > 2_000_000:
                     raise AIProviderError("پاسخ سرویس از سقف امن اندازه بیشتر است.")
