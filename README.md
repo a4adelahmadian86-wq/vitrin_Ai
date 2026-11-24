@@ -1,8 +1,8 @@
 # Vitrin AI — local business operations system
 
-## Latest Preview — v0.3.26 (public Firefox market-search snippets for S02)
+## Latest Preview — v0.3.27 (public research callback reliability fix)
 
-[Download Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.26/Vitrin.exe) · [Release notes](docs/RELEASE_NOTES_v0.3.26.md) · [Eitaa inbox implementation status](docs/EITAA_INBOX_IMPLEMENTATION.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.26)
+[Download Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.27/Vitrin.exe) · [Release notes](docs/RELEASE_NOTES_v0.3.27.md) · [Eitaa inbox implementation status](docs/EITAA_INBOX_IMPLEMENTATION.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.27)
 
 
 ## Mission
