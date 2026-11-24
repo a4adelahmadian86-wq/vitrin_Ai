@@ -1,7 +1,7 @@
 # AI execution feasibility and privacy decision
 
 **Reviewed:** 2026-11-24  
-**Status (2026-11-24):** Groq adapter, owner-controlled setup/benchmark UI, guarded sequential multi-stage executor, and fixed 15-stage whole-business workflow are merged into `main` for v0.3.25. No account has been connected, no API key has been received, ZDR is not verified, and no live request or Persian quality benchmark has run.
+**Status (2026-11-24):** Groq adapter, guarded sequential multi-stage executor, fixed 15-stage whole-business workflow, and mission-scoped visible public-search snippet collection for S02 are merged into `main` for v0.3.26. Live Firefox owner-machine acceptance is still pending. No Groq account has been connected, no API key has been received, ZDR is not verified, and no live request or Persian quality benchmark has run.
 
 ## Current architecture and constraints
 
