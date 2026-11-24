@@ -431,10 +431,10 @@ class VitrinApp:
             try:
                 if not self.browser.open_public_research():
                     raise ResearchError(self.browser.last_error or "Firefox اختصاصی باز نشد.")
-                client = MarionetteClient(timeout=12.0)
                 deadline = time.monotonic() + 20
                 last_error = None
                 while time.monotonic() < deadline:
+                    client = MarionetteClient(timeout=12.0)
                     try:
                         with client:
                             sources = collect_market_research(client)
