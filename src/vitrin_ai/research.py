@@ -15,12 +15,12 @@ from urllib.parse import quote_plus, urlparse
 
 
 SEARCH_ENGINES = {"duckduckgo": "https://html.duckduckgo.com/html/?q="}
-MAX_RESULTS_PER_QUERY = 8
+MAX_RESULTS_PER_QUERY = 1
 MAX_QUERIES = 6
 MAX_TITLE_CHARS = 300
-MAX_SNIPPET_CHARS = 1200
-MAX_PAGE_CHARS = 6000
-MAX_PAGES_PER_MISSION = 3
+MAX_SNIPPET_CHARS = 600
+MAX_PAGE_CHARS = 2500
+MAX_PAGES_PER_MISSION = 2
 VISIBLE_PAGE_SCRIPT = r"""
 return (() => {
   const body = document.body;
