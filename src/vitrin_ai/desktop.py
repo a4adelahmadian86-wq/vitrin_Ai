@@ -456,14 +456,23 @@ class VitrinApp:
             def finish_collection():
                 self._research_running.discard(mission_id)
                 count, save_error = persist_research_results(self.missions, mission_id, sources, pages)
-                collection_error = error or save_error
-                if collection_error:
+                if save_error:
+                    self.mission_status.configure(
+                        text="ثبت امن منابع تحقیق ناموفق بود؛ اجرای AI برای جلوگیری از استفاده از داده قدیمی متوقف شد."
+                    )
+                    messagebox.showerror(
+                        "ثبت منابع ناموفق بود",
+                        f"{save_error}\\n\\nبرای جلوگیری از ارسال منابع قدیمی یا ناقص به Groq، این مأموریت اجرا نشد.",
+                        parent=self.root,
+                    )
+                    return
+                if error:
                     self.mission_status.configure(
                         text="تحقیق عمومی در Firefox کامل نشد؛ منابع قبلی پاک شدند و S02 باید کمبود شواهد را اعلام کند."
                     )
                     messagebox.showwarning(
                         "تحقیق بازار در دسترس نیست",
-                        f"{collection_error}\\n\\nمأموریت متوقف نمی‌شود، اما بدون منبع زنده و با اعلام صریح کمبود شواهد ادامه می‌یابد.",
+                        f"{error}\\n\\nمأموریت بدون منبع زنده و با اعلام صریح کمبود شواهد ادامه می‌یابد.",
                         parent=self.root,
                     )
                 else:
