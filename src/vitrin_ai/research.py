@@ -15,7 +15,7 @@ from urllib.parse import quote_plus, urlparse
 
 
 SEARCH_ENGINES = {"duckduckgo": "https://html.duckduckgo.com/html/?q="}
-MAX_RESULTS_PER_QUERY = 1
+MAX_RESULTS_PER_QUERY = 8
 MAX_QUERIES = 6
 MAX_TITLE_CHARS = 300
 MAX_SNIPPET_CHARS = 600
@@ -169,7 +169,7 @@ def collect_market_research(client, queries: list[str] | None = None) -> list[Se
     seen: set[str] = set()
     for query in chosen:
         try:
-            items = collect_visible_search_results(client, query)
+            items = collect_visible_search_results(client, query, limit=1)
         except ResearchError:
             continue
         for item in items:
