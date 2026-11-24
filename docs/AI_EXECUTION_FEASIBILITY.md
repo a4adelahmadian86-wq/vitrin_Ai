@@ -61,7 +61,13 @@ Implemented in main:
 - Strict rejection of private and confidential data classes.
 - Fail-closed rate-limit/error handling with no provider fallback.
 - In-app synthetic Persian comparison run and local Markdown report.
-- Unit tests with mocked network responses.\n- Sequential Groq mission executor: each mission-plan step runs as a separate request; the previous stage's generated artifact is passed as context to the next stage.\n- Per-stage status, attempt count, artifact path/hash, model usage and audit events are persisted. A failed stage resumes without repeating completed stages; each stage is limited to two attempts.\n- The owner approves the full mission scope and data-flow manifest before execution; the desktop shows stage-by-stage progress.\n- Local attachments remain excluded and block API execution; outputs are versioned Markdown and explicitly unverified.
+- Unit tests with mocked network responses.
+- Sequential Groq mission executor: each mission-plan step runs as a separate request; the previous stage's generated artifact is passed as context to the next stage.
+- Per-stage status, attempt count, artifact path/hash, model usage and audit events are persisted. A failed stage resumes without repeating completed stages; each stage is limited to two attempts.
+- The owner approves the full mission scope and data-flow manifest before execution; the desktop shows stage-by-stage progress.
+- Whole-business scope uses the complete fixed S01–S15 specialist workflow, with per-stage purpose, output, dependencies, acceptance criteria, task routing and explicit owner-decision gates. AI output does not satisfy those gates; customer selection, offer/service approval, pricing, commitments and publication remain pending owner decisions.
+- Pristine queued legacy business missions are migrated to the 15-stage plan with an audit event; missions with prior progress retain their original plan and artifacts.
+- Local attachments remain excluded and block API execution; outputs are versioned Markdown and explicitly unverified.
 
 Not yet implemented or verified:
 - Groq account registration, owner API key creation, actual ZDR switch, and actual Free-tier account state.
@@ -83,7 +89,16 @@ No customer messages, owner-confidential documents, credentials, financial data,
 - Groq Trust Center FAQ: https://trust.groq.com/faq
 - Groq Services Agreement: https://console.groq.com/docs/legal/services-agreement
 
-## Current mission-execution boundary\n\n- The Groq button executes the mission's existing plan sequentially, one model request per stage. It is resumable, persists each stage, and limits retries. Whole-business scope now runs the complete 15-stage S01–S15 specialist registry. Each stage carries its specialist purpose, deliverable, dependencies, acceptance criteria and owner-decision gate. This is a fixed, predefined workflow, not dynamic specialist-agent discovery or delegation.\n- The owner reviews and approves the mission title/brief/plan and the full multi-stage data flow. Only that text and generated outputs from earlier stages are sent to Groq; attachments and local account data are not read.\n- Missions with local attachments are blocked from the Groq path; they must use the existing owner-mediated browser handoff until a separately designed file-classification and consent flow exists.\n- Each successful stage is stored as an AI-generated artifact; the final delivery combines all stage outputs. Facts, sources and outputs are not independently verified. Stage prompts include the specialist purpose, expected output, dependencies, acceptance criteria and owner-decision gate. Executing a stage never satisfies that gate; owner decisions remain pending and later stages must treat unapproved choices as conditional.\n- This execution path has no live web browsing or Eitaa inbox/channel access. It must report missing source material and must not invent research, citations or actions.\n- No live request or owner-account smoke test is claimed until the owner configures the key and the synthetic test passes.\n\n## ChatGPT Web and Firefox
+## Current mission-execution boundary
+
+- The Groq button executes the mission's existing plan sequentially, one model request per stage. It is resumable, persists each stage, and limits retries. Whole-business scope now runs the complete 15-stage S01–S15 specialist registry. Each stage carries its specialist purpose, deliverable, dependencies, acceptance criteria and owner-decision gate. This is a fixed, predefined workflow, not dynamic specialist-agent discovery or delegation.
+- The owner reviews and approves the mission title/brief/plan and the full multi-stage data flow. Only that text and generated outputs from earlier stages are sent to Groq; attachments and local account data are not read.
+- Missions with local attachments are blocked from the Groq path; they must use the existing owner-mediated browser handoff until a separately designed file-classification and consent flow exists.
+- Each successful stage is stored as an AI-generated artifact; the final delivery combines all stage outputs. Facts, sources and outputs are not independently verified. Stage prompts include the specialist purpose, expected output, dependencies, acceptance criteria and owner-decision gate. Executing a stage never satisfies that gate; owner decisions remain pending and later stages must treat unapproved choices as conditional.
+- This execution path has no live web browsing or Eitaa inbox/channel access. It must report missing source material and must not invent research, citations or actions.
+- No live request or owner-account smoke test is claimed until the owner configures the key and the synthetic test passes.
+
+## ChatGPT Web and Firefox
 
 - ChatGPT Web remains a visible, human-operated research/drafting surface in the dedicated Firefox profile.
 - The application must not scrape ChatGPT pages, read private browser storage, extract session tokens, or automate copying model output.
