@@ -136,7 +136,7 @@ A passing CI suite cannot validate live Eitaa selectors. If the preview is missi
 4. Approve only if the manifest is accurate and contains no private or confidential data. The 15 stages are separate Groq requests; generated output from earlier stages is passed to later stages.
 5. Confirm progress advances through 15 stages and each artifact is persisted with its S01–S15 identifier.
 6. Review the final delivery. Recommendations about customer selection, value proposition, service approval, launch, price, commitment or publication must remain drafts awaiting the owner's decision.
-7. Verify the output does not claim live market research, source verification, Eitaa inbox reading or external action. This execution route has no live web browsing or Eitaa account access.
+7. Verify the output does not claim full-page research, source verification, Eitaa inbox reading or external action. Only public search snippets are available to S02; they are unverified leads, not validated market findings.
 8. If Groq is not configured, do not add a payment method or use a paid fallback. The visible ChatGPT Web path remains manual.
 
 Legacy queued business missions that have not started are upgraded to the 15-stage plan with an audit event. Older missions with existing progress are preserved on their original plan.
