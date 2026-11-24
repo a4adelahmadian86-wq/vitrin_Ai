@@ -43,11 +43,8 @@ class GroqMissionExecutor:
         self.provider = provider
         self.output_root = Path(output_root)
 
-    def execute(self, mission_id: str, *, owner_confirmed_public_data: bool = False) -> dict[str, Any]:
-        if not owner_confirmed_public_data:
-            raise MissionExecutionError(
-                "ارسال مأموریت به سرویس ابری بدون تأیید جداگانه مالک مجاز نیست."
-            )
+    def build_prompt(self, mission_id: str) -> str:
+        """Return the exact outbound payload for owner review; never include attachments."""
         mission = self.missions.get(mission_id)
         if mission is None:
             raise MissionExecutionError("مأموریت پیدا نشد.")
@@ -58,31 +55,48 @@ class GroqMissionExecutor:
                 "این مأموریت پیوست محلی دارد؛ برای جلوگیری از ارسال ناخواسته فایل‌ها، "
                 "اجرای API مسدود است. از مسیر دستی مرورگر استفاده کن."
             )
-        if not self.provider.is_ready():
-            raise MissionExecutionError(
-                "اتصال Groq آماده نیست؛ چهار تأیید حریم خصوصی و کلید محلی باید ثبت شده باشند."
-            )
-
-        scope = mission["scope"]
-        task_type = TASK_TYPES.get(scope)
-        if task_type is None:
+        if TASK_TYPES.get(mission["scope"]) is None:
             raise MissionExecutionError("حوزه مأموریت برای اجرای API تعریف نشده است.")
-        scope_label = MISSION_SCOPES.get(scope, scope)
-        plan = "\n".join(f"- {step}" for step in mission["plan"])
-        prompt = (
+        scope_label = MISSION_SCOPES.get(mission["scope"], mission["scope"])
+        plan = "\\n".join(f"- {step}" for step in mission["plan"])
+        return (
             "به‌عنوان عامل اجرایی Vitrin، این مأموریت را تا حد امکان واقعاً انجام بده. "
             "واقعیت، فرضیه و پیشنهاد را جدا کن؛ منبع، داده یا اقدام انجام‌نشده جعل نکن. "
             "اگر برای تحقیق زنده یا دسترسی خارجی ابزار نداری، محدودیت را دقیق اعلام کن. "
             "هیچ پیام، انتشار، تماس، خرید، پرداخت یا تعهد بیرونی انجام نده؛ فقط پیش‌نویس بساز. "
             "خروجی فارسی و کامل باشد و شامل خلاصه، اقدامات واقعاً انجام‌شده، خروجی‌ها، "
-            "منابع/شواهد (در صورت وجود)، کنترل کیفیت، محدودیت‌ها و تصمیم‌های لازم از مالک باشد.\n\n"
-            f"# مأموریت: {mission['title']}\n"
-            f"حوزه: {scope_label}\n"
-            f"شرح: {mission['brief'] or 'بررسی مستقل این حوزه بر اساس اطلاعات عمومی موجود'}\n\n"
-            f"## برنامه اولیه\n{plan}\n\n"
+            "منابع/شواهد (در صورت وجود)، کنترل کیفیت، محدودیت‌ها و تصمیم‌های لازم از مالک باشد.\\n\\n"
+            f"# مأموریت: {mission['title']}\\n"
+            f"حوزه: {scope_label}\\n"
+            f"شرح: {mission['brief'] or 'بررسی مستقل این حوزه بر اساس اطلاعات عمومی موجود'}\\n\\n"
+            f"## برنامه اولیه\\n{plan}\\n\\n"
             "توجه: هیچ فایل پیوست یا داده خصوصی از رایانه ارسال نشده است. "
             "اگر اطلاعات کافی در متن وجود ندارد، کمبود را شفاف گزارش کن."
         )
+
+    def execute(
+        self, mission_id: str, *, approved_payload_sha256: str | None = None
+    ) -> dict[str, Any]:
+        if not approved_payload_sha256:
+            raise MissionExecutionError(
+                "ارسال مأموریت بدون تأیید هشِ متن کاملِ بازبینی‌شده مجاز نیست."
+            )
+        mission = self.missions.get(mission_id)
+        if mission is None:
+            raise MissionExecutionError("مأموریت پیدا نشد.")
+        if mission["status"] != "waiting_for_executor":
+            raise MissionExecutionError("این مأموریت در وضعیت آماده اجرای API نیست.")
+        prompt = self.build_prompt(mission_id)
+        actual_digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+        if actual_digest != approved_payload_sha256:
+            raise MissionExecutionError(
+                "متن مأموریت پس از بازبینی تغییر کرده است؛ تأیید تازه لازم است."
+            )
+        if not self.provider.is_ready():
+            raise MissionExecutionError(
+                "اتصال Groq آماده نیست؛ چهار تأیید حریم خصوصی و کلید محلی باید ثبت شده باشند."
+            )
+        task_type = TASK_TYPES[mission["scope"]]
         try:
             response = self.provider.complete(
                 task_type=task_type,
