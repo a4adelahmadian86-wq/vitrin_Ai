@@ -209,3 +209,41 @@ def test_stage_retry_limit_is_enforced(tmp_path, monkeypatch):
     assert len(provider.calls) == 2
     assert missions.get(mission_id)["status"] == "waiting_for_executor"
     store.close()
+
+
+def test_business_mission_runs_all_specialist_stages_with_stage_specific_rules(tmp_path, monkeypatch):
+    from vitrin_ai.workflow import STAGES, SPECIALIST_DETAILS
+
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    missions = MissionManager(store)
+    mission_id = missions.create(scope="business", title="مدیریت کل کسب‌وکار ویترین")
+    mission = missions.get(mission_id)
+    provider = FakeProvider()
+    executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
+
+    manifest = executor.build_approval_manifest(mission_id)
+    assert "S02 — تحقیق بازار" in manifest
+    assert "دروازه مالک" in manifest
+    assert SPECIALIST_DETAILS["S02"]["acceptance"] in manifest
+    digest = hashlib.sha256(manifest.encode("utf-8")).hexdigest()
+
+    result = executor.execute(mission_id, approved_scope_sha256=digest)
+
+    assert mission["plan"] == [stage.title for stage in STAGES]
+    assert result["stage_count"] == 15
+    assert result["stages"][0]["stage_id"] == "S01"
+    assert result["stages"][1]["stage_id"] == "S02"
+    assert "S02 — تحقیق بازار" in Path(result["stages"][1]["artifact_path"]).read_text(encoding="utf-8")
+    assert len(provider.calls) == 15
+    assert provider.calls[0]["task_type"] == "strategy"
+    assert provider.calls[1]["task_type"] == "research"
+    assert provider.calls[6]["task_type"] == "quality_review"
+    assert provider.calls[7]["task_type"] == "writing"
+    assert provider.calls[12]["task_type"] == "project"
+    assert "شناسه مرحله: S02" in provider.calls[1]["prompt"]
+    assert "WAITING_FOR_OWNER_DECISION" in provider.calls[1]["prompt"]
+    assert "وب‌گردی" in provider.calls[1]["prompt"]
+    assert missions.get(mission_id)["status"] == "completed"
+    assert len(missions.list_steps()) == 15
+    store.close()

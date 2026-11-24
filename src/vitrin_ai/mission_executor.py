@@ -10,6 +10,7 @@ from typing import Any
 from .ai_provider import AIProviderError
 from .missions import MISSION_SCOPES, MissionManager
 from .store import utc_now
+from .workflow import STAGES, SPECIALIST_DETAILS
 
 
 TASK_TYPES = {
@@ -23,6 +24,24 @@ TASK_TYPES = {
     "projects": "project",
     "market_research": "research",
     "custom_project": "project",
+}
+
+BUSINESS_STAGE_TASK_TYPES = {
+    "S01": "strategy",
+    "S02": "research",
+    "S03": "strategy",
+    "S04": "research",
+    "S05": "strategy",
+    "S06": "strategy",
+    "S07": "quality_review",
+    "S08": "writing",
+    "S09": "writing",
+    "S10": "strategy",
+    "S11": "classification",
+    "S12": "strategy",
+    "S13": "project",
+    "S14": "quality_review",
+    "S15": "strategy",
 }
 
 MAX_STAGE_CONTEXT_CHARS = 16000
@@ -80,9 +99,24 @@ class GroqMissionExecutor:
         """Exact consent preview for the complete multi-stage data flow."""
         mission = self._mission(mission_id)
         scope_label = MISSION_SCOPES.get(mission["scope"], mission["scope"])
-        stages = "\n".join(
-            f"{index}. {title}" for index, title in enumerate(mission["plan"], start=1)
-        )
+        if mission["scope"] == "business" and mission["plan"] == [stage.title for stage in STAGES]:
+            stage_lines = []
+            for stage in STAGES:
+                detail = SPECIALIST_DETAILS[stage.id]
+                dependencies = "، ".join(stage.dependencies) if stage.dependencies else "ندارد"
+                stage_lines.append(
+                    f"{stage.id} — {stage.title}\n"
+                    f"هدف: {stage.purpose}\n"
+                    f"خروجی مورد انتظار: {stage.output}\n"
+                    f"وابستگی‌ها: {dependencies}\n"
+                    f"معیار پذیرش: {detail['acceptance']}\n"
+                    f"دروازه مالک: {detail['owner_gate']}"
+                )
+            stages = "\n\n".join(stage_lines)
+        else:
+            stages = "\n".join(
+                f"{index}. {title}" for index, title in enumerate(mission["plan"], start=1)
+            )
         return (
             "این مجوز فقط برای اجرای چندمرحله‌ای همین مأموریت با سرویس Groq است. "
             "متن این مأموریت و خروجی‌های تولیدشده در هر مرحله، به‌ترتیب به همان سرویس "
@@ -117,6 +151,23 @@ class GroqMissionExecutor:
                 "[بخش قدیمی‌تر سوابق مراحل برای رعایت سقف متن حذف شده است.]\n"
                 + context
             )
+        business_stage = STAGES[index] if (mission["scope"] == "business" and mission["plan"] == [stage.title for stage in STAGES] and index < len(STAGES)) else None
+        stage_guidance = ""
+        if business_stage:
+            detail = SPECIALIST_DETAILS[business_stage.id]
+            dependencies = "، ".join(business_stage.dependencies) if business_stage.dependencies else "ندارد"
+            stage_guidance = (
+                f"شناسه مرحله: {business_stage.id}\n"
+                f"هدف تخصصی: {business_stage.purpose}\n"
+                f"تحویل‌دادنی مورد انتظار: {business_stage.output}\n"
+                f"وابستگی‌ها: {dependencies}\n"
+                f"معیار پذیرش: {detail['acceptance']}\n"
+                f"دروازه تصمیم مالک: {detail['owner_gate']}\n"
+                "هیچ اجرای این مرحله به معنی عبور از دروازه مالک نیست. "
+                "تصمیم‌های انتخاب مشتری، تصویب پیشنهاد ارزش، تصویب خدمت، عرضه، قیمت، "
+                "تعهد، انتشار و تماس بیرونی فقط پیشنهاد هستند و باید WAITING_FOR_OWNER_DECISION "
+                "بمانند. مراحل بعدی را فقط به‌صورت مشروط و بدون فرض تصویب بنویس.\n\n"
+            )
         return (
             "نقش تو متخصص اجرایی مرحله‌ای ویترین خلاق است. فقط همین مرحله را انجام بده؛ "
             "خروجی باید قابل استفاده در مرحله بعد، ساختاریافته و فارسی باشد. "
@@ -130,6 +181,7 @@ class GroqMissionExecutor:
             f"حوزه: {MISSION_SCOPES.get(mission['scope'], mission['scope'])}\n"
             f"شرح: {mission['brief'] or 'شرح تکمیلی ارائه نشده است.'}\n\n"
             f"# مرحله {index + 1}: {title}\n"
+            f"{stage_guidance}"
             "## خروجی مراحل قبلی (متن تولیدشده توسط همین اجرای AI، نه مدرک مستقل)\n"
             f"{context or 'مرحله اول است؛ خروجی قبلی وجود ندارد.'}\n\n"
             "## الزام خروجی\n"
@@ -209,8 +261,11 @@ class GroqMissionExecutor:
             folder = self.output_root / mission_id / "stages"
             folder.mkdir(parents=True, exist_ok=True)
             artifact = folder / f"stage-{index + 1:02d}-attempt-{attempt}.md"
+            stage_id = STAGES[index].id if (mission["scope"] == "business" and mission["plan"] == [stage.title for stage in STAGES] and index < len(STAGES)) else ""
+            stage_label = f"{stage_id} — " if stage_id else ""
             header = (
-                f"# مرحله {index + 1}: {title}\n\n"
+                f"# مرحله {index + 1}: {stage_label}{title}\n\n"
+                f"- شناسه مرحله: {stage_id or 'اختصاصی'}\n"
                 f"- مأموریت: {mission_id}\n"
                 f"- مدل: {model}\n"
                 f"- تلاش: {attempt}\n"
@@ -220,6 +275,7 @@ class GroqMissionExecutor:
             artifact.write_text(header + content.strip() + "\n", encoding="utf-8")
             result = {
                 "stage": index + 1,
+                "stage_id": stage_id or None,
                 "title": title,
                 "attempt": attempt,
                 "artifact_path": str(artifact),
@@ -284,9 +340,13 @@ class GroqMissionExecutor:
                 "اتصال Groq آماده نیست؛ تأییدهای حریم خصوصی و کلید محلی باید ثبت شده باشند."
             )
 
-        task_type = TASK_TYPES[mission["scope"]]
         stage_results = []
         for index, title in enumerate(mission["plan"]):
+            task_type = (
+                BUSINESS_STAGE_TASK_TYPES[STAGES[index].id]
+                if mission["scope"] == "business" and mission["plan"] == [stage.title for stage in STAGES] and index < len(STAGES)
+                else TASK_TYPES[mission["scope"]]
+            )
             if progress_callback:
                 progress_callback(index + 1, len(mission["plan"]), title, "running")
             try:

@@ -1,4 +1,4 @@
-"""Mission intake and work-package persistence for the v0.3.6 owner-first desktop."""
+"""Mission intake and work-package persistence for the owner-first desktop."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from typing import Any
 
 from .browser import app_data_dir
 from .store import utc_now
+from .workflow import STAGES
 
 
 MISSION_SCOPES = {
@@ -27,14 +28,9 @@ MISSION_SCOPES = {
 }
 
 PLAN_TEMPLATES = {
-    "business": [
-        "مرور وضعیت و شواهد موجود کسب‌وکار",
-        "شناسایی فرصت‌ها و اولویت‌های قابل اقدام",
-        "ارزیابی توان، محدودیت و ریسک هر اقدام",
-        "تهیه برنامه اجرایی و خروجی‌های قابل سنجش",
-        "اجرای کارهای مجاز و کنترل کیفیت",
-        "گزارش نتیجه و درخواست تصمیم‌های ضروری",
-    ],
+    # Whole-business execution follows the complete, governed 15-stage registry.
+    # Every output remains a draft; the executor never grants owner decisions.
+    "business": [stage.title for stage in STAGES],
     "private_messages": [
         "بررسی وضعیت اتصال و دسترسی مجاز به پیام‌های شخصی",
         "دسته‌بندی پیام‌ها و استخراج موارد نیازمند توجه",
@@ -108,8 +104,8 @@ class MissionError(ValueError):
 class MissionManager:
     """Persists owner-directed missions and their generated execution outlines.
 
-    Missions are handed to the owner through the visible ChatGPT Web session;
-    no API or browser automation is used. The owner returns the response to Vitrin.
+    Missions may use the configured owner-approved Groq draft executor or the
+    visible manual ChatGPT Web handoff. Only the manual path requires the owner to return the response to Vitrin. Neither route performs external actions.
     """
 
     def __init__(self, store):
@@ -200,7 +196,7 @@ class MissionManager:
             now = utc_now()
             plan = PLAN_TEMPLATES[scope]
             blocker = (
-                "مأموریت ثبت شده است و تا آماده‌سازی پرامپت برای ChatGPT Web در صف محلی می‌ماند."
+                "مأموریت ثبت شده است و تا آماده‌شدن مسیر اجرای مجاز، در صف محلی می‌ماند."
             )
             self.db.execute(
                 """INSERT INTO mission_runs
@@ -302,10 +298,51 @@ class MissionManager:
         ).fetchall()
         return [dict(row) for row in rows]
 
+    def _upgrade_pristine_business_plan(self, row: Any) -> None:
+        if row["scope"] != "business" or row["status"] != "waiting_for_executor":
+            return
+        current_plan = [stage.title for stage in STAGES]
+        old_plan = json.loads(row["plan_json"])
+        if old_plan == current_plan:
+            return
+        steps = self.db.execute(
+            "SELECT * FROM mission_steps WHERE mission_id=? ORDER BY sequence",
+            (row["id"],),
+        ).fetchall()
+        if len(steps) != len(old_plan) or any(
+            step["status"] != "waiting_for_executor" or step["result"]
+            for step in steps
+        ):
+            return
+        now = utc_now()
+        self.db.execute("DELETE FROM mission_steps WHERE mission_id=?", (row["id"],))
+        for index, title in enumerate(current_plan, start=1):
+            self.db.execute(
+                """INSERT INTO mission_steps
+                   (id,mission_id,sequence,title,status,created_at,updated_at)
+                   VALUES(?,?,?,?,?,?,?)""",
+                (f"{row['id']}:{index}", row["id"], index, title,
+                 "waiting_for_executor", now, now),
+            )
+        self.db.execute(
+            "UPDATE mission_runs SET plan_json=?,updated_at=? WHERE id=?",
+            (json.dumps(current_plan, ensure_ascii=False), now, row["id"]),
+        )
+        self.db.execute(
+            """INSERT INTO mission_events(mission_id,event_type,detail,created_at)
+               VALUES(?,?,?,?)""",
+            (row["id"], "mission.plan_upgraded",
+             json.dumps({"from_stage_count": len(old_plan),
+                         "to_stage_count": len(current_plan)}, ensure_ascii=False), now),
+        )
+        self.db.commit()
+
     def get(self, mission_id: str) -> dict[str, Any] | None:
         row = self.db.execute("SELECT * FROM mission_runs WHERE id=?", (mission_id,)).fetchone()
         if row is None:
             return None
+        self._upgrade_pristine_business_plan(row)
+        row = self.db.execute("SELECT * FROM mission_runs WHERE id=?", (mission_id,)).fetchone()
         item = dict(row)
         item["attachments"] = json.loads(item.pop("attachments_json"))
         item["plan"] = json.loads(item.pop("plan_json"))
