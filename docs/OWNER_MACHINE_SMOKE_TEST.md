@@ -1,10 +1,10 @@
-# Owner-machine smoke test — Vitrin AI v0.3.28
+# Owner-machine smoke test — Vitrin AI v0.3.29
 
 This optional checklist verifies the portable build on the owner's actual Windows computer. It does not require CMD, PowerShell, Python commands, GitHub or Notion. Do not use real customer data or send real messages during the test.
 
 ## 1. Launch and basic UI
 
-1. Download the [v0.3.28 portable executable](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.28/Vitrin.exe).
+1. Download the [v0.3.29 portable executable](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.29/Vitrin.exe).
 2. Save `Vitrin.exe` in a normal folder (for example, `Desktop\\vitrin`).
 3. Double-click `Vitrin.exe`; no source ZIP or Python installation step is needed.
 4. Confirm the Persian interface opens. On the home screen, confirm the primary «شروع» button is visible, the default scope is «همه فعالیت‌های کسب‌وکار», and the selector can choose a narrower domain. Confirm the project intake, approval panel and activity list are visible.
@@ -98,7 +98,7 @@ No API key, paid service, automatic browser control or output scraping is used. 
 4. Select the queued mission and choose the Groq multi-stage execution action.
 5. Read the entire mission scope and data-flow preview. It authorizes multiple sequential requests; generated output from each stage is sent back to Groq as context for the next stage. Cancel if any private or confidential information appears.
 6. Confirm the stage counter advances, each stage is persisted, and the final Markdown delivery is created under `%LOCALAPPDATA%\\VitrinAI\\deliveries`.
-7. If a stage fails, confirm the mission remains resumable and a retry does not repeat already completed stages. Do not interpret model output as verified market research: this path only receives visible public search snippets for S02; it does not read full pages or Eitaa inboxes.
+7. If a stage fails, confirm the mission remains resumable and a retry does not repeat already completed stages. Do not interpret model output as verified market research: S02 receives bounded visible public page captures and snippets; these are unverified observations, not independent fact-checking. The deterministic gate blocks unapproved URLs.
 
 If Groq is unavailable, its free quota is exhausted, or any privacy condition cannot be verified, leave the mission queued. No paid fallback is allowed.
 
@@ -166,3 +166,15 @@ The selectors and actual result availability must be checked on the owner's inst
 7. Confirm no browser cookies, saved credentials, private messages, local attachments or customer data are read or sent.
 
 CI tests validate parsing, persistence, bounds and URL policy. They do not prove that the current live Firefox/website DOM works on the owner's computer.
+
+
+## 15. Deterministic output quality gate
+
+1. Run a whole-business mission with at least one approved public source URL.
+2. Confirm each stage artifact includes a static quality-check status and clearly says owner review is still required.
+3. Confirm S02 cites only the exact approved source URLs. A source URL with altered host/path or an invented URL must cause S02 to fail and must prevent S03 from running.
+4. Run a negative test with a provider fixture or controlled test where S02 returns an unapproved URL. Confirm the mission remains resumable and the failed S02 stage is not marked completed.
+5. Confirm S14 is marked `review_required`, even if its static checks pass.
+6. Verify the UI/docs never call these checks independent fact verification or semantic QA.
+
+These checks validate URL provenance boundaries and basic output state only. They cannot prove a cited page is truthful, current, representative, or relevant.
