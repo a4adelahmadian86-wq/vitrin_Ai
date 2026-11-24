@@ -64,7 +64,9 @@ def _validate_public_page_url(raw_url: str):
         if not address.is_global:
             raise ValueError("نشانی IP خصوصی/رزروشده برای مرور عمومی مجاز نیست.")
     return parsed
-\n\nclass EitaaConnectionError(RuntimeError):
+
+
+class EitaaConnectionError(RuntimeError):
     """Firefox Marionette is unavailable or returned an unexpected response."""
 
 
