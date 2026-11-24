@@ -11,11 +11,60 @@ import json
 import socket
 import re
 import hashlib
+import ipaddress
 from dataclasses import dataclass
 from typing import Any, Callable
 
 
-class EitaaConnectionError(RuntimeError):
+
+
+
+_BLOCKED_PUBLIC_HOST_SUFFIXES = (
+    ".local", ".localhost", ".internal", ".test", ".example",
+    ".invalid", ".onion", ".home.arpa", ".lan", ".intranet",
+)
+
+
+def _validate_public_page_url(raw_url: str):
+    """Reject non-public URL targets and hostnames resolving to non-global IPs."""
+    from urllib.parse import urlparse
+
+    if not isinstance(raw_url, str) or not raw_url or len(raw_url) > 2048:
+        raise ValueError("نشانی صفحه عمومی معتبر نیست.")
+    try:
+        parsed = urlparse(raw_url)
+        host = (parsed.hostname or "").lower().rstrip(".")
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("نشانی صفحه عمومی معتبر نیست.") from exc
+    if (parsed.scheme.lower() != "https" or not host or parsed.username or parsed.password
+            or port not in (None, 443) or host == "localhost"
+            or host.endswith(_BLOCKED_PUBLIC_HOST_SUFFIXES)
+            or not re.fullmatch(
+                r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?",
+                host,
+            )):
+        raise ValueError("مرور صفحه فقط برای نشانی عمومی HTTPS مجاز است.")
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        try:
+            resolved = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+        except OSError as exc:
+            raise ValueError("میزبان صفحه عمومی به IP قابل‌بررسی تبدیل نشد؛ مرور متوقف شد.") from exc
+        addresses = set()
+        for item in resolved:
+            try:
+                addresses.add(ipaddress.ip_address(item[4][0]))
+            except (ValueError, IndexError, TypeError):
+                raise ValueError("پاسخ DNS میزبان صفحه عمومی معتبر نیست.")
+        if not addresses or any(not address.is_global for address in addresses):
+            raise ValueError("میزبان صفحه عمومی به IP خصوصی/رزروشده اشاره می‌کند؛ مرور متوقف شد.")
+    else:
+        if not address.is_global:
+            raise ValueError("نشانی IP خصوصی/رزروشده برای مرور عمومی مجاز نیست.")
+    return parsed
+\n\nclass EitaaConnectionError(RuntimeError):
     """Firefox Marionette is unavailable or returned an unexpected response."""
 
 
@@ -141,38 +190,12 @@ class MarionetteClient:
         self.command("WebDriver:Navigate", {"url": url})
 
     def navigate_public_page(self, url: str) -> None:
-        """Navigate only to a validated public HTTPS page; redirects are checked after load."""
-        from urllib.parse import urlparse
-        import ipaddress
-        parsed = urlparse(url)
-        host = (parsed.hostname or "").lower().rstrip(".")
-        if (parsed.scheme != "https" or not host or parsed.username or parsed.password
-                or parsed.port not in (None, 443) or not re.fullmatch(r"[a-z0-9.-]+", host)
-                or "." not in host or host.endswith((".local", ".localhost"))
-                or host in {"localhost", "html.duckduckgo.com"}):
-            raise ValueError("مرور صفحه فقط برای نشانی عمومی HTTPS مجاز است.")
-        try:
-            address = ipaddress.ip_address(host)
-            if not address.is_global:
-                raise ValueError("نشانی IP خصوصی برای مرور عمومی مجاز نیست.")
-        except ValueError as exc:
-            if "نشانی IP خصوصی" in str(exc):
-                raise
+        """Navigate only to a public HTTPS host; validate both target and final redirect."""
+        _validate_public_page_url(url)
         self.command("WebDriver:Navigate", {"url": url})
         current = self.execute_script("return window.location.href;")
-        final = urlparse(str(current or ""))
-        final_host = (final.hostname or "").lower().rstrip(".")
-        if (final.scheme != "https" or not final_host or final.username or final.password
-                or final.port not in (None, 443) or final_host.endswith((".local", ".localhost"))
-                or final_host in {"localhost", "html.duckduckgo.com"}):
-            raise ValueError("تغییرمسیر صفحه به نشانی ناامن شناسایی شد؛ مرور متوقف شد.")
-        try:
-            final_ip = ipaddress.ip_address(final_host)
-            if not final_ip.is_global:
-                raise ValueError("تغییرمسیر به IP خصوصی مجاز نیست.")
-        except ValueError as exc:
-            if "IP خصوصی" in str(exc):
-                raise
+        _validate_public_page_url(str(current or ""))
+
 
     def execute_script(self, script: str) -> Any:
         if not self.session_id:
