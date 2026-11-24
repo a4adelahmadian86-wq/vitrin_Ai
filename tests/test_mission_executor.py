@@ -91,6 +91,8 @@ def test_public_mission_executes_and_persists_audited_delivery(tmp_path, monkeyp
     assert "این یک خروجی آزمایشی است" in provider.calls[1]["prompt"]
     assert result["stage_count"] == len(missions.get(mission_id)["plan"])
     assert len(result["stages"]) == result["stage_count"]
+    assert result["stages"][0]["quality_gate"]["owner_review_required"] is True
+    assert result["stages"][0]["quality_gate"]["independent_fact_check"] is False
     assert all(step["status"] == "completed" for step in missions.list_steps())
     mission = missions.get(mission_id)
     assert mission["status"] == "completed"
