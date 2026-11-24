@@ -12,7 +12,7 @@ import socket
 import re
 import hashlib
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 
 class EitaaConnectionError(RuntimeError):
@@ -237,6 +237,29 @@ def assess_message(text: str) -> MessageAssessment:
     if is_urgent:
         return MessageAssessment("needs_review", "high", True, "عبارت فوریت دیده شد؛ معنی پیام باید بررسی شود.")
     return MessageAssessment("general", "normal", False, "نشانه قطعی درخواست در قواعد ساده پیدا نشد.")
+
+
+def ingest_visible_messages_with_owner_acceptance(
+    inbox: "EitaaInbox",
+    messages: list[VisibleMessage],
+    *,
+    accepted_version: str | None,
+    current_version: str,
+    confirm: Callable[[str], bool],
+    persist_acceptance: Callable[[str], None],
+) -> dict[str, Any]:
+    """Require a version-scoped owner check before persisting visible DOM data."""
+    if not messages:
+        return {"inserted": 0, "duplicates": 0, "accepted": False}
+    if accepted_version != current_version:
+        preview = format_visible_message_preview(messages, limit=5)
+        if not confirm(preview):
+            return {"inserted": 0, "duplicates": 0, "accepted": False}
+        counts = inbox.ingest(messages)
+        persist_acceptance(current_version)
+        return {**counts, "accepted": True}
+    counts = inbox.ingest(messages)
+    return {**counts, "accepted": True}
 
 
 def inspect_eitaa_page(client: MarionetteClient) -> list[VisibleMessage]:
