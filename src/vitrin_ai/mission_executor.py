@@ -44,7 +44,8 @@ BUSINESS_STAGE_TASK_TYPES = {
     "S15": "strategy",
 }
 
-MAX_STAGE_CONTEXT_CHARS = 16000
+MAX_STAGE_CONTEXT_CHARS = 10000
+MAX_STAGE_OUTPUT_TOKENS = 1800
 MAX_STAGE_ATTEMPTS = 2
 
 
@@ -251,7 +252,7 @@ class GroqMissionExecutor:
         )
         try:
             response = self.provider.complete(
-                task_type=task_type, prompt=prompt, data_class="public", max_tokens=3000,
+                task_type=task_type, prompt=prompt, data_class="public", max_tokens=MAX_STAGE_OUTPUT_TOKENS,
             )
             content = response.get("content")
             model = response.get("model")

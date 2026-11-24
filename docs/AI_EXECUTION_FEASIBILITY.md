@@ -60,6 +60,7 @@ Implemented in main:
 - Four explicit privacy/cost consent gates.
 - Strict rejection of private and confidential data classes.
 - Fail-closed rate-limit/error handling with no provider fallback.
+- Stage requests cap prior-artifact context at 10,000 characters and generated output at 1,800 tokens to leave headroom under the documented Groq Free-tier token-per-minute limit. This is a conservative client-side budget, not a guarantee against provider-side rate limiting.
 - In-app synthetic Persian comparison run and local Markdown report.
 - Unit tests with mocked network responses.
 - Sequential Groq mission executor: each mission-plan step runs as a separate request; the previous stage's generated artifact is passed as context to the next stage.

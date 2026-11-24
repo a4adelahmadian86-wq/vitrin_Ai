@@ -85,6 +85,7 @@ def test_public_mission_executes_and_persists_audited_delivery(tmp_path, monkeyp
     assert len(provider.calls) == len(missions.get(mission_id)["plan"])
     assert provider.calls[0]["task_type"] == "research"
     assert provider.calls[0]["data_class"] == "public"
+    assert provider.calls[0]["max_tokens"] == 1800
     assert "خروجی مراحل قبلی" in provider.calls[1]["prompt"]
     assert "این یک خروجی آزمایشی است" in provider.calls[1]["prompt"]
     assert result["stage_count"] == len(missions.get(mission_id)["plan"])
@@ -246,4 +247,19 @@ def test_business_mission_runs_all_specialist_stages_with_stage_specific_rules(t
     assert "وب‌گردی" in provider.calls[1]["prompt"]
     assert missions.get(mission_id)["status"] == "completed"
     assert len(missions.list_steps()) == 15
+    store.close()
+
+
+def test_stage_prompt_bounds_prior_context_for_free_tier_token_budget(tmp_path, monkeypatch):
+    from vitrin_ai.mission_executor import MAX_STAGE_CONTEXT_CHARS, MAX_STAGE_OUTPUT_TOKENS
+
+    store, missions, mission_id = make_mission(tmp_path, monkeypatch)
+    executor = GroqMissionExecutor(missions, FakeProvider(), tmp_path / "deliveries")
+    mission = missions.get(mission_id)
+    prompt = executor._stage_prompt(mission, 1, mission["plan"][1], ["متن قبلی" * 5000])
+
+    assert MAX_STAGE_CONTEXT_CHARS == 10000
+    assert MAX_STAGE_OUTPUT_TOKENS == 1800
+    assert len(prompt) < MAX_STAGE_CONTEXT_CHARS + 6000
+    assert "بخش قدیمی‌تر سوابق" in prompt
     store.close()
