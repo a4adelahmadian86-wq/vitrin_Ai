@@ -1,0 +1,28 @@
+"""Regression coverage for the real Tk desktop startup path."""
+
+import os
+import tkinter as tk
+
+import pytest
+
+
+@pytest.mark.skipif(os.name != "nt", reason="The packaged desktop startup smoke test runs on Windows CI.")
+def test_desktop_constructs_and_refreshes_before_showing_window(tmp_path, monkeypatch):
+    from vitrin_ai import desktop
+
+    monkeypatch.setattr(desktop, "app_data_dir", lambda: tmp_path)
+    root = tk.Tk()
+    root.withdraw()
+    app = None
+    try:
+        app = desktop.VitrinApp(root)
+        root.update_idletasks()
+
+        # This counter is updated by the initial refresh() in VitrinApp.__init__.
+        assert app.task_count.cget("text").endswith("فعالیت")
+        assert app.task_tree.winfo_exists()
+        assert app.approval_tree.winfo_exists()
+    finally:
+        if app is not None:
+            app.store.close()
+        root.destroy()
