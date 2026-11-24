@@ -13,6 +13,7 @@
   status, and audit events.
 - Persian desktop controls to launch the controlled browser, manually read
   the visible page, inspect a small sample, and mark a record reviewed.
+- Before first local ingestion in each app version, the owner sees a preview of up to five extracted messages and must explicitly confirm that conversation, sender, timestamp and text match Eitaa. Declining or an empty snapshot stores no messages. Acceptance is stored locally and scoped to the app version.
 
 ## Not verified / not implemented
 
