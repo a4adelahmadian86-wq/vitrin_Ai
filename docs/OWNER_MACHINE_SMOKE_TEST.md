@@ -1,10 +1,10 @@
-# Owner-machine smoke test — Vitrin AI v0.3.25
+# Owner-machine smoke test — Vitrin AI v0.3.26
 
 This optional checklist verifies the portable build on the owner's actual Windows computer. It does not require CMD, PowerShell, Python commands, GitHub or Notion. Do not use real customer data or send real messages during the test.
 
 ## 1. Launch and basic UI
 
-1. Download the [v0.3.25 portable executable](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.25/Vitrin.exe).
+1. Download the [v0.3.26 portable executable](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.26/Vitrin.exe).
 2. Save `Vitrin.exe` in a normal folder (for example, `Desktop\\vitrin`).
 3. Double-click `Vitrin.exe`; no source ZIP or Python installation step is needed.
 4. Confirm the Persian interface opens. On the home screen, confirm the primary «شروع» button is visible, the default scope is «همه فعالیت‌های کسب‌وکار», and the selector can choose a narrower domain. Confirm the project intake, approval panel and activity list are visible.
@@ -98,7 +98,7 @@ No API key, paid service, automatic browser control or output scraping is used. 
 4. Select the queued mission and choose the Groq multi-stage execution action.
 5. Read the entire mission scope and data-flow preview. It authorizes multiple sequential requests; generated output from each stage is sent back to Groq as context for the next stage. Cancel if any private or confidential information appears.
 6. Confirm the stage counter advances, each stage is persisted, and the final Markdown delivery is created under `%LOCALAPPDATA%\\VitrinAI\\deliveries`.
-7. If a stage fails, confirm the mission remains resumable and a retry does not repeat already completed stages. Do not interpret model output as verified market research: this path has no live web browsing or Eitaa inbox access.
+7. If a stage fails, confirm the mission remains resumable and a retry does not repeat already completed stages. Do not interpret model output as verified market research: this path only receives visible public search snippets for S02; it does not read full pages or Eitaa inboxes.
 
 If Groq is unavailable, its free quota is exhausted, or any privacy condition cannot be verified, leave the mission queued. No paid fallback is allowed.
 
@@ -140,3 +140,16 @@ A passing CI suite cannot validate live Eitaa selectors. If the preview is missi
 8. If Groq is not configured, do not add a payment method or use a paid fallback. The visible ChatGPT Web path remains manual.
 
 Legacy queued business missions that have not started are upgraded to the 15-stage plan with an audit event. Older missions with existing progress are preserved on their original plan.
+
+
+## 13. Public market-search snippet collection (whole-business scope)
+
+1. Start a harmless whole-business mission with no local attachments.
+2. Before the Groq approval preview appears, confirm that Vitrin opens Firefox using the dedicated `Vitrin-AI` profile, not the personal/default profile.
+3. Confirm that Firefox displays a public DuckDuckGo search page and that Vitrin reports the number of collected candidate sources.
+4. In the Groq approval preview, inspect the exact source title, URL, snippet, query and observation time. Cancel if any content is private or unexpected.
+5. Confirm the source list is described as unverified search snippets, not verified market evidence. A successful search must not be interpreted as a full-page review or proof of customer demand.
+6. For a negative test, disconnect the network or close the controlled Firefox window before collection. Vitrin should clear old sources, warn that collection failed, and S02 should explicitly state that live evidence is unavailable rather than inventing findings.
+7. Confirm that no Eitaa private messages, browser cookies, passwords, local files or attachments are read or sent.
+
+The selectors and actual result availability must be checked on the owner's installed Firefox and current DuckDuckGo page. CI tests validate parsing and allowlists, not live DOM compatibility.
