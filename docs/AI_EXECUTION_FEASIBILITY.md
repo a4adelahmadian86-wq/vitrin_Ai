@@ -96,8 +96,8 @@ No customer messages, owner-confidential documents, credentials, financial data,
 - The owner reviews and approves the mission title/brief/plan and the full multi-stage data flow. Only that text and generated outputs from earlier stages are sent to Groq; attachments and local account data are not read.
 - Missions with local attachments are blocked from the Groq path; they must use the existing owner-mediated browser handoff until a separately designed file-classification and consent flow exists.
 - Each successful stage is stored as an AI-generated artifact; the final delivery combines all stage outputs. Facts, sources and outputs are not independently verified. Stage prompts include the specialist purpose, expected output, dependencies, acceptance criteria and owner-decision gate. Executing a stage never satisfies that gate; owner decisions remain pending and later stages must treat unapproved choices as conditional.
-- This execution path has no live web browsing or Eitaa inbox/channel access. It must report missing source material and must not invent research, citations or actions.
-- No live request or owner-account smoke test is claimed until the owner configures the key and the synthetic test passes.
+- Before the owner reviews the Groq manifest for a whole-business mission, Vitrin can launch the isolated Vitrin-AI Firefox profile, navigate only to the allowlisted DuckDuckGo HTML search page, and collect a bounded set of visible public result snippets. The exact candidate sources are mission-scoped and included in the consent hash; S02 receives the same source data. These snippets are unverified search leads, not full-page evidence. If Firefox/network/DOM collection fails, stale sources are cleared and S02 must explicitly report missing live evidence. This path does not read private messages, browser secrets or attachments, and has no Eitaa inbox/channel access.
+- No live Firefox owner-machine smoke test, live Groq request or owner-account acceptance is claimed until the owner validates the dedicated profile and the synthetic provider test passes.
 
 ## ChatGPT Web and Firefox
 
