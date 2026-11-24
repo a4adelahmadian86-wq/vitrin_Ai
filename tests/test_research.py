@@ -30,7 +30,7 @@ def test_parse_visible_results_filters_unsafe_urls_and_deduplicates():
         {"title": "HTTP", "url": "http://example.org", "snippet": "رد شود"},
         {"title": "لوکال", "url": "https://127.0.0.1/private", "snippet": "رد شود"},
         {"title": "آی‌پی خصوصی", "url": "https://192.168.1.2/x", "snippet": "رد شود"},
-        {"title": "بدون عنوان", "url": "https://example.net", "snippet": "رد شود"},
+        {"title": "", "url": "https://example.net", "snippet": "رد شود"},
     ]
     result = parse_visible_results(payload, "آزمون", collected_at="2026-11-24T10:00:00+00:00")
     assert len(result) == 1
