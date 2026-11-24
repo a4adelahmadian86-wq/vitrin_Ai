@@ -217,3 +217,43 @@ def test_eitaa_acceptance_is_version_scoped_and_empty_snapshot_never_ingests():
     )
     assert empty == {"inserted": 0, "duplicates": 0, "accepted": False}
     assert inbox.calls == 1
+
+
+def test_public_page_navigation_rejects_private_and_reserved_targets_before_navigation(monkeypatch):
+    client = MarionetteClient()
+    calls = []
+    client.command = lambda *args, **kwargs: calls.append(args)
+    with pytest.raises(ValueError, match="عمومی HTTPS"):
+        client.navigate_public_page("http://example.com/")
+    with pytest.raises(ValueError, match="رزروشده"):
+        client.navigate_public_page("https://127.0.0.1/")
+    with pytest.raises(ValueError, match="عمومی HTTPS"):
+        client.navigate_public_page("https://printer.internal/")
+    assert calls == []
+
+
+def test_public_page_navigation_rejects_dns_names_resolving_to_private_addresses(monkeypatch):
+    monkeypatch.setattr(
+        "vitrin_ai.eitaa.socket.getaddrinfo",
+        lambda *args, **kwargs: [(2, 1, 6, "", ("192.168.1.20", 443))],
+    )
+    client = MarionetteClient()
+    calls = []
+    client.command = lambda *args, **kwargs: calls.append(args)
+    with pytest.raises(ValueError, match="IP خصوصی"):
+        client.navigate_public_page("https://public-looking.example.com/article")
+    assert calls == []
+
+
+def test_public_page_navigation_checks_redirect_destination(monkeypatch):
+    monkeypatch.setattr(
+        "vitrin_ai.eitaa.socket.getaddrinfo",
+        lambda *args, **kwargs: [(2, 1, 6, "", ("93.184.216.34", 443))],
+    )
+    client = MarionetteClient()
+    calls = []
+    client.command = lambda *args, **kwargs: calls.append(args)
+    client.execute_script = lambda script: "https://127.0.0.1/private"
+    with pytest.raises(ValueError, match="IP خصوصی"):
+        client.navigate_public_page("https://public.example.com/article")
+    assert len(calls) == 1
