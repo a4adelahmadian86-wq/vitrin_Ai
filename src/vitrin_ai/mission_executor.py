@@ -80,7 +80,7 @@ class GroqMissionExecutor:
         """Exact consent preview for the complete multi-stage data flow."""
         mission = self._mission(mission_id)
         scope_label = MISSION_SCOPES.get(mission["scope"], mission["scope"])
-        stages = "\\n".join(
+        stages = "\n".join(
             f"{index}. {title}" for index, title in enumerate(mission["plan"], start=1)
         )
         return (
@@ -110,11 +110,11 @@ class GroqMissionExecutor:
     def _stage_prompt(
         self, mission: dict[str, Any], index: int, title: str, prior: list[str]
     ) -> str:
-        context = "\\n\\n".join(prior)
+        context = "\n\n".join(prior)
         if len(context) > MAX_STAGE_CONTEXT_CHARS:
             context = context[-MAX_STAGE_CONTEXT_CHARS:]
             context = (
-                "[بخش قدیمی‌تر سوابق مراحل برای رعایت سقف متن حذف شده است.]\\n"
+                "[بخش قدیمی‌تر سوابق مراحل برای رعایت سقف متن حذف شده است.]\n"
                 + context
             )
         return (
@@ -210,14 +210,14 @@ class GroqMissionExecutor:
             folder.mkdir(parents=True, exist_ok=True)
             artifact = folder / f"stage-{index + 1:02d}-attempt-{attempt}.md"
             header = (
-                f"# مرحله {index + 1}: {title}\\n\\n"
-                f"- مأموریت: {mission_id}\\n"
-                f"- مدل: {model}\\n"
-                f"- تلاش: {attempt}\\n"
-                "- وضعیت راستی‌آزمایی: خروجی AI؛ شواهد مستقل محسوب نمی‌شود.\\n"
-                "- مرور وب زنده یا دسترسی به حساب‌ها در این مرحله انجام نشده است.\\n\\n---\\n\\n"
+                f"# مرحله {index + 1}: {title}\n\n"
+                f"- مأموریت: {mission_id}\n"
+                f"- مدل: {model}\n"
+                f"- تلاش: {attempt}\n"
+                "- وضعیت راستی‌آزمایی: خروجی AI؛ شواهد مستقل محسوب نمی‌شود.\n"
+                "- مرور وب زنده یا دسترسی به حساب‌ها در این مرحله انجام نشده است.\n\n---\n\n"
             )
-            artifact.write_text(header + content.strip() + "\\n", encoding="utf-8")
+            artifact.write_text(header + content.strip() + "\n", encoding="utf-8")
             result = {
                 "stage": index + 1,
                 "title": title,
@@ -300,14 +300,14 @@ class GroqMissionExecutor:
             if path.is_file():
                 sections.append(path.read_text(encoding="utf-8"))
         header = (
-            f"# {mission['title']}\\n\\n"
-            f"- مأموریت: `{mission_id}`\\n"
-            f"- اجرای چندمرحله‌ای با Groq؛ مراحل: {len(stage_results)}\\n"
-            "- وضعیت: پیش‌نویس AI؛ ادعاها و منابع نیازمند راستی‌آزمایی مالک‌اند.\\n"
-            "- محدودیت: هیچ مرور زنده وب، خواندن صندوق پیام یا اقدام بیرونی انجام نشده است.\\n\\n"
-            "---\\n\\n"
+            f"# {mission['title']}\n\n"
+            f"- مأموریت: `{mission_id}`\n"
+            f"- اجرای چندمرحله‌ای با Groq؛ مراحل: {len(stage_results)}\n"
+            "- وضعیت: پیش‌نویس AI؛ ادعاها و منابع نیازمند راستی‌آزمایی مالک‌اند.\n"
+            "- محدودیت: هیچ مرور زنده وب، خواندن صندوق پیام یا اقدام بیرونی انجام نشده است.\n\n"
+            "---\n\n"
         )
-        target.write_text(header + "\\n\\n---\\n\\n".join(sections), encoding="utf-8")
+        target.write_text(header + "\n\n---\n\n".join(sections), encoding="utf-8")
         result = {
             "artifact_path": str(target),
             "artifact_sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
