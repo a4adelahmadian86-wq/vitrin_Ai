@@ -1,7 +1,7 @@
 # AI execution feasibility and privacy decision
 
 **Reviewed:** 2026-11-24  
-**Status:** Groq adapter and owner-controlled setup/benchmark UI merged into `main` and published in v0.3.17; no account has been connected, no API key has been received, ZDR is not verified, and no live request or Persian quality benchmark has run.
+**Status (2026-11-24):** Groq adapter, owner-controlled setup/benchmark UI, and a guarded single-request mission executor are merged into `main` for v0.3.19. No account has been connected, no API key has been received, ZDR is not verified, and no live request or Persian quality benchmark has run.
 
 ## Current architecture and constraints
 
@@ -54,20 +54,20 @@ The in-app benchmark compares GPT-OSS 120B with Qwen 3.8 27B on three synthetic 
 
 ## What is implemented and what remains blocked
 
-Implemented in this branch:
+Implemented in main:
 - Standard-library Groq API client with fixed endpoint and model allowlist.
 - DPAPI-protected API-key storage for Windows.
 - Four explicit privacy/cost consent gates.
 - Strict rejection of private and confidential data classes.
 - Fail-closed rate-limit/error handling with no provider fallback.
 - In-app synthetic Persian comparison run and local Markdown report.
-- Unit tests with mocked network responses.
+- Unit tests with mocked network responses.\n- Single-request Groq mission executor for queued missions, with separate per-mission public/anonymized-text confirmation.\n- Local attachments are excluded and block API execution; generated outputs are stored as versioned Markdown with SHA-256, model/usage metadata, and an audit event.\n- The desktop runs the request in a background thread and labels the output unverified.
 
 Not yet implemented or verified:
 - Groq account registration, owner API key creation, actual ZDR switch, and actual Free-tier account state.
 - Live network reachability from the owner's current Iranian connection.
 - Live API connection and Persian benchmark results.
-- Automatic mission execution using the API. This remains deliberately disconnected until the live quality and privacy gates are passed.
+- Live API mission execution, live Persian quality results, and owner-account/network acceptance. The code path is implemented behind all privacy gates, but must not be considered operational on the owner's machine until a real synthetic-only connection test and Persian benchmark pass.
 - Any sending, publication, Eitaa reading, or other external-account action.
 
 No customer messages, owner-confidential documents, credentials, financial data, or real business files may be used in the first API benchmark.
@@ -83,7 +83,7 @@ No customer messages, owner-confidential documents, credentials, financial data,
 - Groq Trust Center FAQ: https://trust.groq.com/faq
 - Groq Services Agreement: https://console.groq.com/docs/legal/services-agreement
 
-## ChatGPT Web and Firefox
+## Current mission-execution boundary\n\n- The Groq button only executes one queued mission request; it does not decompose work into specialist agents, browse the web, read Eitaa, or execute external actions.\n- The owner must confirm the exact mission title/brief/plan is public or anonymized for that request.\n- Missions with local attachments are blocked from the Groq path; they must use the existing owner-mediated browser handoff until a separately designed file-classification and consent flow exists.\n- A successful API response is stored as an AI-generated draft. Its facts, sources, and outputs are not independently verified.\n- No live request or owner-account smoke test is claimed until the owner configures the key and the synthetic test passes.\n\n## ChatGPT Web and Firefox
 
 - ChatGPT Web remains a visible, human-operated research/drafting surface in the dedicated Firefox profile.
 - The application must not scrape ChatGPT pages, read private browser storage, extract session tokens, or automate copying model output.
