@@ -104,8 +104,8 @@ class MissionError(ValueError):
 class MissionManager:
     """Persists owner-directed missions and their generated execution outlines.
 
-    Missions are handed to the owner through the visible ChatGPT Web session;
-    no API or browser automation is used. The owner returns the response to Vitrin.
+    Missions may use the configured owner-approved Groq draft executor or the
+    visible manual ChatGPT Web handoff. Neither route performs external actions. The owner returns the response to Vitrin.
     """
 
     def __init__(self, store):
@@ -196,7 +196,7 @@ class MissionManager:
             now = utc_now()
             plan = PLAN_TEMPLATES[scope]
             blocker = (
-                "مأموریت ثبت شده است و تا آماده‌سازی پرامپت برای ChatGPT Web در صف محلی می‌ماند."
+                "مأموریت ثبت شده است و تا آماده‌شدن مسیر اجرای مجاز، در صف محلی می‌ماند."
             )
             self.db.execute(
                 """INSERT INTO mission_runs
