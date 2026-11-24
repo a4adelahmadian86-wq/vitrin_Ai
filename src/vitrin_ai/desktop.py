@@ -364,7 +364,7 @@ class VitrinApp:
             return
         manifest_digest = hashlib.sha256(approval_manifest.encode("utf-8")).hexdigest()
 
-        # The owner reviews the complete exact payload, not a shortened summary.
+        # The owner reviews the complete mission scope and multi-stage data flow.
         review = tk.Toplevel(self.root)
         review.title("بازبینی دامنه اجرای چندمرحله‌ای با Groq")
         review.geometry("900x720")
@@ -440,7 +440,7 @@ class VitrinApp:
                         self.mission_status.configure(text=f"اجرای API انجام نشد: {error}")
                         messagebox.showwarning("اجرای مأموریت متوقف شد", error, parent=self.root)
                     else:
-                        self.mission_status.configure(text="اجرای {result['stage_count']} مرحله پایان یافت؛ خروجی نهایی برای بازبینی آماده است. ادعاها و منابع باید راستی‌آزمایی شوند.")
+                        self.mission_status.configure(text=f"اجرای {result['stage_count']} مرحله پایان یافت؛ خروجی نهایی برای بازبینی آماده است. ادعاها و منابع باید راستی‌آزمایی شوند.")
                         messagebox.showinfo(
                             "خروجی آماده بازبینی است",
                             f"فایل خروجی:\n{result['artifact_path']}\n\n"
