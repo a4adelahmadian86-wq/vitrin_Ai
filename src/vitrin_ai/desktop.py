@@ -358,27 +358,27 @@ class VitrinApp:
             messagebox.showinfo("در حال اجرا", "این مأموریت هم‌اکنون در حال اجراست.", parent=self.root)
             return
         try:
-            exact_payload = self.mission_executor.build_prompt(mission_id)
+            approval_manifest = self.mission_executor.build_approval_manifest(mission_id)
         except MissionExecutionError as exc:
             messagebox.showwarning("اجرای API مسدود است", str(exc), parent=self.root)
             return
-        payload_digest = hashlib.sha256(exact_payload.encode("utf-8")).hexdigest()
+        manifest_digest = hashlib.sha256(approval_manifest.encode("utf-8")).hexdigest()
 
         # The owner reviews the complete exact payload, not a shortened summary.
         review = tk.Toplevel(self.root)
-        review.title("بازبینی دقیق اطلاعات ارسالی به Groq")
+        review.title("بازبینی دامنه اجرای چندمرحله‌ای با Groq")
         review.geometry("900x720")
         review.minsize(680, 520)
         review.configure(bg=BG)
         review.transient(self.root)
         review.grab_set()
         ttk.Label(
-            review, text="متن کامل ارسالی به سرویس هوش مصنوعی",
+            review, text="دامنه مأموریت و جریان داده در اجرای چندمرحله‌ای",
             style="Title.TLabel",
         ).pack(anchor="e", padx=18, pady=(16, 6))
         ttk.Label(
             review,
-            text="تمام متن زیر به Groq ارسال می‌شود. هیچ پیوستی ارسال نمی‌شود. اگر حتی بخشی از متن خصوصی، محرمانه یا مربوط به مشتری است، پنجره را ببند و اجرا نکن.",
+            text="این صفحه دامنه مأموریت و مجوز اجرای تمام مراحل را نشان می‌دهد. هر مرحله به‌صورت درخواست جداگانه به Groq می‌رود و خروجی تولیدشده هر مرحله، زمینه مرحله بعد می‌شود. هیچ پیوستی یا داده‌ای از صندوق پیام و حساب‌های محلی خوانده نمی‌شود. اگر شرح مأموریت شامل اطلاعات خصوصی یا محرمانه است، انصراف بده.",
             style="Muted.TLabel", justify="right", wraplength=850,
         ).pack(anchor="e", padx=18, pady=(0, 8))
         body = ttk.Frame(review)
@@ -392,10 +392,10 @@ class VitrinApp:
         )
         payload_view.pack(side="left", fill="both", expand=True)
         scrollbar.configure(command=payload_view.yview)
-        payload_view.insert("1.0", exact_payload)
+        payload_view.insert("1.0", approval_manifest)
         payload_view.configure(state="disabled")
         ttk.Label(
-            review, text=f"SHA-256 متن بازبینی‌شده: {payload_digest}",
+            review, text=f"SHA-256 دامنه بازبینی‌شده: {manifest_digest}",
             style="Muted.TLabel",
         ).pack(anchor="e", padx=18, pady=(4, 8))
 
@@ -406,12 +406,26 @@ class VitrinApp:
         def confirm_and_run():
             review.destroy()
             self._api_mission_running.add(mission_id)
-            self.mission_status.configure(text="متن دقیق تأیید شد؛ درخواست Groq در حال پردازش است…")
+            self.mission_status.configure(text="دامنه اجرای چندمرحله‌ای تأیید شد؛ مراحل در حال اجرا هستند…")
 
             def worker():
                 try:
+                    def report_stage(index, total, title, status):
+                        labels = {
+                            "running": "در حال اجرا",
+                            "completed": "تکمیل شد",
+                            "failed": "ناموفق",
+                        }
+                        message = f"مرحله {index} از {total}: {title} — {labels.get(status, status)}"
+                        try:
+                            self.root.after(0, lambda value=message: self.mission_status.configure(text=value))
+                        except tk.TclError:
+                            pass
+
                     result = self.mission_executor.execute(
-                        mission_id, approved_payload_sha256=payload_digest,
+                        mission_id,
+                        approved_scope_sha256=manifest_digest,
+                        progress_callback=report_stage,
                     )
                     error = None
                 except Exception as exc:
@@ -426,13 +440,13 @@ class VitrinApp:
                         self.mission_status.configure(text=f"اجرای API انجام نشد: {error}")
                         messagebox.showwarning("اجرای مأموریت متوقف شد", error, parent=self.root)
                     else:
-                        self.mission_status.configure(text="خروجی مأموریت با Groq ثبت شد؛ ادعاها و منابع باید بازبینی شوند.")
+                        self.mission_status.configure(text="اجرای {result['stage_count']} مرحله پایان یافت؛ خروجی نهایی برای بازبینی آماده است. ادعاها و منابع باید راستی‌آزمایی شوند.")
                         messagebox.showinfo(
                             "خروجی آماده بازبینی است",
                             f"فایل خروجی:\n{result['artifact_path']}\n\n"
                             f"مدل: {result['model']}\n"
                             f"SHA-256: {result['artifact_sha256']}\n\n"
-                            "این خروجی تأییدشده یا راستی‌آزمایی‌شده محسوب نمی‌شود؛ پیش از استفاده، منابع و ادعاها را بررسی کن.",
+                            "این خروجی تأییدشده یا راستی‌آزمایی‌شده نیست. مرور وب زنده، خواندن پیام‌های واقعی و اقدام بیرونی انجام نشده است؛ پیش از استفاده، منابع و ادعاها را بررسی کن.",
                             parent=self.root,
                         )
                 try:
@@ -443,7 +457,7 @@ class VitrinApp:
             threading.Thread(target=worker, daemon=True).start()
 
         ttk.Button(
-            controls, text="تأیید ارسال همین متن کامل به Groq",
+            controls, text="تأیید اجرای همه مراحل این مأموریت با Groq",
             command=confirm_and_run, style="Accent.TButton",
         ).pack(side="left", padx=4)
 
