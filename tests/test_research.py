@@ -49,7 +49,7 @@ def test_parse_visible_results_enforces_limit_and_snippet_bound():
     ]
     results = parse_visible_results(payload, "query", limit=100)
     assert len(results) == 8
-    assert len(results[0].snippet) == 1200
+    assert len(results[0].snippet) == 600
 
 
 def test_collector_fails_closed_when_no_visible_search_results():
