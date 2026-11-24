@@ -1,7 +1,7 @@
 # AI execution feasibility and privacy decision
 
 **Reviewed:** 2026-11-24  
-**Status (2026-11-24):** Groq adapter, owner-controlled setup/benchmark UI, and a guarded single-request mission executor are merged into `main` for v0.3.19. No account has been connected, no API key has been received, ZDR is not verified, and no live request or Persian quality benchmark has run.
+**Status (2026-11-24):** Groq adapter, owner-controlled setup/benchmark UI, and a guarded sequential multi-stage mission executor are merged into `main` for v0.3.21. No account has been connected, no API key has been received, ZDR is not verified, and no live request or Persian quality benchmark has run.
 
 ## Current architecture and constraints
 
@@ -61,7 +61,7 @@ Implemented in main:
 - Strict rejection of private and confidential data classes.
 - Fail-closed rate-limit/error handling with no provider fallback.
 - In-app synthetic Persian comparison run and local Markdown report.
-- Unit tests with mocked network responses.\n- Single-request Groq mission executor for queued missions, with separate per-mission public/anonymized-text confirmation.\n- Local attachments are excluded and block API execution; generated outputs are stored as versioned Markdown with SHA-256, model/usage metadata, and an audit event.\n- The desktop runs the request in a background thread and labels the output unverified.
+- Unit tests with mocked network responses.\n- Sequential Groq mission executor: each mission-plan step runs as a separate request; the previous stage's generated artifact is passed as context to the next stage.\n- Per-stage status, attempt count, artifact path/hash, model usage and audit events are persisted. A failed stage resumes without repeating completed stages; each stage is limited to two attempts.\n- The owner approves the full mission scope and data-flow manifest before execution; the desktop shows stage-by-stage progress.\n- Local attachments remain excluded and block API execution; outputs are versioned Markdown and explicitly unverified.
 
 Not yet implemented or verified:
 - Groq account registration, owner API key creation, actual ZDR switch, and actual Free-tier account state.
@@ -83,7 +83,7 @@ No customer messages, owner-confidential documents, credentials, financial data,
 - Groq Trust Center FAQ: https://trust.groq.com/faq
 - Groq Services Agreement: https://console.groq.com/docs/legal/services-agreement
 
-## Current mission-execution boundary\n\n- The Groq button only executes one queued mission request; it does not decompose work into specialist agents, browse the web, read Eitaa, or execute external actions.\n- The owner must confirm the exact mission title/brief/plan is public or anonymized for that request.\n- Missions with local attachments are blocked from the Groq path; they must use the existing owner-mediated browser handoff until a separately designed file-classification and consent flow exists.\n- A successful API response is stored as an AI-generated draft. Its facts, sources, and outputs are not independently verified.\n- No live request or owner-account smoke test is claimed until the owner configures the key and the synthetic test passes.\n\n## ChatGPT Web and Firefox
+## Current mission-execution boundary\n\n- The Groq button executes the mission's existing plan sequentially, one model request per stage. It is resumable, persists each stage, and limits retries. This is not yet dynamic specialist-agent delegation.\n- The owner reviews and approves the mission title/brief/plan and the full multi-stage data flow. Only that text and generated outputs from earlier stages are sent to Groq; attachments and local account data are not read.\n- Missions with local attachments are blocked from the Groq path; they must use the existing owner-mediated browser handoff until a separately designed file-classification and consent flow exists.\n- Each successful stage is stored as an AI-generated artifact; the final delivery combines all stage outputs. Facts, sources and outputs are not independently verified.\n- This execution path has no live web browsing or Eitaa inbox/channel access. It must report missing source material and must not invent research, citations or actions.\n- No live request or owner-account smoke test is claimed until the owner configures the key and the synthetic test passes.\n\n## ChatGPT Web and Firefox
 
 - ChatGPT Web remains a visible, human-operated research/drafting surface in the dedicated Firefox profile.
 - The application must not scrape ChatGPT pages, read private browser storage, extract session tokens, or automate copying model output.
