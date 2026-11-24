@@ -1,8 +1,8 @@
 # Vitrin AI — local business operations system
 
-## Latest Preview — v0.3.17 (provider onboarding and evaluation)
+## Latest Preview — v0.3.18 (desktop startup regression fix)
 
-[Download Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.17/Vitrin.exe) · [Release notes](docs/RELEASE_NOTES_v0.3.17.md) · [Eitaa inbox implementation status](docs/EITAA_INBOX_IMPLEMENTATION.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.17)
+[Download Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.18/Vitrin.exe) · [Release notes](docs/RELEASE_NOTES_v0.3.18.md) · [Eitaa inbox implementation status](docs/EITAA_INBOX_IMPLEMENTATION.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.18)
 
 
 ## Mission
@@ -33,8 +33,7 @@ The application uses the user's existing Firefox installation and its native pro
 - No outbound Eitaa messages are sent. The experimental reader only inspects visible message-like DOM nodes in the currently open Eitaa Web page; it is not a verified all-inbox or channel reader.
 
 ## Verified engineering status
-- v0.3.17 Windows validation completed successfully: 109 Windows tests passed (including a real DPAPI encrypt/decrypt round-trip), PyInstaller one-file packaging succeeded, the packaged executable passed its 15-second startup smoke test, and the GitHub Release asset was uploaded.
-- Published `Vitrin.exe` size: 14,968,752 bytes · SHA-256: `b0ad921fd1689b4a32368b06eb9a3195b26e2b816e0db623fa0bf67de441cd44`.
+- v0.3.17 passed 109 Windows tests and packaged successfully, but its process-alive smoke test did not catch a Tk initialization exception reported by the owner. v0.3.18 adds a Windows integration test that constructs the real `VitrinApp`, runs the initial refresh, and verifies the task counter and main UI trees before packaging. The v0.3.18 build is not considered released until that test and the packaged startup check both pass.
 - Automated CI does not replace the required owner-machine acceptance test for Firefox profile isolation, the authenticated Eitaa session, and actual GUI behavior. Eitaa DOM selectors remain unverified until the owner compares extracted records with a harmless live test conversation.
 
 ## Not yet operational

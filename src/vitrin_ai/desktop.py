@@ -614,6 +614,8 @@ class VitrinApp:
         top = ttk.Frame(self.tasks)
         top.pack(fill="x", pady=(0, 12))
         ttk.Label(top, text="فعالیت‌ها و خروجی‌ها", style="Title.TLabel").pack(side="right")
+        self.task_count = ttk.Label(top, text="۰ فعالیت", style="Muted.TLabel")
+        self.task_count.pack(side="left")
         ttk.Label(
             self.tasks,
             text="این صفحه برای مشاهده گزارش فعالیت‌هایی است که ویترین تولید می‌کند؛ لازم نیست کارها را دستی تعریف یا وضعیتشان را مدیریت کنی.",
@@ -2133,7 +2135,7 @@ class VitrinApp:
         tasks = self.store.list_tasks()
         mission_steps = self.missions.list_steps()
         approvals = self.store.list_approvals()
-        self.task_count.configure(text=f"{len(tasks) + len(mission_steps)}")
+        self.task_count.configure(text=f"{len(tasks) + len(mission_steps)} فعالیت")
 
         self.approval_count.configure(text=f"{sum(x['status']=='pending' for x in approvals)}")
         for tree in (self.task_tree, self.approval_tree):
