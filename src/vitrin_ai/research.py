@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 import json
 import re
+import ipaddress
 from typing import Any
 from urllib.parse import quote_plus, urlparse
 
@@ -75,6 +76,12 @@ def _safe_public_url(raw: str) -> str | None:
             return None
         if host in {"localhost", "127.0.0.1", "::1"} or host.endswith((".localhost", ".local")):
             return None
+        try:
+            address = ipaddress.ip_address(host)
+            if not address.is_global:
+                return None
+        except ValueError:
+            pass
         if not re.fullmatch(r"[a-z0-9.-]+", host) or "." not in host:
             return None
         if parsed.port not in (None, 443):
