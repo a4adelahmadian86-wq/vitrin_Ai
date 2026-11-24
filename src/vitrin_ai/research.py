@@ -166,3 +166,11 @@ def collect_market_research(client, queries: list[str] | None = None) -> list[Se
 
 def serialize_results(results: list[SearchResult]) -> str:
     return json.dumps([asdict(item) for item in results], ensure_ascii=False, sort_keys=True)
+
+
+def persist_research_results(missions, mission_id: str, sources: list[SearchResult]) -> tuple[int, str]:
+    """Persist collection results without allowing a UI callback exception to escape."""
+    try:
+        return missions.save_research_sources(mission_id, sources), ""
+    except Exception as exc:
+        return 0, str(exc)
