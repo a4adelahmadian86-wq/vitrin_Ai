@@ -1,4 +1,4 @@
-"""Mission intake and work-package persistence for the v0.3.6 owner-first desktop."""
+"""Mission intake and work-package persistence for the owner-first desktop."""
 
 from __future__ import annotations
 
@@ -105,7 +105,7 @@ class MissionManager:
     """Persists owner-directed missions and their generated execution outlines.
 
     Missions may use the configured owner-approved Groq draft executor or the
-    visible manual ChatGPT Web handoff. Neither route performs external actions. The owner returns the response to Vitrin.
+    visible manual ChatGPT Web handoff. Only the manual path requires the owner to return the response to Vitrin. Neither route performs external actions.
     """
 
     def __init__(self, store):
