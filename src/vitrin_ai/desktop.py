@@ -18,7 +18,7 @@ from .web_handoff import WebAIHandoff, WebAIHandoffError
 from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAPISecretStore, PRIMARY_MODEL, EVALUATION_ONLY_MODELS
 from .missions import MissionManager, MissionError, MISSION_SCOPES
 from .mission_executor import GroqMissionExecutor, MissionExecutionError
-from .eitaa import EitaaInbox, MarionetteClient, inspect_eitaa_page, EitaaConnectionError, EitaaPageError
+from .eitaa import (EitaaInbox, MarionetteClient, inspect_eitaa_page, EitaaConnectionError, EitaaPageError, ingest_visible_messages_with_owner_acceptance)
 
 
 def resource_path(relative: str) -> Path:
@@ -954,34 +954,58 @@ class VitrinApp:
             client.connect()
             client.start_session()
             messages = inspect_eitaa_page(client)
-            counts = self.eitaa_inbox.ingest(messages)
-            self.refresh_eitaa_inbox()
-            latest = messages[:5]
-            preview = chr(10).join(
-                f"• {item.sender or 'فرستنده نامشخص'}: {item.text[:90]}"
-                for item in latest
-            ) or "هیچ پیام قابل‌مشاهده‌ای با انتخاب‌گرهای آزمایشی پیدا نشد."
-            self.eitaa_status.configure(
-                text=f"آزمون DOM انجام شد: {counts['inserted']} پیام جدید، "
-                     f"{counts['duplicates']} مورد تکراری؛ مجموع قابل‌خواندن در این نوبت: {len(messages)}. "
-                     "انتخاب‌گرها هنوز روی حساب و نسخه فعلی شما تأیید نشده‌اند؛ نتیجه را نمونه‌برداری و صحت‌سنجی کن."
-                     + chr(10) + preview
-            )
             if not messages:
+                self.eitaa_status.configure(
+                    text="در صفحه فعلی پیام قابل‌خواندن پیدا نشد؛ این نتیجه به معنی خالی بودن صندوق نیست."
+                )
                 messagebox.showwarning(
                     "پیامی استخراج نشد",
                     "از صفحه فعلی پیام قابل‌خواندن پیدا نشد. ممکن است ورود کامل نشده باشد، گفت‌وگویی باز نباشد "
-                    "یا ساختار DOM ایتا با انتخاب‌گرهای آزمایشی تفاوت داشته باشد. این نتیجه به معنی خالی بودن صندوق نیست.",
+                    "یا ساختار DOM ایتا با انتخاب‌گرهای آزمایشی تفاوت داشته باشد. هیچ رکوردی ثبت نشد.",
                     parent=self.root,
                 )
-            else:
-                messagebox.showinfo(
-                    "خواندن آزمایشی انجام شد",
-                    f"{counts['inserted']} پیام جدید در پایگاه محلی ثبت شد.\n\n"
-                    "لطفاً نمونه‌های نمایش‌داده‌شده را با گفت‌وگوی واقعی مقایسه کن. "
-                    "تا وقتی شناسه گفتگو، فرستنده و متن دقیق تأیید نشده‌اند، این داده‌ها مبنای پاسخ‌گویی خودکار نیستند.",
+                return
+
+            def confirm_preview(preview):
+                return messagebox.askyesno(
+                    "تأیید صحت نمونه‌های ایتا",
+                    "پیش از اولین ثبت، نمونه‌های زیر را با همان صفحه ایتا مقایسه کن. "
+                    "شناسه گفتگو، فرستنده، زمان و متن باید با صفحه واقعی مطابقت داشته باشند. "
+                    "تا پیش از تأیید تو هیچ پیامی در پایگاه محلی ذخیره نمی‌شود. "
+                    "این خواندن فقط پیام‌های قابل‌مشاهده صفحه/گفتگوی فعلی را پوشش می‌دهد، نه کل صندوق.\n\n"
+                    + preview
+                    + "\n\nآیا نمونه‌ها دقیق‌اند و اجازه ثبت پیام‌های قابل‌مشاهده را می‌دهی؟",
                     parent=self.root,
                 )
+
+            counts = ingest_visible_messages_with_owner_acceptance(
+                self.eitaa_inbox,
+                messages,
+                accepted_version=self.store.get_setting("eitaa_dom_acceptance_version"),
+                current_version=__version__,
+                confirm=confirm_preview,
+                persist_acceptance=lambda version: self.store.set_setting(
+                    "eitaa_dom_acceptance_version", version
+                ),
+            )
+            if not counts["accepted"]:
+                self.eitaa_status.configure(
+                    text="نمونه‌های ایتا تأیید نشدند؛ هیچ پیام جدیدی در پایگاه محلی ثبت نشد."
+                )
+                return
+
+            self.refresh_eitaa_inbox()
+            self.eitaa_status.configure(
+                text=f"خواندن صفحه فعلی انجام شد: {counts['inserted']} پیام جدید، "
+                     f"{counts['duplicates']} تکراری، از {len(messages)} پیام قابل‌مشاهده. "
+                     "این داده فقط برای بازبینی محلی است؛ کل صندوق و کانال‌ها پیمایش نشده‌اند."
+            )
+            messagebox.showinfo(
+                "خواندن صفحه انجام شد",
+                f"{counts['inserted']} پیام جدید و {counts['duplicates']} مورد تکراری ثبت شد.\n\n"
+                "فقط پیام‌های قابل‌مشاهده صفحه فعلی خوانده شدند. پاسخ خودکار و ارسال پیام فعال نیست.",
+                parent=self.root,
+            )
         except (EitaaConnectionError, EitaaPageError, OSError, ValueError) as exc:
             self.eitaa_status.configure(text=f"اتصال/خواندن انجام نشد: {exc}")
             messagebox.showerror("خواندن ایتا ناموفق بود", str(exc), parent=self.root)
