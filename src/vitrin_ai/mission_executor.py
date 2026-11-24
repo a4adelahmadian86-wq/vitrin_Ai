@@ -76,7 +76,7 @@ class GroqMissionExecutor:
             raise MissionExecutionError("مأموریت مرحله اجرایی ندارد.")
         return mission
 
-    def build_prompt(self, mission_id: str) -> str:
+    def build_approval_manifest(self, mission_id: str) -> str:
         """Exact consent preview for the complete multi-stage data flow."""
         mission = self._mission(mission_id)
         scope_label = MISSION_SCOPES.get(mission["scope"], mission["scope"])
@@ -266,18 +266,18 @@ class GroqMissionExecutor:
             ) from None
 
     def execute(
-        self, mission_id: str, *, approved_payload_sha256: str | None = None
+        self, mission_id: str, *, approved_scope_sha256: str | None = None, progress_callback=None
     ) -> dict[str, Any]:
-        if not approved_payload_sha256:
+        if not approved_scope_sha256:
             raise MissionExecutionError(
-                "اجرای مأموریت بدون تأیید هشِ متن کاملِ بازبینی‌شده مجاز نیست."
+                "اجرای مأموریت بدون تأیید هشِ دامنه کاملِ بازبینی‌شده مجاز نیست."
             )
         mission = self._mission(mission_id)
-        prompt = self.build_prompt(mission_id)
-        actual_digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
-        if actual_digest != approved_payload_sha256:
+        manifest = self.build_approval_manifest(mission_id)
+        actual_digest = hashlib.sha256(manifest.encode("utf-8")).hexdigest()
+        if actual_digest != approved_scope_sha256:
             raise MissionExecutionError(
-                "متن مأموریت پس از بازبینی تغییر کرده است؛ تأیید تازه لازم است."
+                "دامنه مأموریت پس از بازبینی تغییر کرده است؛ تأیید تازه لازم است."
             )
         if not self.provider.is_ready():
             raise MissionExecutionError(
@@ -287,8 +287,17 @@ class GroqMissionExecutor:
         task_type = TASK_TYPES[mission["scope"]]
         stage_results = []
         for index, title in enumerate(mission["plan"]):
-            result = self._run_stage(mission, index, title, task_type)
+            if progress_callback:
+                progress_callback(index + 1, len(mission["plan"]), title, "running")
+            try:
+                result = self._run_stage(mission, index, title, task_type)
+            except MissionExecutionError:
+                if progress_callback:
+                    progress_callback(index + 1, len(mission["plan"]), title, "failed")
+                raise
             stage_results.append(result)
+            if progress_callback:
+                progress_callback(index + 1, len(mission["plan"]), title, "completed")
 
         folder = self.output_root / mission_id
         folder.mkdir(parents=True, exist_ok=True)
