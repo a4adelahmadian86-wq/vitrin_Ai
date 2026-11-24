@@ -152,7 +152,7 @@ class GroqAIProvider:
         return self.consent().complete and self.secret_store.path.is_file()
 
     def complete(self, *, task_type: str, prompt: str, data_class: str = "public",
-                 max_tokens: int = 4000) -> dict[str, Any]:
+                 max_tokens: int = 4000, evaluation_model: str | None = None) -> dict[str, Any]:
         if not self.consent().complete:
             raise AIProviderError(
                 "اتصال هوش مصنوعی قفل است؛ تأیید سرویس، طرح رایگان، فعال‌بودن ZDR "
@@ -167,6 +167,11 @@ class GroqAIProvider:
         model = TASK_MODEL_ROUTING.get(task_type)
         if model is None:
             raise AIProviderError("نوع وظیفه در مسیریاب هوش مصنوعی تعریف نشده است.")
+        if evaluation_model is not None:
+            allowed_evaluation_models = {PRIMARY_MODEL, FAST_MODEL, *EVALUATION_ONLY_MODELS}
+            if evaluation_model not in allowed_evaluation_models:
+                raise AIProviderError("مدل فقط برای ارزیابی مجاز نیست.")
+            model = evaluation_model
         if not 1 <= int(max_tokens) <= MAX_OUTPUT_TOKENS:
             raise AIProviderError("حد خروجی درخواستی خارج از محدوده مجاز است.")
         api_key = self.secret_store.load()
@@ -225,6 +230,13 @@ class GroqAIProvider:
                 "total_tokens": int(usage.get("total_tokens", 0) or 0),
             },
         }
+
+    def evaluate(self, *, model: str, prompt: str) -> dict[str, Any]:
+        """Run a synthetic, non-personal quality case on an explicit allowlisted model."""
+        return self.complete(
+            task_type="quality_review", data_class="public", max_tokens=1200,
+            prompt=prompt, evaluation_model=model,
+        )
 
     def test_connection(self) -> dict[str, Any]:
         """Send a synthetic, non-personal probe only after all privacy gates pass."""
