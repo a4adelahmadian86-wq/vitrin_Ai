@@ -37,12 +37,32 @@ def make_mission(tmp_path, monkeypatch, *, attachments=()):
     return store, missions, mission_id
 
 
-def test_mission_requires_separate_owner_confirmation(tmp_path, monkeypatch):
+
+def test_groq_execution_rejects_missing_or_changed_payload_approval(tmp_path, monkeypatch):
     store, missions, mission_id = make_mission(tmp_path, monkeypatch)
     provider = FakeProvider()
     executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
 
-    with pytest.raises(MissionExecutionError, match="تأیید جداگانه"):
+    with pytest.raises(MissionExecutionError, match="هش"):
+        executor.execute(mission_id)
+
+    reviewed = executor.build_prompt(mission_id)
+    digest = __import__("hashlib").sha256(reviewed.encode("utf-8")).hexdigest()
+    missions.db.execute("UPDATE mission_runs SET title=? WHERE id=?", ("عنوان تغییر یافته", mission_id))
+    missions.db.commit()
+    with pytest.raises(MissionExecutionError, match="تغییر کرده"):
+        executor.execute(mission_id, approved_payload_sha256=digest)
+
+    assert provider.calls == []
+    store.close()
+
+
+def test_mission_requires_exact_payload_approval(tmp_path, monkeypatch):
+    store, missions, mission_id = make_mission(tmp_path, monkeypatch)
+    provider = FakeProvider()
+    executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
+
+    with pytest.raises(MissionExecutionError, match="هشِ متن کامل"):
         executor.execute(mission_id)
 
     assert provider.calls == []
@@ -55,7 +75,7 @@ def test_public_mission_executes_and_persists_audited_delivery(tmp_path, monkeyp
     provider = FakeProvider()
     executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
 
-    result = executor.execute(mission_id, owner_confirmed_public_data=True)
+    result = executor.execute(mission_id, approved_payload_sha256=__import__("hashlib").sha256(executor.build_prompt(mission_id).encode("utf-8")).hexdigest())
 
     artifact = Path(result["artifact_path"])
     assert artifact.is_file()
