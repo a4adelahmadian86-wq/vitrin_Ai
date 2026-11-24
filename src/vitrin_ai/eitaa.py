@@ -131,6 +131,15 @@ class MarionetteClient:
             raise ValueError("Vitrin فقط اجازه بازکردن دامنه رسمی وب ایتا را دارد.")
         self.command("WebDriver:Navigate", {"url": url})
 
+    def navigate_public_research(self, url: str) -> None:
+        """Navigate only to the allowlisted public search-engine UI."""
+        from urllib.parse import urlparse
+        parsed = urlparse(url)
+        if (parsed.scheme != "https" or parsed.hostname != "html.duckduckgo.com"
+                or parsed.path != "/html/" or parsed.username or parsed.password):
+            raise ValueError("مرور عمومی فقط از صفحه جست‌وجوی مجاز DuckDuckGo امکان‌پذیر است.")
+        self.command("WebDriver:Navigate", {"url": url})
+
     def execute_script(self, script: str) -> Any:
         if not self.session_id:
             raise EitaaConnectionError("نشست Firefox آغاز نشده است.")
