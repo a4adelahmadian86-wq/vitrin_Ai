@@ -99,7 +99,7 @@ class GroqMissionExecutor:
         """Exact consent preview for the complete multi-stage data flow."""
         mission = self._mission(mission_id)
         scope_label = MISSION_SCOPES.get(mission["scope"], mission["scope"])
-        if mission["scope"] == "business":
+        if mission["scope"] == "business" and mission["plan"] == [stage.title for stage in STAGES]:
             stage_lines = []
             for stage in STAGES:
                 detail = SPECIALIST_DETAILS[stage.id]
@@ -151,7 +151,7 @@ class GroqMissionExecutor:
                 "[بخش قدیمی‌تر سوابق مراحل برای رعایت سقف متن حذف شده است.]\n"
                 + context
             )
-        business_stage = STAGES[index] if mission["scope"] == "business" and index < len(STAGES) else None
+        business_stage = STAGES[index] if (mission["scope"] == "business" and mission["plan"] == [stage.title for stage in STAGES] and index < len(STAGES)) else None
         stage_guidance = ""
         if business_stage:
             detail = SPECIALIST_DETAILS[business_stage.id]
@@ -261,7 +261,7 @@ class GroqMissionExecutor:
             folder = self.output_root / mission_id / "stages"
             folder.mkdir(parents=True, exist_ok=True)
             artifact = folder / f"stage-{index + 1:02d}-attempt-{attempt}.md"
-            stage_id = STAGES[index].id if mission["scope"] == "business" and index < len(STAGES) else ""
+            stage_id = STAGES[index].id if (mission["scope"] == "business" and mission["plan"] == [stage.title for stage in STAGES] and index < len(STAGES)) else ""
             stage_label = f"{stage_id} — " if stage_id else ""
             header = (
                 f"# مرحله {index + 1}: {stage_label}{title}\n\n"
@@ -344,7 +344,7 @@ class GroqMissionExecutor:
         for index, title in enumerate(mission["plan"]):
             task_type = (
                 BUSINESS_STAGE_TASK_TYPES[STAGES[index].id]
-                if mission["scope"] == "business" and index < len(STAGES)
+                if mission["scope"] == "business" and mission["plan"] == [stage.title for stage in STAGES] and index < len(STAGES)
                 else TASK_TYPES[mission["scope"]]
             )
             if progress_callback:
