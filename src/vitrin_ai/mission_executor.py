@@ -261,8 +261,11 @@ class GroqMissionExecutor:
             folder = self.output_root / mission_id / "stages"
             folder.mkdir(parents=True, exist_ok=True)
             artifact = folder / f"stage-{index + 1:02d}-attempt-{attempt}.md"
+            stage_id = STAGES[index].id if mission["scope"] == "business" and index < len(STAGES) else ""
+            stage_label = f"{stage_id} — " if stage_id else ""
             header = (
-                f"# مرحله {index + 1}: {title}\n\n"
+                f"# مرحله {index + 1}: {stage_label}{title}\n\n"
+                f"- شناسه مرحله: {stage_id or 'اختصاصی'}\n"
                 f"- مأموریت: {mission_id}\n"
                 f"- مدل: {model}\n"
                 f"- تلاش: {attempt}\n"
@@ -272,6 +275,7 @@ class GroqMissionExecutor:
             artifact.write_text(header + content.strip() + "\n", encoding="utf-8")
             result = {
                 "stage": index + 1,
+                "stage_id": stage_id or None,
                 "title": title,
                 "attempt": attempt,
                 "artifact_path": str(artifact),
