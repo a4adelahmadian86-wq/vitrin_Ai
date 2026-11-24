@@ -429,9 +429,9 @@ class VitrinApp:
                         self.mission_status.configure(text="خروجی مأموریت با Groq ثبت شد؛ ادعاها و منابع باید بازبینی شوند.")
                         messagebox.showinfo(
                             "خروجی آماده بازبینی است",
-                            f"فایل خروجی:\\n{result['artifact_path']}\\n\\n"
-                            f"مدل: {result['model']}\\n"
-                            f"SHA-256: {result['artifact_sha256']}\\n\\n"
+                            f"فایل خروجی:\n{result['artifact_path']}\n\n"
+                            f"مدل: {result['model']}\n"
+                            f"SHA-256: {result['artifact_sha256']}\n\n"
                             "این خروجی تأییدشده یا راستی‌آزمایی‌شده محسوب نمی‌شود؛ پیش از استفاده، منابع و ادعاها را بررسی کن.",
                             parent=self.root,
                         )
@@ -710,14 +710,14 @@ class VitrinApp:
             "SELECT result FROM mission_steps WHERE mission_id=? AND result<>'' ORDER BY sequence",
             (mission["id"],),
         ).fetchall()
-        result_text = "\\n".join(row["result"] for row in step_rows)
+        result_text = "\n".join(row["result"] for row in step_rows)
         detail = (
-            f"شرح: {mission['brief'] or 'مأموریت کلی بر اساس حوزه انتخابی'}\\n"
-            f"وضعیت: {mission['status']}\\n"
-            f"مانع فعلی: {mission['blocker'] or 'بدون مانع ثبت‌شده'}\\n"
-            f"مستندات:\\n{attachments}\\n"
-            f"برنامه اولیه:\\n{plan}\\n"
-            f"نتیجه / مرجع تحویل:\\n{result_text or 'هنوز خروجی ثبت نشده است.'}"
+            f"شرح: {mission['brief'] or 'مأموریت کلی بر اساس حوزه انتخابی'}\n"
+            f"وضعیت: {mission['status']}\n"
+            f"مانع فعلی: {mission['blocker'] or 'بدون مانع ثبت‌شده'}\n"
+            f"مستندات:\n{attachments}\n"
+            f"برنامه اولیه:\n{plan}\n"
+            f"نتیجه / مرجع تحویل:\n{result_text or 'هنوز خروجی ثبت نشده است.'}"
         )
         self.mission_detail.configure(text=detail)
 
@@ -894,7 +894,7 @@ class VitrinApp:
             else:
                 messagebox.showinfo(
                     "خواندن آزمایشی انجام شد",
-                    f"{counts['inserted']} پیام جدید در پایگاه محلی ثبت شد.\\n\\n"
+                    f"{counts['inserted']} پیام جدید در پایگاه محلی ثبت شد.\n\n"
                     "لطفاً نمونه‌های نمایش‌داده‌شده را با گفت‌وگوی واقعی مقایسه کن. "
                     "تا وقتی شناسه گفتگو، فرستنده و متن دقیق تأیید نشده‌اند، این داده‌ها مبنای پاسخ‌گویی خودکار نیستند.",
                     parent=self.root,
@@ -1942,10 +1942,10 @@ class VitrinApp:
         warning = (
             "مسیر اصلی هوش مصنوعی: ChatGPT Web با حساب رایگان شما در Firefox و نمایه ثابت Vitrin-AI. "
             "گفت‌وگوی متنی رایگان است؛ دسترسی مدل‌ها و ابزارها، سرعت و محدودیت‌ها ممکن است با ظرفیت و سیاست حساب تغییر کند. "
-            "اگر محدودیت رایگان تمام شد، صبر کن تا بازنشانی شود؛ هیچ ارتقا، پرداخت یا گزینه پولی را فعال نکن.\\n"
+            "اگر محدودیت رایگان تمام شد، صبر کن تا بازنشانی شود؛ هیچ ارتقا، پرداخت یا گزینه پولی را فعال نکن.\n"
             "ویترین ارسال یا استخراج خودکار پاسخ ChatGPT را انجام نمی‌دهد؛ این مسیر دستی است. "
             "مسیر API رایگان Groq جداگانه و تا تکمیل تأییدهای حریم خصوصی، ZDR، طرح رایگان و کلید محلی قفل می‌ماند. "
-            "آزمون دسترسی سایت فقط پاسخ صفحه را بررسی می‌کند و ورود حساب یا امکان ارسال پیام را تضمین نمی‌کند.\\n"
+            "آزمون دسترسی سایت فقط پاسخ صفحه را بررسی می‌کند و ورود حساب یا امکان ارسال پیام را تضمین نمی‌کند.\n"
             "متن و فایل ارسالی به سرویس OpenAI می‌رود. اطلاعات محرمانه، پیام خصوصی مشتری، رمز یا داده مالی را بدون مجوز و بررسی تنظیمات حریم خصوصی وارد نکن."
         )
         ttk.Label(self.ai_tab, text=warning, justify="right", style="Muted.TLabel",
