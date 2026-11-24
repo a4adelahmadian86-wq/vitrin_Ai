@@ -108,3 +108,85 @@ def test_whole_business_mission_uses_all_fifteen_specialist_stages(tmp_path: Pat
     assert all(step["status"] == "waiting_for_executor" for step in missions.list_steps())
     assert "ChatGPT Web" not in mission["blocker"]
     store.close()
+
+
+def test_pristine_legacy_business_mission_is_upgraded_with_audit_event(tmp_path: Path, monkeypatch):
+    import json
+    from vitrin_ai.workflow import STAGES
+    from vitrin_ai.store import utc_now
+
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    missions = MissionManager(store)
+    mission_id = missions.create(scope="business")
+    old_plan = [
+        "مرور وضعیت و شواهد موجود کسب‌وکار",
+        "شناسایی فرصت‌ها و اولویت‌های قابل اقدام",
+        "ارزیابی توان، محدودیت و ریسک هر اقدام",
+        "تهیه برنامه اجرایی و خروجی‌های قابل سنجش",
+        "اجرای کارهای مجاز و کنترل کیفیت",
+        "گزارش نتیجه و درخواست تصمیم‌های ضروری",
+    ]
+    now = utc_now()
+    missions.db.execute("DELETE FROM mission_steps WHERE mission_id=?", (mission_id,))
+    missions.db.execute(
+        "UPDATE mission_runs SET plan_json=? WHERE id=?",
+        (json.dumps(old_plan, ensure_ascii=False), mission_id),
+    )
+    for index, title in enumerate(old_plan, start=1):
+        missions.db.execute(
+            """INSERT INTO mission_steps
+               (id,mission_id,sequence,title,status,created_at,updated_at)
+               VALUES(?,?,?,?,?,?,?)""",
+            (f"{mission_id}:{index}", mission_id, index, title,
+             "waiting_for_executor", now, now),
+        )
+    missions.db.commit()
+
+    upgraded = missions.get(mission_id)
+    assert upgraded["plan"] == [stage.title for stage in STAGES]
+    assert len(missions.list_steps()) == 15
+    event = missions.db.execute(
+        "SELECT detail FROM mission_events WHERE mission_id=? AND event_type='mission.plan_upgraded'",
+        (mission_id,),
+    ).fetchone()
+    assert event is not None
+    assert json.loads(event["detail"])["from_stage_count"] == 6
+    store.close()
+
+
+def test_started_legacy_business_mission_is_not_rewritten(tmp_path: Path, monkeypatch):
+    import json
+    from vitrin_ai.store import utc_now
+
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    missions = MissionManager(store)
+    mission_id = missions.create(scope="business")
+    old_plan = ["مرحله قدیمی ۱", "مرحله قدیمی ۲"]
+    now = utc_now()
+    missions.db.execute("DELETE FROM mission_steps WHERE mission_id=?", (mission_id,))
+    missions.db.execute(
+        "UPDATE mission_runs SET plan_json=? WHERE id=?",
+        (json.dumps(old_plan, ensure_ascii=False), mission_id),
+    )
+    for index, title in enumerate(old_plan, start=1):
+        missions.db.execute(
+            """INSERT INTO mission_steps
+               (id,mission_id,sequence,title,status,result,created_at,updated_at)
+               VALUES(?,?,?,?,?,?,?,?)""",
+            (f"{mission_id}:{index}", mission_id, index, title,
+             "completed" if index == 1 else "waiting_for_executor",
+             "preserved output" if index == 1 else "", now, now),
+        )
+    missions.db.commit()
+
+    legacy = missions.get(mission_id)
+    assert legacy["plan"] == old_plan
+    rows = missions.db.execute(
+        "SELECT status,result FROM mission_steps WHERE mission_id=? ORDER BY sequence",
+        (mission_id,),
+    ).fetchall()
+    assert rows[0]["result"] == "preserved output"
+    assert rows[0]["status"] == "completed"
+    store.close()
