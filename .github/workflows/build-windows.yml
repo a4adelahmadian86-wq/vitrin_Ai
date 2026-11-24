@@ -13,6 +13,15 @@ on:
       - "requirements*.txt"
       - ".github/workflows/build-windows.yml"
       - "docs/**"
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - "requirements*.txt"
+      - ".github/workflows/build-windows.yml"
+      - "docs/**"
   workflow_dispatch:
 
 concurrency:
