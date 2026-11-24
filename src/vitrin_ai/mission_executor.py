@@ -11,6 +11,7 @@ from .ai_provider import AIProviderError
 from .missions import MISSION_SCOPES, MissionManager
 from .store import utc_now
 from .workflow import STAGES, SPECIALIST_DETAILS
+from .quality import validate_stage_output
 
 
 TASK_TYPES = {
@@ -323,11 +324,32 @@ class GroqMissionExecutor:
             usage = response.get("usage") or {}
             if not isinstance(content, str) or not content.strip() or not isinstance(model, str):
                 raise MissionExecutionError("پاسخ مدل برای این مرحله ساختار معتبر نداشت.")
+            stage_id = STAGES[index].id if (
+                mission["scope"] == "business"
+                and mission["plan"] == [stage.title for stage in STAGES]
+                and index < len(STAGES)
+            ) else ""
+            approved_urls: set[str] = set()
+            if stage_id == "S02":
+                approved_urls = {
+                    item["url"] for item in (
+                        self.missions.list_research_sources(mission_id)
+                        + self.missions.list_research_pages(mission_id)
+                    )
+                }
+            quality_gate = validate_stage_output(stage_id, content, approved_urls)
+            if quality_gate["status"] == "blocked":
+                codes = ", ".join(item["code"] for item in quality_gate["findings"]
+                                  if item["severity"] == "blocker")
+                raise MissionExecutionError(
+                    "کنترل ایستای کیفیت، خروجی این مرحله را مسدود کرد؛ "
+                    f"کد بررسی: {codes}. منبع تأییدنشده نباید وارد گزارش شود."
+                )
             folder = self.output_root / mission_id / "stages"
             folder.mkdir(parents=True, exist_ok=True)
             artifact = folder / f"stage-{index + 1:02d}-attempt-{attempt}.md"
-            stage_id = STAGES[index].id if (mission["scope"] == "business" and mission["plan"] == [stage.title for stage in STAGES] and index < len(STAGES)) else ""
             stage_label = f"{stage_id} — " if stage_id else ""
+            quality_label = quality_gate["status"]
             header = (
                 f"# مرحله {index + 1}: {stage_label}{title}\n\n"
                 f"- شناسه مرحله: {stage_id or 'اختصاصی'}\n"
@@ -335,7 +357,12 @@ class GroqMissionExecutor:
                 f"- مدل: {model}\n"
                 f"- تلاش: {attempt}\n"
                 "- وضعیت راستی‌آزمایی: خروجی AI؛ شواهد مستقل محسوب نمی‌شود.\n"
-                "- مرور وب زنده یا دسترسی به حساب‌ها در این مرحله انجام نشده است.\n\n---\n\n"
+                f"- کنترل ایستای خروجی: {quality_label}؛ بازبینی مالک همچنان الزامی است.\n"
+                "- کنترل ایستا، صحت واقعی ادعاها را تأیید نمی‌کند.\n"
+                + ("- S02 از منابع عمومی قابل‌مشاهده Firefox استفاده کرده؛ محتوا تأیید مستقل نشده است.\n"
+                   if stage_id == "S02" else
+                   "- مرور عمومی فقط در S02 انجام شده؛ این مرحله دسترسی مستقل به وب/حساب‌ها نداشته است.\n")
+                + "\n---\n\n"
             )
             artifact.write_text(header + content.strip() + "\n", encoding="utf-8")
             result = {
@@ -351,6 +378,7 @@ class GroqMissionExecutor:
                     "completion_tokens": int(usage.get("completion_tokens", 0) or 0),
                     "total_tokens": int(usage.get("total_tokens", 0) or 0),
                 },
+                "quality_gate": quality_gate,
             }
             self.missions.db.execute(
                 "UPDATE mission_steps SET status='completed',result=?,updated_at=? WHERE id=?",
@@ -438,7 +466,9 @@ class GroqMissionExecutor:
             f"- مأموریت: `{mission_id}`\n"
             f"- اجرای چندمرحله‌ای با Groq؛ مراحل: {len(stage_results)}\n"
             "- وضعیت: پیش‌نویس AI؛ ادعاها و منابع نیازمند راستی‌آزمایی مالک‌اند.\n"
-            "- محدودیت: هیچ مرور زنده وب، خواندن صندوق پیام یا اقدام بیرونی انجام نشده است.\n\n"
+            "- تحقیق S02: حداکثر دو صفحه عمومی و چند snippet قابل‌مشاهده از Firefox ثبت شده‌اند؛ این موارد مستقل راستی‌آزمایی نشده‌اند.\n"
+            "- کنترل کیفیت: فقط کنترل‌های ایستای ساختار/ارجاع اجرا شده‌اند؛ QA مستقل انسانی یا فنی انجام نشده است.\n"
+            "- محدودیت: صندوق پیام ایتا، کانال‌ها، حساب‌های مشتری و اقدام بیرونی در دسترس نیستند.\n\n"
             "---\n\n"
         )
         target.write_text(header + "\n\n---\n\n".join(sections), encoding="utf-8")
