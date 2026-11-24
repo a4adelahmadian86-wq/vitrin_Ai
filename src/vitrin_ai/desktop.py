@@ -294,6 +294,15 @@ class VitrinApp:
         footer.pack(fill="x", pady=(8, 0))
         self.backup_status = ttk.Label(footer, text="", style="PanelMuted.TLabel")
         self.backup_status.pack(side="right")
+        ttk.Button(footer, text="تنظیم اتصال هوش مصنوعی", command=self.show_ai_settings).pack(side="left")
+
+    def show_ai_settings(self):
+        self.home.pack_forget()
+        self.ai_tab.pack(fill="both", expand=True)
+
+    def show_home(self):
+        self.ai_tab.pack_forget()
+        self.home.pack(fill="both", expand=True)
 
     def start_selected_mission(self):
         selected_scopes = [
@@ -1814,6 +1823,7 @@ class VitrinApp:
         self.edit_approval_by_id(approval_id)
 
     def _ai_tab(self):
+        ttk.Button(self.ai_tab, text="بازگشت به صفحه اصلی", command=self.show_home).pack(anchor="w", pady=(0, 8))
         ttk.Label(self.ai_tab, text="مسیرهای هوش مصنوعی و وضعیت اتصال",
                   style="Title.TLabel").pack(anchor="e", pady=(4, 12))
         warning = (
