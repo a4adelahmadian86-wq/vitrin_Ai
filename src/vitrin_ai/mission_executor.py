@@ -456,6 +456,11 @@ class GroqMissionExecutor:
         folder.mkdir(parents=True, exist_ok=True)
         version = 1 + len(list(folder.glob("delivery-v*.md")))
         target = folder / f"delivery-v{version}.md"
+        research_summary = (
+            + research_summary
+            if mission["scope"] == "business" else
+            "- این مأموریت به تحقیق عمومی Firefox متصل نبوده است.\\n"
+        )
         sections = []
         for result in stage_results:
             path = Path(result["artifact_path"])
