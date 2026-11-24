@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 import hashlib
 import threading
+import time
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
 from pathlib import Path
@@ -18,6 +19,7 @@ from .web_handoff import WebAIHandoff, WebAIHandoffError
 from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAPISecretStore, PRIMARY_MODEL, EVALUATION_ONLY_MODELS
 from .missions import MissionManager, MissionError, MISSION_SCOPES
 from .mission_executor import GroqMissionExecutor, MissionExecutionError
+from .research import ResearchError, collect_market_research
 from .eitaa import (EitaaInbox, MarionetteClient, inspect_eitaa_page, EitaaConnectionError, EitaaPageError, ingest_visible_messages_with_owner_acceptance)
 
 
@@ -93,6 +95,7 @@ class VitrinApp:
         self.groq_ai = GroqAIProvider(self.store, WindowsDPAPISecretStore(app_data_dir() / "secrets" / "groq.key.dpapi"))
         self.mission_executor = GroqMissionExecutor(self.missions, self.groq_ai, app_data_dir() / "deliveries")
         self._api_mission_running = set()
+        self._research_running = set()
         self._start_running = False
         self.ai_provider_id = self.store.get_setting("ai_web_provider", DEFAULT_AI_PROVIDER)
         # Migrate the previous application-selected defaults to ChatGPT Web.
@@ -413,7 +416,71 @@ class VitrinApp:
             self.start_button.configure(state="normal")
 
 
-    def execute_selected_mission_with_groq(self, mission_id: str | None = None):
+    def _collect_public_research_before_approval(self, mission_id: str) -> None:
+        """Collect visible public search snippets off the UI thread before consent preview."""
+        if mission_id in self._research_running:
+            return
+        self._research_running.add(mission_id)
+        self.mission_status.configure(
+            text="در حال آماده‌سازی Firefox اختصاصی و گردآوری سرنخ‌های عمومی بازار؛ هنوز هیچ داده‌ای به Groq ارسال نشده است…"
+        )
+
+        def worker():
+            sources = []
+            error = None
+            try:
+                if not self.browser.open_public_research():
+                    raise ResearchError(self.browser.last_error or "Firefox اختصاصی باز نشد.")
+                client = MarionetteClient(timeout=12.0)
+                deadline = time.monotonic() + 20
+                last_error = None
+                while time.monotonic() < deadline:
+                    try:
+                        with client:
+                            sources = collect_market_research(client)
+                        break
+                    except EitaaConnectionError as exc:
+                        last_error = exc
+                        time.sleep(1)
+                else:
+                    raise ResearchError(
+                        "اتصال کنترل‌شده Firefox برقرار نشد؛ "
+                        + (str(last_error) if last_error else "مهلت اتصال پایان یافت.")
+                    )
+            except Exception as exc:
+                error = str(exc)
+                sources = []
+
+            def finish_collection():
+                self._research_running.discard(mission_id)
+                try:
+                    count = self.missions.save_research_sources(mission_id, sources)
+                except Exception as exc:
+                    count = 0
+                    error = str(exc)
+                if error:
+                    self.mission_status.configure(
+                        text="تحقیق عمومی در Firefox کامل نشد؛ منابع قبلی پاک شدند و S02 باید کمبود شواهد را اعلام کند."
+                    )
+                    messagebox.showwarning(
+                        "تحقیق بازار در دسترس نیست",
+                        f"{error}\\n\\nمأموریت متوقف نمی‌شود، اما بدون منبع زنده و با اعلام صریح کمبود شواهد ادامه می‌یابد.",
+                        parent=self.root,
+                    )
+                else:
+                    self.mission_status.configure(
+                        text=f"{count} سرنخ عمومی از Firefox ثبت شد؛ برای ارسال هر داده به Groq، متن و فهرست منابع را بازبینی و تأیید کن."
+                    )
+                self.execute_selected_mission_with_groq(mission_id, _research_ready=True)
+
+            try:
+                self.root.after(0, finish_collection)
+            except tk.TclError:
+                self._research_running.discard(mission_id)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def execute_selected_mission_with_groq(self, mission_id: str | None = None, _research_ready: bool = False):
         selected = self.mission_tree.selection()
         if mission_id is None and not selected:
             messagebox.showinfo("انتخاب مأموریت", "ابتدا یک مأموریت در انتظار اجرا را انتخاب کن.", parent=self.root)
@@ -425,6 +492,9 @@ class VitrinApp:
             return
         if mission_id in self._api_mission_running:
             messagebox.showinfo("در حال اجرا", "این مأموریت هم‌اکنون در حال اجراست.", parent=self.root)
+            return
+        if mission["scope"] == "business" and not _research_ready:
+            self._collect_public_research_before_approval(mission_id)
             return
         try:
             approval_manifest = self.mission_executor.build_approval_manifest(mission_id)
@@ -515,7 +585,7 @@ class VitrinApp:
                             f"فایل خروجی:\n{result['artifact_path']}\n\n"
                             f"مدل: {result['model']}\n"
                             f"SHA-256: {result['artifact_sha256']}\n\n"
-                            "این خروجی تأییدشده یا راستی‌آزمایی‌شده نیست. مرور وب زنده، خواندن پیام‌های واقعی و اقدام بیرونی انجام نشده است؛ پیش از استفاده، منابع و ادعاها را بررسی کن.",
+                            "این خروجی تأییدشده یا راستی‌آزمایی‌شده نیست. فقط snippetهای نتایج جست‌وجوی عمومی از Firefox جمع‌آوری شده‌اند؛ محتوای کامل صفحات و صحت ادعاها مستقل بررسی نشده است. هیچ پیام خصوصی خوانده یا اقدام بیرونی انجام نشده است.",
                             parent=self.root,
                         )
                 try:
