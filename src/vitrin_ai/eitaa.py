@@ -140,6 +140,40 @@ class MarionetteClient:
             raise ValueError("مرور عمومی فقط از صفحه جست‌وجوی مجاز DuckDuckGo امکان‌پذیر است.")
         self.command("WebDriver:Navigate", {"url": url})
 
+    def navigate_public_page(self, url: str) -> None:
+        """Navigate only to a validated public HTTPS page; redirects are checked after load."""
+        from urllib.parse import urlparse
+        import ipaddress
+        parsed = urlparse(url)
+        host = (parsed.hostname or "").lower().rstrip(".")
+        if (parsed.scheme != "https" or not host or parsed.username or parsed.password
+                or parsed.port not in (None, 443) or not re.fullmatch(r"[a-z0-9.-]+", host)
+                or "." not in host or host.endswith((".local", ".localhost"))
+                or host in {"localhost", "html.duckduckgo.com"}):
+            raise ValueError("مرور صفحه فقط برای نشانی عمومی HTTPS مجاز است.")
+        try:
+            address = ipaddress.ip_address(host)
+            if not address.is_global:
+                raise ValueError("نشانی IP خصوصی برای مرور عمومی مجاز نیست.")
+        except ValueError as exc:
+            if "نشانی IP خصوصی" in str(exc):
+                raise
+        self.command("WebDriver:Navigate", {"url": url})
+        current = self.execute_script("return window.location.href;")
+        final = urlparse(str(current or ""))
+        final_host = (final.hostname or "").lower().rstrip(".")
+        if (final.scheme != "https" or not final_host or final.username or final.password
+                or final.port not in (None, 443) or final_host.endswith((".local", ".localhost"))
+                or final_host in {"localhost", "html.duckduckgo.com"}):
+            raise ValueError("تغییرمسیر صفحه به نشانی ناامن شناسایی شد؛ مرور متوقف شد.")
+        try:
+            final_ip = ipaddress.ip_address(final_host)
+            if not final_ip.is_global:
+                raise ValueError("تغییرمسیر به IP خصوصی مجاز نیست.")
+        except ValueError as exc:
+            if "IP خصوصی" in str(exc):
+                raise
+
     def execute_script(self, script: str) -> Any:
         if not self.session_id:
             raise EitaaConnectionError("نشست Firefox آغاز نشده است.")

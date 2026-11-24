@@ -18,7 +18,16 @@ SEARCH_ENGINES = {"duckduckgo": "https://html.duckduckgo.com/html/?q="}
 MAX_RESULTS_PER_QUERY = 8
 MAX_QUERIES = 6
 MAX_TITLE_CHARS = 300
-MAX_SNIPPET_CHARS = 1200
+MAX_SNIPPET_CHARS = 600
+MAX_PAGE_CHARS = 2500
+MAX_PAGES_PER_MISSION = 2
+VISIBLE_PAGE_SCRIPT = r"""
+return (() => {
+  const body = document.body;
+  const visibleText = body ? (body.innerText || body.textContent || '') : '';
+  return { url: window.location.href, title: document.title || '', text: visibleText.slice(0, 12000) };
+})();
+"""
 VISIBLE_RESULTS_SCRIPT = r"""
 return (() => {
   const visible = el => {
@@ -54,6 +63,17 @@ class SearchResult:
     snippet: str
     collected_at: str
     evidence_level: str = "search_snippet_unverified"
+
+
+@dataclass(frozen=True)
+class PageEvidence:
+    query: str
+    engine: str
+    title: str
+    url: str
+    visible_text: str
+    collected_at: str
+    evidence_level: str = "visible_page_capture_unverified"
 
 
 def build_search_url(query: str, engine: str = "duckduckgo") -> str:
@@ -149,7 +169,7 @@ def collect_market_research(client, queries: list[str] | None = None) -> list[Se
     seen: set[str] = set()
     for query in chosen:
         try:
-            items = collect_visible_search_results(client, query)
+            items = collect_visible_search_results(client, query, limit=1)
         except ResearchError:
             continue
         for item in items:
@@ -164,13 +184,63 @@ def collect_market_research(client, queries: list[str] | None = None) -> list[Se
     return all_results
 
 
+def parse_visible_page(payload: Any, source: SearchResult) -> PageEvidence:
+    if not isinstance(payload, dict):
+        raise ResearchError("ساختار متن قابل‌مشاهده صفحه معتبر نیست.")
+    url = _safe_public_url(payload.get("url", ""))
+    title = " ".join(str(payload.get("title", "")).split())[:MAX_TITLE_CHARS]
+    visible_text = str(payload.get("text", ""))
+    visible_text = "\n".join(" ".join(line.split()) for line in visible_text.splitlines())
+    visible_text = "\n".join(line for line in visible_text.splitlines() if line)[:MAX_PAGE_CHARS]
+    if not url or not title or len(visible_text) < 160:
+        raise ResearchError("صفحه منبع، متن عمومی کافی و قابل‌مشاهده ارائه نکرد.")
+    return PageEvidence(
+        query=source.query, engine=source.engine, title=title, url=url,
+        visible_text=visible_text,
+        collected_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    )
+
+
+def collect_visible_page(client, source: SearchResult) -> PageEvidence:
+    """Open one public search result and capture bounded rendered body text."""
+    try:
+        client.navigate_public_page(source.url)
+        payload = client.execute_script(VISIBLE_PAGE_SCRIPT)
+        return parse_visible_page(payload, source)
+    except ResearchError:
+        raise
+    except Exception as exc:
+        raise ResearchError("خواندن متن قابل‌مشاهده صفحه عمومی ناموفق بود.") from exc
+
+
+def collect_market_pages(client, sources: list[SearchResult], *,
+                         limit: int = MAX_PAGES_PER_MISSION) -> list[PageEvidence]:
+    """Capture a small number of result pages; never treat them as independently verified."""
+    pages: list[PageEvidence] = []
+    seen: set[str] = set()
+    for source in sources:
+        if len(pages) >= max(1, min(int(limit), MAX_PAGES_PER_MISSION)):
+            break
+        if source.url in seen:
+            continue
+        seen.add(source.url)
+        try:
+            pages.append(collect_visible_page(client, source))
+        except ResearchError:
+            continue
+    return pages
+
+
 def serialize_results(results: list[SearchResult]) -> str:
     return json.dumps([asdict(item) for item in results], ensure_ascii=False, sort_keys=True)
 
 
-def persist_research_results(missions, mission_id: str, sources: list[SearchResult]) -> tuple[int, str]:
-    """Persist collection results without allowing a UI callback exception to escape."""
+def persist_research_results(missions, mission_id: str, sources: list[SearchResult],
+                             pages: list[PageEvidence] | None = None) -> tuple[int, str]:
+    """Persist the mission's exact research bundle without letting a UI callback crash."""
     try:
-        return missions.save_research_sources(mission_id, sources), ""
+        count = missions.save_research_sources(mission_id, sources)
+        missions.save_research_pages(mission_id, pages or [])
+        return count, ""
     except Exception as exc:
         return 0, str(exc)
