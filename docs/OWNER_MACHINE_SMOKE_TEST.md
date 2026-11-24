@@ -1,10 +1,10 @@
-# Owner-machine smoke test — Vitrin AI v0.3.29
+# Owner-machine smoke test — Vitrin AI v0.3.30
 
 This optional checklist verifies the portable build on the owner's actual Windows computer. It does not require CMD, PowerShell, Python commands, GitHub or Notion. Do not use real customer data or send real messages during the test.
 
 ## 1. Launch and basic UI
 
-1. Download the [v0.3.29 portable executable](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.29/Vitrin.exe).
+1. Download the [v0.3.30 portable executable](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.30/Vitrin.exe).
 2. Save `Vitrin.exe` in a normal folder (for example, `Desktop\\vitrin`).
 3. Double-click `Vitrin.exe`; no source ZIP or Python installation step is needed.
 4. Confirm the Persian interface opens. On the home screen, confirm the primary «شروع» button is visible, the default scope is «همه فعالیت‌های کسب‌وکار», and the selector can choose a narrower domain. Confirm the project intake, approval panel and activity list are visible.
@@ -178,3 +178,14 @@ CI tests validate parsing, persistence, bounds and URL policy. They do not prove
 6. Verify the UI/docs never call these checks independent fact verification or semantic QA.
 
 These checks validate URL provenance boundaries and basic output state only. They cannot prove a cited page is truthful, current, representative, or relevant.
+
+
+## 16. Mission artifact integrity
+
+1. Run a harmless mission with at least two stages and wait for the first stage to complete.
+2. In a test copy of the local mission data only, modify or remove the first stage's generated Markdown artifact.
+3. Resume the mission. The executor must detect the SHA-256 mismatch or missing file, mark the current stage as failed/resumable, and make no new provider request using corrupted context.
+4. Confirm the final delivery assembler also refuses to silently omit any missing or modified completed-stage artifact.
+5. Repeat with an unmodified artifact and confirm normal resume behavior is preserved.
+
+Do not modify a real business mission's files for this test. Use a disposable test profile/database.
