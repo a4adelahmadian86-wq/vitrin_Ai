@@ -13,7 +13,7 @@ The problem/needs document is the business source of truth. Vitrin remains indep
 ## Owner experience
 The target product is a Persian RTL Windows desktop application. Routine use happens inside Vitrin; the owner should not need CMD, PowerShell, Python commands, GitHub, Notion, a database console or provider dashboards.
 
-The application uses the user's existing Firefox installation and its native profile registry (`profiles.ini`). If the dedicated **Vitrin-AI** profile is missing, Vitrin creates it automatically through Firefox's supported command-line option; the personal/default profile is left untouched. The selected profile is persisted locally and reused. Eitaa is accessed through Eitaa Web (https://web.eitaa.com/), not EitaaYar. The selected free web AI provider opens in the dedicated profile. The application does not read cookies, passwords, tokens or private browser storage. Eitaa is accessed through Eitaa Web (https://web.eitaa.com/), not EitaaYar. The selected free web AI provider opens in the selected profile. The application does not read cookies, passwords, tokens or private browser storage.
+The application uses the user's existing Firefox installation and its native profile registry (`profiles.ini`). If the dedicated **Vitrin-AI** profile is missing, Vitrin creates it through Firefox's supported command-line option; the personal/default profile is left untouched. The selected profile is persisted locally and reused. Eitaa is accessed through Eitaa Web (https://web.eitaa.com/), not EitaaYar. The application does not read cookies, passwords, tokens or private browser storage.
 
 ## Current local foundation
 - Single-file Windows desktop app: double-click `Vitrin.exe`; it is built with PyInstaller one-file mode and does not require extracting an application folder.
@@ -33,10 +33,9 @@ The application uses the user's existing Firefox installation and its native pro
 - No outbound Eitaa messages are sent. The experimental reader only inspects visible message-like DOM nodes in the currently open Eitaa Web page; it is not a verified all-inbox or channel reader.
 
 ## Verified engineering status
-- Linux CI for 
-- Windows test suite passed; PyInstaller portable build and packaged executable startup smoke test succeeded.
-- Release v0.3.15 is built and published by the Windows release workflow after its Windows tests and packaged executable startup smoke test pass.
-- These checks do not replace the required owner-machine smoke test for the actual Firefox profile, account sessions, DPAPI and GUI behavior.
+- v0.3.16 Windows workflow completed successfully: Windows test suite, PyInstaller one-file build, packaged executable startup smoke test, artifact upload and GitHub Release publication all passed.
+- The published preview asset is `Vitrin.exe` (SHA-256: `a133cd64651badd3b49ca9789241886e3a87852a9f0c254fb2f91ca322e5f1b0`).
+- Automated CI does not replace the required owner-machine acceptance test for Firefox profile isolation, the authenticated Eitaa session, and actual GUI behavior. Eitaa DOM selectors remain unverified until the owner compares extracted records with a harmless live test conversation.
 
 ## Not yet operational
 General autonomous business operation, scheduled source discovery, model-driven multi-agent task decomposition, automated market research, browser task automation, verified Eitaa private-message ingestion, channel enumeration/reading, all outbound Eitaa sending, external notifications while the app is closed, autonomous customer/order execution, independent automated QA and unattended scheduling remain to be built and tested. The current free ChatGPT Web handoff prepares the prompt, copies it to the clipboard and opens the page; the owner still submits the prompt and imports the response. Vitrin does not programmatically extract ChatGPT output or operate external accounts. The current order-to-project workflow is manual and does not execute customer work autonomously. Scheduled backups run only while Vitrin is open. Local operation stops when the PC is off or asleep; it cannot meet a 24/7 requirement in that state. The prior Cloudflare Worker/PWA files are retained as legacy exploration, not the chosen runtime.
