@@ -17,6 +17,12 @@ EVALUATION_ONLY_MODELS = ("qwen/qwen3.8-27b",)
 MAX_PROMPT_CHARS = 60_000
 MAX_OUTPUT_TOKENS = 8_000
 
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 # Until Persian task benchmarks exist, quality-sensitive tasks stay on the
 # production GPT-OSS 120B model. Qwen is preview-only and cannot be routed here.
 TASK_MODEL_ROUTING = {
