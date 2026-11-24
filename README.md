@@ -33,7 +33,7 @@ The application uses the user's existing Firefox installation and its native pro
 - No outbound Eitaa messages are sent. The experimental reader only inspects visible message-like DOM nodes in the currently open Eitaa Web page; it is not a verified all-inbox or channel reader.
 
 ## Verified engineering status
-- v0.3.23 verified on Windows: **110 tests passed**, including a real Tk application-construction/initial-refresh regression test that checks the task counter and primary UI trees. PyInstaller one-file packaging and the packaged executable's 15-second startup smoke test also passed; the GitHub Release asset is published.
+- v0.3.23: Linux CI tests passed; Windows test suite and PyInstaller one-file packaging passed. The first-ingestion approval helper has automated coverage. Live Eitaa DOM correctness and the actual authenticated Firefox session still require owner-machine acceptance.
 - The exact executable size and SHA-256 digest are published in the GitHub Release metadata.
 - Automated CI does not replace the required owner-machine acceptance test for Firefox profile isolation, the authenticated Eitaa session, and actual GUI behavior. Eitaa DOM selectors remain unverified until the owner compares extracted records with a harmless live test conversation.
 
