@@ -29,9 +29,9 @@ def make_mission(tmp_path, monkeypatch, *, attachments=()):
     store = Store(tmp_path / "vitrin.sqlite3")
     missions = MissionManager(store)
     mission_id = missions.create(
-        scope="market_research",
+        scope="custom_project" if attachments else "market_research",
         title="بررسی بازار",
-        brief="فقط اطلاعات عمومی بازار را تحلیل کن.",
+        brief="فقط اطلاعات عمومی بازار را تحلیل کن." if attachments else "",
         attachment_paths=list(attachments),
     )
     return store, missions, mission_id
