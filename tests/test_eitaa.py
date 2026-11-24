@@ -137,3 +137,83 @@ def test_inspector_reads_only_after_page_guard():
     client = Client()
     assert inspect_eitaa_page(client)[0].text == "سلام"
     assert client.calls == 2
+
+
+def test_first_eitaa_ingestion_requires_owner_sample_confirmation():
+    from vitrin_ai.eitaa import ingest_visible_messages_with_owner_acceptance, VisibleMessage
+
+    class Inbox:
+        calls = 0
+        def ingest(self, messages):
+            self.calls += 1
+            return {"inserted": len(messages), "duplicates": 0}
+
+    inbox = Inbox()
+    persisted = []
+    prompts = []
+    message = VisibleMessage("m1", "c1", "فرستنده", "سلام", "امروز", "private")
+
+    result = ingest_visible_messages_with_owner_acceptance(
+        inbox, [message], accepted_version=None, current_version="0.3.22",
+        confirm=lambda preview: prompts.append(preview) or False,
+        persist_acceptance=persisted.append,
+    )
+    assert result == {"inserted": 0, "duplicates": 0, "accepted": False}
+    assert inbox.calls == 0
+    assert persisted == []
+    assert len(prompts) == 1
+    assert "سلام" in prompts[0]
+
+
+def test_eitaa_ingestion_persists_only_after_owner_accepts_sample():
+    from vitrin_ai.eitaa import ingest_visible_messages_with_owner_acceptance, VisibleMessage
+
+    class Inbox:
+        calls = 0
+        def ingest(self, messages):
+            self.calls += 1
+            return {"inserted": 1, "duplicates": 0}
+
+    inbox = Inbox()
+    persisted = []
+    result = ingest_visible_messages_with_owner_acceptance(
+        inbox, [VisibleMessage("m1", "c1", "مشتری", "قیمت؟")],
+        accepted_version=None, current_version="0.3.22",
+        confirm=lambda preview: True,
+        persist_acceptance=persisted.append,
+    )
+    assert result == {"inserted": 1, "duplicates": 0, "accepted": True}
+    assert inbox.calls == 1
+    assert persisted == ["0.3.22"]
+
+
+def test_eitaa_acceptance_is_version_scoped_and_empty_snapshot_never_ingests():
+    from vitrin_ai.eitaa import ingest_visible_messages_with_owner_acceptance, VisibleMessage
+
+    class Inbox:
+        calls = 0
+        def ingest(self, messages):
+            self.calls += 1
+            return {"inserted": len(messages), "duplicates": 0}
+
+    inbox = Inbox()
+    persisted = []
+    prompts = []
+    message = VisibleMessage("m1", "c1", "مشتری", "سلام")
+    result = ingest_visible_messages_with_owner_acceptance(
+        inbox, [message], accepted_version="0.3.22", current_version="0.3.22",
+        confirm=lambda preview: prompts.append(preview) or False,
+        persist_acceptance=persisted.append,
+    )
+    assert result["accepted"] is True
+    assert inbox.calls == 1
+    assert prompts == []
+    assert persisted == []
+
+    empty = ingest_visible_messages_with_owner_acceptance(
+        inbox, [], accepted_version=None, current_version="0.3.22",
+        confirm=lambda preview: prompts.append(preview) or True,
+        persist_acceptance=persisted.append,
+    )
+    assert empty == {"inserted": 0, "duplicates": 0, "accepted": False}
+    assert inbox.calls == 1
