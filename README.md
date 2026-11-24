@@ -1,8 +1,8 @@
 # Vitrin AI — local business operations system
 
-## Latest Preview — v0.3.16
+## Latest Preview — v0.3.17 (provider onboarding and evaluation)
 
-[Download Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.16/Vitrin.exe) · [Release notes](docs/RELEASE_NOTES_v0.3.16.md) · [Eitaa inbox implementation status](docs/EITAA_INBOX_IMPLEMENTATION.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.16)
+[Download Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.17/Vitrin.exe) · [Release notes](docs/RELEASE_NOTES_v0.3.17.md) · [Eitaa inbox implementation status](docs/EITAA_INBOX_IMPLEMENTATION.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.17)
 
 
 ## Mission
@@ -33,8 +33,7 @@ The application uses the user's existing Firefox installation and its native pro
 - No outbound Eitaa messages are sent. The experimental reader only inspects visible message-like DOM nodes in the currently open Eitaa Web page; it is not a verified all-inbox or channel reader.
 
 ## Verified engineering status
-- v0.3.16 Windows workflow completed successfully: Windows test suite, PyInstaller one-file build, packaged executable startup smoke test, artifact upload and GitHub Release publication all passed.
-- The published preview asset is `Vitrin.exe` (SHA-256: `a133cd64651badd3b49ca9789241886e3a87852a9f0c254fb2f91ca322e5f1b0`).
+- v0.3.16 is the previous verified Windows release. v0.3.17 is undergoing Windows validation; its executable and release must not be treated as available until the build workflow completes successfully.
 - Automated CI does not replace the required owner-machine acceptance test for Firefox profile isolation, the authenticated Eitaa session, and actual GUI behavior. Eitaa DOM selectors remain unverified until the owner compares extracted records with a harmless live test conversation.
 
 ## Not yet operational
