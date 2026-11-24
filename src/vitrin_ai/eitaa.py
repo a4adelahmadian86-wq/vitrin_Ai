@@ -239,6 +239,20 @@ def assess_message(text: str) -> MessageAssessment:
     return MessageAssessment("general", "normal", False, "نشانه قطعی درخواست در قواعد ساده پیدا نشد.")
 
 
+def format_visible_message_preview(messages: list[VisibleMessage], *, limit: int = 5) -> str:
+    """Build a local-only sample for owner verification before first ingestion."""
+    if not messages:
+        return "هیچ پیام قابل‌مشاهده‌ای برای نمونه‌برداری وجود ندارد."
+    rows = []
+    for index, message in enumerate(messages[:max(1, min(int(limit), 10))], start=1):
+        rows.append(
+            f"{index}) گفتگو: {message.conversation or 'شناسه نامشخص'}\\n"
+            f"فرستنده: {message.sender or 'نامشخص'} | زمان: {message.timestamp or 'نامشخص'}\\n"
+            f"متن: {message.text[:280]}"
+        )
+    return "\\n\\n".join(rows)
+
+
 def inspect_eitaa_page(client: MarionetteClient) -> list[VisibleMessage]:
     state = client.execute_script(
         "return {url: location.href, title: document.title, ready: document.readyState};"
