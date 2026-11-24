@@ -19,7 +19,7 @@ from .web_handoff import WebAIHandoff, WebAIHandoffError
 from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAPISecretStore, PRIMARY_MODEL, EVALUATION_ONLY_MODELS
 from .missions import MissionManager, MissionError, MISSION_SCOPES
 from .mission_executor import GroqMissionExecutor, MissionExecutionError
-from .research import ResearchError, collect_market_research, persist_research_results
+from .research import ResearchError, collect_market_research, collect_market_pages, persist_research_results
 from .eitaa import (EitaaInbox, MarionetteClient, inspect_eitaa_page, EitaaConnectionError, EitaaPageError, ingest_visible_messages_with_owner_acceptance)
 
 
@@ -427,6 +427,7 @@ class VitrinApp:
 
         def worker():
             sources = []
+            pages = []
             error = None
             try:
                 if not self.browser.open_public_research():
@@ -438,6 +439,7 @@ class VitrinApp:
                     try:
                         with client:
                             sources = collect_market_research(client)
+                            pages = collect_market_pages(client, sources, limit=3)
                         break
                     except EitaaConnectionError as exc:
                         last_error = exc
@@ -453,7 +455,7 @@ class VitrinApp:
 
             def finish_collection():
                 self._research_running.discard(mission_id)
-                count, save_error = persist_research_results(self.missions, mission_id, sources)
+                count, save_error = persist_research_results(self.missions, mission_id, sources, pages)
                 collection_error = error or save_error
                 if collection_error:
                     self.mission_status.configure(
@@ -466,7 +468,7 @@ class VitrinApp:
                     )
                 else:
                     self.mission_status.configure(
-                        text=f"{count} سرنخ عمومی از Firefox ثبت شد؛ برای ارسال هر داده به Groq، متن و فهرست منابع را بازبینی و تأیید کن."
+                        text=f"{count} سرنخ جست‌وجو و {len(pages)} متن صفحه عمومی از Firefox ثبت شد؛ همه منابع و متن ارسالی به Groq را بازبینی و تأیید کن."
                     )
                 self.execute_selected_mission_with_groq(mission_id, _research_ready=True)
 
