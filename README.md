@@ -1,8 +1,8 @@
 # Vitrin AI — local business operations system
 
-## Latest Preview — v0.3.19 (owner-approved Groq mission execution)
+## Latest Preview — v0.3.20 (owner-approved Groq mission execution)
 
-[Download Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.19/Vitrin.exe) · [Release notes](docs/RELEASE_NOTES_v0.3.19.md) · [Eitaa inbox implementation status](docs/EITAA_INBOX_IMPLEMENTATION.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.19)
+[Download Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.20/Vitrin.exe) · [Release notes](docs/RELEASE_NOTES_v0.3.20.md) · [Eitaa inbox implementation status](docs/EITAA_INBOX_IMPLEMENTATION.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.20)
 
 
 ## Mission
@@ -33,7 +33,7 @@ The application uses the user's existing Firefox installation and its native pro
 - No outbound Eitaa messages are sent. The experimental reader only inspects visible message-like DOM nodes in the currently open Eitaa Web page; it is not a verified all-inbox or channel reader.
 
 ## Verified engineering status
-- v0.3.19 verified on Windows: **110 tests passed**, including a real Tk application-construction/initial-refresh regression test that checks the task counter and primary UI trees. PyInstaller one-file packaging and the packaged executable's 15-second startup smoke test also passed; the GitHub Release asset is published.
+- v0.3.20 verified on Windows: **110 tests passed**, including a real Tk application-construction/initial-refresh regression test that checks the task counter and primary UI trees. PyInstaller one-file packaging and the packaged executable's 15-second startup smoke test also passed; the GitHub Release asset is published.
 - Published `Vitrin.exe`: 14,968,774 bytes · SHA-256: `f8265d5a9dacb2dea7f1dcfab53b4f86970b227c5bc56b89929d279e2665ea3e`.
 - Automated CI does not replace the required owner-machine acceptance test for Firefox profile isolation, the authenticated Eitaa session, and actual GUI behavior. Eitaa DOM selectors remain unverified until the owner compares extracted records with a harmless live test conversation.
 
