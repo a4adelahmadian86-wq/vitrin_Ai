@@ -80,7 +80,7 @@ def test_public_mission_executes_and_persists_audited_delivery(tmp_path, monkeyp
 
     artifact = Path(result["artifact_path"])
     assert artifact.is_file()
-    assert "AI-generated; claims and external sources require owner review" in artifact.read_text(encoding="utf-8")
+    assert "خروجی AI؛ شواهد مستقل محسوب نمی‌شود" in artifact.read_text(encoding="utf-8")
     assert result["artifact_sha256"]
     assert len(provider.calls) == len(missions.get(mission_id)["plan"])
     assert provider.calls[0]["task_type"] == "research"
@@ -95,7 +95,7 @@ def test_public_mission_executes_and_persists_audited_delivery(tmp_path, monkeyp
     events = store.db.execute(
         "SELECT event_type FROM mission_events WHERE mission_id=?", (mission_id,)
     ).fetchall()
-    assert any(row["event_type"] == "mission.groq_api_delivered" for row in events)
+    assert any(row["event_type"] == "mission.groq_multistage_delivered" for row in events)
     assert missions.list_steps()[-1]["status"] == "completed"
     store.close()
 
