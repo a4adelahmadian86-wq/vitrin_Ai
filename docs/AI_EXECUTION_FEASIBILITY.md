@@ -1,7 +1,7 @@
 # AI execution feasibility and privacy decision
 
 **Reviewed:** 2026-11-24  
-**Status (2026-11-24):** Groq adapter, guarded sequential multi-stage executor, fixed 15-stage whole-business workflow, mission-scoped public search snippets, and bounded visible public-page text capture for S02, and deterministic source-citation/output-quality gates and SHA-256 verification of completed mission artifacts are merged into `main` for v0.3.30. Live Firefox owner-machine acceptance is still pending. No Groq account has been connected, no API key has been received, ZDR is not verified, and no live request or Persian quality benchmark has run.
+**Status (2026-11-24):** Groq adapter, guarded sequential multi-stage executor, fixed 15-stage whole-business workflow, mission-scoped public search snippets, and bounded visible public-page text capture for S02, and deterministic source-citation/output-quality gates and SHA-256 verification of completed mission artifacts and public-page DNS/redirect destination checks are merged into `main` for v0.3.31. Live Firefox owner-machine acceptance is still pending. No Groq account has been connected, no API key has been received, ZDR is not verified, and no live request or Persian quality benchmark has run.
 
 ## Current architecture and constraints
 
@@ -121,3 +121,11 @@ No customer messages, owner-confidential documents, credentials, financial data,
 - Missing, unreadable, malformed or modified artifacts block execution. The executor does not silently omit prior work and continue with incomplete context.
 - Artifact loading occurs inside the stage failure handler so an integrity failure is audited and the current stage does not remain stuck in `running`.
 - This verifies file integrity only; it does not establish that the AI-generated content is factually correct.
+
+
+## Public-page navigation safety (v0.3.31)
+
+- Validate the initial public HTTPS hostname, credentials, port and reserved/local suffixes before navigating.
+- Resolve DNS on the owner machine and reject domains that resolve to any private or reserved IP address; DNS resolution failure is fail-closed.
+- Recheck the final URL after Firefox completes navigation and reject unsafe redirect destinations before extracting page text.
+- Limitation: Firefox follows redirects as part of navigation; the final destination can only be inspected after that navigation has occurred. The application does not read page content after an unsafe destination is detected.

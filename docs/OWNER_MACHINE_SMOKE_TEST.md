@@ -1,10 +1,10 @@
-# Owner-machine smoke test — Vitrin AI v0.3.30
+# Owner-machine smoke test — Vitrin AI v0.3.31
 
 This optional checklist verifies the portable build on the owner's actual Windows computer. It does not require CMD, PowerShell, Python commands, GitHub or Notion. Do not use real customer data or send real messages during the test.
 
 ## 1. Launch and basic UI
 
-1. Download the [v0.3.30 portable executable](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.30/Vitrin.exe).
+1. Download the [v0.3.31 portable executable](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.31/Vitrin.exe).
 2. Save `Vitrin.exe` in a normal folder (for example, `Desktop\\vitrin`).
 3. Double-click `Vitrin.exe`; no source ZIP or Python installation step is needed.
 4. Confirm the Persian interface opens. On the home screen, confirm the primary «شروع» button is visible, the default scope is «همه فعالیت‌های کسب‌وکار», and the selector can choose a narrower domain. Confirm the project intake, approval panel and activity list are visible.
@@ -189,3 +189,14 @@ These checks validate URL provenance boundaries and basic output state only. The
 5. Repeat with an unmodified artifact and confirm normal resume behavior is preserved.
 
 Do not modify a real business mission's files for this test. Use a disposable test profile/database.
+
+
+## 17. Public page DNS and redirect safety
+
+1. Use a disposable test profile and a public HTTPS source domain that resolves to globally routable IP addresses. Confirm the page can be opened and captured.
+2. Mock or configure a test hostname that resolves to a private IP such as RFC1918 space. Confirm Vitrin rejects it before issuing the Firefox navigation command.
+3. Test reserved/local suffixes such as `.internal`, `.local`, `.test` and `.onion`; confirm they are rejected.
+4. Test a public source that redirects to a private IP. Firefox may follow the redirect before the final URL can be checked, but Vitrin must reject the destination and must not extract or store its page text.
+5. Test DNS failure and confirm the page is skipped rather than bypassing the safety check.
+
+These tests do not eliminate all browser/network risks; they reduce the chance of navigating to private or reserved destinations from search results.
