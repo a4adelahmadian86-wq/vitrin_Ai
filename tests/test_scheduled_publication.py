@@ -1,0 +1,129 @@
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from vitrin_ai.operations import BusinessOperations
+from vitrin_ai.store import Store
+
+
+def make_ready_draft(tmp_path, monkeypatch, *, body="پست زمان‌بندی‌شده"):
+    monkeypatch.setattr("vitrin_ai.operations.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    operations = BusinessOperations(store)
+    content_id = operations.create_content_draft(title="پست", body=body)
+    checks = {key: True for key in operations.CONTENT_QA_CHECKS}
+    operations.record_content_qa(content_id, checks)
+    return store, operations, content_id
+
+
+def future_time(minutes=2):
+    return (datetime.now().astimezone() + timedelta(minutes=minutes)).isoformat(timespec="minutes")
+
+
+def test_scheduled_publication_is_exactly_approved_and_due(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
+    try:
+        scheduled_at = future_time(2)
+        schedule_id = operations.plan_content_publication(
+            content_id, scheduled_at, owner_confirmed=True, destination="@my_channel"
+        )
+        item = operations.get_content_calendar_item(schedule_id)
+        assert item["publication_state"] == "ready"
+        assert item["destination"] == "my_channel"
+        assert item["approved_body_sha256"]
+        due_at = datetime.fromisoformat(scheduled_at) + timedelta(seconds=1)
+        assert [row["id"] for row in operations.list_due_content_calendar(now=due_at)] == [schedule_id]
+    finally:
+        store.close()
+
+
+def test_scheduled_publication_claim_is_atomic_and_completed_once(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
+    try:
+        schedule_id = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+        assert operations.begin_scheduled_publication(schedule_id) is True
+        assert operations.begin_scheduled_publication(schedule_id) is False
+        operations.complete_scheduled_publication(
+            schedule_id, message_id=123, chat_id=456, chat_username="my_channel"
+        )
+        item = operations.get_content_calendar_item(schedule_id)
+        assert item["status"] == "published"
+        assert item["publication_state"] == "published"
+        assert item["published_message_id"] == "123"
+        assert operations.begin_scheduled_publication(schedule_id) is False
+    finally:
+        store.close()
+
+
+def test_ambiguous_and_interrupted_schedules_are_never_retried(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
+    try:
+        first = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+        assert operations.begin_scheduled_publication(first)
+        operations.fail_scheduled_publication(first, "network timeout", ambiguous=True)
+        assert operations.get_content_calendar_item(first)["publication_state"] == "ambiguous"
+        assert operations.list_due_content_calendar(now=datetime.now().astimezone() + timedelta(minutes=5)) == []
+
+        second = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+        assert operations.begin_scheduled_publication(second)
+        assert operations.reconcile_interrupted_publications() == 1
+        assert operations.get_content_calendar_item(second)["publication_state"] == "ambiguous"
+        assert operations.begin_scheduled_publication(second) is False
+    finally:
+        store.close()
+
+
+def test_content_edit_and_qa_block_cancel_unsent_schedule(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
+    try:
+        first = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+        operations.update_content_draft(content_id, title="نسخه جدید", body="متن اصلاح‌شده")
+        assert operations.get_content_calendar_item(first)["status"] == "cancelled"
+
+        checks = {key: True for key in operations.CONTENT_QA_CHECKS}
+        operations.record_content_qa(content_id, checks)
+        second = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+        operations.set_content_qa(content_id, "needs_review")
+        assert operations.get_content_calendar_item(second)["status"] == "cancelled"
+    finally:
+        store.close()
+
+
+def test_late_schedule_expires_instead_of_posting_stale_content(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
+    try:
+        scheduled_at = future_time(1)
+        schedule_id = operations.plan_content_publication(
+            content_id, scheduled_at, owner_confirmed=True, destination="my_channel"
+        )
+        late = datetime.fromisoformat(scheduled_at) + timedelta(minutes=16)
+        assert operations.expire_overdue_content_schedules(now=late) == 1
+        item = operations.get_content_calendar_item(schedule_id)
+        assert item["publication_state"] == "expired"
+        assert operations.list_due_content_calendar(now=late) == []
+    finally:
+        store.close()
+
+
+def test_internal_calendar_entry_is_not_automatically_dispatched(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
+    try:
+        schedule_id = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True
+        )
+        item = operations.get_content_calendar_item(schedule_id)
+        assert item["publication_state"] == "internal"
+        assert operations.list_due_content_calendar(
+            now=datetime.fromisoformat(item["scheduled_at"]) + timedelta(minutes=1)
+        ) == []
+    finally:
+        store.close()
