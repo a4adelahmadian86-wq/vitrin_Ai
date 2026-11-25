@@ -95,3 +95,33 @@ def test_handoff_remembers_selected_provider_across_response_import(tmp_path):
         assert result["model"].startswith("ChatGPT Web")
     finally:
         store.close()
+
+
+
+def test_manual_chatgpt_handoff_includes_channel_research_as_untrusted_evidence(tmp_path):
+    from vitrin_ai.research import PageEvidence, SearchResult
+
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        source = SearchResult(
+            query="پرسش‌های پرتکرار مخاطب",
+            engine="duckduckgo",
+            title="پرسش‌های مخاطبان",
+            url="https://example.com/questions",
+            snippet="سرنخ جست‌وجوی عمومی؛ تأییدنشده",
+            collected_at="2026-11-25T06:00:00+00:00",
+        )
+        page = PageEvidence(
+            query=source.query, engine=source.engine, title="متن صفحه پرسش‌ها",
+            url=source.url, visible_text="محتوای صفحه عمومی " * 30,
+            collected_at=source.collected_at,
+        )
+        manager.save_research_sources(mission_id, [source])
+        manager.save_research_pages(mission_id, [page])
+        prompt = ChatGPTWebHandoff(store, tmp_path / "deliveries").prepare(mission_id)
+        assert "تحقیق عمومی مرتبط با موضوع کانال" in prompt
+        assert "https://example.com/questions" in prompt
+        assert "متن صفحه پرسش‌ها" in prompt
+        assert "غیرقابل‌اعتمادند" in prompt
+    finally:
+        store.close()
