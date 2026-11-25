@@ -170,3 +170,19 @@ def test_scheduled_publication_rejects_multiple_media_and_long_caption(tmp_path,
             )
     finally:
         store.close()
+
+
+def test_media_change_invalidates_scheduled_publication(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch, body="کپشن")
+    try:
+        source = tmp_path / "cover.png"
+        source.write_bytes(b"image")
+        asset_id = operations.add_content_asset(content_id, source)
+        schedule_id = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+        operations.delete_content_asset(asset_id)
+        item = operations.get_content_calendar_item(schedule_id)
+        assert item["status"] == "cancelled"
+    finally:
+        store.close()
