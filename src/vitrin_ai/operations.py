@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from .store import utc_now
-from .config import app_data_dir
+from .browser import app_data_dir
 
 
 class OperationsError(ValueError):
