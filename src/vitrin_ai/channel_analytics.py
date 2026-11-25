@@ -259,7 +259,7 @@ def extract_selected_topic_draft(text: str) -> dict[str, object]:
     """Extract and validate the owner-reviewable draft from a topic-planning report."""
     if not isinstance(text, str):
         raise ValueError("خروجی تحلیل کانال متنی نیست.")
-    start = text.find(SELECTED_TOPIC_DRAFT_START)
+    start = text.rfind(SELECTED_TOPIC_DRAFT_START)
     end = text.find(SELECTED_TOPIC_DRAFT_END, start + len(SELECTED_TOPIC_DRAFT_START))
     if start < 0 or end < 0:
         raise ValueError("بلوک ساختاریافته پیش‌نویس موضوع منتخب در خروجی پیدا نشد.")
