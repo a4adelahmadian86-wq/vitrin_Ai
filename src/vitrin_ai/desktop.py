@@ -1493,38 +1493,59 @@ class VitrinApp:
         def open_content_calendar():
             calendar = tk.Toplevel(window)
             calendar.title("تقویم محتوای کانال")
-            calendar.geometry("850x520")
+            calendar.geometry("1050x560")
             calendar.transient(window)
-            ttk.Label(calendar, text="تقویم انتشار داخلی", style="Title.TLabel").pack(
+            ttk.Label(calendar, text="تقویم و انتشار خودکار کانال", style="Title.TLabel").pack(
                 anchor="e", padx=16, pady=(14, 8)
             )
             ttk.Label(
-                calendar, text="موارد زیر فقط برنامه‌ریزی شده‌اند و هیچ پستی خودکار منتشر نمی‌شود.",
-                style="Muted.TLabel",
+                calendar,
+                text="انتشار فقط برای برنامه‌هایی فعال است که مالک متن کامل و مقصد را تأیید کرده باشد. "
+                     "ویترین باید در موعد مقرر باز و آنلاین باشد؛ موارد بیش از ۱۵ دقیقه دیرشده منقضی می‌شوند.",
+                style="Muted.TLabel", wraplength=1000, justify="right",
             ).pack(anchor="e", padx=16, pady=(0, 10))
             calendar_tree = ttk.Treeview(
-                calendar, columns=("date", "status", "qa"), show="tree headings", height=15
+                calendar, columns=("date", "state", "qa", "result"),
+                show="tree headings", height=15,
             )
             calendar_tree.heading("#0", text="محتوا")
             calendar_tree.heading("date", text="زمان")
-            calendar_tree.heading("status", text="وضعیت")
+            calendar_tree.heading("state", text="وضعیت انتشار")
             calendar_tree.heading("qa", text="QA")
-            calendar_tree.column("#0", width=360, anchor="e")
-            calendar_tree.column("date", width=190, anchor="center")
-            calendar_tree.column("status", width=120, anchor="center")
-            calendar_tree.column("qa", width=100, anchor="center")
+            calendar_tree.heading("result", text="شناسه پیام")
+            calendar_tree.column("#0", width=300, anchor="e")
+            calendar_tree.column("date", width=180, anchor="center")
+            calendar_tree.column("state", width=150, anchor="center")
+            calendar_tree.column("qa", width=90, anchor="center")
+            calendar_tree.column("result", width=180, anchor="center")
             calendar_tree.pack(fill="both", expand=True, padx=16, pady=8)
+            state_labels = {
+                "internal": "فقط تقویم",
+                "ready": "منتظر موعد",
+                "sending": "در حال ارسال",
+                "published": "منتشر شد",
+                "ambiguous": "نتیجه نامشخص",
+                "failed": "متوقف",
+                "expired": "منقضی",
+            }
             for item in self.operations.list_content_calendar():
                 calendar_tree.insert(
                     "", "end", iid=item["id"], text=item["title"],
-                    values=(item["scheduled_at"], "برنامه‌ریزی‌شده", item["qa_status"]),
+                    values=(
+                        item["scheduled_at"],
+                        state_labels.get(item["publication_state"], item["publication_state"]),
+                        item["qa_status"],
+                        item["published_message_id"] or "—",
+                    ),
                 )
+
             def cancel_selected():
                 selected = calendar_tree.selection()
                 if not selected:
                     return
                 if not messagebox.askyesno(
-                    "لغو زمان‌بندی", "این مورد از تقویم داخلی لغو شود؟",
+                    "لغو زمان‌بندی",
+                    "این برنامه از تقویم حذف شود و در موعد مقرر ارسال نشود؟",
                     parent=calendar,
                 ):
                     return
@@ -1535,8 +1556,12 @@ class VitrinApp:
                     return
                 calendar.destroy()
                 open_content_calendar()
-            ttk.Button(calendar, text="لغو مورد انتخاب‌شده",
-                       command=cancel_selected).pack(anchor="e", padx=16, pady=10)
+
+            ttk.Button(
+                calendar, text="لغو برنامه انتخاب‌شده",
+                command=cancel_selected,
+            ).pack(anchor="e", padx=16, pady=10)
+
 
         ttk.Button(left, text="پیش‌نویس جدید", command=new_draft).pack(fill="x", pady=(8, 4))
         ttk.Button(left, text="تقویم محتوا", command=open_content_calendar).pack(fill="x", pady=4)
