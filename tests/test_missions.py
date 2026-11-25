@@ -59,35 +59,14 @@ def test_project_creation_is_rejected_even_with_brief_and_attachment(tmp_path: P
     with pytest.raises(MissionError, match="فقط مأموریت‌های مرتبط"):
         missions.create(scope="custom_project", title="پروژه", brief="شرح پروژه", attachment_paths=[str(source)])
     store.close()
-    source.write_text("هدف پروژه و معیار تحویل", encoding="utf-8")
-    mission_id = missions.create(
-        scope="custom_project",
-        title="تحویل پروژه",
-        brief="یک نرم‌افزار کامل بساز و مستندات و آزمون‌ها را تحویل بده.",
-        attachment_paths=[str(source)],
-    )
-    mission = missions.get(mission_id)
-    attachment = mission["attachments"][0]
-    stored = Path(attachment["stored_path"])
-    assert stored.is_file()
-    assert stored.read_text(encoding="utf-8") == source.read_text(encoding="utf-8")
-    assert attachment["sha256"] == hashlib.sha256(stored.read_bytes()).hexdigest()
-    assert len(mission["plan"]) >= 5
-    assert len([s for s in missions.list_steps() if s["mission_id"] == mission_id]) == len(mission["plan"])
-    assert mission["status"] == "waiting_for_executor"
-    store.close()
 
 
-def test_invalid_scope_and_non_project_attachments_are_rejected(tmp_path: Path, monkeypatch):
+def test_invalid_scope_is_rejected(tmp_path: Path, monkeypatch):
     monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
     store = Store(tmp_path / "vitrin.sqlite3")
     missions = MissionManager(store)
     with pytest.raises(MissionError, match="حوزه"):
         missions.create(scope="made_up")
-    source = tmp_path / "brief.md"
-    source.write_text("brief", encoding="utf-8")
-    with pytest.raises(MissionError, match="فقط در حالت پروژه"):
-        missions.create(scope="business", attachment_paths=[str(source)])
     store.close()
 
 
