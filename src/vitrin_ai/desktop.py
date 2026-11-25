@@ -1309,11 +1309,33 @@ class VitrinApp:
                     parent=window,
                 )
                 return
+            channel = self.store.get_setting("eitaayar_channel_id", "").strip()
+            if not channel or not self.eitaayar_token_store.path.is_file():
+                messagebox.showwarning(
+                    "اتصال ایتایار آماده نیست",
+                    "برای زمان‌بندی انتشار خودکار، ابتدا توکن ایتایار و شناسه کانال را در تنظیمات ثبت کن.",
+                    parent=window,
+                )
+                return
+            try:
+                channel = EitaaYarClient.validate_chat_id(channel)
+                assets = self.operations.list_content_assets(selected_id["value"])
+                if len(assets) > 1:
+                    raise OperationsError("زمان‌بندی فعلاً فقط یک رسانه برای هر پست پشتیبانی می‌کند.")
+                if assets and len(draft["body"]) > 1000:
+                    raise OperationsError("زیرنویس رسانه باید حداکثر ۱۰۰۰ نویسه باشد.")
+                if not all(self.operations.verify_content_asset(asset) for asset in assets):
+                    raise OperationsError("هش رسانه تغییر کرده است؛ زمان‌بندی مسدود شد.")
+            except (OperationsError, EitaaYarError) as exc:
+                messagebox.showerror("آماده‌سازی زمان‌بندی", str(exc), parent=window)
+                return
+
             dialog = tk.Toplevel(window)
-            dialog.title("زمان‌بندی محتوای کانال")
-            dialog.geometry("480x300")
+            dialog.title("زمان‌بندی انتشار کانال")
+            dialog.geometry("480x310")
             dialog.transient(window)
-            ttk.Label(dialog, text="برنامه‌ریزی انتشار", style="Title.TLabel").pack(
+            dialog.grab_set()
+            ttk.Label(dialog, text="برنامه‌ریزی انتشار خودکار", style="Title.TLabel").pack(
                 anchor="e", padx=16, pady=(14, 8)
             )
             from datetime import timedelta
@@ -1325,38 +1347,94 @@ class VitrinApp:
             ttk.Label(dialog, text="ساعت محلی (۲۴ ساعته)", style="Section.TLabel").pack(anchor="e", padx=16)
             ttk.Entry(dialog, textvariable=time_var, justify="right").pack(fill="x", padx=16, pady=(4, 10))
             ttk.Label(
-                dialog, text="این فقط در تقویم داخلی ثبت می‌شود؛ اعلان یا انتشار خودکار ندارد.",
-                style="Muted.TLabel",
+                dialog,
+                text="با تأیید نهایی، همین متن و رسانه در موعد مقرر منتشر می‌شود. ویترین باید باز و آنلاین باشد؛ "
+                     "اگر بیش از ۱۵ دقیقه از موعد بگذرد، انتشار خودکار متوقف می‌شود.",
+                style="Muted.TLabel", wraplength=430, justify="right",
             ).pack(anchor="e", padx=16, pady=4)
+
             def submit_schedule():
                 try:
                     local_time = datetime.strptime(
                         date_var.get().strip() + " " + time_var.get().strip(),
                         "%Y-%m-%d %H:%M",
                     ).replace(tzinfo=datetime.now().astimezone().tzinfo)
-                    if not messagebox.askyesno(
-                        "تأیید زمان‌بندی",
-                        f"محتوا: {draft['title']}\nزمان محلی: {local_time:%Y-%m-%d %H:%M}\n\n"
-                        "این فقط در تقویم داخلی ثبت می‌شود و هیچ پستی ارسال نخواهد شد. تأیید می‌کنی؟",
-                        parent=dialog,
-                    ):
-                        return
-                    schedule_id = self.operations.plan_content_publication(
-                        selected_id["value"], local_time.isoformat(timespec="minutes"),
-                        owner_confirmed=True,
-                    )
+                    if local_time <= datetime.now().astimezone():
+                        raise OperationsError("زمان انتشار باید در آینده باشد.")
                 except (ValueError, OperationsError) as exc:
                     messagebox.showerror("زمان‌بندی نامعتبر", str(exc), parent=dialog)
                     return
-                dialog.destroy()
-                messagebox.showinfo(
-                    "به تقویم افزوده شد",
-                    "محتوا در تقویم داخلی ثبت شد. ویترین در این نسخه آن را به ایتا ارسال نمی‌کند.",
-                    parent=window,
+
+                review = tk.Toplevel(dialog)
+                review.title("بازبینی و تأیید انتشار زمان‌بندی‌شده")
+                review.geometry("900x720")
+                review.minsize(700, 550)
+                review.transient(dialog)
+                ttk.Label(
+                    review, text=f"مقصد دقیق: ایتا / {channel}    |    زمان محلی: {local_time:%Y-%m-%d %H:%M}",
+                    style="Section.TLabel", wraplength=850, justify="right",
+                ).pack(anchor="e", padx=16, pady=(14, 8))
+                ttk.Label(review, text=f"عنوان: {draft['title']}", style="Title.TLabel").pack(
+                    anchor="e", padx=16, pady=4
                 )
-                open_content_calendar()
-            ttk.Button(dialog, text="تأیید و افزودن به تقویم", command=submit_schedule,
+                preview = tk.Text(
+                    review, wrap="word", height=18, bg=PANEL, fg=TEXT,
+                    relief="solid", bd=1, padx=12, pady=10,
+                    font=("Segoe UI", 10),
+                )
+                preview.pack(fill="both", expand=True, padx=16, pady=8)
+                preview.insert("1.0", draft["body"])
+                preview.configure(state="disabled")
+                asset_note = (
+                    "\n".join(
+                        f"{asset['name']} — {asset['size_bytes']:,} بایت — SHA-256: {asset['sha256']}"
+                        for asset in assets
+                    ) if assets else "بدون پیوست"
+                )
+                ttk.Label(
+                    review, text=f"رسانه: {asset_note}",
+                    style="Muted.TLabel", wraplength=850, justify="right",
+                ).pack(anchor="e", padx=16, pady=5)
+                ttk.Label(
+                    review,
+                    text="تأیید این پنجره اجازه انتشار همین نسخه در مقصد و زمان نمایش‌داده‌شده است. "
+                         "پس از شروع ارسال، نتیجه مبهم به‌صورت خودکار تکرار نخواهد شد.",
+                    style="Muted.TLabel", wraplength=850, justify="right",
+                ).pack(anchor="e", padx=16, pady=5)
+
+                def confirm_schedule():
+                    try:
+                        schedule_id = self.operations.plan_content_publication(
+                            selected_id["value"], local_time.isoformat(timespec="minutes"),
+                            owner_confirmed=True, destination=channel,
+                        )
+                    except (ValueError, OperationsError) as exc:
+                        messagebox.showerror("ثبت زمان‌بندی ناموفق بود", str(exc), parent=review)
+                        return
+                    review.destroy()
+                    dialog.destroy()
+                    messagebox.showinfo(
+                        "انتشار خودکار فعال شد",
+                        f"زمان‌بندی ثبت شد. شناسه برنامه: {schedule_id}\n"
+                        "برای انتشار، ویترین باید در زمان مقرر باز و آنلاین باشد. "
+                        "اگر برنامه بسته باشد، ارسال در زمان دیگری به‌صورت خودکار جبران نمی‌شود؛ "
+                        "برنامه‌های بیش از ۱۵ دقیقه دیرشده منقضی می‌شوند.",
+                        parent=window,
+                    )
+                    open_content_calendar()
+
+                actions = ttk.Frame(review)
+                actions.pack(fill="x", padx=16, pady=12)
+                ttk.Button(
+                    actions, text="تأیید و فعال‌سازی انتشار خودکار",
+                    command=confirm_schedule, style="Accent.TButton",
+                ).pack(side="right", padx=4)
+                ttk.Button(actions, text="بازگشت", command=review.destroy).pack(side="right", padx=4)
+                review.grab_set()
+
+            ttk.Button(dialog, text="بازبینی متن و مقصد", command=submit_schedule,
                        style="Accent.TButton").pack(pady=12)
+
 
         def show_revision_history():
             if not selected_id["value"]:
