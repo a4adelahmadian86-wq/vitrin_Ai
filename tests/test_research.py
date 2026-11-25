@@ -5,6 +5,8 @@ import pytest
 from vitrin_ai.research import (
     ResearchError,
     SearchResult,
+    PageEvidence,
+    build_channel_research_queries,
     build_search_url,
     collect_market_research,
     parse_visible_results,
@@ -236,3 +238,60 @@ def test_persist_research_results_saves_empty_page_set_to_clear_stale_pages():
     missions = Missions()
     assert persist_research_results(missions, "mission-1", [], []) == (0, "")
     assert missions.saved == []
+
+
+
+def test_channel_research_queries_follow_saved_audience_and_content_pillars():
+    queries = build_channel_research_queries({
+        "channel_name": "آموزش هوش مصنوعی",
+        "audience": "مدیران فروشگاه‌های آنلاین",
+        "content_pillars": "هوش مصنوعی\\nبازاریابی دیجیتال، اتوماسیون فروش",
+        "forbidden_topics": "اطلاعات محرمانه نباید وارد جست‌وجو شود",
+    }, scope="channel_content")
+    joined = " | ".join(queries)
+    assert 1 <= len(queries) <= 6
+    assert "هوش مصنوعی" in joined
+    assert "مدیران فروشگاه‌های آنلاین" in joined
+    assert "آموزش هوش مصنوعی" in joined
+    assert "اطلاعات محرمانه" not in joined
+    assert all(len(query) <= 240 for query in queries)
+
+
+def test_channel_research_query_builder_rejects_non_channel_scope():
+    with pytest.raises(ResearchError):
+        build_channel_research_queries({}, scope="private_messages")
+
+
+def test_channel_content_research_is_bound_to_approval_and_topic_stage(tmp_path, monkeypatch):
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    missions = MissionManager(store)
+    mission_id = missions.create(
+        scope="channel_content", title="انتخاب موضوع", brief="محتوای عمومی کانال"
+    )
+    source = SearchResult(
+        query="آموزش هوش مصنوعی روندهای جدید",
+        engine="duckduckgo",
+        title="گزارش روندهای هوش مصنوعی",
+        url="https://example.com/trends",
+        snippet="نشانه اولیه از علاقه مخاطبان؛ تأییدنشده",
+        collected_at="2026-11-25T06:00:00+00:00",
+    )
+    page = PageEvidence(
+        query=source.query, engine=source.engine, title="صفحه کامل روندها",
+        url="https://example.com/trends",
+        visible_text="متن صفحه عمومی برای تحلیل موضوع " * 20,
+        collected_at=source.collected_at,
+    )
+    missions.save_research_sources(mission_id, [source])
+    missions.save_research_pages(mission_id, [page])
+    executor = GroqMissionExecutor(missions, object(), tmp_path / "deliveries")
+    manifest = executor.build_approval_manifest(mission_id)
+    prompt = executor._stage_prompt(
+        missions.get(mission_id), 1, missions.get(mission_id)["plan"][1], []
+    )
+    assert "https://example.com/trends" in manifest
+    assert "گزارش روندهای هوش مصنوعی" in prompt
+    assert "متن صفحه عمومی برای تحلیل موضوع" in prompt
+    assert "تأییدنشده" in prompt
+    store.close()
