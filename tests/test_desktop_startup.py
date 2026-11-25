@@ -23,6 +23,8 @@ def test_desktop_constructs_and_refreshes_before_showing_window(tmp_path, monkey
         assert app.task_tree.winfo_exists()
         assert app.start_button.winfo_exists()
         assert app.home_channel_connection_status.winfo_exists()
+        assert not hasattr(app, "approval_tree")
+        assert not hasattr(app, "eitaa_inbox")
         assert app.scope_combo.winfo_exists()
         assert app.scope_choice.get() == desktop.MISSION_SCOPES["channel_management"]
         assert app._scope_by_label[app.scope_choice.get()] == "channel_management"
