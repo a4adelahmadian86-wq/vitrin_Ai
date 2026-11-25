@@ -283,7 +283,7 @@ class VitrinApp:
             connect_actions, text="تنظیم هوش مصنوعی",
             command=self.show_ai_settings,
         ).pack(side="left", padx=4)
-        self.channel_connection_status = ttk.Label(
+        self.home_channel_connection_status = ttk.Label(
             connect_panel, text="وضعیت: هنوز اتصال کنترل‌شده ایتا برقرار نشده است.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         )
@@ -993,10 +993,10 @@ class VitrinApp:
         """Launch the dedicated Firefox profile with Marionette, then verify the bridge."""
         if not self.browser.open_eitaa_automation():
             detail = self.browser.last_error or "Firefox نتوانست اجرا شود."
-            self.channel_connection_status.configure(text=f"اتصال برقرار نشد: {detail}")
+            self.home_channel_connection_status.configure(text=f"اتصال برقرار نشد: {detail}")
             messagebox.showerror("اتصال ایتا ناموفق بود", detail, parent=self.root)
             return
-        self.channel_connection_status.configure(
+        self.home_channel_connection_status.configure(
             text="Firefox اختصاصی باز شد؛ در حال برقراری و آزمون کنترل‌گر محلی…"
         )
         self.root.after(500, lambda: self._verify_eitaa_channel_connection(attempt=0))
@@ -1020,14 +1020,14 @@ class VitrinApp:
 
         if error:
             if attempt < 18:
-                self.channel_connection_status.configure(
+                self.home_channel_connection_status.configure(
                     text=f"در انتظار آماده‌شدن اتصال Firefox… ({attempt + 1}/19)"
                 )
                 self.root.after(
                     650, lambda: self._verify_eitaa_channel_connection(attempt=attempt + 1)
                 )
                 return
-            self.channel_connection_status.configure(
+            self.home_channel_connection_status.configure(
                 text="اتصال واقعی برقرار نشد: کنترل‌گر Firefox پاسخ نداد یا صفحه رسمی ایتا آماده نیست. "
                      + error
             )
@@ -1058,7 +1058,7 @@ class VitrinApp:
                 "Firefox به ایتا وصل شده، اما ورود یا محیط اصلی ایتا از نشانه‌های قابل‌مشاهده تأیید نشد. "
                 "صفحه رسمی را بررسی و دوباره امتحان کن."
             )
-        self.channel_connection_status.configure(text="وضعیت: " + detail)
+        self.home_channel_connection_status.configure(text="وضعیت: " + detail)
 
     def _refresh_firefox_profiles(self):
         profiles = self.browser.refresh_profiles()
