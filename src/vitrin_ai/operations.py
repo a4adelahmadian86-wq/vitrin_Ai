@@ -1208,7 +1208,8 @@ class BusinessOperations:
         if result != "passed":
             cancelled = self.db.execute(
                 """UPDATE content_calendar SET status='cancelled',updated_at=?
-                   WHERE content_id=? AND status='planned'""",
+                   WHERE content_id=? AND status='planned'
+                     AND publication_state IN ('internal','ready')""",
                 (now, content_id),
             ).rowcount
         self._event(
