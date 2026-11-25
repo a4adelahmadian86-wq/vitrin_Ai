@@ -88,7 +88,7 @@ class VitrinApp:
         except OperationsError as exc:
             self.w02_imported_count = 0
             self.w02_import_error = str(exc)
-        self.browser = FirefoxProfile(self.store.get_setting("firefox_profile_name", PROFILE_NAME))
+        self.browser = FirefoxProfile(PROFILE_NAME)
         self._notified_pending = set()
         self._active_approval_popup = None
         self.web_handoff = WebAIHandoff(self.store, app_data_dir() / "deliveries")
@@ -915,7 +915,7 @@ class VitrinApp:
                   style="Muted.TLabel").pack(anchor="e", pady=6)
 
     def _connections_tab(self):
-        ttk.Label(self.connections, text="اتصال‌های مرورگری", style="Title.TLabel").pack(anchor="e", pady=(4, 8))
+        ttk.Label(self.connections, text="اتصال‌های دستیار محتوا", style="Title.TLabel").pack(anchor="e", pady=(4, 8))
         ttk.Label(
             self.connections,
             text="ویترین از همان نصب Firefox ویندوز استفاده می‌کند؛ نمایه‌ها فقط نشست و اطلاعات مرورگر را از هم جدا می‌کنند.\n"
@@ -924,25 +924,11 @@ class VitrinApp:
             justify="right", style="Muted.TLabel", wraplength=900
         ).pack(anchor="e", fill="x", pady=(0, 18))
 
-        profile_card = ttk.Frame(self.connections, padding=18, style="TFrame")
-        profile_card.pack(fill="x", pady=6)
-        ttk.Label(profile_card, text="نمایه مورد استفاده ویترین", style="Section.TLabel").pack(anchor="e")
-        self.profile_choice = tk.StringVar(value=self.browser.profile_name)
-        profile_row = ttk.Frame(profile_card)
-        profile_row.pack(fill="x", pady=(12, 4))
-        self.profile_combo = ttk.Combobox(profile_row, textvariable=self.profile_choice,
-                                          state="readonly", width=34, justify="right")
-        self.profile_combo.pack(side="right", padx=5)
-        ttk.Button(profile_row, text="ثبت نمایه انتخاب‌شده", command=self._save_firefox_profile,
-                   style="Accent.TButton").pack(side="right", padx=5)
-        ttk.Button(profile_row, text="به‌روزرسانی فهرست", command=self._refresh_firefox_profiles).pack(side="right", padx=5)
-        manager_row = ttk.Frame(profile_card)
-        manager_row.pack(fill="x", pady=(10, 0))
-        ttk.Button(manager_row, text="باز کردن مدیر نمایه‌های Firefox",
-                   command=self._open_firefox_profile_manager).pack(side="right", padx=5)
-        self.profile_status = ttk.Label(profile_card, text="", style="Muted.TLabel",
-                                         justify="right", wraplength=900)
-        self.profile_status.pack(anchor="e", fill="x", pady=(12, 0))
+        ttk.Label(
+            self.connections,
+            text="برای شروع، فقط روی «باز کردن ایتا وب» بزن. ویترین در صورت نیاز نمایه مستقل Vitrin-AI را خودش در Firefox نصب‌شده ایجاد می‌کند؛ لازم نیست وارد مدیر نمایه‌ها شوی یا تنظیم فنی انجام بدهی. ورود به حساب را فقط خودت در صفحه رسمی انجام بده.",
+            justify="right", style="Muted.TLabel", wraplength=900,
+        ).pack(anchor="e", fill="x", pady=(0, 18))
 
         ttk.Label(self.connections, text="سرویس‌ها", style="Section.TLabel").pack(anchor="e", pady=(24, 8))
         row = ttk.Frame(self.connections)
@@ -975,7 +961,6 @@ class VitrinApp:
             style="Muted.TLabel", justify="right", wraplength=900,
         )
         self.channel_connection_status.pack(anchor="e", fill="x", pady=(10, 0))
-        self._refresh_firefox_profiles()
 
     def start_eitaa_automation(self):
         if self.browser.profile_name != PROFILE_NAME:
@@ -2390,7 +2375,7 @@ class VitrinApp:
                 self._open_firefox_profile_manager()
         else:
             messagebox.showerror(
-                "بازکردن ChatGPT در Firefox ناموفق بود",
+                "بازکردن صفحه در Firefox ناموفق بود",
                 self.browser.last_error or "Firefox نتوانست صفحه موردنظر را باز کند.",
                 parent=self.root,
             )
