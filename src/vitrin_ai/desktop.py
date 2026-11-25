@@ -298,32 +298,6 @@ class VitrinApp:
         )
         self.mission_status.pack(anchor="e", fill="x")
 
-        approvals = ttk.Frame(self.home, style="Panel.TFrame", padding=12)
-        approvals.pack(fill="x", pady=(0, 12))
-        approval_header = ttk.Frame(approvals, style="Panel.TFrame")
-        approval_header.pack(fill="x", pady=(0, 8))
-        ttk.Label(approval_header, text="مواردی که تصمیم تو را می‌خواهند",
-                   style="PanelSection.TLabel").pack(side="right")
-        self.approval_count = ttk.Label(approval_header, text="۰ مورد", style="PanelMuted.TLabel")
-        self.approval_count.pack(side="left")
-        self.approval_tree = ttk.Treeview(
-            approvals, columns=("destination", "message", "status"), show="headings", height=3,
-        )
-        for key, label, width in (
-            ("destination", "مقصد", 220), ("message", "متن پیشنهادی", 660), ("status", "وضعیت", 110),
-        ):
-            self.approval_tree.heading(key, text=label)
-            self.approval_tree.column(key, width=width, anchor="e")
-        self.approval_tree.pack(fill="x")
-        approval_controls = ttk.Frame(approvals, style="Panel.TFrame")
-        approval_controls.pack(fill="x", pady=(8, 0))
-        ttk.Button(approval_controls, text="تأیید مورد انتخاب‌شده", style="Accent.TButton",
-                   command=lambda: self.decide("approved")).pack(side="right", padx=3)
-        ttk.Button(approval_controls, text="اصلاح متن یا مقصد",
-                   command=self.edit_approval).pack(side="right", padx=3)
-        ttk.Button(approval_controls, text="رد درخواست",
-                   command=lambda: self.decide("rejected")).pack(side="right", padx=3)
-
         deliveries = ttk.Frame(self.home, style="Panel.TFrame", padding=12)
         deliveries.pack(fill="both", expand=True)
         delivery_header = ttk.Frame(deliveries, style="Panel.TFrame")
@@ -340,7 +314,7 @@ class VitrinApp:
             deliveries, columns=("status", "created", "title"), show="headings", height=5,
         )
         for key, label, width in (
-            ("status", "وضعیت", 180), ("created", "زمان", 170), ("title", "پروژه / خروجی", 680),
+            ("status", "وضعیت", 180), ("created", "زمان", 170), ("title", "محتوای تولیدشده", 680),
         ):
             self.mission_tree.heading(key, text=label)
             self.mission_tree.column(key, width=width, anchor="e")
@@ -2370,11 +2344,8 @@ class VitrinApp:
     def refresh(self):
         tasks = self.store.list_tasks()
         mission_steps = self.missions.list_steps()
-        approvals = self.store.list_approvals()
         self.task_count.configure(text=f"{len(tasks) + len(mission_steps)} فعالیت")
-
-        self.approval_count.configure(text=f"{sum(x['status']=='pending' for x in approvals)}")
-        for tree in (self.task_tree, self.approval_tree):
+        for tree in (self.task_tree,):
             for item in tree.get_children():
                 tree.delete(item)
         task_status_labels = {
@@ -2402,9 +2373,6 @@ class VitrinApp:
                 details += " | مانع: " + task["blocked_reason"]
             self.task_tree.insert("", "end", iid=task["id"],
                                   values=(status_label, task["created_at"][:16], details))
-        for approval in approvals:
-            self.approval_tree.insert("", "end", iid=approval["id"],
-                                      values=(approval["status"], approval["destination"], approval["message"]))
         self.refresh_workflow()
         self.refresh_missions()
         self.refresh_backup_status()
