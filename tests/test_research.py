@@ -87,7 +87,7 @@ def test_mission_sources_are_isolated_and_bound_into_approval_and_s02(tmp_path, 
     assert "سرنخ جست‌وجو؛ تأییدنشده" in manifest
 
     mission = missions.get(mission_id)
-    prompt = executor._stage_prompt(mission, 1, STAGES[1].title, [])
+    prompt = executor._stage_prompt(mission, 2, mission["plan"][2], [])
     assert "نمونه منبع بازار" in prompt
     assert "https://example.com/market" in prompt
     assert "تأییدنشده" in prompt
