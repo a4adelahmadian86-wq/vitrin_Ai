@@ -100,7 +100,16 @@ class _ChannelHTMLParser(HTMLParser):
             ):
                 match = self._BACKGROUND_RE.search(values.get("style") or "")
                 if match:
-                    self.current["photos"].append(urljoin("https://eitaa.com/", match.group(1)))
+                    photo_url = urljoin("https://eitaa.com/", match.group(1))
+                    parsed_photo = urlparse(photo_url)
+                    if (
+                        parsed_photo.scheme == "https"
+                        and (parsed_photo.hostname or "").lower().rstrip(".") == "eitaa.com"
+                        and parsed_photo.port in (None, 443)
+                        and parsed_photo.username is None
+                        and parsed_photo.password is None
+                    ):
+                        self.current["photos"].append(photo_url)
 
         if tag not in self._VOID_TAGS:
             self.stack.append((tag, classes))
@@ -142,19 +151,19 @@ class _ChannelHTMLParser(HTMLParser):
 
     @classmethod
     def _parse_views(cls, value: str) -> int | None:
-        normalized = value.translate(cls._DIGIT_TRANSLATION).replace(",", "").replace("٬", "")
-        digits = re.sub(r"[^0-9]", "", normalized)
-        if not digits:
+        normalized = value.translate(cls._DIGIT_TRANSLATION).replace("٬", "").replace(",", ".")
+        match = re.search(r"\d+(?:\.\d+)?", normalized)
+        if not match:
             return None
         try:
-            amount = int(digits)
+            amount = float(match.group(0))
         except ValueError:
             return None
         if "میلیون" in normalized or re.search(r"\bm\b", normalized, re.I):
             amount *= 1_000_000
         elif "هزار" in normalized or re.search(r"\bk\b", normalized, re.I):
             amount *= 1_000
-        return amount
+        return int(amount)
 
 
 class PublicEitaaChannelReader:
