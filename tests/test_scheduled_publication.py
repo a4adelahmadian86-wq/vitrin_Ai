@@ -2,7 +2,7 @@ import pytest
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from vitrin_ai.operations import BusinessOperations
+from vitrin_ai.operations import BusinessOperations, OperationsError
 from vitrin_ai.store import Store
 
 
