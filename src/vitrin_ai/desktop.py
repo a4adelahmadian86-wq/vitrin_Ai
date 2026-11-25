@@ -22,6 +22,7 @@ from .mission_executor import GroqMissionExecutor, MissionExecutionError
 from .research import ResearchError, collect_market_research, collect_market_pages, persist_research_results
 from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectionError, EitaaPageError)
 from .eitaa_public import (PublicEitaaChannelReader, PublicChannelError, build_public_post_inspiration_brief)
+from .channel_analytics import summarize_public_channel
 
 
 def resource_path(relative: str) -> Path:
@@ -834,6 +835,29 @@ class VitrinApp:
                   "پیام خصوصی نمی‌خواند و هیچ تغییری در کانال ایجاد نمی‌کند. "
                   + ("به سقف صفحات این بررسی رسیدیم؛ ممکن است پست‌های قدیمی‌تر وجود داشته باشند."
                      if snapshot.more_available else "صفحات قابل دریافت این بررسی تمام شدند.")),
+            style="Muted.TLabel", justify="right", wraplength=1020,
+        ).pack(anchor="e", padx=18, pady=(0, 8))
+        analytics = summarize_public_channel(snapshot.posts)
+        average_label = (
+            f"{analytics.average_views:,.1f}" if analytics.average_views is not None else "داده کافی نیست"
+        )
+        median_label = (
+            f"{analytics.median_views:,.1f}" if analytics.median_views is not None else "داده کافی نیست"
+        )
+        ttk.Label(
+            window,
+            text=(f"میانگین بازدید پست‌های دارای آمار: {average_label}  |  "
+                  f"میانه بازدید: {median_label}  |  "
+                  f"پست دارای تصویر: {analytics.photo_posts}  |  "
+                  f"بدون آمار بازدید: {analytics.unknown_views}"),
+            style="Muted.TLabel", justify="right",
+        ).pack(anchor="e", padx=18, pady=(0, 4))
+        top_text = "  |  ".join(
+            f"#{post.post_id}: {post.views:,} بازدید"
+            for post in analytics.top_posts[:3]
+        ) or "هنوز آمار بازدید قابل مقایسه‌ای ثبت نشده است"
+        ttk.Label(
+            window, text=f"پربازدیدترین پست‌های این نمونه: {top_text}",
             style="Muted.TLabel", justify="right", wraplength=1020,
         ).pack(anchor="e", padx=18, pady=(0, 12))
         split = ttk.Frame(window)
