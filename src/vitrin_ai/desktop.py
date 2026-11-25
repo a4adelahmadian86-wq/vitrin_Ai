@@ -278,20 +278,30 @@ class VitrinApp:
 
         connect_panel = ttk.Frame(self.home, style="Panel.TFrame", padding=16)
         connect_panel.pack(fill="x", pady=(0, 12))
-        ttk.Label(connect_panel, text="اتصال واقعی به کانال ایتا", style="PanelSection.TLabel").pack(anchor="e")
+        ttk.Label(connect_panel, text="اتصال و انتشار کانال از طریق API ایتایار", style="PanelSection.TLabel").pack(anchor="e")
         ttk.Label(
             connect_panel,
-            text="این دکمه Firefox را با کنترل‌گر محلی و نمایه امن Vitrin-AI اجرا می‌کند. سپس می‌توانی دستی وارد ایتا شوی و کانال موردنظر را باز کنی. ویترین فقط وضعیت صفحه و عنوان کانال را بررسی می‌کند؛ پیام‌های خصوصی یا متن پیام‌ها خوانده نمی‌شوند.",
+            text="ارسال فوری و زمان‌بندی‌شده پست‌ها از طریق API ایتایار انجام می‌شود و برای انتشار به Firefox یا وب ایتا نیاز نیست. "
+                 "یک‌بار توکن و شناسه کانال را در تنظیمات ثبت و آزمون کن. اتصال Firefox اختیاری است و فقط برای مشاهده وضعیت صفحه/عنوان کانال استفاده می‌شود؛ "
+                 "پیام خصوصی یا متن گفتگوها خوانده نمی‌شود.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         ).pack(anchor="e", fill="x", pady=(5, 10))
         connect_actions = ttk.Frame(connect_panel, style="Panel.TFrame")
         connect_actions.pack(fill="x")
         ttk.Button(
-            connect_actions, text="اتصال امن به ایتا",
-            command=self.start_eitaa_automation, style="Accent.TButton",
+            connect_actions, text="تنظیم توکن و شناسه کانال",
+            command=self.show_ai_settings, style="Accent.TButton",
         ).pack(side="right", padx=4)
         ttk.Button(
-            connect_actions, text="بررسی اتصال و کانال",
+            connect_actions, text="آزمون اتصال API (بدون ارسال)",
+            command=self.test_eitaayar_connection,
+        ).pack(side="right", padx=4)
+        ttk.Button(
+            connect_actions, text="اتصال مرورگر (اختیاری)",
+            command=self.start_eitaa_automation,
+        ).pack(side="right", padx=4)
+        ttk.Button(
+            connect_actions, text="بررسی صفحه مرورگر",
             command=self.verify_eitaa_channel_connection,
         ).pack(side="right", padx=4)
         ttk.Button(
@@ -307,6 +317,16 @@ class VitrinApp:
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         )
         self.home_channel_connection_status.pack(anchor="e", fill="x", pady=(10, 0))
+        self.home_eitaayar_status = ttk.Label(
+            connect_panel,
+            text="API ایتایار: " + (
+                "توکن ثبت شده است؛ آزمون اتصال لازم است."
+                if self.eitaayar_token_store.path.is_file()
+                else "توکن ثبت نشده است."
+            ),
+            style="PanelMuted.TLabel", justify="right", wraplength=1080,
+        )
+        self.home_eitaayar_status.pack(anchor="e", fill="x", pady=(4, 0))
 
         status = ttk.Frame(self.home, style="Panel.TFrame", padding=12)
         status.pack(fill="x", pady=(0, 12))
@@ -3464,9 +3484,10 @@ class VitrinApp:
             elif not self.eitaayar_token_store.path.is_file():
                 raise EitaaYarError("ابتدا توکن ایتایار را وارد کن.")
             self.store.set_setting("eitaayar_channel_id", channel.lstrip("@"))
-            self.eitaayar_status.configure(
-                text="تنظیمات ذخیره شد. مقصد فقط همان شناسه ثبت‌شده است؛ برای بررسی توکن، آزمون اتصال را اجرا کن."
-            )
+            detail = "تنظیمات ذخیره شد؛ مقصد همان شناسه ثبت‌شده است. آزمون اتصال را اجرا کن."
+            self.eitaayar_status.configure(text=detail)
+            if hasattr(self, "home_eitaayar_status"):
+                self.home_eitaayar_status.configure(text=f"API ایتایار: {detail}")
             return True
         except (EitaaYarError, OSError) as exc:
             messagebox.showerror("تنظیم اتصال ایتایار", str(exc), parent=self.root)
@@ -3474,7 +3495,10 @@ class VitrinApp:
 
     def delete_eitaayar_token(self):
         self.eitaayar_token_store.delete()
-        self.eitaayar_status.configure(text="توکن رمزگذاری‌شده از این رایانه حذف شد.")
+        detail = "توکن رمزگذاری‌شده از این رایانه حذف شد."
+        self.eitaayar_status.configure(text=detail)
+        if hasattr(self, "home_eitaayar_status"):
+            self.home_eitaayar_status.configure(text=f"API ایتایار: {detail}")
 
     def test_eitaayar_connection(self):
         try:
@@ -3493,7 +3517,11 @@ class VitrinApp:
             except Exception as exc:
                 detail = f"اتصال API ناموفق بود: {exc}"
             try:
-                self.root.after(0, lambda: self.eitaayar_status.configure(text=detail))
+                def update_status():
+                    self.eitaayar_status.configure(text=detail)
+                    if hasattr(self, "home_eitaayar_status"):
+                        self.home_eitaayar_status.configure(text=f"API ایتایار: {detail}")
+                self.root.after(0, update_status)
             except tk.TclError:
                 pass
         threading.Thread(target=worker, daemon=True).start()
