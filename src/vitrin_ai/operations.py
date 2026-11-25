@@ -1151,6 +1151,16 @@ class BusinessOperations:
         self._event("content_calendar.cancelled", schedule_id)
         self.db.commit()
 
+    CONTENT_QA_CHECKS = (
+        "sources_and_claims_verified",
+        "facts_and_numbers_checked",
+        "media_and_font_rights_cleared",
+        "privacy_and_consent_checked",
+        "brand_voice_checked",
+        "proofread_and_formatted",
+        "platform_policy_checked",
+    )
+
     def set_content_qa(self, content_id: str, status: str) -> None:
         if status != "needs_review":
             raise OperationsError("وضعیت «گذرانده» یا «مسدود» فقط از طریق ثبت چک‌لیست کامل QA مجاز است.")
