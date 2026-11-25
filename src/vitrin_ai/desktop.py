@@ -22,7 +22,7 @@ from .mission_executor import GroqMissionExecutor, MissionExecutionError
 from .research import ResearchError, build_channel_research_queries, collect_market_research, collect_market_pages, persist_research_results
 from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectionError, EitaaPageError)
 from .eitaa_public import (PublicEitaaChannelReader, PublicChannelError, build_public_post_inspiration_brief)
-from .channel_analytics import summarize_public_channel
+from .channel_analytics import analyze_channel_topics, build_channel_performance_brief, summarize_public_channel
 from .eitaayar import EitaaYarClient, EitaaYarTokenStore, EitaaYarError
 
 
@@ -865,6 +865,21 @@ class VitrinApp:
             window, text=f"پربازدیدترین پست‌های این نمونه: {top_text}",
             style="Muted.TLabel", justify="right", wraplength=1020,
         ).pack(anchor="e", padx=18, pady=(0, 12))
+        channel_profile = self.operations.get_channel_profile()
+        topic_analysis = analyze_channel_topics(
+            snapshot.posts, channel_profile.get("content_pillars", "")
+        )
+        topic_summary = "  |  ".join(
+            f"{topic.pillar}: میانگین {topic.average_views:,.0f} بازدید در {topic.known_views} پست"
+            for topic in topic_analysis.topics
+            if topic.average_views is not None
+        ) or "برای ستون‌های محتوایی داده بازدید کافی نیست"
+        uncovered = "، ".join(topic_analysis.uncovered_pillars) or "—"
+        ttk.Label(
+            window,
+            text=f"عملکرد موضوعی: {topic_summary}    |    ستون‌های کم‌پوشش: {uncovered}",
+            style="Muted.TLabel", justify="right", wraplength=1020,
+        ).pack(anchor="e", padx=18, pady=(0, 8))
         split = ttk.Frame(window)
         split.pack(fill="both", expand=True, padx=16, pady=8)
         tree = ttk.Treeview(
@@ -982,10 +997,71 @@ class VitrinApp:
             else:
                 self._dispatch_mission(mission_id)
 
+        actions = ttk.Frame(window)
+        actions.pack(fill="x", padx=18, pady=(0, 14))
+
+        def create_performance_topic_mission():
+            active = next(
+                (
+                    item for item in self.missions.list_runs()
+                    if item["scope"] == "channel_management"
+                    and (
+                        item["status"] not in {"completed", "failed", "cancelled"}
+                        or item["id"] in self._api_mission_running
+                    )
+                ),
+                None,
+            )
+            if active:
+                messagebox.showwarning(
+                    "مأموریت فعال وجود دارد",
+                    "یک مأموریت تحلیل/مدیریت کانال هنوز ناتمام است؛ ابتدا همان را تکمیل کن.",
+                    parent=window,
+                )
+                return
+            try:
+                brief = build_channel_performance_brief(
+                    self.operations.channel_profile_brief(),
+                    snapshot.posts,
+                    channel_profile=channel_profile,
+                    pages_read=snapshot.pages_read,
+                    more_available=snapshot.more_available,
+                )
+                mission_id = self.missions.create(
+                    scope="channel_management",
+                    title="تحلیل عملکرد و انتخاب موضوعات بعدی",
+                    brief=brief,
+                )
+            except (MissionError, OSError, ValueError) as exc:
+                messagebox.showerror("تحلیل کانال شروع نشد", str(exc), parent=window)
+                return
+            for label, value in self._scope_by_label.items():
+                if value == "channel_management":
+                    self.scope_choice.set(label)
+                    break
+            self.refresh_missions()
+            self.refresh()
+            if self.mission_tree.exists(mission_id):
+                self.mission_tree.selection_set(mission_id)
+                self.mission_tree.focus(mission_id)
+                self.show_mission_detail()
+            window.destroy()
+            self.mission_status.configure(
+                text="مأموریت تحلیل عملکرد کانال و انتخاب موضوعات بعدی ساخته شد."
+            )
+            if self.groq_ai.is_ready():
+                self.execute_selected_mission_with_groq(mission_id)
+            else:
+                self._collect_public_research_before_approval(mission_id, for_groq=False)
+
         ttk.Button(
-            window, text="ایده‌گیری و تولید محتوای تازه از پست انتخاب‌شده",
-            command=create_inspired_content, style="Accent.TButton",
-        ).pack(anchor="e", padx=18, pady=(0, 14))
+            actions, text="تحلیل عملکرد و انتخاب موضوعات بعدی",
+            command=create_performance_topic_mission, style="Accent.TButton",
+        ).pack(side="right", padx=4)
+        ttk.Button(
+            actions, text="ایده‌گیری از پست انتخاب‌شده",
+            command=create_inspired_content,
+        ).pack(side="right", padx=4)
 
     def open_channel_profile(self):
         window = tk.Toplevel(self.root)
