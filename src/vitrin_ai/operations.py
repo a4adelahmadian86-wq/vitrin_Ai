@@ -184,6 +184,75 @@ class BusinessOperations:
         return value.strip()
 
 
+    CHANNEL_PROFILE_FIELDS = (
+        "channel_name", "audience", "brand_voice", "content_pillars",
+        "forbidden_topics", "default_cta", "format_preferences",
+    )
+    CHANNEL_PROFILE_LABELS = {
+        "channel_name": "نام و موضوع کانال",
+        "audience": "مخاطبان هدف",
+        "brand_voice": "لحن و شخصیت برند",
+        "content_pillars": "ستون‌ها و موضوعات اصلی محتوا",
+        "forbidden_topics": "موضوعات، ادعاها و عبارت‌های ممنوع",
+        "default_cta": "فراخوان اقدام پیش‌فرض",
+        "format_preferences": "قالب‌ها، طول و ترجیحات انتشار",
+    }
+
+    def get_channel_profile(self) -> dict[str, str]:
+        defaults = {key: "" for key in self.CHANNEL_PROFILE_FIELDS}
+        raw = self.store.get_setting("channel_profile", "")
+        if not raw:
+            return defaults
+        try:
+            value = json.loads(raw)
+        except (TypeError, ValueError):
+            return defaults
+        if not isinstance(value, dict):
+            return defaults
+        return {
+            key: value.get(key, "") if isinstance(value.get(key, ""), str) else ""
+            for key in self.CHANNEL_PROFILE_FIELDS
+        }
+
+    def save_channel_profile(self, profile: dict[str, str]) -> None:
+        if not isinstance(profile, dict) or set(profile) != set(self.CHANNEL_PROFILE_FIELDS):
+            raise OperationsError("مشخصات کانال باید همه فیلدهای تعریف‌شده را داشته باشد.")
+        normalized = {}
+        for key in self.CHANNEL_PROFILE_FIELDS:
+            value = profile[key]
+            if not isinstance(value, str):
+                raise OperationsError("همه مشخصات کانال باید متن باشند.")
+            value = value.strip()
+            if len(value) > 2500:
+                raise OperationsError("طول یکی از فیلدهای مشخصات کانال بیش از حد مجاز است.")
+            normalized[key] = value
+        if sum(len(value) for value in normalized.values()) > 9000:
+            raise OperationsError("حجم کلی مشخصات کانال بیش از حد مجاز است.")
+        self.store.set_setting(
+            "channel_profile", json.dumps(normalized, ensure_ascii=False, sort_keys=True)
+        )
+        self._event(
+            "channel_profile.updated", "channel_profile",
+            json.dumps({"filled_fields": [key for key, value in normalized.items() if value]},
+                       ensure_ascii=False),
+        )
+
+    def channel_profile_brief(self) -> str:
+        profile = self.get_channel_profile()
+        lines = [
+            f"{self.CHANNEL_PROFILE_LABELS[key]}: {profile[key]}"
+            for key in self.CHANNEL_PROFILE_FIELDS if profile[key]
+        ]
+        if not lines:
+            return ""
+        return (
+            "پروفایل تأییدشده کانال و راهنمای ثابت تولید محتوا (در تمام مراحل رعایت شود):\n"
+            + "\n".join(f"- {line}" for line in lines)
+            + "\n\nاین مشخصات، مرجع لحن و مخاطب‌اند؛ اگر درخواست جاری با آن تعارض دارد، "
+              "تعارض را صریح اعلام کن و ادعای تأییدنشده نساز."
+        )
+
+
     def import_market_evidence_csv(
         self, path: Path, *, version: str = "0.3", force: bool = False
     ) -> int:

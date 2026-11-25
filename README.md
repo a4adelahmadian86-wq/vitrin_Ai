@@ -1,14 +1,15 @@
 # ویترین | دستیار تولید و مدیریت محتوای کانال
 
-## نسخه پیش‌نمایش ۰.۳۵
+## نسخه پیش‌نمایش ۰.۳۶
 
-[دانلود مستقیم Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.35/Vitrin.exe) · [یادداشت انتشار](docs/RELEASE_NOTES_v0.3.35.md) · [وضعیت اتصال ایتا](docs/EITAA_INBOX_IMPLEMENTATION.md)
+[دانلود مستقیم Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.36/Vitrin.exe) · [یادداشت انتشار](docs/RELEASE_NOTES_v0.3.36.md) · [وضعیت اتصال ایتا](docs/EITAA_INBOX_IMPLEMENTATION.md)
 
 ## وظیفه ویترین
 
 ویترین فقط دستیار محتوای کانال است؛ نه مدیر پروژه و نه ابزار مدیریت پیام‌های خصوصی.
 
 - ایده‌پردازی و شناخت موضوعات مناسب کانال
+- پروفایل ثابت کانال شامل مخاطب هدف، لحن برند، ستون‌های محتوا، موضوعات ممنوع و CTA
 - طراحی تقویم محتوایی روزانه و هفتگی
 - نگارش پست، کپشن، عنوان، هشتگ و فراخوان اقدام
 - بازنویسی، اصلاح لحن، ویرایش و کنترل کیفیت محتوا

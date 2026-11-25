@@ -225,6 +225,10 @@ class VitrinApp:
             command=self.start_selected_mission,
         )
         self.start_button.pack(side="right")
+        ttk.Button(
+            scope_row, text="مشخصات کانال",
+            command=self.open_channel_profile,
+        ).pack(side="right", padx=6)
         ttk.Label(
             scope_row,
             text="هیچ پیام خصوصی یا پروژه‌ای در این دستیار اجرا نمی‌شود.",
@@ -378,7 +382,9 @@ class VitrinApp:
                 return
 
             try:
-                mission_id = self.missions.create(scope=scope)
+                mission_id = self.missions.create(
+                    scope=scope, brief=self.operations.channel_profile_brief()
+                )
             except (MissionError, OSError) as exc:
                 messagebox.showerror("شروع اجرا ناموفق بود", str(exc), parent=self.root)
                 return
@@ -749,6 +755,73 @@ class VitrinApp:
                 self._dispatch_mission(next_mission["id"])
         ttk.Button(window, text="ثبت و تحویل خروجی", command=save_response,
                    style="Accent.TButton").pack(anchor="e", padx=18, pady=(6, 18))
+
+    def open_channel_profile(self):
+        window = tk.Toplevel(self.root)
+        window.title("مشخصات ثابت کانال")
+        window.geometry("820x760")
+        window.minsize(680, 600)
+        window.configure(bg=BG)
+        window.transient(self.root)
+        ttk.Label(window, text="هویت و راهنمای محتوای کانال", style="Title.TLabel").pack(
+            anchor="e", padx=18, pady=(16, 5)
+        )
+        ttk.Label(
+            window,
+            text="این اطلاعات یک‌بار ذخیره می‌شوند و به مأموریت‌های محتوایی جدید داده می‌شوند تا ایده‌ها، متن‌ها و برنامه‌ها با مخاطب و لحن کانال هماهنگ باشند. هر بخش اختیاری است؛ اطلاعات حساس یا اطلاعات خصوصی کاربران را وارد نکن.",
+            style="Muted.TLabel", justify="right", wraplength=770,
+        ).pack(anchor="e", padx=18, pady=(0, 12))
+        profile = self.operations.get_channel_profile()
+        fields = [
+            ("channel_name", "نام و موضوع کانال", 2),
+            ("audience", "مخاطبان هدف و نیازهای آن‌ها", 4),
+            ("brand_voice", "لحن و شخصیت برند؛ چه‌طور بنویسیم؟", 4),
+            ("content_pillars", "ستون‌ها و موضوعات اصلی محتوا", 4),
+            ("forbidden_topics", "موضوعات، ادعاها و عبارت‌های ممنوع", 3),
+            ("default_cta", "فراخوان اقدام پیش‌فرض", 2),
+            ("format_preferences", "قالب‌ها، طول و ترجیحات انتشار", 3),
+        ]
+        editors = {}
+        body = ttk.Frame(window)
+        body.pack(fill="both", expand=True, padx=18, pady=6)
+        for key, label, height in fields:
+            panel = ttk.Frame(body)
+            panel.pack(fill="x", pady=4)
+            ttk.Label(panel, text=label, style="Section.TLabel").pack(anchor="e")
+            editor = tk.Text(
+                panel, height=height, wrap="word", bg=PANEL, fg=TEXT,
+                insertbackground=TEXT, selectbackground="#BFDBFE",
+                relief="solid", bd=1, padx=8, pady=6, font=("Segoe UI", 9),
+            )
+            editor.pack(fill="x", pady=(3, 0))
+            editor.insert("1.0", profile.get(key, ""))
+            editors[key] = editor
+
+        def save():
+            values = {
+                key: editor.get("1.0", "end").strip()
+                for key, editor in editors.items()
+            }
+            try:
+                self.operations.save_channel_profile(values)
+            except OperationsError as exc:
+                messagebox.showerror("ذخیره مشخصات کانال", str(exc), parent=window)
+                return
+            window.destroy()
+            self.mission_status.configure(
+                text="مشخصات کانال ذخیره شد؛ مأموریت‌های جدید از این راهنمای ثابت استفاده می‌کنند."
+            )
+            messagebox.showinfo(
+                "ذخیره شد",
+                "راهنمای کانال برای مأموریت‌های جدید ذخیره شد. مأموریت‌های در حال انتظار با مشخصات قبلی باقی می‌مانند.",
+                parent=self.root,
+            )
+
+        controls = ttk.Frame(window)
+        controls.pack(fill="x", padx=18, pady=14)
+        ttk.Button(controls, text="ذخیره مشخصات کانال", command=save,
+                   style="Accent.TButton").pack(side="right")
+        ttk.Button(controls, text="انصراف", command=window.destroy).pack(side="right", padx=6)
 
     def _save_delivery_to_content_library(self, mission_id: str, result: dict) -> str:
         """Import a verified mission artifact into the local content draft library."""

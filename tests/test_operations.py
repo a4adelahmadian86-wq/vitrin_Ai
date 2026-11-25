@@ -481,3 +481,41 @@ def test_editing_or_blocking_qa_cancels_existing_calendar_entries(tmp_path: Path
         schedule_id, second_id
     }
     store.close()
+
+
+
+def test_channel_profile_persists_and_builds_reusable_content_brief(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    assert ops.channel_profile_brief() == ""
+    profile = {key: "" for key in ops.CHANNEL_PROFILE_FIELDS}
+    profile.update({
+        "channel_name": "ویترین آموزشی",
+        "audience": "مدیران کسب‌وکارهای کوچک فارسی‌زبان",
+        "brand_voice": "حرفه‌ای، روشن و صمیمی؛ بدون اغراق",
+        "content_pillars": "آموزش، تجربه عملی، معرفی ابزار",
+        "forbidden_topics": "وعده قطعی درآمد و آمار بدون منبع",
+        "default_cta": "برای دریافت راهنما دنبال کنید",
+        "format_preferences": "پست کوتاه، تیتر روشن، پاراگراف‌بندی مناسب موبایل",
+    })
+    ops.save_channel_profile(profile)
+    loaded = ops.get_channel_profile()
+    assert loaded == profile
+    brief = ops.channel_profile_brief()
+    assert "مخاطبان هدف" in brief
+    assert "بدون اغراق" in brief
+    assert "وعده قطعی درآمد" in brief
+    assert store.db.execute(
+        "SELECT COUNT(*) FROM events WHERE event_type='channel_profile.updated'"
+    ).fetchone()[0] == 1
+    store.close()
+
+
+def test_channel_profile_rejects_missing_fields_and_oversized_values(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    with pytest.raises(OperationsError, match="همه فیلدهای"):
+        ops.save_channel_profile({"channel_name": "فقط نام"})
+    profile = {key: "" for key in ops.CHANNEL_PROFILE_FIELDS}
+    profile["brand_voice"] = "x" * 2501
+    with pytest.raises(OperationsError, match="بیش از حد مجاز"):
+        ops.save_channel_profile(profile)
+    store.close()
