@@ -14,6 +14,10 @@ from .store import utc_now
 from .workflow import STAGES
 
 
+SUPPORTED_MISSION_SCOPES = frozenset({
+    "channel_management", "channel_content", "marketing", "market_research",
+})
+
 MISSION_SCOPES = {
     "business": "همه فعالیت‌های کسب‌وکار",
     "private_messages": "بررسی پیام‌های شخصی",
@@ -184,8 +188,13 @@ class MissionManager:
         brief: str = "",
         attachment_paths: list[str] | tuple[str, ...] = (),
     ) -> str:
-        if scope not in MISSION_SCOPES:
-            raise MissionError("حوزه مأموریت معتبر نیست.")
+        if scope not in SUPPORTED_MISSION_SCOPES:
+            if scope not in MISSION_SCOPES:
+                raise MissionError("حوزه مأموریت معتبر نیست.")
+            raise MissionError(
+                "این نسخه فقط مأموریت‌های مرتبط با محتوای کانال، بازاریابی و تحقیق محتوایی را می‌پذیرد؛ "
+                "پروژه، پیام شخصی و سایر عملیات خارج از دامنه هستند."
+            )
         mode = "project" if scope == "custom_project" else "business"
         brief = brief.strip()
         title = title.strip()
