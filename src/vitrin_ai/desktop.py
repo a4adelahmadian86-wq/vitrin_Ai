@@ -897,7 +897,10 @@ class VitrinApp:
                 (
                     item for item in self.missions.list_runs()
                     if item["scope"] == "channel_content"
-                    and item["status"] in {"waiting_for_executor", "waiting_for_web_response"}
+                    and (
+                        item["status"] not in {"completed", "failed", "cancelled"}
+                        or item["id"] in self._api_mission_running
+                    )
                 ),
                 None,
             )
