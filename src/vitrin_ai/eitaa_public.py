@@ -1,0 +1,219 @@
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from html.parser import HTMLParser
+from urllib.error import HTTPError, URLError
+from urllib.parse import urljoin, urlparse
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+
+class PublicChannelError(RuntimeError):
+    """A public Eitaa channel page could not be safely read or parsed."""
+
+
+@dataclass(frozen=True)
+class PublicChannelPost:
+    post_id: int
+    url: str
+    text: str
+    published_at: str
+    views: int | None
+    photos: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class PublicChannelSnapshot:
+    username: str
+    fetched_at: str
+    posts: tuple[PublicChannelPost, ...]
+
+
+class _SameOriginRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parsed = urlparse(newurl)
+        if (
+            parsed.scheme != "https"
+            or (parsed.hostname or "").lower().rstrip(".") != "eitaa.com"
+            or parsed.port not in (None, 443)
+            or parsed.username is not None
+            or parsed.password is not None
+        ):
+            raise PublicChannelError("تغییرمسیر صفحه عمومی ایتا به مبدأ غیرمجاز رد شد.")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+class _ChannelHTMLParser(HTMLParser):
+    """Parse only public channel post cards; no account or private inbox data exists here."""
+
+    _BACKGROUND_RE = re.compile(r"""background-image:\s*url\(['"]?([^'")]+)['"]?\)""")
+    _DIGIT_TRANSLATION = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+    _VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+
+    def __init__(self, username: str):
+        super().__init__(convert_charrefs=True)
+        self.username = username
+        self.posts: list[PublicChannelPost] = []
+        self.stack: list[tuple[str, frozenset[str]]] = []
+        self.current: dict | None = None
+        self.message_depth = 0
+        self.capture: str | None = None
+        self.capture_depth = 0
+        self.capture_parts: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs):
+        values = dict(attrs)
+        classes = frozenset((values.get("class") or "").split())
+        depth = len(self.stack) + 1
+
+        if (
+            self.current is None and tag == "div"
+            and "etme_widget_message" in classes
+            and "etme_widget_message_wrap" not in classes
+        ):
+            raw_id = values.get("data-post", "")
+            tail = raw_id.rsplit("/", 1)[-1]
+            if tail.isdigit():
+                self.current = {
+                    "id": int(tail), "text": [], "views_text": [],
+                    "views": None, "date": "", "photos": [],
+                }
+                self.message_depth = depth
+
+        if self.current is not None:
+            if tag == "div" and "etme_widget_message_text" in classes:
+                self.capture, self.capture_depth, self.capture_parts = "text", depth, []
+            elif tag == "span" and "etme_widget_message_views" in classes:
+                raw_views = (values.get("data-count") or "").strip()
+                parsed = self._parse_views(raw_views)
+                if parsed is not None:
+                    self.current["views"] = parsed
+                self.capture, self.capture_depth, self.capture_parts = "views", depth, []
+            elif tag == "time" and "time" in classes:
+                self.current["date"] = (values.get("datetime") or "").strip()
+            elif (
+                (tag == "a" and "etme_widget_message_photo_wrap" in classes)
+                or (tag == "div" and "etme_widget_message_photo" in classes)
+            ):
+                match = self._BACKGROUND_RE.search(values.get("style") or "")
+                if match:
+                    self.current["photos"].append(urljoin("https://eitaa.com/", match.group(1)))
+
+        if tag not in self._VOID_TAGS:
+            self.stack.append((tag, classes))
+
+    def handle_data(self, data: str):
+        if self.current is not None and self.capture:
+            self.capture_parts.append(data)
+
+    def handle_endtag(self, tag: str):
+        if not self.stack:
+            return
+        depth = len(self.stack)
+        if self.capture and depth == self.capture_depth:
+            captured = "".join(self.capture_parts).strip()
+            if self.capture == "text":
+                self.current["text"].append(captured)
+            elif self.capture == "views" and self.current["views"] is None:
+                self.current["views"] = self._parse_views(captured)
+            self.capture = None
+            self.capture_depth = 0
+            self.capture_parts = []
+        if self.current is not None and depth == self.message_depth:
+            text = "\n".join(part for part in self.current["text"] if part).strip()
+            post_id = self.current["id"]
+            self.posts.append(PublicChannelPost(
+                post_id=post_id,
+                url=f"https://eitaa.com/{self.username}/{post_id}",
+                text=text,
+                published_at=self.current["date"],
+                views=self.current["views"],
+                photos=tuple(dict.fromkeys(self.current["photos"])),
+            ))
+            self.current = None
+            self.message_depth = 0
+            self.capture = None
+            self.capture_depth = 0
+            self.capture_parts = []
+        self.stack.pop()
+
+    @classmethod
+    def _parse_views(cls, value: str) -> int | None:
+        value = value.translate(cls._DIGIT_TRANSLATION)
+        digits = re.sub(r"[^0-9]", "", value)
+        if not digits:
+            return None
+        try:
+            return int(digits)
+        except ValueError:
+            return None
+
+
+class PublicEitaaChannelReader:
+    """Read the public HTML page of an Eitaa channel; never logs in or reads private chats."""
+
+    MAX_HTML_BYTES = 3 * 1024 * 1024
+    TIMEOUT_SECONDS = 15
+    USER_AGENT = (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36"
+    )
+
+    @staticmethod
+    def validate_username(username: str) -> str:
+        if not isinstance(username, str):
+            raise PublicChannelError("شناسه عمومی کانال معتبر نیست.")
+        normalized = username.strip().lstrip("@")
+        if not re.fullmatch(r"[A-Za-z0-9_]{3,64}", normalized):
+            raise PublicChannelError("شناسه کانال عمومی باید فقط شامل حروف انگلیسی، عدد یا زیرخط باشد.")
+        return normalized
+
+    def fetch(self, username: str) -> PublicChannelSnapshot:
+        channel = self.validate_username(username)
+        url = f"https://eitaa.com/{channel}"
+        request = Request(
+            url,
+            headers={
+                "User-Agent": self.USER_AGENT,
+                "Accept": "text/html,application/xhtml+xml",
+                "Accept-Language": "fa,en;q=0.8",
+            },
+        )
+        opener = build_opener(_SameOriginRedirect())
+        try:
+            with opener.open(request, timeout=self.TIMEOUT_SECONDS) as response:
+                final = urlparse(response.geturl())
+                if (
+                    final.scheme != "https"
+                    or (final.hostname or "").lower().rstrip(".") != "eitaa.com"
+                    or final.port not in (None, 443)
+                ):
+                    raise PublicChannelError("مبدأ نهایی صفحه عمومی ایتا معتبر نیست.")
+                content_type = response.headers.get("Content-Type", "")
+                if "text/html" not in content_type.lower():
+                    raise PublicChannelError("پاسخ ایتا صفحه HTML عمومی نیست.")
+                payload = response.read(self.MAX_HTML_BYTES + 1)
+        except PublicChannelError:
+            raise
+        except (HTTPError, URLError, TimeoutError, OSError) as exc:
+            raise PublicChannelError(f"دریافت صفحه عمومی کانال ناموفق بود: {exc}") from None
+
+        if len(payload) > self.MAX_HTML_BYTES:
+            raise PublicChannelError("حجم صفحه عمومی کانال از سقف امن بیشتر است.")
+        try:
+            html = payload.decode("utf-8", errors="strict")
+        except UnicodeDecodeError:
+            html = payload.decode("utf-8", errors="replace")
+        parser = _ChannelHTMLParser(channel)
+        parser.feed(html)
+        posts = tuple(sorted(parser.posts, key=lambda item: item.post_id, reverse=True))
+        if not posts:
+            raise PublicChannelError(
+                "پستی از صفحه عمومی پیدا نشد؛ ممکن است کانال خصوصی باشد یا ساختار صفحه ایتا تغییر کرده باشد."
+            )
+        return PublicChannelSnapshot(
+            username=channel,
+            fetched_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            posts=posts,
+        )
