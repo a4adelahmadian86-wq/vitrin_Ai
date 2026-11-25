@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import csv
 import json
+import mimetypes
+import shutil
 import sqlite3
 import uuid
 import hashlib
@@ -10,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from .store import utc_now
+from .config import app_data_dir
 
 
 class OperationsError(ValueError):
@@ -112,6 +115,16 @@ class BusinessOperations:
             qa_status TEXT NOT NULL DEFAULT 'draft'
                 CHECK(qa_status IN ('draft','needs_review','passed','blocked')),
             created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS content_assets (
+            id TEXT PRIMARY KEY,
+            content_id TEXT NOT NULL REFERENCES content_drafts(id) ON DELETE CASCADE,
+            name TEXT NOT NULL,
+            stored_path TEXT NOT NULL,
+            mime_type TEXT NOT NULL,
+            size_bytes INTEGER NOT NULL CHECK(size_bytes > 0),
+            sha256 TEXT NOT NULL,
+            created_at TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS content_qa_reviews (
             id TEXT PRIMARY KEY,
@@ -741,6 +754,78 @@ class BusinessOperations:
         )
         self._event("content_draft.created", content_id, channel.strip())
         return content_id
+
+    def add_content_asset(self, content_id: str, source_path: str | Path) -> str:
+        draft = self.get_content_draft(content_id)
+        if draft is None:
+            raise OperationsError("پیش‌نویس محتوا برای افزودن رسانه پیدا نشد.")
+        try:
+            source = Path(source_path).expanduser().resolve(strict=True)
+            if not source.is_file():
+                raise OperationsError("رسانه انتخاب‌شده فایل معتبر نیست.")
+            size = source.stat().st_size
+            if size <= 0 or size > 20 * 1024 * 1024:
+                raise OperationsError("حجم هر رسانه باید بین ۱ بایت تا ۲۰ مگابایت باشد.")
+            mime = mimetypes.guess_type(source.name)[0] or "application/octet-stream"
+            allowed = {
+                "image/jpeg", "image/png", "image/webp", "image/gif",
+                "video/mp4", "application/pdf",
+            }
+            if mime not in allowed:
+                raise OperationsError("قالب رسانه پشتیبانی نمی‌شود؛ تصویر JPG/PNG/WEBP/GIF، ویدئوی MP4 یا PDF انتخاب کن.")
+            folder = app_data_dir() / "content-assets" / content_id
+            folder.mkdir(parents=True, exist_ok=True)
+            asset_id = uuid.uuid4().hex
+            suffix = source.suffix.lower()[:12]
+            target = folder / f"{asset_id}{suffix}"
+            shutil.copy2(source, target)
+            payload = target.read_bytes()
+            digest = hashlib.sha256(payload).hexdigest()
+            if len(payload) != size:
+                target.unlink(missing_ok=True)
+                raise OperationsError("اندازه رسانه پس از کپی تغییر کرده است.")
+            now = utc_now()
+            self.db.execute(
+                """INSERT INTO content_assets
+                   (id,content_id,name,stored_path,mime_type,size_bytes,sha256,created_at)
+                   VALUES(?,?,?,?,?,?,?,?)""",
+                (asset_id, content_id, source.name, str(target), mime, size, digest, now),
+            )
+            self._event("content_asset.added", content_id, f"{asset_id}:{digest}")
+            return asset_id
+        except OSError as exc:
+            raise OperationsError(f"کپی رسانه ناموفق بود: {exc}") from exc
+
+    def list_content_assets(self, content_id: str) -> list[dict[str, Any]]:
+        rows = self.db.execute(
+            "SELECT * FROM content_assets WHERE content_id=? ORDER BY created_at,id",
+            (content_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def delete_content_asset(self, asset_id: str) -> None:
+        row = self.db.execute(
+            "SELECT * FROM content_assets WHERE id=?", (asset_id,)
+        ).fetchone()
+        if row is None:
+            raise OperationsError("رسانه انتخاب‌شده پیدا نشد.")
+        self.db.execute("DELETE FROM content_assets WHERE id=?", (asset_id,))
+        try:
+            Path(row["stored_path"]).unlink(missing_ok=True)
+        except OSError as exc:
+            raise OperationsError("رسانه از فهرست حذف شد اما پاک‌کردن فایل محلی ناموفق بود.") from exc
+        self._event("content_asset.deleted", row["content_id"], asset_id)
+
+    def verify_content_asset(self, asset: dict[str, Any]) -> bool:
+        try:
+            path = Path(asset["stored_path"])
+            payload = path.read_bytes()
+        except (KeyError, OSError, TypeError):
+            return False
+        return (
+            len(payload) == int(asset["size_bytes"])
+            and hashlib.sha256(payload).hexdigest() == asset["sha256"]
+        )
 
     @staticmethod
     def _normalize_content_sources(sources: list[str] | None) -> list[str]:
