@@ -959,7 +959,7 @@ class VitrinApp:
             ttk.Label(dialog, text="ساعت محلی (۲۴ ساعته)", style="Section.TLabel").pack(anchor="e", padx=16)
             ttk.Entry(dialog, textvariable=time_var, justify="right").pack(fill="x", padx=16, pady=(4, 10))
             ttk.Label(
-                dialog, text="این فقط یادآور داخلی است؛ انتشار خودکار انجام نمی‌شود.",
+                dialog, text="این فقط در تقویم داخلی ثبت می‌شود؛ اعلان یا انتشار خودکار ندارد.",
                 style="Muted.TLabel",
             ).pack(anchor="e", padx=16, pady=4)
             def submit_schedule():
@@ -991,6 +991,60 @@ class VitrinApp:
                 open_content_calendar()
             ttk.Button(dialog, text="تأیید و افزودن به تقویم", command=submit_schedule,
                        style="Accent.TButton").pack(pady=12)
+
+        def show_revision_history():
+            if not selected_id["value"]:
+                messagebox.showinfo("تاریخچه نسخه", "ابتدا یک پیش‌نویس را انتخاب کن.", parent=window)
+                return
+            history = self.operations.list_content_revisions(selected_id["value"])
+            if not history:
+                messagebox.showinfo("تاریخچه نسخه", "برای این پیش‌نویس هنوز نسخه بازنگری‌شده‌ای ثبت نشده است.", parent=window)
+                return
+            dialog = tk.Toplevel(window)
+            dialog.title("تاریخچه نسخه‌های محتوا")
+            dialog.geometry("900x620")
+            dialog.transient(window)
+            ttk.Label(dialog, text="نسخه‌های قبلی پیش‌نویس", style="Title.TLabel").pack(
+                anchor="e", padx=16, pady=(14, 8)
+            )
+            tree_history = ttk.Treeview(
+                dialog, columns=("date", "hash"), show="tree headings", height=8
+            )
+            tree_history.heading("#0", text="نسخه / عنوان")
+            tree_history.heading("date", text="زمان ثبت")
+            tree_history.heading("hash", text="SHA-256 متن قبلی")
+            tree_history.column("#0", width=330, anchor="e")
+            tree_history.column("date", width=180, anchor="center")
+            tree_history.column("hash", width=320, anchor="w")
+            tree_history.pack(fill="x", padx=16, pady=8)
+            body_view = tk.Text(
+                dialog, wrap="word", bg=PANEL, fg=TEXT, relief="solid",
+                bd=1, padx=12, pady=10, font=("Segoe UI", 10), state="disabled",
+            )
+            body_view.pack(fill="both", expand=True, padx=16, pady=(4, 14))
+            by_id = {}
+            for item in history:
+                iid = str(item["revision_no"])
+                by_id[iid] = item
+                tree_history.insert(
+                    "", "end", iid=iid,
+                    text=f"نسخه {item['revision_no']} — {item['title']}",
+                    values=(item["created_at"][:16], item["body_sha256"]),
+                )
+            def show_previous(_event=None):
+                selected = tree_history.selection()
+                if not selected:
+                    return
+                item = by_id[selected[0]]
+                body_view.configure(state="normal")
+                body_view.delete("1.0", "end")
+                body_view.insert("1.0", item["body"])
+                body_view.configure(state="disabled")
+            tree_history.bind("<<TreeviewSelect>>", show_previous)
+            first = tree_history.get_children()
+            if first:
+                tree_history.selection_set(first[0])
+                show_previous()
 
         def open_content_calendar():
             calendar = tk.Toplevel(window)
@@ -1047,6 +1101,7 @@ class VitrinApp:
         controls = ttk.Frame(right)
         controls.pack(fill="x", pady=4)
         ttk.Button(controls, text="کنترل کیفیت", command=run_qa).pack(side="right", padx=4)
+        ttk.Button(controls, text="تاریخچه نسخه‌ها", command=show_revision_history).pack(side="right", padx=4)
         ttk.Button(controls, text="افزودن به تقویم", command=plan_schedule).pack(side="right", padx=4)
         tree.bind("<<TreeviewSelect>>", load_selected)
         refresh_tree()
