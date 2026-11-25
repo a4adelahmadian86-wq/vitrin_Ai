@@ -119,8 +119,11 @@ class GroqMissionExecutor:
             stages = "\n".join(
                 f"{index}. {title}" for index, title in enumerate(mission["plan"], start=1)
             )
-        research_sources = self.missions.list_research_sources(mission_id) if mission["scope"] in {"business", "market_research"} else []
-        research_pages = self.missions.list_research_pages(mission_id) if mission["scope"] in {"business", "market_research"} else []
+        research_scopes = {
+            "business", "channel_management", "channel_content", "marketing", "market_research"
+        }
+        research_sources = self.missions.list_research_sources(mission_id) if mission["scope"] in research_scopes else []
+        research_pages = self.missions.list_research_pages(mission_id) if mission["scope"] in research_scopes else []
         page_manifest = (
             "\n\n## متن قابل‌مشاهده صفحات عمومی (ثبت مرور؛ صحت محتوا مستقل تأیید نشده)\n"
             + "\n\n".join(
@@ -210,7 +213,10 @@ class GroqMissionExecutor:
             + self._research_context(
                 mission["id"],
                 business_stage.id if business_stage else (
-                    "S02" if mission["scope"] == "market_research" and index == 2 else ""
+                    "S02" if (
+                        (mission["scope"] in {"channel_management", "channel_content", "marketing"} and index == 1)
+                        or (mission["scope"] == "market_research" and index == 2)
+                    ) else ""
                 ),
             )
             + "## خروجی مراحل قبلی (متن تولیدشده توسط همین اجرای AI، نه مدرک مستقل)\n"
