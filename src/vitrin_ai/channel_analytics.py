@@ -6,6 +6,7 @@ from typing import Iterable
 import json
 import re
 from datetime import datetime
+from urllib.parse import urlsplit
 
 from .eitaa_public import PublicChannelPost
 
@@ -237,5 +238,83 @@ def build_channel_performance_brief(
         "(۴) ۱۰ موضوع اولویت‌بندی‌شده برای انتشار بعدی با دلیل تناسب با مخاطب، قالب پیشنهادی، "
         "CTA و منابعی که باید پیش از انتشار راستی‌آزمایی شوند؛ (۵) پیشنهاد تقویم هفت‌روزه. "
         "موضوعات پیشنهادی را به‌عنوان فرضیه رتبه‌بندی کن، نه تضمین بازدید. "
-        "هیچ پستی را منتشر نکن؛ فقط برنامه و پیش‌نویس پیشنهادی بساز."
+        "از میان ۱۰ موضوع، بهترین گزینه را خودت انتخاب کن و یک پست کامل و آماده بازبینی برای همان موضوع بنویس. "
+        "در انتهای پاسخ، دقیقاً یک بلوک JSON با نشانگرهای زیر قرار بده؛ هیچ متن دیگری داخل نشانگرها نباشد. "
+        "\\n[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+        "{\\\"selected_topic\\\":\\\"...\\\",\\\"title\\\":\\\"...\\\","
+        "\\\"body\\\":\\\"متن کامل پست حداکثر ۴۰۰۰ نویسه\\\","
+        "\\\"cta\\\":\\\"...\\\",\\\"hashtags\\\":[\\\"...\\\"],"
+        "\\\"source_urls\\\":[\\\"https://...\\\"]}"
+        "\\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+        "پست را منتشر نکن؛ فقط پیش‌نویس را بساز تا مالک بازبینی و تأیید کند."
     )
+
+
+
+SELECTED_TOPIC_DRAFT_START = "[[VITRIN_SELECTED_TOPIC_DRAFT]]"
+SELECTED_TOPIC_DRAFT_END = "[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+
+
+def extract_selected_topic_draft(text: str) -> dict[str, object]:
+    """Extract and validate the owner-reviewable draft from a topic-planning report."""
+    if not isinstance(text, str):
+        raise ValueError("خروجی تحلیل کانال متنی نیست.")
+    start = text.find(SELECTED_TOPIC_DRAFT_START)
+    end = text.find(SELECTED_TOPIC_DRAFT_END, start + len(SELECTED_TOPIC_DRAFT_START))
+    if start < 0 or end < 0:
+        raise ValueError("بلوک ساختاریافته پیش‌نویس موضوع منتخب در خروجی پیدا نشد.")
+    raw = text[start + len(SELECTED_TOPIC_DRAFT_START):end].strip()
+    if raw.startswith("```json"):
+        raw = raw[7:].strip()
+    if raw.endswith("```"):
+        raw = raw[:-3].strip()
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError("بلوک پیش‌نویس موضوع منتخب JSON معتبر نیست.") from exc
+    if not isinstance(payload, dict):
+        raise ValueError("ساختار پیش‌نویس موضوع منتخب معتبر نیست.")
+
+    def required_string(key: str, limit: int) -> str:
+        value = payload.get(key)
+        if not isinstance(value, str):
+            raise ValueError(f"فیلد {key} باید متن باشد.")
+        value = value.strip()
+        if not value or len(value) > limit:
+            raise ValueError(f"فیلد {key} خالی یا بیش از حد طولانی است.")
+        return value
+
+    selected_topic = required_string("selected_topic", 160)
+    title = required_string("title", 160)
+    body = required_string("body", 4000)
+    cta = payload.get("cta", "")
+    if not isinstance(cta, str):
+        raise ValueError("CTA باید متن باشد.")
+    hashtags = payload.get("hashtags", [])
+    if not isinstance(hashtags, list) or len(hashtags) > 20:
+        raise ValueError("فهرست هشتگ‌ها معتبر نیست.")
+    clean_hashtags = []
+    for tag in hashtags:
+        if not isinstance(tag, str) or not tag.strip() or len(tag.strip()) > 80:
+            raise ValueError("یکی از هشتگ‌ها معتبر نیست.")
+        clean_hashtags.append(tag.strip())
+
+    source_urls = payload.get("source_urls", [])
+    if not isinstance(source_urls, list) or len(source_urls) > 20:
+        raise ValueError("فهرست منابع پیش‌نویس معتبر نیست.")
+    clean_urls = []
+    for url in source_urls:
+        if not isinstance(url, str) or len(url) > 2048:
+            raise ValueError("یکی از نشانی‌های منبع معتبر نیست.")
+        parsed = urlsplit(url.strip())
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError("منابع پیش‌نویس باید نشانی HTTPS معتبر و بدون اطلاعات ورود باشند.")
+        clean_urls.append(url.strip())
+    return {
+        "selected_topic": selected_topic,
+        "title": title,
+        "body": body,
+        "cta": cta.strip(),
+        "hashtags": clean_hashtags,
+        "source_urls": list(dict.fromkeys(clean_urls)),
+    }
