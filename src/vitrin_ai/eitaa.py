@@ -14,6 +14,7 @@ import hashlib
 import ipaddress
 from dataclasses import dataclass
 from typing import Any, Callable
+from urllib.parse import urlparse
 
 
 
@@ -64,6 +65,24 @@ def _validate_public_page_url(raw_url: str):
         if not address.is_global:
             raise ValueError("نشانی IP خصوصی/رزروشده برای مرور عمومی مجاز نیست.")
     return parsed
+
+
+def _is_official_eitaa_url(raw_url: str) -> bool:
+    """Accept only the exact HTTPS origin used by Eitaa Web."""
+    if not isinstance(raw_url, str) or not raw_url or len(raw_url) > 2048:
+        return False
+    try:
+        parsed = urlparse(raw_url)
+        return (
+            parsed.scheme.lower() == "https"
+            and parsed.hostname is not None
+            and parsed.hostname.lower().rstrip(".") == "web.eitaa.com"
+            and parsed.port in (None, 443)
+            and parsed.username is None
+            and parsed.password is None
+        )
+    except ValueError:
+        return False
 
 
 class EitaaConnectionError(RuntimeError):
@@ -178,7 +197,7 @@ class MarionetteClient:
             raise EitaaConnectionError("Firefox نشست کنترل معتبری ایجاد نکرد.")
 
     def navigate(self, url: str) -> None:
-        if not url.startswith("https://web.eitaa.com/"):
+        if not _is_official_eitaa_url(url):
             raise ValueError("Vitrin فقط اجازه بازکردن دامنه رسمی وب ایتا را دارد.")
         self.command("WebDriver:Navigate", {"url": url})
 
@@ -348,7 +367,7 @@ def inspect_eitaa_page(client: MarionetteClient) -> list[VisibleMessage]:
     state = client.execute_script(
         "return {url: location.href, title: document.title, ready: document.readyState};"
     )
-    if not isinstance(state, dict) or not str(state.get("url", "")).startswith("https://web.eitaa.com/"):
+    if not isinstance(state, dict) or not _is_official_eitaa_url(str(state.get("url", ""))):
         raise EitaaPageError("صفحه فعال Firefox وب ایتا نیست؛ هیچ داده‌ای خوانده نشد.")
     if state.get("ready") not in {"interactive", "complete"}:
         raise EitaaPageError("صفحه ایتا هنوز آماده نیست؛ چند لحظه بعد دوباره تلاش کنید.")
