@@ -374,6 +374,83 @@ def inspect_eitaa_page(client: MarionetteClient) -> list[VisibleMessage]:
     return parse_visible_messages(client.execute_script(VISIBLE_MESSAGES_SCRIPT))
 
 
+# Channel diagnostics deliberately inspect only page chrome and channel header metadata.
+# They never read message bubbles, conversation history, private inbox contents, or composer text.
+CHANNEL_PAGE_STATUS_SCRIPT = r"""
+return (() => {
+  const visible = el => {
+    if (!el) return false;
+    const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
+  };
+  const firstVisible = selectors => {
+    for (const selector of selectors) {
+      const el = [...document.querySelectorAll(selector)].find(visible);
+      if (el) return el;
+    }
+    return null;
+  };
+  const login = firstVisible([
+    '#auth-pages', '.auth-form', 'input[name="phone_number"]',
+    'input[type="tel"]', '.login-form'
+  ]);
+  const header = firstVisible([
+    '.chat-info .peer-title', '.chat-info-container .peer-title',
+    '.topbar .peer-title', '.chat-title', '.peer-title'
+  ]);
+  const channelMarker = firstVisible([
+    '[data-peer-type="channel"]', '.is-channel', '.channel-view',
+    '.chat-info.is-channel', '.peer-title.is-channel'
+  ]);
+  const appShell = firstVisible(['#main', '.app-main', '.page-wrap', '.layout']);
+  const title = header ? (header.innerText || header.getAttribute('title') || '').trim().slice(0, 180) : '';
+  const channelId = header
+    ? (header.closest('[data-peer-id]')?.getAttribute('data-peer-id') ||
+       header.closest('[data-chat-id]')?.getAttribute('data-chat-id') || '')
+    : '';
+  return {
+    url: location.href,
+    title: document.title || '',
+    ready: document.readyState,
+    login_required: !!login && visible(login),
+    app_shell_visible: !!appShell,
+    chat_header_visible: !!header,
+    channel_marker_visible: !!channelMarker && visible(channelMarker),
+    channel_title: title,
+    channel_id: channelId,
+    // Presence only; no text or value is read from the composer.
+    composer_visible: !!firstVisible([
+      '.input-message-input', '.composer_rich_textarea',
+      '[contenteditable="true"][data-placeholder]'
+    ])
+  };
+})();
+"""
+
+
+def inspect_eitaa_channel_page(client: MarionetteClient) -> dict[str, Any]:
+    """Inspect only Eitaa page identity and visible channel chrome; never read messages."""
+    state = client.execute_script(CHANNEL_PAGE_STATUS_SCRIPT)
+    if not isinstance(state, dict) or not _is_official_eitaa_url(str(state.get("url", ""))):
+        raise EitaaPageError("صفحه فعال Firefox وب ایتا نیست؛ هیچ داده‌ای خوانده نشد.")
+    if state.get("ready") not in {"interactive", "complete"}:
+        raise EitaaPageError("صفحه ایتا هنوز آماده نیست؛ چند لحظه بعد دوباره بررسی کنید.")
+    return {
+        "page_title": str(state.get("title") or "")[:180],
+        "login_required": bool(state.get("login_required")),
+        "app_shell_visible": bool(state.get("app_shell_visible")),
+        "chat_header_visible": bool(state.get("chat_header_visible")),
+        "channel_marker_visible": bool(state.get("channel_marker_visible")),
+        "channel_title": str(state.get("channel_title") or "")[:180],
+        "channel_id": str(state.get("channel_id") or "")[:120],
+        "composer_visible": bool(state.get("composer_visible")),
+        "channel_verified": bool(
+            state.get("chat_header_visible") and state.get("channel_marker_visible")
+            and state.get("channel_title")
+        ),
+    }
+
+
 class EitaaInbox:
     """Deduplicated local inbox records; never performs network or send actions."""
 

@@ -287,3 +287,70 @@ def test_inspector_rejects_lookalike_eitaa_origins_before_reading_messages():
     with pytest.raises(EitaaPageError, match="وب ایتا نیست"):
         inspect_eitaa_page(client)
     assert client.calls == 1
+
+
+
+def test_channel_inspector_reports_only_page_chrome_and_channel_header():
+    from vitrin_ai.eitaa import inspect_eitaa_channel_page, CHANNEL_PAGE_STATUS_SCRIPT
+
+    class Client:
+        def __init__(self):
+            self.script = ""
+        def execute_script(self, script):
+            self.script = script
+            return {
+                "url": "https://web.eitaa.com/",
+                "title": "Eitaa",
+                "ready": "complete",
+                "login_required": False,
+                "app_shell_visible": True,
+                "chat_header_visible": True,
+                "channel_marker_visible": True,
+                "channel_title": "کانال آزمایشی",
+                "channel_id": "channel-1",
+                "composer_visible": True,
+            }
+
+    client = Client()
+    result = inspect_eitaa_channel_page(client)
+    assert result["channel_verified"] is True
+    assert result["channel_title"] == "کانال آزمایشی"
+    assert "message-text" not in CHANNEL_PAGE_STATUS_SCRIPT
+    assert "innerText" in CHANNEL_PAGE_STATUS_SCRIPT
+    assert "querySelectorAll('.message" not in CHANNEL_PAGE_STATUS_SCRIPT
+
+
+def test_channel_inspector_rejects_non_eitaa_origin_without_reading_dom():
+    from vitrin_ai.eitaa import inspect_eitaa_channel_page
+
+    class Client:
+        calls = 0
+        def execute_script(self, script):
+            self.calls += 1
+            return {"url": "https://web.eitaa.com.evil.example/", "ready": "complete"}
+
+    client = Client()
+    with pytest.raises(EitaaPageError, match="وب ایتا نیست"):
+        inspect_eitaa_channel_page(client)
+    assert client.calls == 1
+
+
+def test_channel_inspector_distinguishes_login_and_unselected_channel():
+    from vitrin_ai.eitaa import inspect_eitaa_channel_page
+
+    class Client:
+        def __init__(self, state):
+            self.state = state
+        def execute_script(self, script):
+            return self.state
+
+    base = {"url": "https://web.eitaa.com/", "ready": "complete"}
+    login = inspect_eitaa_channel_page(Client({**base, "login_required": True}))
+    assert login["login_required"] is True
+    assert login["channel_verified"] is False
+
+    unselected = inspect_eitaa_channel_page(Client({
+        **base, "login_required": False, "app_shell_visible": True,
+        "chat_header_visible": False, "channel_marker_visible": False,
+    }))
+    assert unselected["channel_verified"] is False

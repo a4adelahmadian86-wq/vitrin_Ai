@@ -20,7 +20,7 @@ from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAP
 from .missions import MissionManager, MissionError, MISSION_SCOPES
 from .mission_executor import GroqMissionExecutor, MissionExecutionError
 from .research import ResearchError, collect_market_research, collect_market_pages, persist_research_results
-from .eitaa import (EitaaInbox, MarionetteClient, inspect_eitaa_page, EitaaConnectionError, EitaaPageError, ingest_visible_messages_with_owner_acceptance)
+from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectionError, EitaaPageError)
 
 
 def resource_path(relative: str) -> Path:
@@ -39,7 +39,7 @@ BORDER = "#DCE4EF"
 class VitrinApp:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title(f"ویترین | دستیار هوشمند کسب‌وکار — {__version__}")
+        self.root.title(f"ویترین | دستیار تولید و مدیریت محتوای کانال — {__version__}")
         self.root.geometry("1280x820")
         self.root.minsize(1024, 700)
         self.root.configure(bg=BG)
@@ -78,7 +78,6 @@ class VitrinApp:
         self.workflow = WorkflowEngine(self.store)
         self.operations = BusinessOperations(self.store)
         self.missions = MissionManager(self.store)
-        self.eitaa_inbox = EitaaInbox(self.store)
         self.w02_evidence_path = resource_path("docs/reference/W02_Market_Evidence.csv")
         self.w02_import_error = ""
         try:
@@ -174,7 +173,6 @@ class VitrinApp:
         self.home = ttk.Frame(self.root, padding=(28, 8, 28, 18))
         self.home.pack(fill="both", expand=True)
         self.tasks = ttk.Frame(self.root, padding=18)
-        self.approvals = ttk.Frame(self.root, padding=18)
         self.connections = ttk.Frame(self.root, padding=18)
         self.workflow_tab = ttk.Frame(self.root, padding=18)
         self.operations_tab = ttk.Frame(self.root, padding=18)
@@ -262,6 +260,34 @@ class VitrinApp:
         ttk.Label(growth, text="بدون خواندن پیام خصوصی یا ارسال پیام به کاربران.",
                   style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e")
 
+        connect_panel = ttk.Frame(self.home, style="Panel.TFrame", padding=16)
+        connect_panel.pack(fill="x", pady=(0, 12))
+        ttk.Label(connect_panel, text="اتصال واقعی به کانال ایتا", style="PanelSection.TLabel").pack(anchor="e")
+        ttk.Label(
+            connect_panel,
+            text="این دکمه Firefox را با کنترل‌گر محلی و نمایه امن Vitrin-AI اجرا می‌کند. سپس می‌توانی دستی وارد ایتا شوی و کانال موردنظر را باز کنی. ویترین فقط وضعیت صفحه و عنوان کانال را بررسی می‌کند؛ پیام‌های خصوصی یا متن پیام‌ها خوانده نمی‌شوند.",
+            style="PanelMuted.TLabel", justify="right", wraplength=1080,
+        ).pack(anchor="e", fill="x", pady=(5, 10))
+        connect_actions = ttk.Frame(connect_panel, style="Panel.TFrame")
+        connect_actions.pack(fill="x")
+        ttk.Button(
+            connect_actions, text="اتصال امن به ایتا",
+            command=self.start_eitaa_automation, style="Accent.TButton",
+        ).pack(side="right", padx=4)
+        ttk.Button(
+            connect_actions, text="بررسی اتصال و کانال",
+            command=self.verify_eitaa_channel_connection,
+        ).pack(side="right", padx=4)
+        ttk.Button(
+            connect_actions, text="تنظیم هوش مصنوعی",
+            command=self.show_ai_settings,
+        ).pack(side="left", padx=4)
+        self.home_channel_connection_status = ttk.Label(
+            connect_panel, text="وضعیت: هنوز اتصال کنترل‌شده ایتا برقرار نشده است.",
+            style="PanelMuted.TLabel", justify="right", wraplength=1080,
+        )
+        self.home_channel_connection_status.pack(anchor="e", fill="x", pady=(10, 0))
+
         status = ttk.Frame(self.home, style="Panel.TFrame", padding=12)
         status.pack(fill="x", pady=(0, 12))
         self.mission_status = ttk.Label(
@@ -270,32 +296,6 @@ class VitrinApp:
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         )
         self.mission_status.pack(anchor="e", fill="x")
-
-        approvals = ttk.Frame(self.home, style="Panel.TFrame", padding=12)
-        approvals.pack(fill="x", pady=(0, 12))
-        approval_header = ttk.Frame(approvals, style="Panel.TFrame")
-        approval_header.pack(fill="x", pady=(0, 8))
-        ttk.Label(approval_header, text="مواردی که تصمیم تو را می‌خواهند",
-                   style="PanelSection.TLabel").pack(side="right")
-        self.approval_count = ttk.Label(approval_header, text="۰ مورد", style="PanelMuted.TLabel")
-        self.approval_count.pack(side="left")
-        self.approval_tree = ttk.Treeview(
-            approvals, columns=("destination", "message", "status"), show="headings", height=3,
-        )
-        for key, label, width in (
-            ("destination", "مقصد", 220), ("message", "متن پیشنهادی", 660), ("status", "وضعیت", 110),
-        ):
-            self.approval_tree.heading(key, text=label)
-            self.approval_tree.column(key, width=width, anchor="e")
-        self.approval_tree.pack(fill="x")
-        approval_controls = ttk.Frame(approvals, style="Panel.TFrame")
-        approval_controls.pack(fill="x", pady=(8, 0))
-        ttk.Button(approval_controls, text="تأیید مورد انتخاب‌شده", style="Accent.TButton",
-                   command=lambda: self.decide("approved")).pack(side="right", padx=3)
-        ttk.Button(approval_controls, text="اصلاح متن یا مقصد",
-                   command=self.edit_approval).pack(side="right", padx=3)
-        ttk.Button(approval_controls, text="رد درخواست",
-                   command=lambda: self.decide("rejected")).pack(side="right", padx=3)
 
         deliveries = ttk.Frame(self.home, style="Panel.TFrame", padding=12)
         deliveries.pack(fill="both", expand=True)
@@ -313,7 +313,7 @@ class VitrinApp:
             deliveries, columns=("status", "created", "title"), show="headings", height=5,
         )
         for key, label, width in (
-            ("status", "وضعیت", 180), ("created", "زمان", 170), ("title", "پروژه / خروجی", 680),
+            ("status", "وضعیت", 180), ("created", "زمان", 170), ("title", "محتوای تولیدشده", 680),
         ):
             self.mission_tree.heading(key, text=label)
             self.mission_tree.column(key, width=width, anchor="e")
@@ -889,31 +889,6 @@ class VitrinApp:
             self.task_tree.column(key, width=width, anchor="e")
         self.task_tree.pack(fill="both", expand=True)
 
-    def _approvals_tab(self):
-        top = ttk.Frame(self.approvals)
-        top.pack(fill="x", pady=(0, 12))
-        ttk.Label(top, text="درخواست‌های ارسال پیام", style="Title.TLabel").pack(side="right")
-        ttk.Button(top, text="درخواست جدید +", command=self.add_approval,
-                   style="Accent.TButton").pack(side="left")
-        self.approval_tree = ttk.Treeview(
-            self.approvals, columns=("status", "destination", "message"),
-            show="headings", height=12
-        )
-        for key, title, width in [("status", "وضعیت", 110), ("destination", "مقصد", 230),
-                                  ("message", "متن پیام", 600)]:
-            self.approval_tree.heading(key, text=title)
-            self.approval_tree.column(key, width=width, anchor="e")
-        self.approval_tree.pack(fill="both", expand=True)
-        buttons = ttk.Frame(self.approvals)
-        buttons.pack(fill="x", pady=12)
-        ttk.Button(buttons, text="تأیید", command=lambda: self.decide("approved")).pack(side="right", padx=4)
-        ttk.Button(buttons, text="رد", command=lambda: self.decide("rejected")).pack(side="right", padx=4)
-        ttk.Button(buttons, text="ویرایش", command=self.edit_approval).pack(side="right", padx=4)
-        ttk.Button(buttons, text="نمایش درخواست", command=self.show_selected_approval).pack(side="right", padx=4)
-        ttk.Label(self.approvals,
-                  text="تأیید فقط برای همان متن و مقصد ثبت می‌شود؛ در این نسخه هیچ پیامی ارسال نمی‌شود.",
-                  style="Muted.TLabel").pack(anchor="e", pady=6)
-
     def _connections_tab(self):
         ttk.Label(self.connections, text="اتصال‌های دستیار محتوا", style="Title.TLabel").pack(anchor="e", pady=(4, 8))
         ttk.Label(
@@ -963,116 +938,75 @@ class VitrinApp:
         self.channel_connection_status.pack(anchor="e", fill="x", pady=(10, 0))
 
     def start_eitaa_automation(self):
-        if self.browser.profile_name != PROFILE_NAME:
-            messagebox.showwarning(
-                "نمایه اختصاصی لازم است",
-                "برای اتصال کنترل‌شده، ابتدا نمایه Vitrin-AI را انتخاب و ثبت کن. نمایه شخصی را انتخاب نکن.",
-                parent=self.root,
-            )
-            return
+        """Launch the dedicated Firefox profile with Marionette, then verify the bridge."""
         if not self.browser.open_eitaa_automation():
-            messagebox.showerror("اجرای Firefox کنترل‌شده ناموفق بود", self.browser.last_error, parent=self.root)
+            detail = self.browser.last_error or "Firefox نتوانست اجرا شود."
+            self.home_channel_connection_status.configure(text=f"اتصال برقرار نشد: {detail}")
+            messagebox.showerror("اتصال ایتا ناموفق بود", detail, parent=self.root)
             return
-        self.eitaa_status.configure(
-            text="Firefox اختصاصی با کنترل‌گر محلی باز شد. ورود به ایتا را خودت انجام بده؛ سپس «خواندن پیام‌های قابل مشاهده» را بزن. "
-                 "اگر این نمایه قبلاً در پنجره دیگری باز بوده، آن را ببند و دوباره اجرا کن."
+        self.home_channel_connection_status.configure(
+            text="Firefox اختصاصی باز شد؛ در حال برقراری و آزمون کنترل‌گر محلی…"
         )
+        self.root.after(500, lambda: self._verify_eitaa_channel_connection(attempt=0))
 
-    def read_eitaa_messages(self):
-        self.eitaa_status.configure(text="در حال اتصال به Firefox محلی و بررسی صفحه وب ایتا…")
-        self.root.update_idletasks()
-        client = MarionetteClient(timeout=4.0)
+    def verify_eitaa_channel_connection(self):
+        self._verify_eitaa_channel_connection(attempt=0)
+
+    def _verify_eitaa_channel_connection(self, attempt: int = 0):
+        """Verify Firefox's actual Marionette session and inspect only channel page chrome."""
+        client = MarionetteClient(timeout=2.5)
+        snapshot = None
+        error = None
         try:
             client.connect()
             client.start_session()
-            messages = inspect_eitaa_page(client)
-            if not messages:
-                self.eitaa_status.configure(
-                    text="در صفحه فعلی پیام قابل‌خواندن پیدا نشد؛ این نتیجه به معنی خالی بودن صندوق نیست."
-                )
-                messagebox.showwarning(
-                    "پیامی استخراج نشد",
-                    "از صفحه فعلی پیام قابل‌خواندن پیدا نشد. ممکن است ورود کامل نشده باشد، گفت‌وگویی باز نباشد "
-                    "یا ساختار DOM ایتا با انتخاب‌گرهای آزمایشی تفاوت داشته باشد. هیچ رکوردی ثبت نشد.",
-                    parent=self.root,
-                )
-                return
-
-            def confirm_preview(preview):
-                return messagebox.askyesno(
-                    "تأیید صحت نمونه‌های ایتا",
-                    "پیش از اولین ثبت، نمونه‌های زیر را با همان صفحه ایتا مقایسه کن. "
-                    "شناسه گفتگو، فرستنده، زمان و متن باید با صفحه واقعی مطابقت داشته باشند. "
-                    "تا پیش از تأیید تو هیچ پیامی در پایگاه محلی ذخیره نمی‌شود. "
-                    "این خواندن فقط پیام‌های قابل‌مشاهده صفحه/گفتگوی فعلی را پوشش می‌دهد، نه کل صندوق.\n\n"
-                    + preview
-                    + "\n\nآیا نمونه‌ها دقیق‌اند و اجازه ثبت پیام‌های قابل‌مشاهده را می‌دهی؟",
-                    parent=self.root,
-                )
-
-            counts = ingest_visible_messages_with_owner_acceptance(
-                self.eitaa_inbox,
-                messages,
-                accepted_version=self.store.get_setting("eitaa_dom_acceptance_version"),
-                current_version=__version__,
-                confirm=confirm_preview,
-                persist_acceptance=lambda version: self.store.set_setting(
-                    "eitaa_dom_acceptance_version", version
-                ),
-            )
-            if not counts["accepted"]:
-                self.eitaa_status.configure(
-                    text="نمونه‌های ایتا تأیید نشدند؛ هیچ پیام جدیدی در پایگاه محلی ثبت نشد."
-                )
-                return
-
-            self.refresh_eitaa_inbox()
-            self.eitaa_status.configure(
-                text=f"خواندن صفحه فعلی انجام شد: {counts['inserted']} پیام جدید، "
-                     f"{counts['duplicates']} تکراری، از {len(messages)} پیام قابل‌مشاهده. "
-                     "این داده فقط برای بازبینی محلی است؛ کل صندوق و کانال‌ها پیمایش نشده‌اند."
-            )
-            messagebox.showinfo(
-                "خواندن صفحه انجام شد",
-                f"{counts['inserted']} پیام جدید و {counts['duplicates']} مورد تکراری ثبت شد.\n\n"
-                "فقط پیام‌های قابل‌مشاهده صفحه فعلی خوانده شدند. پاسخ خودکار و ارسال پیام فعال نیست.",
-                parent=self.root,
-            )
+            snapshot = inspect_eitaa_channel_page(client)
         except (EitaaConnectionError, EitaaPageError, OSError, ValueError) as exc:
-            self.eitaa_status.configure(text=f"اتصال/خواندن انجام نشد: {exc}")
-            messagebox.showerror("خواندن ایتا ناموفق بود", str(exc), parent=self.root)
+            error = str(exc)
         finally:
             client.end_session()
 
-    def refresh_eitaa_inbox(self):
-        if not hasattr(self, "eitaa_tree"):
-            return
-        for item in self.eitaa_tree.get_children():
-            self.eitaa_tree.delete(item)
-        labels = {
-            "customer_request": "درخواست احتمالی",
-            "spam_candidate": "تبلیغ احتمالی",
-            "needs_review": "نیازمند بررسی",
-            "general": "عمومی",
-            "empty": "خالی",
-        }
-        for item in self.eitaa_inbox.list_messages(review_status="unreviewed", limit=100):
-            self.eitaa_tree.insert(
-                "", "end", iid=str(item["id"]),
-                values=(labels.get(item["category"], item["category"]),
-                        item["sender"] or "نامشخص", item["body"][:240]),
+        if error:
+            if attempt < 18:
+                self.home_channel_connection_status.configure(
+                    text=f"در انتظار آماده‌شدن اتصال Firefox… ({attempt + 1}/19)"
+                )
+                self.root.after(
+                    650, lambda: self._verify_eitaa_channel_connection(attempt=attempt + 1)
+                )
+                return
+            self.home_channel_connection_status.configure(
+                text="اتصال واقعی برقرار نشد: کنترل‌گر Firefox پاسخ نداد یا صفحه رسمی ایتا آماده نیست. "
+                     + error
             )
-
-    def mark_eitaa_message_reviewed(self):
-        selected = self.eitaa_tree.selection()
-        if not selected:
-            messagebox.showinfo("انتخاب پیام", "ابتدا یک پیام را از صندوق محلی انتخاب کن.", parent=self.root)
             return
-        try:
-            self.eitaa_inbox.mark_reviewed(int(selected[0]))
-            self.refresh_eitaa_inbox()
-        except ValueError as exc:
-            messagebox.showerror("بازبینی پیام", str(exc), parent=self.root)
+
+        if snapshot["login_required"]:
+            detail = (
+                "اتصال Firefox و کنترل‌گر محلی برقرار است؛ اما ورود به ایتا انجام نشده. "
+                "در پنجره Firefox فقط خودت وارد حساب شو، سپس «بررسی اتصال و کانال» را بزن."
+            )
+        elif snapshot["channel_verified"]:
+            detail = (
+                f"کنترل‌گر متصل است و نشانه‌های صفحه کانال شناسایی شد: «{snapshot['channel_title']}». "
+                "عنوان و مقصد را خودت با کانال موردنظر تطبیق بده. خواندن پیام‌ها و انتشار هنوز فعال نیست."
+            )
+        elif snapshot["chat_header_visible"]:
+            detail = (
+                f"اتصال Firefox و ایتا برقرار است؛ صفحه گفتگو «{snapshot['channel_title']}» باز است، "
+                "اما نوع کانال از ساختار صفحه تأیید نشد. هیچ محتوای پیام خوانده نشد."
+            )
+        elif snapshot["app_shell_visible"]:
+            detail = (
+                "اتصال Firefox و نشست ایتا برقرار است؛ هنوز کانال مشخصی باز نیست. "
+                "کانال موردنظر را در Firefox باز کن و دوباره بررسی را بزن."
+            )
+        else:
+            detail = (
+                "Firefox به ایتا وصل شده، اما ورود یا محیط اصلی ایتا از نشانه‌های قابل‌مشاهده تأیید نشد. "
+                "صفحه رسمی را بررسی و دوباره امتحان کن."
+            )
+        self.home_channel_connection_status.configure(text="وضعیت: " + detail)
 
     def _refresh_firefox_profiles(self):
         profiles = self.browser.refresh_profiles()
@@ -2301,68 +2235,6 @@ class VitrinApp:
         self.store.add_task(title, details)
         self.refresh()
 
-    def add_approval(self):
-        destination = simpledialog.askstring("درخواست پیام", "مقصد دقیق (کانال یا مخاطب):", parent=self.root)
-        if not destination:
-            return
-        message = simpledialog.askstring("متن پیام", "متن کامل پیام:", parent=self.root)
-        if not message:
-            return
-        attachments = []
-        if messagebox.askyesno("پیوست پیام", "آیا این پیام فایل پیوست دارد؟", parent=self.root):
-            attachments = list(filedialog.askopenfilenames(parent=self.root, title="انتخاب پیوست‌ها"))
-        try:
-            self.store.add_approval(destination, message, attachments)
-        except (ValueError, OSError) as exc:
-            messagebox.showerror("خطا", str(exc), parent=self.root)
-        self.refresh()
-
-    def _selected_approval(self):
-        selected = self.approval_tree.selection()
-        if not selected:
-            messagebox.showinfo("انتخاب درخواست", "ابتدا یک درخواست را انتخاب کن.", parent=self.root)
-            return None
-        return selected[0]
-
-    def decide(self, decision: str):
-        approval_id = self._selected_approval()
-        if not approval_id:
-            return
-        item = next((x for x in self.store.list_approvals() if x["id"] == approval_id), None)
-        if item is None or item["status"] != "pending":
-            messagebox.showwarning("وضعیت درخواست", "این درخواست دیگر در انتظار تصمیم نیست.", parent=self.root)
-            return
-        label = "تأیید" if decision == "approved" else "رد"
-        if not messagebox.askyesno(label, f"مقصد:\n{item['destination']}\n\nمتن کامل:\n{item['message']}\n\n{label} شود؟",
-                                   parent=self.root):
-            return
-        self.store.decide_approval(approval_id, decision)
-        if decision == "approved":
-            messagebox.showinfo("ثبت شد", "تأیید ثبت شد؛ اما ارسال واقعی در این نسخه غیرفعال است.", parent=self.root)
-        self.refresh()
-
-    def edit_approval(self):
-        approval_id = self._selected_approval()
-        if approval_id:
-            self.edit_approval_by_id(approval_id)
-
-    def edit_approval_by_id(self, approval_id):
-        item = next((x for x in self.store.list_approvals() if x["id"] == approval_id), None)
-        if item is None or item["status"] != "pending":
-            return
-        destination = simpledialog.askstring("ویرایش مقصد", "مقصد:", initialvalue=item["destination"], parent=self.root)
-        if not destination:
-            return
-        message = simpledialog.askstring("ویرایش متن", "متن کامل پیام:", initialvalue=item["message"], parent=self.root)
-        if not message:
-            return
-        paths = [a["path"] for a in item.get("attachments", []) if a.get("path")]
-        try:
-            self.store.edit_approval(approval_id, destination, message, paths)
-        except ValueError as exc:
-            messagebox.showerror("ویرایش ناموفق", str(exc), parent=self.root)
-        self.refresh()
-
     def open_browser(self, url: str) -> bool:
         if self.browser.open(url):
             return True
@@ -2384,11 +2256,8 @@ class VitrinApp:
     def refresh(self):
         tasks = self.store.list_tasks()
         mission_steps = self.missions.list_steps()
-        approvals = self.store.list_approvals()
         self.task_count.configure(text=f"{len(tasks) + len(mission_steps)} فعالیت")
-
-        self.approval_count.configure(text=f"{sum(x['status']=='pending' for x in approvals)}")
-        for tree in (self.task_tree, self.approval_tree):
+        for tree in (self.task_tree,):
             for item in tree.get_children():
                 tree.delete(item)
         task_status_labels = {
@@ -2416,9 +2285,6 @@ class VitrinApp:
                 details += " | مانع: " + task["blocked_reason"]
             self.task_tree.insert("", "end", iid=task["id"],
                                   values=(status_label, task["created_at"][:16], details))
-        for approval in approvals:
-            self.approval_tree.insert("", "end", iid=approval["id"],
-                                      values=(approval["status"], approval["destination"], approval["message"]))
         self.refresh_workflow()
         self.refresh_missions()
         self.refresh_backup_status()
