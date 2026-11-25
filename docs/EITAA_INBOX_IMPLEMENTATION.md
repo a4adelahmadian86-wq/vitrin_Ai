@@ -1,56 +1,32 @@
-# Eitaa inbox integration — engineering status
+# Eitaa Web channel connection — v0.3.34
 
-## Implemented in v0.3.16 pilot
+## Product scope
 
-- Dependency-free Firefox Marionette socket client over loopback.
-- Controlled launch of the installed Firefox binary with the dedicated
-  Vitrin-AI profile and the documented `--marionette` option.
-- Guard against an already occupied local Marionette port.
-- Origin guard: page inspection is refused unless the active page is
-  `https://web.eitaa.com/`.
-- Bounded snapshot of candidate visible message-like DOM nodes.
-- Deduplicated local SQLite inbox records, Persian keyword triage, review
-  status, and audit events.
-- Persian desktop controls to launch the controlled browser, manually read
-  the visible page, inspect a small sample, and mark a record reviewed.
-- Before first local ingestion in each app version, the owner sees a preview of up to five extracted messages and must explicitly confirm that conversation, sender, timestamp and text match Eitaa. Declining or an empty snapshot stores no messages. Acceptance is stored locally and scoped to the app version.
+Vitrin is a channel-content assistant. Private inbox reading, customer-message classification, personal replies, and direct messages are not part of the active product workflow. The legacy local inbox tables/code may remain for backward compatibility with older local databases, but the desktop UI no longer exposes or invokes them.
 
-## Not verified / not implemented
+## Implemented connection path
 
-This is an **experimental supervised pilot**, not a verified Eitaa connector.
-The selectors in `VISIBLE_MESSAGES_SCRIPT` are compatibility candidates and
-have not been validated against a live authenticated Eitaa Web session. The
-owner must compare extracted sender, conversation, message text and IDs with a
-harmless test conversation before trusting the data.
+- Vitrin launches the installed Firefox executable with the dedicated `Vitrin-AI` profile and `--marionette` enabled.
+- The home screen exposes the connection action directly; the user does not need to find a hidden settings page.
+- Vitrin polls the local Marionette endpoint and creates a real WebDriver session before showing the browser bridge as connected.
+- The channel diagnostic checks the exact official Eitaa Web origin, document readiness, login-form presence, application-shell presence, visible chat-header metadata, and presence-only composer state.
+- The diagnostic reads at most the visible channel/chat title and a peer identifier when exposed by the page. It does not read message bubbles, message history, private conversations, composer text, cookies, passwords, tokens, or Firefox profile databases.
+- The UI distinguishes a failed Firefox bridge, an Eitaa login requirement, an open chat without verified channel type, and a possible channel page.
 
-The reader inspects only the currently visible page. It does not enumerate or
-visit every private conversation or channel. Background polling, channel
-discovery, complete private inbox ingestion, attachments, semantic AI,
-automatic reply generation, and outbound message transport are not enabled.
-The classifier is a transparent keyword ruleset, not an LLM.
+## Not yet verified or implemented
 
-## Safety boundaries
+- Eitaa's live authenticated DOM selectors have not been validated against the owner's account. The channel marker is a best-effort compatibility selector and may not match future Eitaa Web releases.
+- The current diagnostic does not enumerate channels, inspect channel posts, read analytics, or verify ownership/admin permissions.
+- Automatic post publishing, scheduled publication, editing/deleting posts, and media upload are not enabled.
+- No authenticated live-account test is claimed by GitHub CI. CI tests protocol behavior, origin guards, DOM diagnostic shape, and application startup only.
+- Opening Firefox is not itself proof of an authenticated Eitaa session. The UI reports each layer separately.
 
-- Never automate login or read browser profile files, cookies, passwords,
-  tokens, or session databases.
-- Do not forward customer content to ChatGPT Web or another third party
-  without a separately documented owner decision and privacy review.
-- Never send a message automatically. Outbound Eitaa messaging remains
-  disabled; a future transport must bind approval to the exact destination,
-  message text and attachment hashes.
-- If Firefox remote control is unavailable, fail visibly. Do not fall back to
-  private APIs, profile scraping, or another browser.
-- Inbox records are stored in the local Vitrin SQLite database.
+## Safe next implementation gates
 
-## Owner-machine acceptance gates
+1. Confirm the exact channel-header and channel-type selectors against a live authorized Eitaa Web session without collecting message content.
+2. Add a read-only channel metadata adapter and channel identity confirmation bound to the exact channel ID/title.
+3. Add read-only post listing and analytics only after selector validation and owner confirmation.
+4. Build local draft/media preparation and an editorial calendar independently of external publishing.
+5. Implement publishing only after an explicit approval record binds exact channel ID, post text, media SHA-256 hashes, and scheduled time; then add a visible final confirmation and an idempotency guard.
 
-1. Close any existing Firefox window using the Vitrin-AI profile.
-2. In Vitrin, open the Connections section and start the controlled Firefox.
-3. Sign in to Eitaa manually and open one harmless test private conversation.
-4. Press the read button and compare the shown samples with the exact
-   conversation, sender, text and timestamps in Eitaa.
-5. Repeat with a test channel only after private-chat extraction is verified.
-6. Report any missing, duplicated, or misattributed messages before enabling
-   scheduled polling or building channel traversal.
-
-A passing unit-test suite does not satisfy these live acceptance gates.
+No private messaging, login automation, private API, cookie/token scraping, or unapproved outbound action is permitted.
