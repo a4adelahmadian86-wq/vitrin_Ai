@@ -184,7 +184,7 @@ def build_channel_research_queries(
     audience = clean(profile.get("audience", ""), 120)
     raw_pillars = clean(profile.get("content_pillars", ""), 1200)
     pillars = []
-    for part in re.split(r"[\\n,،;؛|•]+", raw_pillars):
+    for part in re.split(r"[\n,،;؛|•]+", raw_pillars):
         value = clean(part, 90)
         if value and value not in pillars:
             pillars.append(value)
