@@ -184,6 +184,25 @@ class BusinessOperations:
             self.db.execute(
                 "ALTER TABLE service_offers ADD COLUMN owner_approved INTEGER NOT NULL DEFAULT 0"
             )
+        calendar_columns = {
+            row["name"] for row in self.db.execute("PRAGMA table_info(content_calendar)")
+        }
+        calendar_migrations = {
+            "publication_state": "TEXT NOT NULL DEFAULT 'internal'",
+            "destination": "TEXT NOT NULL DEFAULT ''",
+            "approved_body_sha256": "TEXT NOT NULL DEFAULT ''",
+            "attachments_json": "TEXT NOT NULL DEFAULT '[]'",
+            "attempted_at": "TEXT NOT NULL DEFAULT ''",
+            "published_message_id": "TEXT NOT NULL DEFAULT ''",
+            "published_chat_id": "TEXT NOT NULL DEFAULT ''",
+            "published_chat_username": "TEXT NOT NULL DEFAULT ''",
+            "publication_error": "TEXT NOT NULL DEFAULT ''",
+        }
+        for column, declaration in calendar_migrations.items():
+            if column not in calendar_columns:
+                self.db.execute(
+                    f"ALTER TABLE content_calendar ADD COLUMN {column} {declaration}"
+                )
         self.db.commit()
 
     def _event(self, event: str, entity_id: str, detail: str = "") -> None:
@@ -792,6 +811,15 @@ class BusinessOperations:
                 (asset_id, content_id, source.name, str(target), mime, size, digest, now),
             )
             self._event("content_asset.added", content_id, f"{asset_id}:{digest}")
+            cancelled = self.db.execute(
+                """UPDATE content_calendar SET status='cancelled',updated_at=?
+                   WHERE content_id=? AND status='planned'
+                     AND publication_state IN ('internal','ready')""",
+                (now, content_id),
+            ).rowcount
+            if cancelled:
+                self._event("content_calendar.invalidated_by_media_change", content_id,
+                            f"cancelled_schedules={cancelled}")
             return asset_id
         except OSError as exc:
             raise OperationsError(f"کپی رسانه ناموفق بود: {exc}") from exc
@@ -815,6 +843,15 @@ class BusinessOperations:
             raise OperationsError("پاک‌کردن فایل رسانه ناموفق بود؛ رکورد برای بازیابی حفظ شد.") from exc
         self.db.execute("DELETE FROM content_assets WHERE id=?", (asset_id,))
         self._event("content_asset.deleted", row["content_id"], asset_id)
+        cancelled = self.db.execute(
+            """UPDATE content_calendar SET status='cancelled',updated_at=?
+               WHERE content_id=? AND status='planned'
+                 AND publication_state IN ('internal','ready')""",
+            (utc_now(), row["content_id"]),
+        ).rowcount
+        if cancelled:
+            self._event("content_calendar.invalidated_by_media_change", row["content_id"],
+                        f"cancelled_schedules={cancelled}")
 
     def verify_content_asset(self, asset: dict[str, Any]) -> bool:
         try:
@@ -892,7 +929,8 @@ class BusinessOperations:
         )
         cancelled = self.db.execute(
             """UPDATE content_calendar SET status='cancelled',updated_at=?
-               WHERE content_id=? AND status='planned'""",
+               WHERE content_id=? AND status='planned'
+                 AND publication_state IN ('internal','ready')""",
             (now, content_id),
         ).rowcount
         self._event("content_draft.revised", content_id, f"revision={revision_no}")
@@ -916,7 +954,8 @@ class BusinessOperations:
         return result
 
     def plan_content_publication(
-        self, content_id: str, scheduled_at: str, *, owner_confirmed: bool = False
+        self, content_id: str, scheduled_at: str, *, owner_confirmed: bool = False,
+        destination: str = "",
     ) -> str:
         draft = self.get_content_draft(content_id)
         if draft is None:
@@ -935,36 +974,202 @@ class BusinessOperations:
             raise OperationsError("زمان انتشار باید منطقه زمانی مشخص داشته باشد.")
         if parsed <= datetime.now().astimezone():
             raise OperationsError("زمان انتشار باید در آینده باشد.")
+
+        normalized_destination = ""
+        publication_state = "internal"
+        attachments = self.list_content_assets(content_id)
+        if destination:
+            from .eitaayar import EitaaYarClient, EitaaYarError
+            try:
+                normalized_destination = EitaaYarClient.validate_chat_id(destination)
+            except EitaaYarError as exc:
+                raise OperationsError(str(exc)) from exc
+            if len(attachments) > 1:
+                raise OperationsError("زمان‌بندی انتشار فعلاً فقط یک رسانه برای هر پست پشتیبانی می‌کند.")
+            if not attachments and len(draft["body"]) > 4000:
+                raise OperationsError("متن انتشار نمی‌تواند بیش از ۴۰۰۰ نویسه باشد.")
+            if attachments and len(draft["body"]) > 1000:
+                raise OperationsError("زیرنویس رسانه برای انتشار زمان‌بندی‌شده باید حداکثر ۱۰۰۰ نویسه باشد.")
+            if not all(self.verify_content_asset(asset) for asset in attachments):
+                raise OperationsError("هش یکی از رسانه‌ها تغییر کرده است؛ زمان‌بندی مسدود شد.")
+            publication_state = "ready"
+
+        attachment_snapshot = [
+            {
+                "id": asset["id"], "name": asset["name"],
+                "stored_path": asset["stored_path"], "mime_type": asset["mime_type"],
+                "size_bytes": asset["size_bytes"], "sha256": asset["sha256"],
+            }
+            for asset in attachments
+        ]
         now = utc_now()
         item_id = str(uuid.uuid4())
         normalized_time = parsed.isoformat(timespec="minutes")
+        body_digest = hashlib.sha256(draft["body"].encode("utf-8")).hexdigest()
         self.db.execute(
             """INSERT INTO content_calendar
-               (id,content_id,scheduled_at,status,owner_approved,created_at,updated_at)
-               VALUES(?,?,?,'planned',1,?,?)""",
-            (item_id, content_id, normalized_time, now, now),
+               (id,content_id,scheduled_at,status,owner_approved,created_at,updated_at,
+                publication_state,destination,approved_body_sha256,attachments_json)
+               VALUES(?,?,?,'planned',1,?,?,?,?,?,?)""",
+            (
+                item_id, content_id, normalized_time, now, now, publication_state,
+                normalized_destination, body_digest,
+                json.dumps(attachment_snapshot, ensure_ascii=False, sort_keys=True),
+            ),
         )
-        self._event("content_calendar.planned", item_id, f"{content_id}:{normalized_time}")
+        self._event(
+            "content_calendar.planned", item_id,
+            f"{content_id}:{normalized_time}; destination={normalized_destination}; state={publication_state}",
+        )
+        self.db.commit()
         return item_id
+
+    def get_content_calendar_item(self, schedule_id: str) -> dict[str, Any] | None:
+        row = self.db.execute(
+            """SELECT c.*, d.title, d.body, d.channel, d.qa_status
+               FROM content_calendar c JOIN content_drafts d ON d.id=c.content_id
+               WHERE c.id=?""",
+            (schedule_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        item = dict(row)
+        item["attachments"] = json.loads(item.pop("attachments_json"))
+        return item
 
     def list_content_calendar(self, *, include_cancelled: bool = False) -> list[dict[str, Any]]:
         where = "" if include_cancelled else "WHERE c.status<>'cancelled'"
         rows = self.db.execute(
-            f"""SELECT c.*, d.title, d.channel, d.qa_status
+            f"""SELECT c.*, d.title, d.body, d.channel, d.qa_status
                 FROM content_calendar c JOIN content_drafts d ON d.id=c.content_id
                 {where} ORDER BY c.scheduled_at ASC"""
         )
-        return [dict(row) for row in rows]
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["attachments"] = json.loads(item.pop("attachments_json"))
+            result.append(item)
+        return result
+
+    def list_due_content_calendar(
+        self, *, now: datetime | None = None, max_late_minutes: int = 15
+    ) -> list[dict[str, Any]]:
+        current = now or datetime.now().astimezone()
+        if current.tzinfo is None or current.utcoffset() is None:
+            raise OperationsError("زمان بررسی زمان‌بندی باید منطقه زمانی داشته باشد.")
+        due = []
+        for item in self.list_content_calendar():
+            if item["status"] != "planned" or item["publication_state"] != "ready":
+                continue
+            try:
+                scheduled = datetime.fromisoformat(item["scheduled_at"])
+            except ValueError:
+                continue
+            if scheduled.tzinfo is None or scheduled.utcoffset() is None:
+                continue
+            delay = (current - scheduled.astimezone(current.tzinfo)).total_seconds()
+            if 0 <= delay <= max_late_minutes * 60:
+                due.append(item)
+        return due
+
+    def expire_overdue_content_schedules(
+        self, *, now: datetime | None = None, max_late_minutes: int = 15
+    ) -> int:
+        current = now or datetime.now().astimezone()
+        expired = 0
+        for item in self.list_content_calendar():
+            if item["status"] != "planned" or item["publication_state"] != "ready":
+                continue
+            try:
+                scheduled = datetime.fromisoformat(item["scheduled_at"])
+            except ValueError:
+                continue
+            if scheduled.tzinfo is None or scheduled.utcoffset() is None:
+                continue
+            delay = (current - scheduled.astimezone(current.tzinfo)).total_seconds()
+            if delay > max_late_minutes * 60:
+                self.db.execute(
+                    """UPDATE content_calendar SET publication_state='expired',
+                       publication_error=?,updated_at=?
+                       WHERE id=? AND status='planned' AND publication_state='ready'""",
+                    ("موعد انتشار بیش از ۱۵ دقیقه گذشته بود؛ برای جلوگیری از انتشار دیرهنگام متوقف شد.", utc_now(), item["id"]),
+                )
+                self._event("content_calendar.expired", item["id"], "late_schedule")
+                expired += 1
+        if expired:
+            self.db.commit()
+        return expired
+
+    def begin_scheduled_publication(self, schedule_id: str) -> bool:
+        now = utc_now()
+        cursor = self.db.execute(
+            """UPDATE content_calendar SET publication_state='sending',
+               attempted_at=?,publication_error='',updated_at=?
+               WHERE id=? AND status='planned' AND publication_state='ready'""",
+            (now, now, schedule_id),
+        )
+        if cursor.rowcount != 1:
+            return False
+        self._event("content_calendar.send_started", schedule_id)
+        self.db.commit()
+        return True
+
+    def complete_scheduled_publication(
+        self, schedule_id: str, *, message_id: str | int | None,
+        chat_id: str | int | None, chat_username: str = "",
+    ) -> None:
+        cursor = self.db.execute(
+            """UPDATE content_calendar SET status='published',publication_state='published',
+               published_message_id=?,published_chat_id=?,published_chat_username=?,
+               publication_error='',updated_at=?
+               WHERE id=? AND status='planned' AND publication_state='sending'""",
+            (str(message_id or ""), str(chat_id or ""), chat_username, utc_now(), schedule_id),
+        )
+        if cursor.rowcount != 1:
+            raise OperationsError("وضعیت زمان‌بندی برای ثبت نتیجه انتشار تغییر کرده است.")
+        self._event("content_calendar.published", schedule_id, f"message_id={message_id}")
+        self.db.commit()
+
+    def fail_scheduled_publication(
+        self, schedule_id: str, error: str, *, ambiguous: bool = True
+    ) -> None:
+        state = "ambiguous" if ambiguous else "failed"
+        cursor = self.db.execute(
+            """UPDATE content_calendar SET publication_state=?,publication_error=?,updated_at=?
+               WHERE id=? AND status='planned' AND publication_state='sending'""",
+            (state, str(error)[:2000], utc_now(), schedule_id),
+        )
+        if cursor.rowcount:
+            self._event(f"content_calendar.{state}", schedule_id, str(error)[:500])
+            self.db.commit()
+
+    def reconcile_interrupted_publications(self) -> int:
+        rows = self.db.execute(
+            "SELECT id FROM content_calendar WHERE status='planned' AND publication_state='sending'"
+        ).fetchall()
+        for row in rows:
+            self.db.execute(
+                """UPDATE content_calendar SET publication_state='ambiguous',
+                   publication_error=?,updated_at=? WHERE id=?""",
+                ("برنامه هنگام ارسال قبلی بسته شده است؛ برای جلوگیری از ارسال تکراری نیازمند بررسی دستی است.",
+                 utc_now(), row["id"]),
+            )
+            self._event("content_calendar.ambiguous", row["id"], "interrupted_process")
+        if rows:
+            self.db.commit()
+        return len(rows)
 
     def cancel_content_schedule(self, schedule_id: str) -> None:
         cursor = self.db.execute(
             """UPDATE content_calendar SET status='cancelled',updated_at=?
-               WHERE id=? AND status='planned'""",
+               WHERE id=? AND status='planned'
+                 AND publication_state NOT IN ('sending','published')""",
             (utc_now(), schedule_id),
         )
         if cursor.rowcount != 1:
-            raise OperationsError("برنامه انتشار پیدا نشد یا قبلاً تغییر وضعیت داده است.")
+            raise OperationsError("برنامه پیدا نشد، در حال ارسال است یا قبلاً تغییر وضعیت داده است.")
         self._event("content_calendar.cancelled", schedule_id)
+        self.db.commit()
 
     CONTENT_QA_CHECKS = (
         "sources_and_claims_verified",
@@ -989,7 +1194,8 @@ class BusinessOperations:
         )
         cancelled = self.db.execute(
             """UPDATE content_calendar SET status='cancelled',updated_at=?
-               WHERE content_id=? AND status='planned'""",
+               WHERE content_id=? AND status='planned'
+                 AND publication_state IN ('internal','ready')""",
             (now, content_id),
         ).rowcount
         self._event("content_draft.qa_updated", content_id, status)
@@ -1032,7 +1238,8 @@ class BusinessOperations:
         if result != "passed":
             cancelled = self.db.execute(
                 """UPDATE content_calendar SET status='cancelled',updated_at=?
-                   WHERE content_id=? AND status='planned'""",
+                   WHERE content_id=? AND status='planned'
+                     AND publication_state IN ('internal','ready')""",
                 (now, content_id),
             ).rowcount
         self._event(

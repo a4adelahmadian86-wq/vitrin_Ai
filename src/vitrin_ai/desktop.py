@@ -80,6 +80,7 @@ class VitrinApp:
         self._backup_error_shown = False
         self.workflow = WorkflowEngine(self.store)
         self.operations = BusinessOperations(self.store)
+        self.operations.reconcile_interrupted_publications()
         self.missions = MissionManager(self.store)
         self.w02_evidence_path = resource_path("docs/reference/W02_Market_Evidence.csv")
         self.w02_import_error = ""
@@ -99,6 +100,7 @@ class VitrinApp:
         self.eitaayar_token_store = EitaaYarTokenStore(app_data_dir() / "secrets" / "eitaayar.token.dpapi")
         self._api_mission_running = set()
         self._research_running = set()
+        self._scheduled_publications_running = set()
         self._start_running = False
         self.ai_provider_id = self.store.get_setting("ai_web_provider", DEFAULT_AI_PROVIDER)
         # Migrate the previous application-selected defaults to ChatGPT Web.
@@ -113,6 +115,7 @@ class VitrinApp:
             messagebox.showwarning("ورود شواهد W02", self.w02_import_error, parent=self.root)
         self.root.after(1000, self._poll_pending_approvals)
         self.root.after(5000, self._scheduled_backup_tick)
+        self.root.after(5000, self._poll_due_content_publications)
 
     def _style(self):
         style = ttk.Style()
@@ -1306,11 +1309,33 @@ class VitrinApp:
                     parent=window,
                 )
                 return
+            channel = self.store.get_setting("eitaayar_channel_id", "").strip()
+            if not channel or not self.eitaayar_token_store.path.is_file():
+                messagebox.showwarning(
+                    "اتصال ایتایار آماده نیست",
+                    "برای زمان‌بندی انتشار خودکار، ابتدا توکن ایتایار و شناسه کانال را در تنظیمات ثبت کن.",
+                    parent=window,
+                )
+                return
+            try:
+                channel = EitaaYarClient.validate_chat_id(channel)
+                assets = self.operations.list_content_assets(selected_id["value"])
+                if len(assets) > 1:
+                    raise OperationsError("زمان‌بندی فعلاً فقط یک رسانه برای هر پست پشتیبانی می‌کند.")
+                if assets and len(draft["body"]) > 1000:
+                    raise OperationsError("زیرنویس رسانه باید حداکثر ۱۰۰۰ نویسه باشد.")
+                if not all(self.operations.verify_content_asset(asset) for asset in assets):
+                    raise OperationsError("هش رسانه تغییر کرده است؛ زمان‌بندی مسدود شد.")
+            except (OperationsError, EitaaYarError) as exc:
+                messagebox.showerror("آماده‌سازی زمان‌بندی", str(exc), parent=window)
+                return
+
             dialog = tk.Toplevel(window)
-            dialog.title("زمان‌بندی محتوای کانال")
-            dialog.geometry("480x300")
+            dialog.title("زمان‌بندی انتشار کانال")
+            dialog.geometry("480x310")
             dialog.transient(window)
-            ttk.Label(dialog, text="برنامه‌ریزی انتشار", style="Title.TLabel").pack(
+            dialog.grab_set()
+            ttk.Label(dialog, text="برنامه‌ریزی انتشار خودکار", style="Title.TLabel").pack(
                 anchor="e", padx=16, pady=(14, 8)
             )
             from datetime import timedelta
@@ -1322,38 +1347,94 @@ class VitrinApp:
             ttk.Label(dialog, text="ساعت محلی (۲۴ ساعته)", style="Section.TLabel").pack(anchor="e", padx=16)
             ttk.Entry(dialog, textvariable=time_var, justify="right").pack(fill="x", padx=16, pady=(4, 10))
             ttk.Label(
-                dialog, text="این فقط در تقویم داخلی ثبت می‌شود؛ اعلان یا انتشار خودکار ندارد.",
-                style="Muted.TLabel",
+                dialog,
+                text="با تأیید نهایی، همین متن و رسانه در موعد مقرر منتشر می‌شود. ویترین باید باز و آنلاین باشد؛ "
+                     "اگر بیش از ۱۵ دقیقه از موعد بگذرد، انتشار خودکار متوقف می‌شود.",
+                style="Muted.TLabel", wraplength=430, justify="right",
             ).pack(anchor="e", padx=16, pady=4)
+
             def submit_schedule():
                 try:
                     local_time = datetime.strptime(
                         date_var.get().strip() + " " + time_var.get().strip(),
                         "%Y-%m-%d %H:%M",
                     ).replace(tzinfo=datetime.now().astimezone().tzinfo)
-                    if not messagebox.askyesno(
-                        "تأیید زمان‌بندی",
-                        f"محتوا: {draft['title']}\nزمان محلی: {local_time:%Y-%m-%d %H:%M}\n\n"
-                        "این فقط در تقویم داخلی ثبت می‌شود و هیچ پستی ارسال نخواهد شد. تأیید می‌کنی؟",
-                        parent=dialog,
-                    ):
-                        return
-                    schedule_id = self.operations.plan_content_publication(
-                        selected_id["value"], local_time.isoformat(timespec="minutes"),
-                        owner_confirmed=True,
-                    )
+                    if local_time <= datetime.now().astimezone():
+                        raise OperationsError("زمان انتشار باید در آینده باشد.")
                 except (ValueError, OperationsError) as exc:
                     messagebox.showerror("زمان‌بندی نامعتبر", str(exc), parent=dialog)
                     return
-                dialog.destroy()
-                messagebox.showinfo(
-                    "به تقویم افزوده شد",
-                    "محتوا در تقویم داخلی ثبت شد. ویترین در این نسخه آن را به ایتا ارسال نمی‌کند.",
-                    parent=window,
+
+                review = tk.Toplevel(dialog)
+                review.title("بازبینی و تأیید انتشار زمان‌بندی‌شده")
+                review.geometry("900x720")
+                review.minsize(700, 550)
+                review.transient(dialog)
+                ttk.Label(
+                    review, text=f"مقصد دقیق: ایتا / {channel}    |    زمان محلی: {local_time:%Y-%m-%d %H:%M}",
+                    style="Section.TLabel", wraplength=850, justify="right",
+                ).pack(anchor="e", padx=16, pady=(14, 8))
+                ttk.Label(review, text=f"عنوان: {draft['title']}", style="Title.TLabel").pack(
+                    anchor="e", padx=16, pady=4
                 )
-                open_content_calendar()
-            ttk.Button(dialog, text="تأیید و افزودن به تقویم", command=submit_schedule,
+                preview = tk.Text(
+                    review, wrap="word", height=18, bg=PANEL, fg=TEXT,
+                    relief="solid", bd=1, padx=12, pady=10,
+                    font=("Segoe UI", 10),
+                )
+                preview.pack(fill="both", expand=True, padx=16, pady=8)
+                preview.insert("1.0", draft["body"])
+                preview.configure(state="disabled")
+                asset_note = (
+                    "\n".join(
+                        f"{asset['name']} — {asset['size_bytes']:,} بایت — SHA-256: {asset['sha256']}"
+                        for asset in assets
+                    ) if assets else "بدون پیوست"
+                )
+                ttk.Label(
+                    review, text=f"رسانه: {asset_note}",
+                    style="Muted.TLabel", wraplength=850, justify="right",
+                ).pack(anchor="e", padx=16, pady=5)
+                ttk.Label(
+                    review,
+                    text="تأیید این پنجره اجازه انتشار همین نسخه در مقصد و زمان نمایش‌داده‌شده است. "
+                         "پس از شروع ارسال، نتیجه مبهم به‌صورت خودکار تکرار نخواهد شد.",
+                    style="Muted.TLabel", wraplength=850, justify="right",
+                ).pack(anchor="e", padx=16, pady=5)
+
+                def confirm_schedule():
+                    try:
+                        schedule_id = self.operations.plan_content_publication(
+                            selected_id["value"], local_time.isoformat(timespec="minutes"),
+                            owner_confirmed=True, destination=channel,
+                        )
+                    except (ValueError, OperationsError) as exc:
+                        messagebox.showerror("ثبت زمان‌بندی ناموفق بود", str(exc), parent=review)
+                        return
+                    review.destroy()
+                    dialog.destroy()
+                    messagebox.showinfo(
+                        "انتشار خودکار فعال شد",
+                        f"زمان‌بندی ثبت شد. شناسه برنامه: {schedule_id}\n"
+                        "برای انتشار، ویترین باید در زمان مقرر باز و آنلاین باشد. "
+                        "اگر برنامه بسته باشد، ارسال در زمان دیگری به‌صورت خودکار جبران نمی‌شود؛ "
+                        "برنامه‌های بیش از ۱۵ دقیقه دیرشده منقضی می‌شوند.",
+                        parent=window,
+                    )
+                    open_content_calendar()
+
+                actions = ttk.Frame(review)
+                actions.pack(fill="x", padx=16, pady=12)
+                ttk.Button(
+                    actions, text="تأیید و فعال‌سازی انتشار خودکار",
+                    command=confirm_schedule, style="Accent.TButton",
+                ).pack(side="right", padx=4)
+                ttk.Button(actions, text="بازگشت", command=review.destroy).pack(side="right", padx=4)
+                review.grab_set()
+
+            ttk.Button(dialog, text="بازبینی متن و مقصد", command=submit_schedule,
                        style="Accent.TButton").pack(pady=12)
+
 
         def show_revision_history():
             if not selected_id["value"]:
@@ -1412,38 +1493,59 @@ class VitrinApp:
         def open_content_calendar():
             calendar = tk.Toplevel(window)
             calendar.title("تقویم محتوای کانال")
-            calendar.geometry("850x520")
+            calendar.geometry("1050x560")
             calendar.transient(window)
-            ttk.Label(calendar, text="تقویم انتشار داخلی", style="Title.TLabel").pack(
+            ttk.Label(calendar, text="تقویم و انتشار خودکار کانال", style="Title.TLabel").pack(
                 anchor="e", padx=16, pady=(14, 8)
             )
             ttk.Label(
-                calendar, text="موارد زیر فقط برنامه‌ریزی شده‌اند و هیچ پستی خودکار منتشر نمی‌شود.",
-                style="Muted.TLabel",
+                calendar,
+                text="انتشار فقط برای برنامه‌هایی فعال است که مالک متن کامل و مقصد را تأیید کرده باشد. "
+                     "ویترین باید در موعد مقرر باز و آنلاین باشد؛ موارد بیش از ۱۵ دقیقه دیرشده منقضی می‌شوند.",
+                style="Muted.TLabel", wraplength=1000, justify="right",
             ).pack(anchor="e", padx=16, pady=(0, 10))
             calendar_tree = ttk.Treeview(
-                calendar, columns=("date", "status", "qa"), show="tree headings", height=15
+                calendar, columns=("date", "state", "qa", "result"),
+                show="tree headings", height=15,
             )
             calendar_tree.heading("#0", text="محتوا")
             calendar_tree.heading("date", text="زمان")
-            calendar_tree.heading("status", text="وضعیت")
+            calendar_tree.heading("state", text="وضعیت انتشار")
             calendar_tree.heading("qa", text="QA")
-            calendar_tree.column("#0", width=360, anchor="e")
-            calendar_tree.column("date", width=190, anchor="center")
-            calendar_tree.column("status", width=120, anchor="center")
-            calendar_tree.column("qa", width=100, anchor="center")
+            calendar_tree.heading("result", text="شناسه پیام")
+            calendar_tree.column("#0", width=300, anchor="e")
+            calendar_tree.column("date", width=180, anchor="center")
+            calendar_tree.column("state", width=150, anchor="center")
+            calendar_tree.column("qa", width=90, anchor="center")
+            calendar_tree.column("result", width=180, anchor="center")
             calendar_tree.pack(fill="both", expand=True, padx=16, pady=8)
+            state_labels = {
+                "internal": "فقط تقویم",
+                "ready": "منتظر موعد",
+                "sending": "در حال ارسال",
+                "published": "منتشر شد",
+                "ambiguous": "نتیجه نامشخص",
+                "failed": "متوقف",
+                "expired": "منقضی",
+            }
             for item in self.operations.list_content_calendar():
                 calendar_tree.insert(
                     "", "end", iid=item["id"], text=item["title"],
-                    values=(item["scheduled_at"], "برنامه‌ریزی‌شده", item["qa_status"]),
+                    values=(
+                        item["scheduled_at"],
+                        state_labels.get(item["publication_state"], item["publication_state"]),
+                        item["qa_status"],
+                        item["published_message_id"] or "—",
+                    ),
                 )
+
             def cancel_selected():
                 selected = calendar_tree.selection()
                 if not selected:
                     return
                 if not messagebox.askyesno(
-                    "لغو زمان‌بندی", "این مورد از تقویم داخلی لغو شود؟",
+                    "لغو زمان‌بندی",
+                    "این برنامه از تقویم حذف شود و در موعد مقرر ارسال نشود؟",
                     parent=calendar,
                 ):
                     return
@@ -1454,8 +1556,12 @@ class VitrinApp:
                     return
                 calendar.destroy()
                 open_content_calendar()
-            ttk.Button(calendar, text="لغو مورد انتخاب‌شده",
-                       command=cancel_selected).pack(anchor="e", padx=16, pady=10)
+
+            ttk.Button(
+                calendar, text="لغو برنامه انتخاب‌شده",
+                command=cancel_selected,
+            ).pack(anchor="e", padx=16, pady=10)
+
 
         ttk.Button(left, text="پیش‌نویس جدید", command=new_draft).pack(fill="x", pady=(8, 4))
         ttk.Button(left, text="تقویم محتوا", command=open_content_calendar).pack(fill="x", pady=4)
@@ -2847,6 +2953,8 @@ class VitrinApp:
                 raise EitaaYarError("این نسخه برای هر پست فقط یک رسانه می‌فرستد.")
             if attachment_paths and len(item["message"]) > 1000:
                 raise EitaaYarError("متن زیرنویس رسانه باید حداکثر ۱۰۰۰ نویسه باشد.")
+            if not attachment_paths and len(item["message"]) > 4000:
+                raise EitaaYarError("متن انتشار باید حداکثر ۴۰۰۰ نویسه باشد.")
             if not self.store.verify_approval_payload(
                 approval_id, item["destination"], item["message"], attachments=attachment_paths
             ):
@@ -2901,6 +3009,111 @@ class VitrinApp:
                 "ابتدا کانال را دستی بررسی کن.",
                 parent=self.root,
             )
+
+    def _poll_due_content_publications(self):
+        try:
+            self.operations.expire_overdue_content_schedules(max_late_minutes=15)
+            for item in self.operations.list_due_content_calendar(max_late_minutes=15):
+                if item["id"] not in self._scheduled_publications_running:
+                    self._dispatch_scheduled_content(item["id"])
+        except Exception as exc:
+            try:
+                self.mission_status.configure(text=f"بررسی تقویم انتشار ناموفق بود: {exc}")
+            except tk.TclError:
+                pass
+        try:
+            self.root.after(30000, self._poll_due_content_publications)
+        except tk.TclError:
+            pass
+
+    def _dispatch_scheduled_content(self, schedule_id: str):
+        item = self.operations.get_content_calendar_item(schedule_id)
+        if not item or item["status"] != "planned" or item["publication_state"] != "ready":
+            return
+        try:
+            configured_channel = EitaaYarClient.validate_chat_id(
+                self.store.get_setting("eitaayar_channel_id", "").strip()
+            )
+            if configured_channel != item["destination"]:
+                raise EitaaYarError("شناسه کانال با مقصدی که هنگام زمان‌بندی تأیید شده بود یکسان نیست.")
+            if item["qa_status"] != "passed":
+                raise EitaaYarError("وضعیت QA دیگر موفق نیست.")
+            body_digest = hashlib.sha256(item["body"].encode("utf-8")).hexdigest()
+            if body_digest != item["approved_body_sha256"]:
+                raise EitaaYarError("متن پس از تأیید زمان‌بندی تغییر کرده است.")
+            current_assets = self.operations.list_content_assets(item["content_id"])
+            approved_assets = item["attachments"]
+            if sorted((asset["id"], asset["sha256"]) for asset in current_assets) != sorted(
+                (asset["id"], asset["sha256"]) for asset in approved_assets
+            ):
+                raise EitaaYarError("فهرست رسانه‌ها پس از تأیید زمان‌بندی تغییر کرده است.")
+            if not all(self.operations.verify_content_asset(asset) for asset in current_assets):
+                raise EitaaYarError("هش یکی از فایل‌های رسانه‌ای تغییر کرده است.")
+            if len(approved_assets) > 1:
+                raise EitaaYarError("زمان‌بندی فقط یک رسانه برای هر پست پشتیبانی می‌کند.")
+            if approved_assets and len(item["body"]) > 1000:
+                raise EitaaYarError("زیرنویس رسانه بیش از ۱۰۰۰ نویسه است.")
+            if not approved_assets and len(item["body"]) > 4000:
+                raise EitaaYarError("متن انتشار باید حداکثر ۴۰۰۰ نویسه باشد.")
+            token = self.eitaayar_token_store.load()
+        except (EitaaYarError, OSError, ValueError) as exc:
+            if self.operations.begin_scheduled_publication(schedule_id):
+                self.operations.fail_scheduled_publication(schedule_id, str(exc), ambiguous=False)
+            self.mission_status.configure(text=f"زمان‌بندی {item['title']} متوقف شد: {exc}")
+            return
+
+        if not self.operations.begin_scheduled_publication(schedule_id):
+            return
+        self._scheduled_publications_running.add(schedule_id)
+        self.mission_status.configure(text=f"در حال انتشار زمان‌بندی‌شده: {item['title']}…")
+
+        def worker():
+            result = None
+            error = None
+            try:
+                client = EitaaYarClient(token)
+                if approved_assets:
+                    result = client.send_file(
+                        configured_channel, Path(approved_assets[0]["stored_path"]),
+                        caption=item["body"],
+                    )
+                else:
+                    result = client.send_message(configured_channel, item["body"])
+            except Exception as exc:
+                error = str(exc)
+
+            def finish():
+                self._scheduled_publications_running.discard(schedule_id)
+                if error:
+                    self.operations.fail_scheduled_publication(schedule_id, error, ambiguous=True)
+                    self.mission_status.configure(
+                        text=f"نتیجه انتشار «{item['title']}» نامشخص است؛ برای جلوگیری از تکرار، ارسال مجدد انجام نمی‌شود."
+                    )
+                    return
+                if result.chat_username and result.chat_username.lstrip("@") != configured_channel:
+                    self.operations.fail_scheduled_publication(
+                        schedule_id,
+                        "نام کاربری مقصد بازگشتی با کانال تأییدشده تطبیق ندارد.",
+                        ambiguous=True,
+                    )
+                    self.mission_status.configure(
+                        text="API پاسخ ارسال داد اما هویت مقصد در پاسخ تطبیق نداشت؛ کانال را دستی بررسی کن."
+                    )
+                    return
+                self.operations.complete_scheduled_publication(
+                    schedule_id, message_id=result.message_id, chat_id=result.chat_id,
+                    chat_username=result.chat_username,
+                )
+                self.mission_status.configure(
+                    text=f"انتشار زمان‌بندی‌شده «{item['title']}» توسط API پذیرفته شد؛ نمایش عمومی را در کانال بررسی کن."
+                )
+
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                pass
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def _popup_edit(self, approval_id, window):
         window.destroy()
