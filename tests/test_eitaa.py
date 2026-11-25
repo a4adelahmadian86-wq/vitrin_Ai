@@ -257,3 +257,33 @@ def test_public_page_navigation_checks_redirect_destination(monkeypatch):
     with pytest.raises(ValueError, match="IP خصوصی"):
         client.navigate_public_page("https://public.example.com/article")
     assert len(calls) == 1
+
+
+def test_eitaa_navigation_rejects_lookalike_and_userinfo_urls():
+    client = MarionetteClient()
+    calls = []
+    client.command = lambda *args, **kwargs: calls.append(args)
+    for url in (
+        "https://web.eitaa.com.evil.example/",
+        "https://web.eitaa.com@evil.example/",
+        "http://web.eitaa.com/",
+        "https://web.eitaa.com:444/",
+    ):
+        with pytest.raises(ValueError, match="دامنه رسمی"):
+            client.navigate(url)
+    assert calls == []
+
+
+def test_inspector_rejects_lookalike_eitaa_origins_before_reading_messages():
+    from vitrin_ai.eitaa import inspect_eitaa_page
+
+    class Client:
+        calls = 0
+        def execute_script(self, script):
+            self.calls += 1
+            return {"url": "https://web.eitaa.com.evil.example/", "ready": "complete"}
+
+    client = Client()
+    with pytest.raises(EitaaPageError, match="وب ایتا نیست"):
+        inspect_eitaa_page(client)
+    assert client.calls == 1
