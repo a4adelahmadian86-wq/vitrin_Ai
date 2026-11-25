@@ -1,5 +1,29 @@
-# Vitrin AI — Autonomous Operating Experience
-## Product requirements and implementation contract
+# Vitrin AI — Channel Content Assistant
+## Current owner-approved product scope (2026-11-25)
+
+This section supersedes every conflicting earlier requirement in this document, including whole-business execution, project delivery, private-message review, and customer messaging.
+
+Vitrin is now exclusively a Persian channel-content and channel-growth assistant. It must not create, execute, or expose project-delivery missions, private inbox review, personal replies, or direct messages to users.
+
+Supported owner-facing work:
+- Channel content strategy and topic discovery;
+- Audience-aware content ideation and editorial calendar;
+- Post, caption, title, hashtag, and format drafting;
+- Rewriting, tone adaptation, proofreading, and content quality review;
+- Public-source topic and competitor research relevant to channel content;
+- Content campaign planning and organic audience-growth recommendations;
+- Draft library, revision history, publication queue, and channel performance reporting when a verified read-only channel integration exists;
+- Preparing a publication package and requesting exact owner approval before any external publication.
+
+The only selectable mission scopes are `channel_management`, `channel_content`, `marketing`, and `market_research`. A new mission in any other scope must be rejected by the core domain layer, not merely hidden in the interface. Existing historical records are preserved locally but hidden from the channel-content activity view.
+
+## Connection truthfulness
+- ChatGPT Web is a manual handoff, not an application connection: Vitrin may open the site and prepare a prompt, but the owner submits it and imports the response.
+- Groq API is an optional direct AI connection only after its existing explicit privacy/free-tier/ZDR gates and a successful live API benchmark.
+- Eitaa Web may be opened in Firefox, but automatic channel reading, analytics sync, and publication are not available until a channel-specific adapter is implemented and tested against an owner-authorized account.
+- The interface must never label a browser launch, profile selection, or HTTP landing-page probe as a successful authenticated integration.
+- No private messages, user-to-user replies, project execution, payments, or automatic external actions.
+
 
 **Status:** Approved product direction from owner feedback, 2026-11-22  
 **Applies to:** Next implementation milestones after v0.3.6  

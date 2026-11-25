@@ -88,7 +88,7 @@ class VitrinApp:
         except OperationsError as exc:
             self.w02_imported_count = 0
             self.w02_import_error = str(exc)
-        self.browser = FirefoxProfile(self.store.get_setting("firefox_profile_name", PROFILE_NAME))
+        self.browser = FirefoxProfile(PROFILE_NAME)
         self._notified_pending = set()
         self._active_approval_popup = None
         self.web_handoff = WebAIHandoff(self.store, app_data_dir() / "deliveries")
@@ -165,7 +165,7 @@ class VitrinApp:
         header = ttk.Frame(self.root, padding=(28, 20))
         header.pack(fill="x")
         ttk.Label(header, text="ویترین", style="Title.TLabel").pack(side="right")
-        ttk.Label(header, text="دستیار هوشمند کسب‌وکار", style="Muted.TLabel").pack(side="right", padx=14)
+        ttk.Label(header, text="دستیار هوشمند محتوای کانال", style="Muted.TLabel").pack(side="right", padx=14)
         self.health = ttk.Label(header, text="محیط محلی ویترین | نسخه آزمایشی", style="Muted.TLabel")
         self.health.pack(side="left")
 
@@ -193,29 +193,29 @@ class VitrinApp:
         ttk.Label(intro, text="امروز چه کاری انجام دهیم؟", style="Title.TLabel").pack(anchor="e")
         ttk.Label(
             intro,
-            text="تو فقط پروژه را تعریف می‌کنی یا موارد نیازمند تصمیم را تأیید و اصلاح می‌کنی؛ کارهای داخلی باید بر عهده ویترین باشد.",
+            text="ایده‌پردازی، تولید، بازبینی و آماده‌سازی محتوای کانال؛ تصمیم نهایی انتشار با توست.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         ).pack(anchor="e", pady=(4, 0))
 
         start_panel = ttk.Frame(self.home, style="Panel.TFrame", padding=16)
         start_panel.pack(fill="x", pady=(0, 14))
         ttk.Label(
-            start_panel, text="شروع خودکار کار ویترین",
+            start_panel, text="شروع کار محتوای کانال",
             style="PanelSection.TLabel",
         ).pack(anchor="e")
         ttk.Label(
             start_panel,
-            text="به‌صورت پیش‌فرض کل کسب‌وکار بررسی می‌شود. اگر لازم است، یک حوزه محدود انتخاب کن. ویترین برنامه و مراحل داخلی را خودش می‌سازد؛ اقدام بیرونی همچنان نیازمند تأیید دقیق توست.",
+            text="ویترین موضوعات و کارهای محتوایی را آماده می‌کند. می‌توانی کل مدیریت محتوا یا فقط تولید محتوا، بازاریابی محتوایی یا تحقیق را انتخاب کنی.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         ).pack(anchor="e", fill="x", pady=(5, 10))
         scope_row = ttk.Frame(start_panel, style="Panel.TFrame")
         scope_row.pack(fill="x")
         scope_options = [
-            (key, label) for key, label in MISSION_SCOPES.items()
-            if key != "custom_project"
+            (key, MISSION_SCOPES[key]) for key in
+            ("channel_management", "channel_content", "marketing", "market_research")
         ]
         self._scope_by_label = {label: key for key, label in scope_options}
-        self.scope_choice = tk.StringVar(value=MISSION_SCOPES["business"])
+        self.scope_choice = tk.StringVar(value=MISSION_SCOPES["channel_management"])
         self.scope_combo = ttk.Combobox(
             scope_row, textvariable=self.scope_choice,
             values=[label for _, label in scope_options],
@@ -229,56 +229,44 @@ class VitrinApp:
         self.start_button.pack(side="right")
         ttk.Label(
             scope_row,
-            text="حوزه‌های پیام ایتا تا زمان تأیید اتصال، فقط برنامه و پیش‌نویس تولید می‌کنند؛ خواندن واقعی پیام هنوز فعال نیست.",
+            text="هیچ پیام خصوصی یا پروژه‌ای در این دستیار اجرا نمی‌شود.",
             style="PanelMuted.TLabel", justify="right", wraplength=650,
         ).pack(side="left", padx=10)
 
         actions = ttk.Frame(self.home)
         actions.pack(fill="x", pady=(0, 14))
         for col in range(3):
-            actions.columnconfigure(col, weight=1, uniform="owner-actions")
+            actions.columnconfigure(col, weight=1, uniform="content-actions")
 
-        project = ttk.Frame(actions, style="Panel.TFrame", padding=16)
-        project.grid(row=0, column=2, sticky="nsew", padx=(0, 6))
-        ttk.Label(project, text="۱. اجرای پروژه", style="PanelSection.TLabel").pack(anchor="e")
-        ttk.Label(
-            project, text="نتیجه موردنظرت را توضیح بده؛ برنامه‌ریزی و تقسیم کار باید بر عهده ویترین باشد.",
-            style="PanelMuted.TLabel", justify="right", wraplength=300,
-        ).pack(anchor="e", fill="x", pady=(8, 12))
-        ttk.Button(project, text="سپردن پروژه جدید", style="Accent.TButton",
-                   command=self.open_project_intake).pack(anchor="e")
+        create = ttk.Frame(actions, style="Panel.TFrame", padding=16)
+        create.grid(row=0, column=2, sticky="nsew", padx=(0, 6))
+        ttk.Label(create, text="۱. تولید و آماده‌سازی محتوا", style="PanelSection.TLabel").pack(anchor="e")
+        ttk.Label(create, text="ایده‌پردازی، نگارش پست، کپشن، عنوان، هشتگ و نسخه‌های مختلف محتوا.",
+                  style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e", fill="x", pady=(8, 4))
+        ttk.Label(create, text="خروجی تا پیش از تأیید شما پیش‌نویس باقی می‌ماند.",
+                  style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e")
 
-        channel = ttk.Frame(actions, style="Panel.TFrame", padding=16)
-        channel.grid(row=0, column=1, sticky="nsew", padx=6)
-        ttk.Label(channel, text="۲. پیام در کانال", style="PanelSection.TLabel").pack(anchor="e")
-        ttk.Label(
-            channel, text="تهیه و انتشار پیام کانال؛ پیش از انتشار باید متن و مقصد را تأیید کنی.",
-            style="PanelMuted.TLabel", justify="right", wraplength=300,
-        ).pack(anchor="e", fill="x", pady=(8, 8))
-        ttk.Label(
-            channel, text="هنوز فعال نیست: اتصال و خواندن/ارسال ایتا پیاده‌سازی و آزموده نشده است.",
-            style="PanelMuted.TLabel", justify="right", wraplength=300,
-        ).pack(anchor="e", fill="x", pady=(0, 8))
-        ttk.Button(channel, text="در انتظار فعال‌سازی", state="disabled").pack(anchor="e")
+        calendar = ttk.Frame(actions, style="Panel.TFrame", padding=16)
+        calendar.grid(row=0, column=1, sticky="nsew", padx=6)
+        ttk.Label(calendar, text="۲. تقویم و برنامه انتشار", style="PanelSection.TLabel").pack(anchor="e")
+        ttk.Label(calendar, text="پیشنهاد موضوعات روزانه و هفتگی، زمان‌بندی پیشنهادی و صف محتوای آماده.",
+                  style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e", fill="x", pady=(8, 4))
+        ttk.Label(calendar, text="انتشار بیرونی فقط پس از اتصال واقعی و تأیید دقیق فعال می‌شود.",
+                  style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e")
 
-        private = ttk.Frame(actions, style="Panel.TFrame", padding=16)
-        private.grid(row=0, column=0, sticky="nsew", padx=(6, 0))
-        ttk.Label(private, text="۳. پیام شخصی", style="PanelSection.TLabel").pack(anchor="e")
-        ttk.Label(
-            private, text="بررسی پیام‌های دریافتی و آماده‌سازی پاسخ؛ ارسال فقط پس از تأیید تو.",
-            style="PanelMuted.TLabel", justify="right", wraplength=300,
-        ).pack(anchor="e", fill="x", pady=(8, 8))
-        ttk.Label(
-            private, text="هنوز فعال نیست: اتصال و خواندن/ارسال ایتا پیاده‌سازی و آزموده نشده است.",
-            style="PanelMuted.TLabel", justify="right", wraplength=300,
-        ).pack(anchor="e", fill="x", pady=(0, 8))
-        ttk.Button(private, text="در انتظار فعال‌سازی", state="disabled").pack(anchor="e")
+        growth = ttk.Frame(actions, style="Panel.TFrame", padding=16)
+        growth.grid(row=0, column=0, sticky="nsew", padx=(6, 0))
+        ttk.Label(growth, text="۳. رشد و شناخت مخاطب", style="PanelSection.TLabel").pack(anchor="e")
+        ttk.Label(growth, text="تحقیق موضوعی و رقبا، تحلیل بازخورد و پیشنهاد بهبود محتوا و جذب مخاطب.",
+                  style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e", fill="x", pady=(8, 4))
+        ttk.Label(growth, text="بدون خواندن پیام خصوصی یا ارسال پیام به کاربران.",
+                  style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e")
 
         status = ttk.Frame(self.home, style="Panel.TFrame", padding=12)
         status.pack(fill="x", pady=(0, 12))
         self.mission_status = ttk.Label(
             status,
-            text="وضعیت: آماده دریافت پروژه. اجرای هوش مصنوعی فعلاً از طریق ارسال و دریافت دستی در مرورگر انجام می‌شود.",
+            text="وضعیت: آماده مدیریت محتوای کانال؛ اتصال هوش مصنوعی باید جداگانه آزموده شود.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         )
         self.mission_status.pack(anchor="e", fill="x")
@@ -313,12 +301,12 @@ class VitrinApp:
         deliveries.pack(fill="both", expand=True)
         delivery_header = ttk.Frame(deliveries, style="Panel.TFrame")
         delivery_header.pack(fill="x", pady=(0, 8))
-        ttk.Label(delivery_header, text="پروژه‌ها و خروجی‌ها", style="PanelSection.TLabel").pack(side="right")
-        ttk.Button(delivery_header, text="ثبت پاسخ و بررسی خروجی",
+        ttk.Label(delivery_header, text="محتوا و خروجی‌ها", style="PanelSection.TLabel").pack(side="right")
+        ttk.Button(delivery_header, text="ثبت پاسخ هوش مصنوعی",
                    command=self.import_web_ai_response).pack(side="left", padx=3)
-        ttk.Button(delivery_header, text="درخواست اصلاح خروجی",
+        ttk.Button(delivery_header, text="بازنویسی خروجی",
                    command=self.request_mission_revision).pack(side="left", padx=3)
-        ttk.Button(delivery_header, text="اجرای مأموریت با API رایگان",
+        ttk.Button(delivery_header, text="اجرای AI با API متصل‌شده",
                    command=self.execute_selected_mission_with_groq,
                    style="Accent.TButton").pack(side="left", padx=3)
         self.mission_tree = ttk.Treeview(
@@ -332,7 +320,7 @@ class VitrinApp:
         self.mission_tree.pack(fill="both", expand=True)
         self.mission_tree.bind("<<TreeviewSelect>>", self.show_mission_detail)
         self.mission_detail = ttk.Label(
-            deliveries, text="هنوز پروژه‌ای ثبت نشده است.", style="PanelMuted.TLabel",
+            deliveries, text="هنوز محتوایی ثبت نشده است.", style="PanelMuted.TLabel",
             justify="right", wraplength=1080,
         )
         self.mission_detail.pack(anchor="e", fill="x", pady=(8, 0))
@@ -837,7 +825,7 @@ class VitrinApp:
             "running": "در حال اجرا", "blocked": "متوقف / نیازمند رفع مانع",
             "completed": "تحویل‌شده", "failed": "نیازمند بررسی",
         }
-        self._mission_cache = self.missions.list_runs()
+        self._mission_cache = [item for item in self.missions.list_runs() if item["scope"] in {"channel_management", "channel_content", "marketing", "market_research"}]
         for mission in self._mission_cache:
             scope_label = MISSION_SCOPES.get(mission["scope"], mission["scope"])
             self.mission_tree.insert(
@@ -852,7 +840,7 @@ class VitrinApp:
                 text=f"آخرین مأموریت: {status_text} — {latest['title']}"
             )
         else:
-            self.mission_status.configure(text="آماده دریافت مأموریت؛ هنوز مأموریتی ثبت نشده است.")
+            self.mission_status.configure(text="آماده دریافت کار محتوایی؛ هنوز محتوایی ثبت نشده است.")
         self.mission_detail.configure(text="برای دیدن شرح، وضعیت و خروجی، یک مأموریت را انتخاب کن." if self._mission_cache else "هنوز مأموریتی ثبت نشده است.")
 
     def show_mission_detail(self, _event=None):
@@ -927,7 +915,7 @@ class VitrinApp:
                   style="Muted.TLabel").pack(anchor="e", pady=6)
 
     def _connections_tab(self):
-        ttk.Label(self.connections, text="اتصال‌های مرورگری", style="Title.TLabel").pack(anchor="e", pady=(4, 8))
+        ttk.Label(self.connections, text="اتصال‌های دستیار محتوا", style="Title.TLabel").pack(anchor="e", pady=(4, 8))
         ttk.Label(
             self.connections,
             text="ویترین از همان نصب Firefox ویندوز استفاده می‌کند؛ نمایه‌ها فقط نشست و اطلاعات مرورگر را از هم جدا می‌کنند.\n"
@@ -936,25 +924,11 @@ class VitrinApp:
             justify="right", style="Muted.TLabel", wraplength=900
         ).pack(anchor="e", fill="x", pady=(0, 18))
 
-        profile_card = ttk.Frame(self.connections, padding=18, style="TFrame")
-        profile_card.pack(fill="x", pady=6)
-        ttk.Label(profile_card, text="نمایه مورد استفاده ویترین", style="Section.TLabel").pack(anchor="e")
-        self.profile_choice = tk.StringVar(value=self.browser.profile_name)
-        profile_row = ttk.Frame(profile_card)
-        profile_row.pack(fill="x", pady=(12, 4))
-        self.profile_combo = ttk.Combobox(profile_row, textvariable=self.profile_choice,
-                                          state="readonly", width=34, justify="right")
-        self.profile_combo.pack(side="right", padx=5)
-        ttk.Button(profile_row, text="ثبت نمایه انتخاب‌شده", command=self._save_firefox_profile,
-                   style="Accent.TButton").pack(side="right", padx=5)
-        ttk.Button(profile_row, text="به‌روزرسانی فهرست", command=self._refresh_firefox_profiles).pack(side="right", padx=5)
-        manager_row = ttk.Frame(profile_card)
-        manager_row.pack(fill="x", pady=(10, 0))
-        ttk.Button(manager_row, text="باز کردن مدیر نمایه‌های Firefox",
-                   command=self._open_firefox_profile_manager).pack(side="right", padx=5)
-        self.profile_status = ttk.Label(profile_card, text="", style="Muted.TLabel",
-                                         justify="right", wraplength=900)
-        self.profile_status.pack(anchor="e", fill="x", pady=(12, 0))
+        ttk.Label(
+            self.connections,
+            text="برای شروع، فقط روی «باز کردن ایتا وب» بزن. ویترین در صورت نیاز نمایه مستقل Vitrin-AI را خودش در Firefox نصب‌شده ایجاد می‌کند؛ لازم نیست وارد مدیر نمایه‌ها شوی یا تنظیم فنی انجام بدهی. ورود به حساب را فقط خودت در صفحه رسمی انجام بده.",
+            justify="right", style="Muted.TLabel", wraplength=900,
+        ).pack(anchor="e", fill="x", pady=(0, 18))
 
         ttk.Label(self.connections, text="سرویس‌ها", style="Section.TLabel").pack(anchor="e", pady=(24, 8))
         row = ttk.Frame(self.connections)
@@ -964,49 +938,29 @@ class VitrinApp:
         ttk.Button(row, text="باز کردن سرویس هوش مصنوعی منتخب",
                    command=self.open_selected_ai_provider).pack(side="right", padx=5)
 
-        eitaa_card = ttk.Frame(self.connections, padding=18, style="TFrame")
-        eitaa_card.pack(fill="x", pady=(16, 6))
-        ttk.Label(eitaa_card, text="آزمایش خواندن پیام‌های ایتا", style="Section.TLabel").pack(anchor="e")
+        channel_card = ttk.Frame(self.connections, padding=18, style="TFrame")
+        channel_card.pack(fill="x", pady=(16, 6))
+        ttk.Label(channel_card, text="اتصال کانال ایتا", style="Section.TLabel").pack(anchor="e")
         ttk.Label(
-            eitaa_card,
-            text="این اتصال آزمایشی فقط پیام‌های قابل‌مشاهده در صفحه وب ایتا را می‌خواند و در پایگاه محلی ذخیره می‌کند. "
-                 "ابتدا Firefox اختصاصی را در حالت کنترل‌شده باز کن، ورود را خودت انجام بده و سپس خواندن را اجرا کن. "
-                 "در این مرحله هیچ پیامی ارسال نمی‌شود و تشخیص موضوع فقط قاعده‌محور است.",
+            channel_card,
+            text="در این نسخه، دکمه زیر فقط وب‌سایت ایتا را در Firefox باز می‌کند. اتصال خودکار به کانال، خواندن آمار و انتشار پست هنوز در این برنامه پیاده‌سازی و آزموده نشده است؛ بنابراین وضعیت اتصال به‌عنوان فعال نمایش داده نمی‌شود. ورود را فقط در صفحه رسمی ایتا انجام بده.",
             style="Muted.TLabel", justify="right", wraplength=900,
         ).pack(anchor="e", fill="x", pady=(6, 12))
-        eitaa_actions = ttk.Frame(eitaa_card)
-        eitaa_actions.pack(fill="x")
+        channel_actions = ttk.Frame(channel_card)
+        channel_actions.pack(fill="x")
         ttk.Button(
-            eitaa_actions, text="۱. اجرای Firefox کنترل‌شده",
-            command=self.start_eitaa_automation, style="Accent.TButton",
+            channel_actions, text="باز کردن ایتا وب",
+            command=lambda: self.open_browser(EITAA_WEB), style="Accent.TButton",
         ).pack(side="right", padx=5)
         ttk.Button(
-            eitaa_actions, text="۲. خواندن پیام‌های قابل مشاهده",
-            command=self.read_eitaa_messages,
+            channel_actions, text="تنظیم اتصال هوش مصنوعی",
+            command=self.show_ai_settings,
         ).pack(side="right", padx=5)
-        self.eitaa_status = ttk.Label(
-            eitaa_card,
-            text="وضعیت: هنوز اتصال آزمایشی اجرا نشده است. نمایه شخصی Firefox دست‌نخورده می‌ماند.",
+        self.channel_connection_status = ttk.Label(
+            channel_card, text="وضعیت ایتا: اتصال خودکار کانال در این نسخه فعال نیست.",
             style="Muted.TLabel", justify="right", wraplength=900,
         )
-        self.eitaa_status.pack(anchor="e", fill="x", pady=(12, 0))
-        self.eitaa_tree = ttk.Treeview(
-            eitaa_card, columns=("category", "sender", "message"), show="headings", height=6,
-        )
-        for key, label, width in (
-            ("category", "دسته‌بندی اولیه", 150),
-            ("sender", "فرستنده", 150),
-            ("message", "متن پیام", 620),
-        ):
-            self.eitaa_tree.heading(key, text=label)
-            self.eitaa_tree.column(key, width=width, anchor="e")
-        self.eitaa_tree.pack(fill="both", expand=True, pady=(10, 6))
-        ttk.Button(
-            eitaa_card, text="علامت‌گذاری به‌عنوان بازبینی‌شده",
-            command=self.mark_eitaa_message_reviewed,
-        ).pack(anchor="e", pady=(2, 0))
-        self.refresh_eitaa_inbox()
-        self._refresh_firefox_profiles()
+        self.channel_connection_status.pack(anchor="e", fill="x", pady=(10, 0))
 
     def start_eitaa_automation(self):
         if self.browser.profile_name != PROFILE_NAME:
@@ -2421,7 +2375,7 @@ class VitrinApp:
                 self._open_firefox_profile_manager()
         else:
             messagebox.showerror(
-                "بازکردن ChatGPT در Firefox ناموفق بود",
+                "بازکردن صفحه در Firefox ناموفق بود",
                 self.browser.last_error or "Firefox نتوانست صفحه موردنظر را باز کند.",
                 parent=self.root,
             )

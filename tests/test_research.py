@@ -68,8 +68,8 @@ def test_mission_sources_are_isolated_and_bound_into_approval_and_s02(tmp_path, 
     monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
     store = Store(tmp_path / "vitrin.sqlite3")
     missions = MissionManager(store)
-    mission_id = missions.create(scope="business", title="مدیریت کسب‌وکار")
-    other_id = missions.create(scope="business", title="مأموریت دیگر")
+    mission_id = missions.create(scope="market_research", title="مدیریت کسب‌وکار")
+    other_id = missions.create(scope="market_research", title="مأموریت دیگر")
     source = SearchResult(
         query="تقاضای اتوماسیون کسب‌وکار ایران",
         engine="duckduckgo",
@@ -87,7 +87,7 @@ def test_mission_sources_are_isolated_and_bound_into_approval_and_s02(tmp_path, 
     assert "سرنخ جست‌وجو؛ تأییدنشده" in manifest
 
     mission = missions.get(mission_id)
-    prompt = executor._stage_prompt(mission, 1, STAGES[1].title, [])
+    prompt = executor._stage_prompt(mission, 2, mission["plan"][2], [])
     assert "نمونه منبع بازار" in prompt
     assert "https://example.com/market" in prompt
     assert "تأییدنشده" in prompt
@@ -107,7 +107,7 @@ def test_s02_explicitly_reports_absent_live_sources(tmp_path, monkeypatch):
     monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
     store = Store(tmp_path / "vitrin.sqlite3")
     missions = MissionManager(store)
-    mission_id = missions.create(scope="business", title="مدیریت کسب‌وکار")
+    mission_id = missions.create(scope="market_research", title="مدیریت کسب‌وکار")
     executor = GroqMissionExecutor(missions, object(), tmp_path / "deliveries")
     text = executor._research_context(mission_id, "S02")
     assert "هیچ نتیجه عمومی قابل‌مشاهده‌ای" in text
@@ -198,8 +198,8 @@ def test_visible_pages_are_mission_scoped_and_bound_to_approval_and_s02(tmp_path
     monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
     store = Store(tmp_path / "vitrin.sqlite3")
     missions = MissionManager(store)
-    mission_id = missions.create(scope="business", title="مدیریت کسب‌وکار")
-    other_id = missions.create(scope="business", title="مأموریت دیگر")
+    mission_id = missions.create(scope="market_research", title="مدیریت کسب‌وکار")
+    other_id = missions.create(scope="market_research", title="مأموریت دیگر")
     page = {
         "query": "بازار ایران", "engine": "duckduckgo", "title": "گزارش عمومی",
         "url": "https://example.com/report", "visible_text": "متن قابل‌مشاهده عمومی",

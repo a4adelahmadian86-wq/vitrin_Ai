@@ -14,6 +14,10 @@ from .store import utc_now
 from .workflow import STAGES
 
 
+SUPPORTED_MISSION_SCOPES = frozenset({
+    "channel_management", "channel_content", "marketing", "market_research",
+})
+
 MISSION_SCOPES = {
     "business": "همه فعالیت‌های کسب‌وکار",
     "private_messages": "بررسی پیام‌های شخصی",
@@ -184,15 +188,20 @@ class MissionManager:
         brief: str = "",
         attachment_paths: list[str] | tuple[str, ...] = (),
     ) -> str:
-        if scope not in MISSION_SCOPES:
-            raise MissionError("حوزه مأموریت معتبر نیست.")
+        if scope not in SUPPORTED_MISSION_SCOPES:
+            if scope not in MISSION_SCOPES:
+                raise MissionError("حوزه مأموریت معتبر نیست.")
+            raise MissionError(
+                "این نسخه فقط مأموریت‌های مرتبط با محتوای کانال، بازاریابی و تحقیق محتوایی را می‌پذیرد؛ "
+                "پروژه، پیام شخصی و سایر عملیات خارج از دامنه هستند."
+            )
         mode = "project" if scope == "custom_project" else "business"
         brief = brief.strip()
         title = title.strip()
         if mode == "project" and not brief:
             raise MissionError("برای پروژه اختصاصی، شرح هدف و نتیجه مورد انتظار الزامی است.")
-        if mode != "project" and (brief or attachment_paths):
-            raise MissionError("شرح پروژه و مستندات فقط در حالت پروژه اختصاصی پذیرفته می‌شود.")
+        # Channel missions may carry owner briefs and source assets (including revisions).
+        # Project scopes are rejected above, so these files can only support content work.
         if mode == "project" and not title:
             title = brief.splitlines()[0][:100].strip() or "پروژه اختصاصی"
 

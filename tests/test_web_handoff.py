@@ -13,8 +13,8 @@ def make_mission(tmp_path, *, attachment=None):
     manager = MissionManager(store)
     paths = [str(attachment)] if attachment else []
     mission_id = manager.create(
-        scope="custom_project",
-        title="پروژه آزمایشی",
+        scope="channel_content",
+        title="بسته محتوایی آزمایشی",
         brief="یک خروجی کامل و قابل استفاده تهیه کن.",
         attachment_paths=paths,
     )
@@ -28,7 +28,7 @@ def test_prepare_handoff_contains_brief_and_verified_attachment(tmp_path):
     try:
         handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
         prompt = handoff.prepare(mission_id)
-        assert "پروژه آزمایشی" in prompt
+        assert "بسته محتوایی آزمایشی" in prompt
         assert "متن مستندات" in prompt
         assert "هیچ پیام" in prompt
         assert "هیچ اعتبار پولی" in prompt

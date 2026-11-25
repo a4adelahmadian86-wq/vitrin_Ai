@@ -24,8 +24,11 @@ def test_desktop_constructs_and_refreshes_before_showing_window(tmp_path, monkey
         assert app.approval_tree.winfo_exists()
         assert app.start_button.winfo_exists()
         assert app.scope_combo.winfo_exists()
-        assert app.scope_choice.get() == desktop.MISSION_SCOPES["business"]
-        assert app._scope_by_label[app.scope_choice.get()] == "business"
+        assert app.scope_choice.get() == desktop.MISSION_SCOPES["channel_management"]
+        assert app._scope_by_label[app.scope_choice.get()] == "channel_management"
+        assert set(app._scope_by_label.values()) == {
+            "channel_management", "channel_content", "marketing", "market_research"
+        }
     finally:
         if app is not None:
             app.store.close()
