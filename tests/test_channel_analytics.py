@@ -107,6 +107,8 @@ def test_channel_performance_brief_keeps_public_sources_and_unknown_view_limits(
     assert "اطلاعات محرمانه" in brief
     assert "غیرقابل‌اعتماد" in brief
     assert "هیچ پستی را منتشر نکن" in brief
+    assert "[[VITRIN_SELECTED_TOPIC_DRAFT]]" in brief
+    assert "URLهای موجود در منابع تحقیق" in brief
 
 
 
