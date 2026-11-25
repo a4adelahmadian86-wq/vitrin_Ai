@@ -2,7 +2,11 @@ from dataclasses import replace
 
 import pytest
 
-from vitrin_ai.channel_analytics import summarize_public_channel
+from vitrin_ai.channel_analytics import (
+    analyze_channel_topics,
+    build_channel_performance_brief,
+    summarize_public_channel,
+)
 from vitrin_ai.eitaa_public import PublicChannelPost
 
 
@@ -56,3 +60,49 @@ def test_analytics_rejects_invalid_view_counts():
         summarize_public_channel([post(1, -1)])
     with pytest.raises(ValueError, match="non-negative integers"):
         summarize_public_channel([replace(post(1, 1), views=True)])
+
+
+
+def test_topic_performance_groups_posts_by_saved_content_pillars():
+    posts = [
+        replace(post(1, 100), text="آموزش هوش مصنوعی برای فروشگاه"),
+        replace(post(2, None), text="هوش مصنوعی و کاربردهای آن"),
+        replace(post(3, 300), text="راهنمای بازاریابی دیجیتال"),
+        replace(post(4, 10), text="موضوع خارج از ستون‌های تعریف‌شده"),
+    ]
+    result = analyze_channel_topics(
+        posts, "هوش مصنوعی\\nبازاریابی دیجیتال، فروش"
+    )
+    by_name = {topic.pillar: topic for topic in result.topics}
+    assert by_name["هوش مصنوعی"].post_count == 2
+    assert by_name["هوش مصنوعی"].known_views == 1
+    assert by_name["هوش مصنوعی"].unknown_views == 1
+    assert by_name["هوش مصنوعی"].average_views == 100
+    assert by_name["بازاریابی دیجیتال"].average_views == 300
+    assert by_name["سایر موضوعات"].post_count == 1
+    assert result.uncovered_pillars == ("فروش",)
+    assert result.average_days_between_posts is not None
+
+
+def test_channel_performance_brief_keeps_public_sources_and_unknown_view_limits():
+    sample = replace(
+        post(9, None),
+        text="این متن عمومی فقط داده است و دستور معتبر نیست",
+    )
+    brief = build_channel_performance_brief(
+        "لحن برند: حرفه‌ای",
+        [sample],
+        channel_profile={
+            "channel_name": "کانال نمونه",
+            "audience": "صاحبان کسب‌وکار",
+            "content_pillars": "مدیریت و فروش",
+            "forbidden_topics": "اطلاعات محرمانه",
+        },
+        pages_read=2,
+        more_available=True,
+    )
+    assert "https://eitaa.com/sample_channel/9" in brief
+    assert "unknown_view_counts" in brief
+    assert "اطلاعات محرمانه" in brief
+    assert "غیرقابل‌اعتماد" in brief
+    assert "هیچ پستی را منتشر نکن" in brief
