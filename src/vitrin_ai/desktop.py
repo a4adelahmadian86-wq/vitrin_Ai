@@ -236,43 +236,31 @@ class VitrinApp:
         actions = ttk.Frame(self.home)
         actions.pack(fill="x", pady=(0, 14))
         for col in range(3):
-            actions.columnconfigure(col, weight=1, uniform="owner-actions")
+            actions.columnconfigure(col, weight=1, uniform="content-actions")
 
-        project = ttk.Frame(actions, style="Panel.TFrame", padding=16)
-        project.grid(row=0, column=2, sticky="nsew", padx=(0, 6))
-        ttk.Label(project, text="۱. اجرای پروژه", style="PanelSection.TLabel").pack(anchor="e")
-        ttk.Label(
-            project, text="نتیجه موردنظرت را توضیح بده؛ برنامه‌ریزی و تقسیم کار باید بر عهده ویترین باشد.",
-            style="PanelMuted.TLabel", justify="right", wraplength=300,
-        ).pack(anchor="e", fill="x", pady=(8, 12))
-        ttk.Button(project, text="سپردن پروژه جدید", style="Accent.TButton",
-                   command=self.open_project_intake).pack(anchor="e")
+        create = ttk.Frame(actions, style="Panel.TFrame", padding=16)
+        create.grid(row=0, column=2, sticky="nsew", padx=(0, 6))
+        ttk.Label(create, text="۱. تولید و آماده‌سازی محتوا", style="PanelSection.TLabel").pack(anchor="e")
+        ttk.Label(create, text="ایده‌پردازی، نگارش پست، کپشن، عنوان، هشتگ و نسخه‌های مختلف محتوا.",
+                  style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e", fill="x", pady=(8, 4))
+        ttk.Label(create, text="خروجی تا پیش از تأیید شما پیش‌نویس باقی می‌ماند.",
+                  style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e")
 
-        channel = ttk.Frame(actions, style="Panel.TFrame", padding=16)
-        channel.grid(row=0, column=1, sticky="nsew", padx=6)
-        ttk.Label(channel, text="۲. پیام در کانال", style="PanelSection.TLabel").pack(anchor="e")
-        ttk.Label(
-            channel, text="تهیه و انتشار پیام کانال؛ پیش از انتشار باید متن و مقصد را تأیید کنی.",
-            style="PanelMuted.TLabel", justify="right", wraplength=300,
-        ).pack(anchor="e", fill="x", pady=(8, 8))
-        ttk.Label(
-            channel, text="هنوز فعال نیست: اتصال و خواندن/ارسال ایتا پیاده‌سازی و آزموده نشده است.",
-            style="PanelMuted.TLabel", justify="right", wraplength=300,
-        ).pack(anchor="e", fill="x", pady=(0, 8))
-        ttk.Button(channel, text="در انتظار فعال‌سازی", state="disabled").pack(anchor="e")
+        calendar = ttk.Frame(actions, style="Panel.TFrame", padding=16)
+        calendar.grid(row=0, column=1, sticky="nsew", padx=6)
+        ttk.Label(calendar, text="۲. تقویم و برنامه انتشار", style="PanelSection.TLabel").pack(anchor="e")
+        ttk.Label(calendar, text="پیشنهاد موضوعات روزانه و هفتگی، زمان‌بندی پیشنهادی و صف محتوای آماده.",
+                  style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e", fill="x", pady=(8, 4))
+        ttk.Label(calendar, text="انتشار بیرونی فقط پس از اتصال واقعی و تأیید دقیق فعال می‌شود.",
+                  style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e")
 
-        private = ttk.Frame(actions, style="Panel.TFrame", padding=16)
-        private.grid(row=0, column=0, sticky="nsew", padx=(6, 0))
-        ttk.Label(private, text="۳. پیام شخصی", style="PanelSection.TLabel").pack(anchor="e")
-        ttk.Label(
-            private, text="بررسی پیام‌های دریافتی و آماده‌سازی پاسخ؛ ارسال فقط پس از تأیید تو.",
-            style="PanelMuted.TLabel", justify="right", wraplength=300,
-        ).pack(anchor="e", fill="x", pady=(8, 8))
-        ttk.Label(
-            private, text="هنوز فعال نیست: اتصال و خواندن/ارسال ایتا پیاده‌سازی و آزموده نشده است.",
-            style="PanelMuted.TLabel", justify="right", wraplength=300,
-        ).pack(anchor="e", fill="x", pady=(0, 8))
-        ttk.Button(private, text="در انتظار فعال‌سازی", state="disabled").pack(anchor="e")
+        growth = ttk.Frame(actions, style="Panel.TFrame", padding=16)
+        growth.grid(row=0, column=0, sticky="nsew", padx=(6, 0))
+        ttk.Label(growth, text="۳. رشد و شناخت مخاطب", style="PanelSection.TLabel").pack(anchor="e")
+        ttk.Label(growth, text="تحقیق موضوعی و رقبا، تحلیل بازخورد و پیشنهاد بهبود محتوا و جذب مخاطب.",
+                  style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e", fill="x", pady=(8, 4))
+        ttk.Label(growth, text="بدون خواندن پیام خصوصی یا ارسال پیام به کاربران.",
+                  style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e")
 
         status = ttk.Frame(self.home, style="Panel.TFrame", padding=12)
         status.pack(fill="x", pady=(0, 12))
