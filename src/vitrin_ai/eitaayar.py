@@ -1,0 +1,209 @@
+from __future__ import annotations
+
+import json
+import mimetypes
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+
+API_ORIGIN = "https://eitaayar.ir"
+MAX_RESPONSE_BYTES = 1_000_000
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+_TOKEN_RE = re.compile(r"^[A-Za-z0-9:_-]{12,512}$")
+_CHAT_RE = re.compile(r"^@[A-Za-z0-9_]{3,64}$|^[A-Za-z0-9_]{3,64}$")
+
+
+class EitaaYarError(RuntimeError):
+    """Safe, user-readable EitaaYar API failure."""
+
+
+@dataclass(frozen=True)
+class EitaaYarBot:
+    bot_id: int | str | None
+    username: str
+    first_name: str
+    raw: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class EitaaYarSendResult:
+    message_id: int | str | None
+    chat_id: int | str | None
+    chat_username: str
+    text: str
+    raw: dict[str, Any]
+
+
+class EitaaYarClient:
+    """Small client for the documented EitaaYar Bot API.
+
+    Only the official HTTPS origin is used. Redirects are rejected, credentials
+    are never logged, and requests are never retried because a timeout can leave
+    the remote send outcome ambiguous.
+    """
+
+    def __init__(self, token: str, *, timeout: float = 25.0, opener=None):
+        token = self.validate_token(token)
+        self._token = token
+        self.timeout = timeout
+        self._opener = opener or urllib.request.build_opener(_NoRedirect())
+
+    @staticmethod
+    def validate_token(token: str) -> str:
+        if not isinstance(token, str) or not _TOKEN_RE.fullmatch(token.strip()):
+            raise EitaaYarError("توکن ایتایار معتبر نیست؛ مقدار دریافتی از پنل ایتایار را بررسی کن.")
+        return token.strip()
+
+    @staticmethod
+    def validate_chat_id(chat_id: str) -> str:
+        if not isinstance(chat_id, str) or not _CHAT_RE.fullmatch(chat_id.strip()):
+            raise EitaaYarError("شناسه کانال نامعتبر است؛ شناسه پنل یا نام کاربری عمومی بدون @ را وارد کن.")
+        return chat_id.strip().lstrip("@")
+
+    def _request(self, method: str, fields: dict[str, Any] | None = None) -> dict[str, Any]:
+        if method not in {"getMe", "sendMessage", "sendFile"}:
+            raise EitaaYarError("متد در این نسخه از اتصال ایتایار مجاز نیست.")
+        url = f"{API_ORIGIN}/api/{self._token}/{method}"
+        body = urllib.parse.urlencode({
+            key: str(value) for key, value in (fields or {}).items() if value is not None
+        }).encode("utf-8")
+        request = urllib.request.Request(
+            url, data=body if method != "getMe" else b"",
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Accept": "application/json",
+                "User-Agent": "VitrinAI/0.4 EitaaYar",
+            },
+            method="POST",
+        )
+        try:
+            with self._opener.open(request, timeout=self.timeout) as response:
+                if response.geturl() != url:
+                    raise EitaaYarError("تغییرمسیر API ایتایار رد شد.")
+                raw = response.read(MAX_RESPONSE_BYTES + 1)
+        except urllib.error.HTTPError as exc:
+            raise EitaaYarError(f"API ایتایار درخواست را نپذیرفت (HTTP {exc.code}).") from None
+        except (urllib.error.URLError, TimeoutError, OSError):
+            raise EitaaYarError(
+                "پاسخ API ایتایار دریافت نشد؛ نتیجه عملیات نامشخص است و برای جلوگیری از ارسال تکراری، درخواست خودکار تکرار نشد."
+            ) from None
+        if len(raw) > MAX_RESPONSE_BYTES:
+            raise EitaaYarError("پاسخ API ایتایار بیش از اندازه مجاز است.")
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeError, json.JSONDecodeError):
+            raise EitaaYarError("پاسخ API ایتایار JSON معتبر نیست.") from None
+        if not isinstance(data, dict) or data.get("ok") is not True:
+            raise EitaaYarError("ایتایار عملیات را تأیید نکرد؛ هیچ موفقیتی ثبت نشد.")
+        return data
+
+    def get_me(self) -> EitaaYarBot:
+        data = self._request("getMe")
+        result = data.get("result")
+        if not isinstance(result, dict):
+            raise EitaaYarError("پاسخ getMe اطلاعات بات را نداشت.")
+        return EitaaYarBot(
+            bot_id=result.get("id"),
+            username=str(result.get("username") or ""),
+            first_name=str(result.get("first_name") or ""),
+            raw=result,
+        )
+
+    def send_message(self, chat_id: str, text: str, *, title: str | None = None,
+                     disable_notification: bool = False, date: int | None = None) -> EitaaYarSendResult:
+        destination = self.validate_chat_id(chat_id)
+        if not isinstance(text, str) or not text.strip() or len(text) > 4000:
+            raise EitaaYarError("متن انتشار باید بین ۱ تا ۴۰۰۰ نویسه باشد.")
+        if date is not None and (type(date) is not int or date <= 0):
+            raise EitaaYarError("زمان‌بندی API باید timestamp مثبت باشد.")
+        data = self._request("sendMessage", {
+            "chat_id": destination,
+            "text": text,
+            "title": title,
+            "disable_notification": 1 if disable_notification else None,
+            "date": date,
+        })
+        result = data.get("result")
+        if not isinstance(result, dict):
+            raise EitaaYarError("پاسخ ارسال ایتایار شناسه پیام را برنگرداند.")
+        chat = result.get("chat") if isinstance(result.get("chat"), dict) else {}
+        returned_text = result.get("text")
+        if returned_text is not None and returned_text != text:
+            raise EitaaYarError("متن بازگشتی با متن تأییدشده یکسان نیست؛ وضعیت انتشار نیازمند بررسی دستی است.")
+        return EitaaYarSendResult(
+            message_id=result.get("message_id"),
+            chat_id=chat.get("id"),
+            chat_username=str(chat.get("username") or ""),
+            text=str(returned_text if returned_text is not None else text),
+            raw=result,
+        )
+
+    def send_file(self, chat_id: str, file_path: Path, *, caption: str = "") -> EitaaYarSendResult:
+        destination = self.validate_chat_id(chat_id)
+        path = Path(file_path).expanduser().resolve(strict=True)
+        if not path.is_file() or path.stat().st_size <= 0 or path.stat().st_size > MAX_UPLOAD_BYTES:
+            raise EitaaYarError("فایل پیوست خالی، نامعتبر یا بزرگ‌تر از سقف ۲۰ مگابایت است.")
+        if len(caption) > 1000:
+            raise EitaaYarError("توضیح پیوست بیش از ۱۰۰۰ نویسه است.")
+        content = path.read_bytes()
+        boundary = "----VitrinAI" + uuid.uuid4().hex
+        mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        parts = []
+        for name, value in (("chat_id", destination), ("caption", caption)):
+            if value:
+                parts.extend([
+                    f"--{boundary}\r\n".encode(),
+                    f'Content-Disposition: form-data; name="{name}"\r\n\r\n'.encode(),
+                    value.encode("utf-8") + b"\r\n",
+                ])
+        parts.extend([
+            f"--{boundary}\r\n".encode(),
+            f'Content-Disposition: form-data; name="file"; filename="{path.name}"\r\n'.encode(),
+            f"Content-Type: {mime}\r\n\r\n".encode(),
+            content + b"\r\n",
+            f"--{boundary}--\r\n".encode(),
+        ])
+        body = b"".join(parts)
+        url = f"{API_ORIGIN}/api/{self._token}/sendFile"
+        request = urllib.request.Request(
+            url, data=body,
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}",
+                     "Accept": "application/json", "User-Agent": "VitrinAI/0.4 EitaaYar"},
+            method="POST",
+        )
+        try:
+            with self._opener.open(request, timeout=self.timeout) as response:
+                if response.geturl() != url:
+                    raise EitaaYarError("تغییرمسیر API ایتایار رد شد.")
+                raw = response.read(MAX_RESPONSE_BYTES + 1)
+        except urllib.error.HTTPError as exc:
+            raise EitaaYarError(f"API ایتایار ارسال فایل را نپذیرفت (HTTP {exc.code}).") from None
+        except (urllib.error.URLError, TimeoutError, OSError):
+            raise EitaaYarError(
+                "پاسخ ارسال فایل دریافت نشد؛ نتیجه نامشخص است و درخواست تکرار نشد."
+            ) from None
+        if len(raw) > MAX_RESPONSE_BYTES:
+            raise EitaaYarError("پاسخ API ایتایار بیش از اندازه مجاز است.")
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeError, json.JSONDecodeError):
+            raise EitaaYarError("پاسخ ارسال فایل JSON معتبر نیست.") from None
+        if not isinstance(data, dict) or data.get("ok") is not True or not isinstance(data.get("result"), dict):
+            raise EitaaYarError("ایتایار ارسال فایل را تأیید نکرد.")
+        result = data["result"]
+        chat = result.get("chat") if isinstance(result.get("chat"), dict) else {}
+        return EitaaYarSendResult(
+            message_id=result.get("message_id"), chat_id=chat.get("id"),
+            chat_username=str(chat.get("username") or ""), text=caption, raw=result,
+        )
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
