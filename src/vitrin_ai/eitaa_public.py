@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import time
 from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlparse
@@ -28,6 +29,8 @@ class PublicChannelSnapshot:
     username: str
     fetched_at: str
     posts: tuple[PublicChannelPost, ...]
+    pages_read: int
+    more_available: bool
 
 
 class _SameOriginRedirect(HTTPRedirectHandler):
@@ -189,9 +192,12 @@ class PublicEitaaChannelReader:
             raise PublicChannelError("شناسه کانال عمومی باید فقط شامل حروف انگلیسی، عدد یا زیرخط باشد.")
         return normalized
 
-    def fetch(self, username: str) -> PublicChannelSnapshot:
-        channel = self.validate_username(username)
+    def _fetch_page(
+        self, channel: str, before_id: int | None = None
+    ) -> list[PublicChannelPost]:
         url = f"https://eitaa.com/{channel}"
+        if before_id is not None:
+            url += f"?before={before_id}"
         request = Request(
             url,
             headers={
@@ -229,7 +235,37 @@ class PublicEitaaChannelReader:
             html = payload.decode("utf-8", errors="replace")
         parser = _ChannelHTMLParser(channel)
         parser.feed(html)
-        posts = tuple(sorted(parser.posts, key=lambda item: item.post_id, reverse=True))
+        return parser.posts
+
+    def fetch(
+        self, username: str, *, max_pages: int = 5
+    ) -> PublicChannelSnapshot:
+        channel = self.validate_username(username)
+        if type(max_pages) is not int or not 1 <= max_pages <= 10:
+            raise PublicChannelError("تعداد صفحات باید بین ۱ تا ۱۰ باشد.")
+
+        posts_by_id: dict[int, PublicChannelPost] = {}
+        before_id = None
+        pages_read = 0
+        more_available = False
+        for page_index in range(max_pages):
+            page_posts = self._fetch_page(channel, before_id)
+            pages_read += 1
+            new_posts = [post for post in page_posts if post.post_id not in posts_by_id]
+            for post in new_posts:
+                posts_by_id[post.post_id] = post
+            if not new_posts:
+                break
+            oldest_id = min(post.post_id for post in page_posts)
+            if oldest_id <= 0 or (before_id is not None and oldest_id >= before_id):
+                break
+            before_id = oldest_id
+            if page_index == max_pages - 1:
+                more_available = True
+            elif page_index < max_pages - 1:
+                time.sleep(0.2)
+
+        posts = tuple(sorted(posts_by_id.values(), key=lambda item: item.post_id, reverse=True))
         if not posts:
             raise PublicChannelError(
                 "پستی از صفحه عمومی پیدا نشد؛ ممکن است کانال خصوصی باشد یا ساختار صفحه ایتا تغییر کرده باشد."
@@ -238,4 +274,6 @@ class PublicEitaaChannelReader:
             username=channel,
             fetched_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
             posts=posts,
+            pages_read=pages_read,
+            more_available=more_available,
         )

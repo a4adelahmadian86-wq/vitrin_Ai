@@ -821,7 +821,8 @@ class VitrinApp:
         ).pack(anchor="e", padx=18, pady=(16, 4))
         ttk.Label(
             window,
-            text=f"تعداد پست‌های قابل مشاهده: {len(snapshot.posts)}    |    "
+            text=f"تعداد پست‌های دریافت‌شده: {len(snapshot.posts)}    |    "
+                 f"صفحات بررسی‌شده: {snapshot.pages_read}    |    "
                  f"مجموع بازدیدهای قابل خواندن: {total_views:,}    |    "
                  f"پست دارای آمار بازدید: {known_views}    |    "
                  f"زمان دریافت: {snapshot.fetched_at}",
@@ -829,8 +830,10 @@ class VitrinApp:
         ).pack(anchor="e", padx=18, pady=(0, 8))
         ttk.Label(
             window,
-            text="این داده‌ها از صفحه عمومی ایتا خوانده شده‌اند؛ فقط پست‌های موجود در صفحه فعلی نمایش داده می‌شوند. "
-                 "این مسیر به حساب وارد نمی‌شود، پیام خصوصی نمی‌خواند و هیچ تغییری در کانال ایجاد نمی‌کند.",
+            text=("این داده‌ها فقط از صفحه عمومی ایتا خوانده شده‌اند؛ این مسیر وارد حساب نمی‌شود، "
+                  "پیام خصوصی نمی‌خواند و هیچ تغییری در کانال ایجاد نمی‌کند. "
+                  + ("به سقف صفحات این بررسی رسیدیم؛ ممکن است پست‌های قدیمی‌تر وجود داشته باشند."
+                     if snapshot.more_available else "صفحات قابل دریافت این بررسی تمام شدند.")),
             style="Muted.TLabel", justify="right", wraplength=1020,
         ).pack(anchor="e", padx=18, pady=(0, 12))
         split = ttk.Frame(window)

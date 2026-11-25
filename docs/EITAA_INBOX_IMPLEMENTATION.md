@@ -38,7 +38,7 @@ An optional read-only reader now fetches the public page `https://eitaa.com/{use
 
 Limitations:
 - Public channels only; private channels cannot be read by this path.
-- Only posts rendered in the current public HTML page are returned; this is not full-history pagination.
+- Reads up to five public HTML pages by default using the page's `before` cursor, deduplicates post IDs, and stops on an empty/repeated page. The UI reports the page count and warns when the configured page cap is reached; this is still not an unlimited full-history archive.
 - The parser depends on Eitaa's public HTML markup and is unofficial. If the markup changes, it may stop recognizing posts.
 - View counts are whatever the public page exposes; missing counts remain unknown, not zero.
 - This is separate from the Firefox Marionette connection to `web.eitaa.com`; opening the authenticated web app is not required for public-page reading.

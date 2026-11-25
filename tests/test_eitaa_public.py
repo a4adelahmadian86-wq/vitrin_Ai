@@ -3,6 +3,7 @@ import pytest
 from vitrin_ai.eitaa_public import (
     PublicChannelError,
     PublicEitaaChannelReader,
+    PublicChannelPost,
     _ChannelHTMLParser,
     _SameOriginRedirect,
 )
@@ -59,3 +60,58 @@ def test_public_reader_blocks_cross_origin_redirects():
         redirect.redirect_request(
             None, None, 302, "Found", {}, "https://evil.example/steal"
         )
+
+
+
+def _post(post_id):
+    return PublicChannelPost(
+        post_id=post_id,
+        url=f"https://eitaa.com/sample_channel/{post_id}",
+        text=f"پست {post_id}",
+        published_at="2026-11-24T12:00:00+03:30",
+        views=post_id * 10,
+        photos=(),
+    )
+
+
+def test_public_reader_pages_back_with_before_and_deduplicates(monkeypatch):
+    reader = PublicEitaaChannelReader()
+    calls = []
+    pages = {
+        None: [_post(5), _post(4)],
+        4: [_post(4), _post(3), _post(2)],
+        2: [],
+    }
+    def fake_page(channel, before_id):
+        calls.append((channel, before_id))
+        return pages[before_id]
+    monkeypatch.setattr(reader, "_fetch_page", fake_page)
+    monkeypatch.setattr("vitrin_ai.eitaa_public.time.sleep", lambda _seconds: None)
+
+    snapshot = reader.fetch("@sample_channel", max_pages=5)
+    assert calls == [
+        ("sample_channel", None),
+        ("sample_channel", 4),
+        ("sample_channel", 2),
+    ]
+    assert [post.post_id for post in snapshot.posts] == [5, 4, 3, 2]
+    assert snapshot.pages_read == 3
+    assert snapshot.more_available is False
+
+
+def test_public_reader_reports_when_page_limit_may_hide_older_posts(monkeypatch):
+    reader = PublicEitaaChannelReader()
+    pages = {None: [_post(5), _post(4)], 4: [_post(3), _post(2)]}
+    monkeypatch.setattr(reader, "_fetch_page", lambda _channel, before: pages[before])
+    monkeypatch.setattr("vitrin_ai.eitaa_public.time.sleep", lambda _seconds: None)
+    snapshot = reader.fetch("sample_channel", max_pages=2)
+    assert snapshot.pages_read == 2
+    assert snapshot.more_available is True
+    assert len(snapshot.posts) == 4
+
+
+def test_public_reader_bounds_pagination_page_count():
+    reader = PublicEitaaChannelReader()
+    for invalid in (0, 11, True, 1.5):
+        with pytest.raises(PublicChannelError, match="بین ۱ تا ۱۰"):
+            reader.fetch("sample_channel", max_pages=invalid)
