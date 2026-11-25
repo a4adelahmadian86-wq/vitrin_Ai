@@ -165,7 +165,7 @@ class VitrinApp:
         header = ttk.Frame(self.root, padding=(28, 20))
         header.pack(fill="x")
         ttk.Label(header, text="ویترین", style="Title.TLabel").pack(side="right")
-        ttk.Label(header, text="دستیار هوشمند کسب‌وکار", style="Muted.TLabel").pack(side="right", padx=14)
+        ttk.Label(header, text="دستیار هوشمند محتوای کانال", style="Muted.TLabel").pack(side="right", padx=14)
         self.health = ttk.Label(header, text="محیط محلی ویترین | نسخه آزمایشی", style="Muted.TLabel")
         self.health.pack(side="left")
 
@@ -193,29 +193,29 @@ class VitrinApp:
         ttk.Label(intro, text="امروز چه کاری انجام دهیم؟", style="Title.TLabel").pack(anchor="e")
         ttk.Label(
             intro,
-            text="تو فقط پروژه را تعریف می‌کنی یا موارد نیازمند تصمیم را تأیید و اصلاح می‌کنی؛ کارهای داخلی باید بر عهده ویترین باشد.",
+            text="ایده‌پردازی، تولید، بازبینی و آماده‌سازی محتوای کانال؛ تصمیم نهایی انتشار با توست.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         ).pack(anchor="e", pady=(4, 0))
 
         start_panel = ttk.Frame(self.home, style="Panel.TFrame", padding=16)
         start_panel.pack(fill="x", pady=(0, 14))
         ttk.Label(
-            start_panel, text="شروع خودکار کار ویترین",
+            start_panel, text="شروع کار محتوای کانال",
             style="PanelSection.TLabel",
         ).pack(anchor="e")
         ttk.Label(
             start_panel,
-            text="به‌صورت پیش‌فرض کل کسب‌وکار بررسی می‌شود. اگر لازم است، یک حوزه محدود انتخاب کن. ویترین برنامه و مراحل داخلی را خودش می‌سازد؛ اقدام بیرونی همچنان نیازمند تأیید دقیق توست.",
+            text="ویترین موضوعات و کارهای محتوایی را آماده می‌کند. می‌توانی کل مدیریت محتوا یا فقط تولید محتوا، بازاریابی محتوایی یا تحقیق را انتخاب کنی.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         ).pack(anchor="e", fill="x", pady=(5, 10))
         scope_row = ttk.Frame(start_panel, style="Panel.TFrame")
         scope_row.pack(fill="x")
         scope_options = [
-            (key, label) for key, label in MISSION_SCOPES.items()
-            if key != "custom_project"
+            (key, MISSION_SCOPES[key]) for key in
+            ("channel_management", "channel_content", "marketing", "market_research")
         ]
         self._scope_by_label = {label: key for key, label in scope_options}
-        self.scope_choice = tk.StringVar(value=MISSION_SCOPES["business"])
+        self.scope_choice = tk.StringVar(value=MISSION_SCOPES["channel_management"])
         self.scope_combo = ttk.Combobox(
             scope_row, textvariable=self.scope_choice,
             values=[label for _, label in scope_options],
@@ -229,7 +229,7 @@ class VitrinApp:
         self.start_button.pack(side="right")
         ttk.Label(
             scope_row,
-            text="حوزه‌های پیام ایتا تا زمان تأیید اتصال، فقط برنامه و پیش‌نویس تولید می‌کنند؛ خواندن واقعی پیام هنوز فعال نیست.",
+            text="هیچ پیام خصوصی یا پروژه‌ای در این دستیار اجرا نمی‌شود.",
             style="PanelMuted.TLabel", justify="right", wraplength=650,
         ).pack(side="left", padx=10)
 
@@ -278,7 +278,7 @@ class VitrinApp:
         status.pack(fill="x", pady=(0, 12))
         self.mission_status = ttk.Label(
             status,
-            text="وضعیت: آماده دریافت پروژه. اجرای هوش مصنوعی فعلاً از طریق ارسال و دریافت دستی در مرورگر انجام می‌شود.",
+            text="وضعیت: آماده مدیریت محتوای کانال؛ اتصال هوش مصنوعی باید جداگانه آزموده شود.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         )
         self.mission_status.pack(anchor="e", fill="x")
@@ -313,12 +313,12 @@ class VitrinApp:
         deliveries.pack(fill="both", expand=True)
         delivery_header = ttk.Frame(deliveries, style="Panel.TFrame")
         delivery_header.pack(fill="x", pady=(0, 8))
-        ttk.Label(delivery_header, text="پروژه‌ها و خروجی‌ها", style="PanelSection.TLabel").pack(side="right")
-        ttk.Button(delivery_header, text="ثبت پاسخ و بررسی خروجی",
+        ttk.Label(delivery_header, text="محتوا و خروجی‌ها", style="PanelSection.TLabel").pack(side="right")
+        ttk.Button(delivery_header, text="ثبت پاسخ هوش مصنوعی",
                    command=self.import_web_ai_response).pack(side="left", padx=3)
-        ttk.Button(delivery_header, text="درخواست اصلاح خروجی",
+        ttk.Button(delivery_header, text="بازنویسی خروجی",
                    command=self.request_mission_revision).pack(side="left", padx=3)
-        ttk.Button(delivery_header, text="اجرای مأموریت با API رایگان",
+        ttk.Button(delivery_header, text="اجرای AI با API متصل‌شده",
                    command=self.execute_selected_mission_with_groq,
                    style="Accent.TButton").pack(side="left", padx=3)
         self.mission_tree = ttk.Treeview(
@@ -332,7 +332,7 @@ class VitrinApp:
         self.mission_tree.pack(fill="both", expand=True)
         self.mission_tree.bind("<<TreeviewSelect>>", self.show_mission_detail)
         self.mission_detail = ttk.Label(
-            deliveries, text="هنوز پروژه‌ای ثبت نشده است.", style="PanelMuted.TLabel",
+            deliveries, text="هنوز محتوایی ثبت نشده است.", style="PanelMuted.TLabel",
             justify="right", wraplength=1080,
         )
         self.mission_detail.pack(anchor="e", fill="x", pady=(8, 0))
@@ -837,7 +837,7 @@ class VitrinApp:
             "running": "در حال اجرا", "blocked": "متوقف / نیازمند رفع مانع",
             "completed": "تحویل‌شده", "failed": "نیازمند بررسی",
         }
-        self._mission_cache = self.missions.list_runs()
+        self._mission_cache = [item for item in self.missions.list_runs() if item["scope"] in {"channel_management", "channel_content", "marketing", "market_research"}]
         for mission in self._mission_cache:
             scope_label = MISSION_SCOPES.get(mission["scope"], mission["scope"])
             self.mission_tree.insert(
@@ -852,7 +852,7 @@ class VitrinApp:
                 text=f"آخرین مأموریت: {status_text} — {latest['title']}"
             )
         else:
-            self.mission_status.configure(text="آماده دریافت مأموریت؛ هنوز مأموریتی ثبت نشده است.")
+            self.mission_status.configure(text="آماده دریافت کار محتوایی؛ هنوز محتوایی ثبت نشده است.")
         self.mission_detail.configure(text="برای دیدن شرح، وضعیت و خروجی، یک مأموریت را انتخاب کن." if self._mission_cache else "هنوز مأموریتی ثبت نشده است.")
 
     def show_mission_detail(self, _event=None):
