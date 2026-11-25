@@ -50,6 +50,24 @@ def test_only_channel_content_and_related_scopes_can_be_created(tmp_path: Path, 
     store.close()
 
 
+def test_channel_content_accepts_brief_and_reference_asset_for_revision(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    missions = MissionManager(store)
+    source = tmp_path / "brand-guide.md"
+    source.write_text("# راهنمای لحن\nلحن رسمی و روشن", encoding="utf-8")
+    mission_id = missions.create(
+        scope="channel_content",
+        title="پست معرفی",
+        brief="یک پست معرفی با لحن برند تهیه کن.",
+        attachment_paths=[str(source)],
+    )
+    mission = missions.get(mission_id)
+    assert mission["brief"] == "یک پست معرفی با لحن برند تهیه کن."
+    assert mission["attachments"][0]["sha256"]
+    store.close()
+
+
 def test_project_creation_is_rejected_even_with_brief_and_attachment(tmp_path: Path, monkeypatch):
     monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
     store = Store(tmp_path / "vitrin.sqlite3")
