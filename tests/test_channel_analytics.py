@@ -5,6 +5,7 @@ import pytest
 from vitrin_ai.channel_analytics import (
     analyze_channel_topics,
     build_channel_performance_brief,
+    extract_selected_topic_draft,
     summarize_public_channel,
 )
 from vitrin_ai.eitaa_public import PublicChannelPost
@@ -106,3 +107,38 @@ def test_channel_performance_brief_keeps_public_sources_and_unknown_view_limits(
     assert "اطلاعات محرمانه" in brief
     assert "غیرقابل‌اعتماد" in brief
     assert "هیچ پستی را منتشر نکن" in brief
+
+
+
+def test_extract_selected_topic_draft_validates_and_returns_only_post_content():
+    text = """گزارش تحلیل
+[[VITRIN_SELECTED_TOPIC_DRAFT]]
+{
+  "selected_topic": "آموزش کاربردی هوش مصنوعی",
+  "title": "۵ کاربرد هوش مصنوعی",
+  "body": "متن کامل پست با CTA و هشتگ",
+  "cta": "نظر خود را بنویسید",
+  "hashtags": ["هوش_مصنوعی"],
+  "source_urls": ["https://example.com/source"]
+}
+[[/VITRIN_SELECTED_TOPIC_DRAFT]]
+"""
+    result = extract_selected_topic_draft(text)
+    assert result["selected_topic"] == "آموزش کاربردی هوش مصنوعی"
+    assert result["title"] == "۵ کاربرد هوش مصنوعی"
+    assert result["body"] == "متن کامل پست با CTA و هشتگ"
+    assert result["source_urls"] == ["https://example.com/source"]
+
+
+def test_extract_selected_topic_draft_rejects_invalid_or_unsafe_payloads():
+    with pytest.raises(ValueError, match="پیدا نشد"):
+        extract_selected_topic_draft("گزارش بدون بلوک پیش‌نویس")
+    with pytest.raises(ValueError, match="JSON معتبر نیست"):
+        extract_selected_topic_draft(
+            "[[VITRIN_SELECTED_TOPIC_DRAFT]]{bad json}[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+        )
+    unsafe = """[[VITRIN_SELECTED_TOPIC_DRAFT]]
+    {"selected_topic":"موضوع","title":"عنوان","body":"متن","source_urls":["javascript:alert(1)"]}
+    [[/VITRIN_SELECTED_TOPIC_DRAFT]]"""
+    with pytest.raises(ValueError, match="HTTPS"):
+        extract_selected_topic_draft(unsafe)
