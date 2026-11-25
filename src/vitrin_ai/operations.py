@@ -710,6 +710,8 @@ class BusinessOperations:
         current = self.get_content_draft(content_id)
         if current is None:
             raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
+        normalized_title = self._required(title, "عنوان محتوا")
+        normalized_body = self._required(body, "متن محتوا")
         normalized_sources = self._normalize_content_sources(
             current["sources"] if sources is None else sources
         )
@@ -730,8 +732,7 @@ class BusinessOperations:
             """UPDATE content_drafts
                SET title=?,body=?,sources_json=?,qa_status='draft',updated_at=?
                WHERE id=?""",
-            (self._required(title, "عنوان محتوا"),
-             self._required(body, "متن محتوا"),
+            (normalized_title, normalized_body,
              json.dumps(normalized_sources, ensure_ascii=False), now, content_id),
         )
         self._event("content_draft.revised", content_id, f"revision={revision_no}")
