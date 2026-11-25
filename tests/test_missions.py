@@ -4,6 +4,7 @@ import hashlib
 import pytest
 
 from vitrin_ai.missions import MissionManager, MissionError
+from vitrin_ai.operations import BusinessOperations
 from vitrin_ai.store import Store
 
 
@@ -111,3 +112,25 @@ def test_additional_business_domains_are_independently_startable(
     store.close()
 
 
+
+
+
+def test_new_channel_mission_carries_saved_channel_profile_context(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    operations = BusinessOperations(store)
+    profile = {key: "" for key in operations.CHANNEL_PROFILE_FIELDS}
+    profile["channel_name"] = "کانال آموزش کسب‌وکار"
+    profile["audience"] = "مدیران تازه‌کار"
+    profile["brand_voice"] = "شفاف، کاربردی و بدون اغراق"
+    operations.save_channel_profile(profile)
+
+    missions = MissionManager(store)
+    mission_id = missions.create(
+        scope="channel_content", brief=operations.channel_profile_brief()
+    )
+    mission = missions.get(mission_id)
+    assert "کانال آموزش کسب‌وکار" in mission["brief"]
+    assert "مدیران تازه‌کار" in mission["brief"]
+    assert "بدون اغراق" in mission["brief"]
+    store.close()
