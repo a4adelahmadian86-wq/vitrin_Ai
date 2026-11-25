@@ -840,11 +840,8 @@ class VitrinApp:
         if username:
             self.open_public_channel_overview(auto_start=True)
             return
-        messagebox.showinfo(
-            "تحلیل عمومی در دسترس نیست",
-            "شناسه عمومی کانال ثبت نشده است؛ چرخه محتوا بر اساس مشخصات کانال و تحقیق عمومی شروع می‌شود. "
-            "برای تحلیل آمار پست‌های منتشرشده، شناسه عمومی را یک‌بار در مشخصات کانال ثبت کن.",
-            parent=self.root,
+        self.home_channel_connection_status.configure(
+            text="شناسه عمومی ثبت نشده؛ چرخه محتوا بر اساس مشخصات کانال و تحقیق عمومی شروع می‌شود."
         )
         self._create_channel_topic_mission_from_snapshot(None)
 
