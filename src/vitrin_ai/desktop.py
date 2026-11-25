@@ -21,6 +21,7 @@ from .missions import MissionManager, MissionError, MISSION_SCOPES
 from .mission_executor import GroqMissionExecutor, MissionExecutionError
 from .research import ResearchError, collect_market_research, collect_market_pages, persist_research_results
 from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectionError, EitaaPageError)
+from .eitaa_public import PublicEitaaChannelReader, PublicChannelError
 
 
 def resource_path(relative: str) -> Path:
@@ -281,6 +282,10 @@ class VitrinApp:
         ttk.Button(
             connect_actions, text="بررسی اتصال و کانال",
             command=self.verify_eitaa_channel_connection,
+        ).pack(side="right", padx=4)
+        ttk.Button(
+            connect_actions, text="خواندن پست‌های عمومی",
+            command=self.open_public_channel_overview,
         ).pack(side="right", padx=4)
         ttk.Button(
             connect_actions, text="تنظیم هوش مصنوعی",
@@ -756,6 +761,127 @@ class VitrinApp:
         ttk.Button(window, text="ثبت و تحویل خروجی", command=save_response,
                    style="Accent.TButton").pack(anchor="e", padx=18, pady=(6, 18))
 
+    def open_public_channel_overview(self):
+        profile = self.operations.get_channel_profile()
+        username = profile.get("public_channel_username", "").strip()
+        if not username:
+            messagebox.showinfo(
+                "شناسه کانال لازم است",
+                "اگر کانال عمومی است، شناسه آن را یک‌بار در «مشخصات کانال» ثبت کن. "
+                "برای کانال خصوصی، این مسیر عمومی قابل استفاده نیست.",
+                parent=self.root,
+            )
+            return
+        self.home_channel_connection_status.configure(
+            text=f"در حال دریافت صفحه عمومی @{username} از دامنه رسمی ایتا…"
+        )
+
+        def worker():
+            try:
+                snapshot = PublicEitaaChannelReader().fetch(username)
+                error = None
+            except PublicChannelError as exc:
+                snapshot = None
+                error = str(exc)
+
+            def finish():
+                if error:
+                    self.home_channel_connection_status.configure(
+                        text=f"دریافت کانال عمومی ناموفق بود: {error}"
+                    )
+                    messagebox.showwarning(
+                        "خواندن کانال عمومی انجام نشد", error, parent=self.root
+                    )
+                    return
+                self.home_channel_connection_status.configure(
+                    text=f"صفحه عمومی @{snapshot.username} خوانده شد؛ "
+                         f"{len(snapshot.posts)} پست قابل مشاهده دریافت شد. این اتصال فقط خواندنی است."
+                )
+                self._show_public_channel_snapshot(snapshot)
+
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                pass
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _show_public_channel_snapshot(self, snapshot):
+        window = tk.Toplevel(self.root)
+        window.title(f"پست‌های عمومی ایتا — @{snapshot.username}")
+        window.geometry("1080x700")
+        window.minsize(860, 560)
+        window.configure(bg=BG)
+        window.transient(self.root)
+        total_views = sum(post.views or 0 for post in snapshot.posts)
+        known_views = sum(post.views is not None for post in snapshot.posts)
+        ttk.Label(
+            window, text=f"کانال عمومی @{snapshot.username}",
+            style="Title.TLabel",
+        ).pack(anchor="e", padx=18, pady=(16, 4))
+        ttk.Label(
+            window,
+            text=f"تعداد پست‌های قابل مشاهده: {len(snapshot.posts)}    |    "
+                 f"مجموع بازدیدهای قابل خواندن: {total_views:,}    |    "
+                 f"پست دارای آمار بازدید: {known_views}    |    "
+                 f"زمان دریافت: {snapshot.fetched_at}",
+            style="Muted.TLabel", justify="right",
+        ).pack(anchor="e", padx=18, pady=(0, 8))
+        ttk.Label(
+            window,
+            text="این داده‌ها از صفحه عمومی ایتا خوانده شده‌اند؛ فقط پست‌های موجود در صفحه فعلی نمایش داده می‌شوند. "
+                 "این مسیر به حساب وارد نمی‌شود، پیام خصوصی نمی‌خواند و هیچ تغییری در کانال ایجاد نمی‌کند.",
+            style="Muted.TLabel", justify="right", wraplength=1020,
+        ).pack(anchor="e", padx=18, pady=(0, 12))
+        split = ttk.Frame(window)
+        split.pack(fill="both", expand=True, padx=16, pady=8)
+        tree = ttk.Treeview(
+            split, columns=("date", "views", "media"), show="tree headings", height=18
+        )
+        tree.heading("#0", text="پست")
+        tree.heading("date", text="تاریخ")
+        tree.heading("views", text="بازدید")
+        tree.heading("media", text="رسانه")
+        tree.column("#0", width=560, anchor="e")
+        tree.column("date", width=190, anchor="center")
+        tree.column("views", width=110, anchor="center")
+        tree.column("media", width=90, anchor="center")
+        tree.pack(side="top", fill="both", expand=True)
+        detail = tk.Text(
+            split, height=8, wrap="word", bg=PANEL, fg=TEXT,
+            relief="solid", bd=1, padx=12, pady=10, font=("Segoe UI", 10),
+            state="disabled",
+        )
+        detail.pack(fill="x", pady=(10, 0))
+        by_id = {}
+        for post in snapshot.posts:
+            iid = str(post.post_id)
+            by_id[iid] = post
+            first_line = next((line.strip() for line in post.text.splitlines() if line.strip()), "")
+            tree.insert(
+                "", "end", iid=iid,
+                text=f"#{post.post_id}  {first_line[:100] or 'بدون متن'}",
+                values=(
+                    post.published_at[:16] if post.published_at else "—",
+                    f"{post.views:,}" if post.views is not None else "—",
+                    "دارد" if post.photos else "ندارد",
+                ),
+            )
+        def show_post(_event=None):
+            selected = tree.selection()
+            if not selected:
+                return
+            post = by_id[selected[0]]
+            detail.configure(state="normal")
+            detail.delete("1.0", "end")
+            detail.insert("1.0", post.text)
+            detail.configure(state="disabled")
+        tree.bind("<<TreeviewSelect>>", show_post)
+        children = tree.get_children()
+        if children:
+            tree.selection_set(children[0])
+            show_post()
+
     def open_channel_profile(self):
         window = tk.Toplevel(self.root)
         window.title("مشخصات ثابت کانال")
@@ -774,6 +900,7 @@ class VitrinApp:
         profile = self.operations.get_channel_profile()
         fields = [
             ("channel_name", "نام و موضوع کانال", 2),
+            ("public_channel_username", "شناسه عمومی کانال در ایتا (اختیاری)", 2),
             ("audience", "مخاطبان هدف و نیازهای آن‌ها", 4),
             ("brand_voice", "لحن و شخصیت برند؛ چه‌طور بنویسیم؟", 4),
             ("content_pillars", "ستون‌ها و موضوعات اصلی محتوا", 4),

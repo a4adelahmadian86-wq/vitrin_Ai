@@ -185,11 +185,12 @@ class BusinessOperations:
 
 
     CHANNEL_PROFILE_FIELDS = (
-        "channel_name", "audience", "brand_voice", "content_pillars",
+        "channel_name", "public_channel_username", "audience", "brand_voice", "content_pillars",
         "forbidden_topics", "default_cta", "format_preferences",
     )
     CHANNEL_PROFILE_LABELS = {
         "channel_name": "نام و موضوع کانال",
+        "public_channel_username": "شناسه عمومی کانال در ایتا (اختیاری)",
         "audience": "مخاطبان هدف",
         "brand_voice": "لحن و شخصیت برند",
         "content_pillars": "ستون‌ها و موضوعات اصلی محتوا",
