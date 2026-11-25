@@ -32,10 +32,33 @@ def test_custom_project_requires_brief_and_keeps_attachment_hash(tmp_path: Path,
     monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
     store = Store(tmp_path / "vitrin.sqlite3")
     missions = MissionManager(store)
-    with pytest.raises(MissionError, match="شرح هدف"):
+    with pytest.raises(MissionError, match="فقط مأموریت‌های مرتبط"):
         missions.create(scope="custom_project")
+    store.close()
 
+
+def test_only_channel_content_and_related_scopes_can_be_created(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    missions = MissionManager(store)
+    for scope in ("business", "private_messages", "projects", "custom_project", "sales", "customer_operations"):
+        with pytest.raises(MissionError, match="فقط مأموریت‌های مرتبط"):
+            missions.create(scope=scope)
+    for scope in ("channel_management", "channel_content", "marketing", "market_research"):
+        mission_id = missions.create(scope=scope)
+        assert missions.get(mission_id)["scope"] == scope
+    store.close()
+
+
+def test_project_creation_is_rejected_even_with_brief_and_attachment(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    missions = MissionManager(store)
     source = tmp_path / "requirements.txt"
+    source.write_text("پیوست پروژه", encoding="utf-8")
+    with pytest.raises(MissionError, match="فقط مأموریت‌های مرتبط"):
+        missions.create(scope="custom_project", title="پروژه", brief="شرح پروژه", attachment_paths=[str(source)])
+    store.close()
     source.write_text("هدف پروژه و معیار تحویل", encoding="utf-8")
     mission_id = missions.create(
         scope="custom_project",
@@ -71,7 +94,7 @@ def test_invalid_scope_and_non_project_attachments_are_rejected(tmp_path: Path, 
 
 @pytest.mark.parametrize(
     "scope",
-    ["marketing", "sales", "customer_operations", "projects", "market_research"],
+    ["marketing", "market_research"],
 )
 def test_additional_business_domains_are_independently_startable(
     scope: str, tmp_path: Path, monkeypatch
