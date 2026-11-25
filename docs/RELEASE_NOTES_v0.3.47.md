@@ -13,3 +13,5 @@
 - A private channel can be a publishing destination through EitaaYar, but private history is not read by this workflow.
 - With Groq configured, generation can run through the API. Without it, the ChatGPT Web path remains a manual handoff: the owner submits the prompt and imports the response.
 - The cycle creates a draft only; QA, owner review, destination confirmation, and publishing approval remain required.
+
+- Home now presents EitaaYar API token/channel setup and a safe getMe connection test as the primary publishing connection. Firefox is explicitly optional and is not required for sending or scheduling channel posts.
