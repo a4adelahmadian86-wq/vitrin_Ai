@@ -207,3 +207,32 @@ class EitaaYarClient:
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
+
+
+class EitaaYarTokenStore:
+    """Encrypts the EitaaYar token for the current Windows user with DPAPI."""
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+
+    def save(self, token: str) -> None:
+        value = EitaaYarClient.validate_token(token)
+        from .ai_provider import WindowsDPAPISecretStore
+        encrypted = WindowsDPAPISecretStore._crypt(value.encode("utf-8"), decrypt=False)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.path.with_suffix(self.path.suffix + ".tmp")
+        temporary.write_bytes(encrypted)
+        temporary.replace(self.path)
+
+    def load(self) -> str:
+        from .ai_provider import WindowsDPAPISecretStore
+        if not self.path.is_file():
+            raise EitaaYarError("توکن ایتایار هنوز در این رایانه ذخیره نشده است.")
+        try:
+            value = WindowsDPAPISecretStore._crypt(self.path.read_bytes(), decrypt=True).decode("utf-8")
+            return EitaaYarClient.validate_token(value)
+        except (OSError, UnicodeError) as exc:
+            raise EitaaYarError("توکن ذخیره‌شده قابل بازیابی نیست؛ آن را دوباره ثبت کن.") from exc
+
+    def delete(self) -> None:
+        self.path.unlink(missing_ok=True)
