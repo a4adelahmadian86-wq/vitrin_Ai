@@ -1,8 +1,8 @@
 # ویترین | دستیار تولید و مدیریت محتوای کانال
 
-## نسخه پیش‌نمایش ۰.۴۰
+## نسخه پیش‌نمایش ۰.۴۱
 
-[دانلود مستقیم Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.40/Vitrin.exe) · [یادداشت انتشار](docs/RELEASE_NOTES_v0.3.40.md) · [وضعیت اتصال ایتا](docs/EITAA_INBOX_IMPLEMENTATION.md)
+[دانلود مستقیم Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.41/Vitrin.exe) · [یادداشت انتشار](docs/RELEASE_NOTES_v0.3.41.md) · [وضعیت اتصال ایتا](docs/EITAA_INBOX_IMPLEMENTATION.md)
 
 ## وظیفه ویترین
 
@@ -52,3 +52,7 @@
 ## اجرا
 
 فایل مستقل `Vitrin.exe` را در ویندوز اجرا کن. داده‌ها در پوشه محلی `%LOCALAPPDATA%\\VitrinAI` نگهداری می‌شوند.
+
+
+- اتصال API ایتایار برای آزمون getMe و انتشار متن کانال با تأیید QA و تأیید صریح مقصد/متن؛ توکن با DPAPI رمزگذاری می‌شود. در صورت timeout، ارسال خودکار تکرار نمی‌شود.
+- انتخاب شناسه مدل Groq در تنظیمات؛ کلید API همچنان با Windows DPAPI نگهداری و گیت‌های حریم خصوصی قبلی حفظ می‌شوند.
