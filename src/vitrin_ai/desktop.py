@@ -2953,6 +2953,8 @@ class VitrinApp:
                 raise EitaaYarError("این نسخه برای هر پست فقط یک رسانه می‌فرستد.")
             if attachment_paths and len(item["message"]) > 1000:
                 raise EitaaYarError("متن زیرنویس رسانه باید حداکثر ۱۰۰۰ نویسه باشد.")
+            if not attachment_paths and len(item["message"]) > 4000:
+                raise EitaaYarError("متن انتشار باید حداکثر ۴۰۰۰ نویسه باشد.")
             if not self.store.verify_approval_payload(
                 approval_id, item["destination"], item["message"], attachments=attachment_paths
             ):
@@ -3051,6 +3053,8 @@ class VitrinApp:
                 raise EitaaYarError("زمان‌بندی فقط یک رسانه برای هر پست پشتیبانی می‌کند.")
             if approved_assets and len(item["body"]) > 1000:
                 raise EitaaYarError("زیرنویس رسانه بیش از ۱۰۰۰ نویسه است.")
+            if not approved_assets and len(item["body"]) > 4000:
+                raise EitaaYarError("متن انتشار باید حداکثر ۴۰۰۰ نویسه باشد.")
             token = self.eitaayar_token_store.load()
         except (EitaaYarError, OSError, ValueError) as exc:
             if self.operations.begin_scheduled_publication(schedule_id):
