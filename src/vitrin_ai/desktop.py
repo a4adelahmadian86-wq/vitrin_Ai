@@ -20,7 +20,8 @@ from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAP
 from .missions import MissionManager, MissionError, MISSION_SCOPES
 from .mission_executor import GroqMissionExecutor, MissionExecutionError
 from .research import ResearchError, collect_market_research, collect_market_pages, persist_research_results
-from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectionError, EitaaPageError)\nfrom .eitaa_public import PublicEitaaChannelReader, PublicChannelError
+from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectionError, EitaaPageError)
+from .eitaa_public import PublicEitaaChannelReader, PublicChannelError
 
 
 def resource_path(relative: str) -> Path:
