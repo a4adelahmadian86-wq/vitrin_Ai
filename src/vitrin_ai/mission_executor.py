@@ -27,6 +27,13 @@ TASK_TYPES = {
     "custom_project": "project",
 }
 
+CHANNEL_RESEARCH_STAGE_INDEX = {
+    "channel_management": 1,
+    "channel_content": 1,
+    "marketing": 1,
+    "market_research": 2,
+}
+
 BUSINESS_STAGE_TASK_TYPES = {
     "S01": "strategy",
     "S02": "research",
@@ -214,8 +221,8 @@ class GroqMissionExecutor:
                 mission["id"],
                 business_stage.id if business_stage else (
                     "S02" if (
-                        (mission["scope"] in {"channel_management", "channel_content", "marketing"} and index == 1)
-                        or (mission["scope"] == "market_research" and index == 2)
+                        (mission["scope"] in CHANNEL_RESEARCH_STAGE_INDEX
+                            and index == CHANNEL_RESEARCH_STAGE_INDEX[mission["scope"]])
                     ) else ""
                 ),
             )
@@ -477,6 +484,9 @@ class GroqMissionExecutor:
             task_type = (
                 BUSINESS_STAGE_TASK_TYPES[STAGES[index].id]
                 if mission["scope"] == "business" and mission["plan"] == [stage.title for stage in STAGES] and index < len(STAGES)
+                else "research"
+                if mission["scope"] in CHANNEL_RESEARCH_STAGE_INDEX
+                and index == CHANNEL_RESEARCH_STAGE_INDEX[mission["scope"]]
                 else TASK_TYPES[mission["scope"]]
             )
             if progress_callback:
