@@ -119,8 +119,8 @@ class GroqMissionExecutor:
             stages = "\n".join(
                 f"{index}. {title}" for index, title in enumerate(mission["plan"], start=1)
             )
-        research_sources = self.missions.list_research_sources(mission_id) if mission["scope"] == "business" else []
-        research_pages = self.missions.list_research_pages(mission_id) if mission["scope"] == "business" else []
+        research_sources = self.missions.list_research_sources(mission_id) if mission["scope"] in {"business", "market_research"} else []
+        research_pages = self.missions.list_research_pages(mission_id) if mission["scope"] in {"business", "market_research"} else []
         page_manifest = (
             "\n\n## متن قابل‌مشاهده صفحات عمومی (ثبت مرور؛ صحت محتوا مستقل تأیید نشده)\n"
             + "\n\n".join(
@@ -207,7 +207,12 @@ class GroqMissionExecutor:
             f"شرح: {mission['brief'] or 'شرح تکمیلی ارائه نشده است.'}\n\n"
             f"# مرحله {index + 1}: {title}\n"
             f"{stage_guidance}"
-            + self._research_context(mission["id"], business_stage.id if business_stage else "")
+            + self._research_context(
+                mission["id"],
+                business_stage.id if business_stage else (
+                    "S02" if mission["scope"] == "market_research" and index == 2 else ""
+                ),
+            )
             + "## خروجی مراحل قبلی (متن تولیدشده توسط همین اجرای AI، نه مدرک مستقل)\n"
             f"{context or 'مرحله اول است؛ خروجی قبلی وجود ندارد.'}\n\n"
             "## الزام خروجی\n"
@@ -356,7 +361,7 @@ class GroqMissionExecutor:
                 mission["scope"] == "business"
                 and mission["plan"] == [stage.title for stage in STAGES]
                 and index < len(STAGES)
-            ) else ""
+            ) else ("S02" if mission["scope"] == "market_research" and index == 2 else "")
             approved_urls: set[str] = set()
             if stage_id == "S02":
                 approved_urls = {
@@ -486,7 +491,7 @@ class GroqMissionExecutor:
         target = folder / f"delivery-v{version}.md"
         research_summary = (
             "- تحقیق S02: حداکثر دو صفحه عمومی و چند snippet قابل‌مشاهده از Firefox ثبت شده‌اند؛ این موارد مستقل راستی‌آزمایی نشده‌اند.\n"
-            if mission["scope"] == "business" else
+            if mission["scope"] in {"business", "market_research"} else
             "- این مأموریت به تحقیق عمومی Firefox متصل نبوده است.\n"
         )
         sections = [self._read_verified_artifact(result) for result in stage_results]
