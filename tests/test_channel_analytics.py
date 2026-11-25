@@ -71,7 +71,7 @@ def test_topic_performance_groups_posts_by_saved_content_pillars():
         replace(post(4, 10), text="موضوع خارج از ستون‌های تعریف‌شده"),
     ]
     result = analyze_channel_topics(
-        posts, "هوش مصنوعی\\nبازاریابی دیجیتال، فروش"
+        posts, "هوش مصنوعی\nبازاریابی دیجیتال، فروش"
     )
     by_name = {topic.pillar: topic for topic in result.topics}
     assert by_name["هوش مصنوعی"].post_count == 2
