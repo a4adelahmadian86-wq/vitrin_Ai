@@ -380,9 +380,6 @@ class VitrinApp:
                         self.execute_selected_mission_with_groq(mission_id)
                     else:
                         self._collect_public_research_before_approval(mission_id, for_groq=False)
-                        self.mission_status.configure(
-                            text="مأموریت ناتمام قبلی دوباره انتخاب شد؛ ابتدا منابع عمومی مرتبط با کانال گردآوری می‌شوند."
-                        )
                 else:
                     self.mission_status.configure(
                         text="این حوزه از قبل مأموریتی در انتظار بازگشت پاسخ دارد؛ همان مورد انتخاب شد و مأموریت تازه ساخته نشد."
@@ -470,7 +467,7 @@ class VitrinApp:
                     return
                 if error:
                     self.mission_status.configure(
-                        text="تحقیق عمومی در Firefox کامل نشد؛ منابع قبلی پاک شدند و S02 باید کمبود شواهد را اعلام کند."
+                        text="تحقیق عمومی مرتبط با کانال کامل نشد؛ منابع قبلی پاک شدند و مدل باید کمبود شواهد را صریح اعلام کند."
                     )
                     messagebox.showwarning(
                         "تحقیق بازار در دسترس نیست",
@@ -479,7 +476,7 @@ class VitrinApp:
                     )
                 else:
                     self.mission_status.configure(
-                        text=f"{count} سرنخ جست‌وجو و {len(pages)} متن صفحه عمومی از Firefox ثبت شد؛ همه منابع و متن ارسالی به Groq را بازبینی و تأیید کن."
+                        text=f"{count} سرنخ مرتبط و {len(pages)} متن صفحه عمومی ثبت شد؛ منابع به‌عنوان شواهد تأییدنشده به مسیر هوش مصنوعی داده می‌شوند."
                     )
                 if for_groq:
                     self.execute_selected_mission_with_groq(mission_id, _research_ready=True)
