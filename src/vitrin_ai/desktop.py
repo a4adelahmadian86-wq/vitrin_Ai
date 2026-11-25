@@ -594,6 +594,7 @@ class VitrinApp:
                         self.mission_status.configure(text=f"اجرای API انجام نشد: {error}")
                         messagebox.showwarning("اجرای مأموریت متوقف شد", error, parent=self.root)
                     else:
+                        draft_id = None
                         try:
                             draft_id = self._save_delivery_to_content_library(mission_id, result)
                             draft_note = f"\n\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
@@ -609,6 +610,8 @@ class VitrinApp:
                             "این خروجی پیش‌نویس است و راستی‌آزمایی مستقل نشده. منابع و ادعاها را قبل از استفاده بررسی کن. هیچ پیام خصوصی خوانده یا اقدامی بیرونی انجام نشده است.",
                             parent=self.root,
                         )
+                        if draft_id:
+                            self.open_content_library(draft_id)
                 try:
                     self.root.after(0, finish)
                 except tk.TclError:
@@ -742,6 +745,7 @@ class VitrinApp:
                 messagebox.showerror("ثبت تحویل ناموفق بود", str(exc), parent=window)
                 return
             draft_note = ""
+            draft_id = None
             try:
                 draft_id = self._save_delivery_to_content_library(mission_id, result)
                 draft_note = f"\n\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
@@ -757,6 +761,8 @@ class VitrinApp:
                 + draft_note,
                 parent=self.root,
             )
+            if draft_id:
+                self.open_content_library(draft_id)
             next_mission = next(
                 (item for item in reversed(self.missions.list_runs())
                  if item["status"] == "waiting_for_executor"),
@@ -1181,7 +1187,7 @@ class VitrinApp:
             sources=list(dict.fromkeys(sources)),
         )
 
-    def open_content_library(self):
+    def open_content_library(self, select_id: str | None = None):
         window = tk.Toplevel(self.root)
         window.title("کتابخانه محتوای کانال")
         window.geometry("1120x760")
@@ -1731,7 +1737,7 @@ class VitrinApp:
             command=request_channel_publication, style="Accent.TButton",
         ).pack(side="right", padx=4)
         tree.bind("<<TreeviewSelect>>", load_selected)
-        refresh_tree()
+        refresh_tree(select_id=select_id)
 
     def _create_mission(self, scope: str, title: str = "", brief: str = "", attachments=()):
         try:
