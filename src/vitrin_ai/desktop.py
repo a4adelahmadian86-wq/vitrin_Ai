@@ -3022,8 +3022,10 @@ class VitrinApp:
             self.eitaayar_status.configure(
                 text="تنظیمات ذخیره شد. مقصد فقط همان شناسه ثبت‌شده است؛ برای بررسی توکن، آزمون اتصال را اجرا کن."
             )
+            return True
         except (EitaaYarError, OSError) as exc:
             messagebox.showerror("تنظیم اتصال ایتایار", str(exc), parent=self.root)
+            return False
 
     def delete_eitaayar_token(self):
         self.eitaayar_token_store.delete()
@@ -3031,7 +3033,8 @@ class VitrinApp:
 
     def test_eitaayar_connection(self):
         try:
-            self.save_eitaayar_settings()
+            if not self.save_eitaayar_settings():
+                return
             if not self.eitaayar_token_store.path.is_file():
                 return
             token = self.eitaayar_token_store.load()
