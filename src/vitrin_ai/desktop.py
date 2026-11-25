@@ -1169,7 +1169,8 @@ class VitrinApp:
         except (AttributeError, KeyError, TypeError):
             pass
         if mission["scope"] == "channel_management":
-            sources.extend(selected["source_urls"])
+            known_sources = set(sources)
+            sources.extend(url for url in selected["source_urls"] if url in known_sources)
         for line in mission.get("brief", "").splitlines():
             if line.startswith("منبع عمومی ایتا:"):
                 source_url = line.split(":", 1)[1].strip()
