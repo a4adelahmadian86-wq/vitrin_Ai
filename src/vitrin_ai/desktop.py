@@ -2839,24 +2839,39 @@ class VitrinApp:
             configured_channel = EitaaYarClient.validate_chat_id(configured_channel)
             if channel != configured_channel:
                 raise EitaaYarError("شناسه مقصد با کانال تنظیم‌شده در اتصال ایتایار یکسان نیست.")
-            if item.get("attachments"):
-                raise EitaaYarError("ارسال این درخواستِ دارای پیوست از مسیر تأیید متنی فعال نیست؛ فعلاً فقط متن ارسال می‌شود.")
+            approved_assets = item.get("attachments", [])
+            attachment_paths = [asset["path"] for asset in approved_assets]
+            if len(attachment_paths) > 1:
+                raise EitaaYarError("این نسخه برای هر پست فقط یک رسانه می‌فرستد.")
+            if attachment_paths and len(item["message"]) > 1000:
+                raise EitaaYarError("متن زیرنویس رسانه باید حداکثر ۱۰۰۰ نویسه باشد.")
             if not self.store.verify_approval_payload(
-                approval_id, item["destination"], item["message"], attachments=[]
+                approval_id, item["destination"], item["message"], attachments=attachment_paths
             ):
-                raise EitaaYarError("هش مقصد یا متن با نسخه تأییدشده یکسان نیست؛ ارسال مسدود شد.")
-            matching_drafts = [
-                draft for draft in self.operations.list_content_drafts()
-                if draft["body"] == item["message"] and draft["qa_status"] == "passed"
-            ]
+                raise EitaaYarError("هش مقصد، متن یا رسانه با نسخه تأییدشده یکسان نیست؛ ارسال مسدود شد.")
+            approved_hashes = sorted(asset["sha256"] for asset in approved_assets)
+            matching_drafts = []
+            for draft in self.operations.list_content_drafts():
+                if draft["body"] != item["message"] or draft["qa_status"] != "passed":
+                    continue
+                current_assets = self.operations.list_content_assets(draft["id"])
+                if sorted(asset["sha256"] for asset in current_assets) != approved_hashes:
+                    continue
+                if all(self.operations.verify_content_asset(asset) for asset in current_assets):
+                    matching_drafts.append(draft)
             if not matching_drafts:
                 raise EitaaYarError(
-                    "نسخه دقیق متن دیگر در کتابخانه با وضعیت QA موفق وجود ندارد؛ ارسال مسدود شد."
+                    "نسخه دقیق متن و رسانه دیگر در کتابخانه با وضعیت QA موفق وجود ندارد؛ ارسال مسدود شد."
                 )
             token = self.eitaayar_token_store.load()
             self.store._event("eitaayar.send_started", approval_id, item["payload_sha256"])
             self.store.db.commit()
-            result = EitaaYarClient(token).send_message(channel, item["message"])
+            client = EitaaYarClient(token)
+            result = (
+                client.send_file(channel, Path(attachment_paths[0]), caption=item["message"])
+                if attachment_paths
+                else client.send_message(channel, item["message"])
+            )
             if result.chat_username and result.chat_username.lstrip("@") != channel:
                 raise EitaaYarError(
                     "API پیام را پذیرفت اما نام کاربری کانال بازگشتی با مقصد تأییدشده فرق دارد؛ "
