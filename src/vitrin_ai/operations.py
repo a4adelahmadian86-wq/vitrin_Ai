@@ -809,11 +809,11 @@ class BusinessOperations:
         ).fetchone()
         if row is None:
             raise OperationsError("رسانه انتخاب‌شده پیدا نشد.")
-        self.db.execute("DELETE FROM content_assets WHERE id=?", (asset_id,))
         try:
             Path(row["stored_path"]).unlink(missing_ok=True)
         except OSError as exc:
-            raise OperationsError("رسانه از فهرست حذف شد اما پاک‌کردن فایل محلی ناموفق بود.") from exc
+            raise OperationsError("پاک‌کردن فایل رسانه ناموفق بود؛ رکورد برای بازیابی حفظ شد.") from exc
+        self.db.execute("DELETE FROM content_assets WHERE id=?", (asset_id,))
         self._event("content_asset.deleted", row["content_id"], asset_id)
 
     def verify_content_asset(self, asset: dict[str, Any]) -> bool:
