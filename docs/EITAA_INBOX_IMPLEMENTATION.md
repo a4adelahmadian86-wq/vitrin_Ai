@@ -30,3 +30,16 @@ Vitrin is a channel-content assistant. Private inbox reading, customer-message c
 5. Implement publishing only after an explicit approval record binds exact channel ID, post text, media SHA-256 hashes, and scheduled time; then add a visible final confirmation and an idempotency guard.
 
 No private messaging, login automation, private API, cookie/token scraping, or unapproved outbound action is permitted.
+
+
+## Public channel read-only path — v0.3.37
+
+An optional read-only reader now fetches the public page `https://eitaa.com/{username}` for a username saved in the channel profile. It parses only public post cards, visible post text, post ID/date, view counts, and same-origin photo URLs. It does not authenticate, use cookies, read private chats, or make any changes to the channel.
+
+Limitations:
+- Public channels only; private channels cannot be read by this path.
+- Only posts rendered in the current public HTML page are returned; this is not full-history pagination.
+- The parser depends on Eitaa's public HTML markup and is unofficial. If the markup changes, it may stop recognizing posts.
+- View counts are whatever the public page exposes; missing counts remain unknown, not zero.
+- This is separate from the Firefox Marionette connection to `web.eitaa.com`; opening the authenticated web app is not required for public-page reading.
+- No publishing, editing, deleting, media upload, or private messaging is enabled.
