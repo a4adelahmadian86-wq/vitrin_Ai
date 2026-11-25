@@ -101,6 +101,7 @@ class VitrinApp:
         self._api_mission_running = set()
         self._research_running = set()
         self._scheduled_publications_running = set()
+        self._public_channel_read_running = False
         self._start_running = False
         self.ai_provider_id = self.store.get_setting("ai_web_provider", DEFAULT_AI_PROVIDER)
         # Migrate the previous application-selected defaults to ChatGPT Web.
@@ -788,6 +789,12 @@ class VitrinApp:
                 parent=self.root,
             )
             return
+        if self._public_channel_read_running:
+            self.home_channel_connection_status.configure(
+                text="دریافت صفحه عمومی کانال در حال انجام است؛ درخواست تکراری نادیده گرفته شد."
+            )
+            return
+        self._public_channel_read_running = True
         self.home_channel_connection_status.configure(
             text=f"در حال دریافت صفحه عمومی @{username} از دامنه رسمی ایتا…"
         )
@@ -796,18 +803,19 @@ class VitrinApp:
             try:
                 snapshot = PublicEitaaChannelReader().fetch(username)
                 error = None
-            except PublicChannelError as exc:
+            except Exception as exc:
                 snapshot = None
                 error = str(exc)
 
             def finish():
+                self._public_channel_read_running = False
                 if error:
                     self.home_channel_connection_status.configure(
                         text=f"دریافت کانال عمومی ناموفق بود: {error}"
                     )
                     messagebox.showwarning(
                         "خواندن کانال عمومی انجام نشد",
-                        error + ("\\nچرخه محتوا با مشخصات کانال و تحقیق عمومی ادامه می‌یابد." if auto_start else ""),
+                        error + ("\nچرخه محتوا با مشخصات کانال و تحقیق عمومی ادامه می‌یابد." if auto_start else ""),
                         parent=self.root,
                     )
                     if auto_start:
