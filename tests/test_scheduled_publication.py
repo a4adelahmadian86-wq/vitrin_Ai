@@ -159,7 +159,7 @@ def test_scheduled_publication_rejects_multiple_media_and_long_caption(tmp_path,
             operations.plan_content_publication(
                 content_id, future_time(), owner_confirmed=True, destination="my_channel"
             )
-        operations.update_content_draft(content_id, body="کپشن")
+        operations.update_content_draft(content_id, title="پست", body="کپشن")
         operations.record_content_qa(
             content_id, {key: True for key in operations.CONTENT_QA_CHECKS}
         )
