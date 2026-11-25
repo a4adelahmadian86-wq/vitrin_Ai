@@ -872,9 +872,13 @@ class VitrinApp:
             sources = [part.strip() for part in sources_var.get().split(",") if part.strip()]
             try:
                 if selected_id["value"]:
-                    self.operations.update_content_draft(
-                        selected_id["value"], title=title, body=content, sources=sources
-                    )
+                    existing = self.operations.get_content_draft(selected_id["value"])
+                    if not existing:
+                        raise OperationsError("پیش‌نویس انتخاب‌شده دیگر وجود ندارد.")
+                    if (existing["title"], existing["body"], existing["sources"]) != (title, content, sources):
+                        self.operations.update_content_draft(
+                            selected_id["value"], title=title, body=content, sources=sources
+                        )
                     draft_id = selected_id["value"]
                 else:
                     draft_id = self.operations.create_content_draft(
@@ -887,8 +891,7 @@ class VitrinApp:
                 messagebox.showerror("ذخیره پیش‌نویس", str(exc), parent=window)
 
         def run_qa():
-            if not selected_id["value"]:
-                save_draft()
+            save_draft()
             if not selected_id["value"]:
                 return
             dialog = tk.Toplevel(window)
@@ -930,8 +933,7 @@ class VitrinApp:
                        style="Accent.TButton").pack(pady=12)
 
         def plan_schedule():
-            if not selected_id["value"]:
-                save_draft()
+            save_draft()
             if not selected_id["value"]:
                 return
             draft = self.operations.get_content_draft(selected_id["value"])
@@ -966,6 +968,13 @@ class VitrinApp:
                         date_var.get().strip() + " " + time_var.get().strip(),
                         "%Y-%m-%d %H:%M",
                     ).replace(tzinfo=datetime.now().astimezone().tzinfo)
+                    if not messagebox.askyesno(
+                        "تأیید زمان‌بندی",
+                        f"محتوا: {draft['title']}\nزمان محلی: {local_time:%Y-%m-%d %H:%M}\n\n"
+                        "این فقط در تقویم داخلی ثبت می‌شود و هیچ پستی ارسال نخواهد شد. تأیید می‌کنی؟",
+                        parent=dialog,
+                    ):
+                        return
                     schedule_id = self.operations.plan_content_publication(
                         selected_id["value"], local_time.isoformat(timespec="minutes"),
                         owner_confirmed=True,
