@@ -275,3 +275,31 @@ def test_tampered_prior_stage_artifact_blocks_resume_and_marks_current_stage_fai
     assert len(provider.calls) == 2
     assert missions.get(mission_id)["status"] == "waiting_for_executor"
     store.close()
+
+
+def test_channel_content_research_stage_uses_research_task_and_public_evidence(tmp_path, monkeypatch):
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    missions = MissionManager(store)
+    mission_id = missions.create(
+        scope="channel_content", title="انتخاب موضوع", brief="تحلیل و تولید محتوای عمومی"
+    )
+    source = SearchResult(
+        query="روندهای محتوای هوش مصنوعی",
+        engine="duckduckgo",
+        title="روندهای محتوای هوش مصنوعی",
+        url="https://example.com/trends",
+        snippet="سرنخ عمومی و تأییدنشده",
+        collected_at="2026-11-25T06:00:00+00:00",
+    )
+    missions.save_research_sources(mission_id, [source])
+    provider = FakeProvider()
+    executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
+    digest = hashlib.sha256(
+        executor.build_approval_manifest(mission_id).encode("utf-8")
+    ).hexdigest()
+    result = executor.execute(mission_id, approved_scope_sha256=digest)
+    assert provider.calls[1]["task_type"] == "research"
+    assert "https://example.com/trends" in provider.calls[1]["prompt"]
+    assert result["stage_count"] == len(missions.get(mission_id)["plan"])
+    store.close()
