@@ -21,7 +21,7 @@ from .missions import MissionManager, MissionError, MISSION_SCOPES
 from .mission_executor import GroqMissionExecutor, MissionExecutionError
 from .research import ResearchError, collect_market_research, collect_market_pages, persist_research_results
 from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectionError, EitaaPageError)
-from .eitaa_public import PublicEitaaChannelReader, PublicChannelError
+from .eitaa_public import (PublicEitaaChannelReader, PublicChannelError, build_public_post_inspiration_brief)
 
 
 def resource_path(relative: str) -> Path:
@@ -885,6 +885,76 @@ class VitrinApp:
             tree.selection_set(children[0])
             show_post()
 
+        def create_inspired_content():
+            selected = tree.selection()
+            if not selected:
+                messagebox.showinfo(
+                    "انتخاب پست", "ابتدا یک پست عمومی را انتخاب کن.", parent=window
+                )
+                return
+            post = by_id[selected[0]]
+            active = next(
+                (
+                    item for item in self.missions.list_runs()
+                    if item["scope"] == "channel_content"
+                    and item["status"] in {"waiting_for_executor", "waiting_for_web_response"}
+                ),
+                None,
+            )
+            if active:
+                messagebox.showwarning(
+                    "مأموریت فعال وجود دارد",
+                    "یک مأموریت تولید محتوا هنوز ناتمام است. ابتدا همان را تکمیل کن تا کارها با هم تداخل نکنند.",
+                    parent=window,
+                )
+                return
+            try:
+                brief = build_public_post_inspiration_brief(
+                    self.operations.channel_profile_brief(), post
+                )
+            except PublicChannelError as exc:
+                messagebox.showerror("ساخت شرح محتوا ناموفق بود", str(exc), parent=window)
+                return
+            if not messagebox.askyesno(
+                "تولید محتوای تازه",
+                f"از پست عمومی شماره {post.post_id} ایده بگیریم و یک محتوای تازه برای کانال بسازیم؟\n\n"
+                "متن اصلی فقط منبع الهام خواهد بود؛ هیچ پستی منتشر نمی‌شود.",
+                parent=window,
+            ):
+                return
+            try:
+                mission_id = self.missions.create(
+                    scope="channel_content",
+                    title=f"ایده محتوایی از پست عمومی #{post.post_id}",
+                    brief=brief,
+                )
+            except (MissionError, OSError) as exc:
+                messagebox.showerror("شروع تولید محتوا ناموفق بود", str(exc), parent=window)
+                return
+            for label, value in self._scope_by_label.items():
+                if value == "channel_content":
+                    self.scope_choice.set(label)
+                    break
+            self.refresh_missions()
+            self.refresh()
+            if self.mission_tree.exists(mission_id):
+                self.mission_tree.selection_set(mission_id)
+                self.mission_tree.focus(mission_id)
+                self.show_mission_detail()
+            window.destroy()
+            self.mission_status.configure(
+                text=f"مأموریت تولید محتوای تازه از پست عمومی #{post.post_id} ساخته شد."
+            )
+            if self.groq_ai.is_ready():
+                self.execute_selected_mission_with_groq(mission_id)
+            else:
+                self._dispatch_mission(mission_id)
+
+        ttk.Button(
+            window, text="ایده‌گیری و تولید محتوای تازه از پست انتخاب‌شده",
+            command=create_inspired_content, style="Accent.TButton",
+        ).pack(anchor="e", padx=18, pady=(0, 14))
+
     def open_channel_profile(self):
         window = tk.Toplevel(self.root)
         window.title("مشخصات ثابت کانال")
@@ -975,6 +1045,11 @@ class VitrinApp:
             sources.extend(item["url"] for item in self.missions.list_research_pages(mission_id))
         except (AttributeError, KeyError, TypeError):
             pass
+        for line in mission.get("brief", "").splitlines():
+            if line.startswith("منبع عمومی ایتا:"):
+                source_url = line.split(":", 1)[1].strip()
+                if source_url.startswith("https://eitaa.com/"):
+                    sources.append(source_url)
         return self.operations.create_content_draft(
             title=mission["title"], body=body, channel="eitaa",
             sources=list(dict.fromkeys(sources)),
