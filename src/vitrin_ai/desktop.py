@@ -1159,7 +1159,7 @@ class VitrinApp:
             if missing_tags:
                 extras.append(" ".join(missing_tags))
             if extras:
-                body = body.rstrip() + "\\n\\n" + "\\n".join(extras)
+                body = body.rstrip() + "\n\n" + "\n".join(extras)
             if len(body) > 4000:
                 raise OperationsError("پیش‌نویس موضوع منتخب پس از افزودن CTA و هشتگ‌ها بیش از ۴۰۰۰ نویسه شد.")
         sources = [f"mission://{mission_id}"]
