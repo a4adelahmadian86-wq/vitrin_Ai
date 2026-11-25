@@ -2744,6 +2744,19 @@ class VitrinApp:
             messagebox.showerror("انتشار متوقف شد", "درخواست تأیید معتبر و فعال پیدا نشد.", parent=self.root)
             return
         channel = item["destination"].split(":", 1)[1]
+        prior_attempt = self.store.db.execute(
+            "SELECT 1 FROM events WHERE entity_id=? AND event_type IN "
+            "('eitaayar.send_started','eitaayar.message_sent') LIMIT 1",
+            (approval_id,),
+        ).fetchone()
+        if prior_attempt:
+            messagebox.showwarning(
+                "جلوگیری از ارسال تکراری",
+                "برای این تأیید قبلاً درخواست ارسال آغاز شده است. حتی اگر نتیجه مبهم بوده باشد، "
+                "ارسال مجدد خودکار مجاز نیست؛ ابتدا کانال را دستی بررسی کن.",
+                parent=self.root,
+            )
+            return
         configured_channel = self.store.get_setting("eitaayar_channel_id", "").strip()
         try:
             configured_channel = EitaaYarClient.validate_chat_id(configured_channel)
@@ -2755,7 +2768,17 @@ class VitrinApp:
                 approval_id, item["destination"], item["message"], attachments=[]
             ):
                 raise EitaaYarError("هش مقصد یا متن با نسخه تأییدشده یکسان نیست؛ ارسال مسدود شد.")
+            matching_drafts = [
+                draft for draft in self.operations.list_content_drafts()
+                if draft["body"] == item["message"] and draft["qa_status"] == "passed"
+            ]
+            if not matching_drafts:
+                raise EitaaYarError(
+                    "نسخه دقیق متن دیگر در کتابخانه با وضعیت QA موفق وجود ندارد؛ ارسال مسدود شد."
+                )
             token = self.eitaayar_token_store.load()
+            self.store._event("eitaayar.send_started", approval_id, item["payload_sha256"])
+            self.store.db.commit()
             result = EitaaYarClient(token).send_message(channel, item["message"])
             if result.chat_username and result.chat_username.lstrip("@") != channel:
                 raise EitaaYarError(
