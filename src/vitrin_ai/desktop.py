@@ -577,13 +577,19 @@ class VitrinApp:
                         self.mission_status.configure(text=f"اجرای API انجام نشد: {error}")
                         messagebox.showwarning("اجرای مأموریت متوقف شد", error, parent=self.root)
                     else:
+                        try:
+                            draft_id = self._save_delivery_to_content_library(mission_id, result)
+                            draft_note = f"\n\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
+                        except (OperationsError, OSError, KeyError, ValueError) as exc:
+                            draft_note = f"\n\nذخیره در کتابخانه محتوا انجام نشد: {exc}"
                         self.mission_status.configure(text=f"اجرای {result['stage_count']} مرحله پایان یافت؛ خروجی نهایی برای بازبینی آماده است. ادعاها و منابع باید راستی‌آزمایی شوند.")
                         messagebox.showinfo(
                             "خروجی آماده بازبینی است",
                             f"فایل خروجی:\n{result['artifact_path']}\n\n"
                             f"مدل: {result['model']}\n"
-                            f"SHA-256: {result['artifact_sha256']}\n\n"
-                            "این خروجی تأییدشده یا راستی‌آزمایی‌شده نیست. فقط snippetهای نتایج جست‌وجوی عمومی از Firefox جمع‌آوری شده‌اند؛ محتوای کامل صفحات و صحت ادعاها مستقل بررسی نشده است. هیچ پیام خصوصی خوانده یا اقدام بیرونی انجام نشده است.",
+                            f"SHA-256: {result['artifact_sha256']}"
+                            + draft_note + "\n\n"
+                            "این خروجی پیش‌نویس است و راستی‌آزمایی مستقل نشده. منابع و ادعاها را قبل از استفاده بررسی کن. هیچ پیام خصوصی خوانده یا اقدامی بیرونی انجام نشده است.",
                             parent=self.root,
                         )
                 try:
@@ -718,13 +724,20 @@ class VitrinApp:
             except (WebAIHandoffError, MissionError, OSError) as exc:
                 messagebox.showerror("ثبت تحویل ناموفق بود", str(exc), parent=window)
                 return
+            draft_note = ""
+            try:
+                draft_id = self._save_delivery_to_content_library(mission_id, result)
+                draft_note = f"\n\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
+            except (OperationsError, OSError, KeyError, ValueError) as exc:
+                draft_note = f"\n\nذخیره در کتابخانه محتوا انجام نشد: {exc}"
             window.destroy()
             self.refresh_missions()
             self.refresh()
-            self.mission_status.configure(text="پاسخ سرویس وب ثبت شد؛ خروجی داخلی آماده بررسی است.")
+            self.mission_status.configure(text="پاسخ سرویس وب ثبت شد؛ خروجی به‌صورت پیش‌نویس داخلی ذخیره شد.")
             messagebox.showinfo(
                 "خروجی ثبت شد",
-                f"فایل تحویل ذخیره شد:\n{result['artifact_path']}\n\nSHA-256: {result['artifact_sha256']}",
+                f"فایل تحویل ذخیره شد:\n{result['artifact_path']}\n\nSHA-256: {result['artifact_sha256']}"
+                + draft_note,
                 parent=self.root,
             )
             next_mission = next(
