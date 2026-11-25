@@ -191,8 +191,8 @@ class MissionManager:
         title = title.strip()
         if mode == "project" and not brief:
             raise MissionError("برای پروژه اختصاصی، شرح هدف و نتیجه مورد انتظار الزامی است.")
-        if mode != "project" and (brief or attachment_paths):
-            raise MissionError("شرح پروژه و مستندات فقط در حالت پروژه اختصاصی پذیرفته می‌شود.")
+        # Channel missions may carry owner briefs and source assets (including revisions).
+        # Project scopes are rejected above, so these files can only support content work.
         if mode == "project" and not title:
             title = brief.splitlines()[0][:100].strip() or "پروژه اختصاصی"
 
