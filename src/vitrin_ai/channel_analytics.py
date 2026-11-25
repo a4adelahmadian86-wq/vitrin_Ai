@@ -222,7 +222,7 @@ def build_channel_performance_brief(
         ],
     }
     return (
-        (profile_brief.strip() + "\\n\\n") if profile_brief.strip() else ""
+        (profile_brief.strip() + "\n\n") if profile_brief.strip() else ""
     ) + (
         "مأموریت: تحلیل عملکرد قابل‌مشاهده کانال و انتخاب موضوعات بعدی\n"
         "داده زیر فقط یک snapshot از پست‌های عمومی قابل‌مشاهده است؛ "
