@@ -287,7 +287,7 @@ class VitrinApp:
             connect_panel, text="وضعیت: هنوز اتصال کنترل‌شده ایتا برقرار نشده است.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         )
-        self.channel_connection_status.pack(anchor="e", fill="x", pady=(10, 0))
+        self.home_channel_connection_status.pack(anchor="e", fill="x", pady=(10, 0))
 
         status = ttk.Frame(self.home, style="Panel.TFrame", padding=12)
         status.pack(fill="x", pady=(0, 12))
