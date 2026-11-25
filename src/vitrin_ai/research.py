@@ -162,6 +162,75 @@ def default_market_queries() -> list[str]:
     ]
 
 
+def build_channel_research_queries(
+    profile: dict[str, str] | None, *, scope: str = "channel_content"
+) -> list[str]:
+    """Build bounded public-search queries from public-facing channel settings."""
+    allowed_scopes = {"channel_management", "channel_content", "marketing", "market_research"}
+    if scope not in allowed_scopes:
+        raise ResearchError("حوزه تحقیق کانال معتبر نیست.")
+    profile = profile if isinstance(profile, dict) else {}
+
+    def clean(value: Any, limit: int = 140) -> str:
+        if not isinstance(value, str):
+            return ""
+        return " ".join(value.split())[:limit].strip()
+
+    channel_name = clean(profile.get("channel_name", ""), 100)
+    audience = clean(profile.get("audience", ""), 120)
+    raw_pillars = profile.get("content_pillars", "")
+    raw_pillars = raw_pillars[:1200] if isinstance(raw_pillars, str) else ""
+    pillars = []
+    for part in re.split(r"[\n,،;؛|•]+", raw_pillars):
+        value = clean(part, 90)
+        if value and value not in pillars:
+            pillars.append(value)
+    pillars = pillars[:3]
+
+    queries: list[str] = []
+    if audience:
+        queries.append(f"مسائل و دغدغه‌های {audience} درباره موضوعات کانال‌های فارسی")
+    if channel_name:
+        queries.append(f"کانال‌های مشابه و رقبای محتوایی {channel_name} فارسی")
+    selected_pillars = pillars[:1] if scope in {"marketing", "market_research"} else pillars[:2]
+    for pillar in selected_pillars:
+        queries.append(f"{pillar} روندهای جدید و موضوعات روز فارسی")
+        if audience:
+            queries.append(f"{pillar} پرسش‌های پرتکرار و نیازهای {audience}")
+    if scope == "marketing":
+        queries.extend([
+            f"روش‌های رشد ارگانیک کانال فارسی درباره {' و '.join(pillars[:2]) or 'موضوعات تخصصی'}",
+            f"فرمت‌های محتوایی مؤثر برای جذب {audience or 'مخاطب فارسی'}",
+        ])
+    elif scope == "market_research":
+        queries.extend([
+            f"رقبا و منابع معتبر درباره {' و '.join(pillars[:2]) or 'موضوع کانال'}",
+            f"تغییرات و روند بازار محتوایی مرتبط با {audience or 'مخاطبان فارسی'}",
+        ])
+    else:
+        queries.append(
+            f"ایده‌های تازه و قابل‌استناد برای محتوای کانال فارسی درباره "
+            f"{' و '.join(pillars[:2]) or 'موضوعات روز'}"
+        )
+
+    normalized = []
+    seen = set()
+    for query in queries:
+        query = " ".join(query.split())[:240]
+        if query and query not in seen:
+            seen.add(query)
+            normalized.append(query)
+        if len(normalized) >= MAX_QUERIES:
+            break
+    if not normalized:
+        normalized = [
+            "موضوعات روز و پرسش‌های پرتکرار مخاطبان کانال‌های فارسی",
+            "روندهای جدید تولید محتوای فارسی و نیازهای مخاطبان",
+            "کانال‌های مشابه و منابع معتبر برای ایده‌پردازی محتوایی",
+        ]
+    return normalized[:MAX_QUERIES]
+
+
 def collect_market_research(client, queries: list[str] | None = None) -> list[SearchResult]:
     """Collect bounded visible public snippets; fail closed if no query succeeds."""
     chosen = (queries or default_market_queries())[:MAX_QUERIES]

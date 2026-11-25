@@ -19,7 +19,7 @@ from .web_handoff import WebAIHandoff, WebAIHandoffError
 from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAPISecretStore, PRIMARY_MODEL, EVALUATION_ONLY_MODELS
 from .missions import MissionManager, MissionError, MISSION_SCOPES
 from .mission_executor import GroqMissionExecutor, MissionExecutionError
-from .research import ResearchError, collect_market_research, collect_market_pages, persist_research_results
+from .research import ResearchError, build_channel_research_queries, collect_market_research, collect_market_pages, persist_research_results
 from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectionError, EitaaPageError)
 from .eitaa_public import (PublicEitaaChannelReader, PublicChannelError, build_public_post_inspiration_brief)
 from .channel_analytics import summarize_public_channel
@@ -379,10 +379,7 @@ class VitrinApp:
                     if self.groq_ai.is_ready():
                         self.execute_selected_mission_with_groq(mission_id)
                     else:
-                        self._dispatch_mission(mission_id)
-                        self.mission_status.configure(
-                            text="مأموریت ناتمام قبلی دوباره انتخاب شد؛ برای جلوگیری از کار تکراری، مأموریت تازه ساخته نشد."
-                        )
+                        self._collect_public_research_before_approval(mission_id, for_groq=False)
                 else:
                     self.mission_status.configure(
                         text="این حوزه از قبل مأموریتی در انتظار بازگشت پاسخ دارد؛ همان مورد انتخاب شد و مأموریت تازه ساخته نشد."
@@ -406,27 +403,19 @@ class VitrinApp:
             if self.groq_ai.is_ready():
                 self.execute_selected_mission_with_groq(mission_id)
             else:
-                launched = self._dispatch_mission(mission_id)
-                if launched:
-                    self.mission_status.configure(
-                        text="مأموریت شروع شد و پرامپت در مرورگر آماده است؛ ارسال و بازگرداندن پاسخ ChatGPT همچنان دستی است."
-                    )
-                else:
-                    self.mission_status.configure(
-                        text="مأموریت در صف امن باقی ماند؛ اتصال هوش مصنوعی آماده نشد."
-                    )
+                self._collect_public_research_before_approval(mission_id, for_groq=False)
         finally:
             self._start_running = False
             self.start_button.configure(state="normal")
 
 
-    def _collect_public_research_before_approval(self, mission_id: str) -> None:
+    def _collect_public_research_before_approval(self, mission_id: str, *, for_groq: bool = True) -> None:
         """Collect visible public search snippets off the UI thread before consent preview."""
         if mission_id in self._research_running:
             return
         self._research_running.add(mission_id)
         self.mission_status.configure(
-            text="در حال آماده‌سازی Firefox اختصاصی و گردآوری سرنخ‌های عمومی بازار؛ هنوز هیچ داده‌ای به Groq ارسال نشده است…"
+            text="در حال آماده‌سازی Firefox اختصاصی و گردآوری منابع عمومی مرتبط با موضوع و مخاطب کانال؛ هنوز داده‌ای به هوش مصنوعی ارسال نشده است…"
         )
 
         def worker():
@@ -436,14 +425,20 @@ class VitrinApp:
             try:
                 if not self.browser.open_public_research():
                     raise ResearchError(self.browser.last_error or "Firefox اختصاصی باز نشد.")
+                mission = self.missions.get(mission_id)
+                if mission is None:
+                    raise ResearchError("مأموریت برای تحقیق عمومی پیدا نشد.")
+                queries = build_channel_research_queries(
+                    self.operations.get_channel_profile(), scope=mission["scope"]
+                )
                 deadline = time.monotonic() + 20
                 last_error = None
                 while time.monotonic() < deadline:
                     client = MarionetteClient(timeout=12.0)
                     try:
                         with client:
-                            sources = collect_market_research(client)
-                            pages = collect_market_pages(client, sources, limit=3)
+                            sources = collect_market_research(client, queries=queries)
+                            pages = collect_market_pages(client, sources, limit=2)
                         break
                     except EitaaConnectionError as exc:
                         last_error = exc
@@ -472,7 +467,7 @@ class VitrinApp:
                     return
                 if error:
                     self.mission_status.configure(
-                        text="تحقیق عمومی در Firefox کامل نشد؛ منابع قبلی پاک شدند و S02 باید کمبود شواهد را اعلام کند."
+                        text="تحقیق عمومی مرتبط با کانال کامل نشد؛ منابع قبلی پاک شدند و مدل باید کمبود شواهد را صریح اعلام کند."
                     )
                     messagebox.showwarning(
                         "تحقیق بازار در دسترس نیست",
@@ -481,9 +476,12 @@ class VitrinApp:
                     )
                 else:
                     self.mission_status.configure(
-                        text=f"{count} سرنخ جست‌وجو و {len(pages)} متن صفحه عمومی از Firefox ثبت شد؛ همه منابع و متن ارسالی به Groq را بازبینی و تأیید کن."
+                        text=f"{count} سرنخ مرتبط و {len(pages)} متن صفحه عمومی ثبت شد؛ منابع به‌عنوان شواهد تأییدنشده به مسیر هوش مصنوعی داده می‌شوند."
                     )
-                self.execute_selected_mission_with_groq(mission_id, _research_ready=True)
+                if for_groq:
+                    self.execute_selected_mission_with_groq(mission_id, _research_ready=True)
+                else:
+                    self._dispatch_mission(mission_id)
 
             try:
                 self.root.after(0, finish_collection)
@@ -505,8 +503,10 @@ class VitrinApp:
         if mission_id in self._api_mission_running:
             messagebox.showinfo("در حال اجرا", "این مأموریت هم‌اکنون در حال اجراست.", parent=self.root)
             return
-        if mission["scope"] == "business" and not _research_ready:
-            self._collect_public_research_before_approval(mission_id)
+        if mission["scope"] in {
+            "channel_management", "channel_content", "marketing", "market_research"
+        } and not _research_ready:
+            self._collect_public_research_before_approval(mission_id, for_groq=True)
             return
         try:
             approval_manifest = self.mission_executor.build_approval_manifest(mission_id)
