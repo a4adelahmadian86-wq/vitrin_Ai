@@ -366,3 +366,79 @@ def test_repository_w02_csv_imports_all_reference_records(tmp_path: Path):
     assert all(record["source_url"].startswith(("http://", "https://")) for record in records)
     assert all(0 <= record["confidence"] <= 1 for record in records)
     store.close()
+
+
+
+def test_content_library_lists_drafts_and_preserves_hashed_revision_history(tmp_path: Path):
+    import hashlib
+
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(
+        title="پست اول", body="متن نسخه اول",
+        sources=["https://example.com/a", "https://example.com/a"],
+    )
+    assert ops.get_content_draft(draft_id)["sources"] == ["https://example.com/a"]
+    assert ops.list_content_drafts()[0]["id"] == draft_id
+
+    revision = ops.update_content_draft(
+        draft_id, title="پست بازنگری‌شده", body="متن نسخه دوم",
+        sources=["https://example.com/b"],
+    )
+    current = ops.get_content_draft(draft_id)
+    history = ops.list_content_revisions(draft_id)
+    assert revision == 1
+    assert current["title"] == "پست بازنگری‌شده"
+    assert current["body"] == "متن نسخه دوم"
+    assert current["qa_status"] == "draft"
+    assert history[0]["body"] == "متن نسخه اول"
+    assert history[0]["body_sha256"] == hashlib.sha256("متن نسخه اول".encode()).hexdigest()
+    assert history[0]["sources"] == ["https://example.com/a"]
+    store.close()
+
+
+def test_editorial_calendar_requires_complete_qa_owner_confirmation_and_timezone(tmp_path: Path):
+    from datetime import datetime, timedelta
+
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(title="پست زمان‌بندی", body="متن")
+    future = (datetime.now().astimezone() + timedelta(days=2)).isoformat(timespec="minutes")
+
+    with pytest.raises(OperationsError, match="QA کامل"):
+        ops.plan_content_publication(draft_id, future, owner_confirmed=True)
+    checks = {key: True for key in ops.CONTENT_QA_CHECKS}
+    ops.record_content_qa(draft_id, checks)
+    with pytest.raises(OperationsError, match="تأیید صریح"):
+        ops.plan_content_publication(draft_id, future)
+    with pytest.raises(OperationsError, match="منطقه زمانی"):
+        ops.plan_content_publication(draft_id, "2030-01-01T10:00", owner_confirmed=True)
+    with pytest.raises(OperationsError, match="آینده"):
+        ops.plan_content_publication(
+            draft_id, "2000-01-01T10:00+00:00", owner_confirmed=True
+        )
+
+    schedule_id = ops.plan_content_publication(
+        draft_id, future, owner_confirmed=True
+    )
+    rows = ops.list_content_calendar()
+    assert len(rows) == 1
+    assert rows[0]["id"] == schedule_id
+    assert rows[0]["status"] == "planned"
+    assert rows[0]["owner_approved"] == 1
+    ops.cancel_content_schedule(schedule_id)
+    assert ops.list_content_calendar() == []
+    assert ops.list_content_calendar(include_cancelled=True)[0]["status"] == "cancelled"
+    store.close()
+
+
+def test_blocked_content_qa_cannot_be_added_to_calendar(tmp_path: Path):
+    from datetime import datetime, timedelta
+
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(title="پست نامعتبر", body="متن")
+    checks = {key: True for key in ops.CONTENT_QA_CHECKS}
+    checks["facts_and_numbers_checked"] = False
+    ops.record_content_qa(draft_id, checks)
+    future = (datetime.now().astimezone() + timedelta(days=1)).isoformat(timespec="minutes")
+    with pytest.raises(OperationsError, match="QA کامل"):
+        ops.plan_content_publication(draft_id, future, owner_confirmed=True)
+    store.close()
