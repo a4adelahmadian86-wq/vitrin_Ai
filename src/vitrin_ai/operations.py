@@ -811,6 +811,15 @@ class BusinessOperations:
                 (asset_id, content_id, source.name, str(target), mime, size, digest, now),
             )
             self._event("content_asset.added", content_id, f"{asset_id}:{digest}")
+            cancelled = self.db.execute(
+                """UPDATE content_calendar SET status='cancelled',updated_at=?
+                   WHERE content_id=? AND status='planned'
+                     AND publication_state IN ('internal','ready')""",
+                (now, content_id),
+            ).rowcount
+            if cancelled:
+                self._event("content_calendar.invalidated_by_media_change", content_id,
+                            f"cancelled_schedules={cancelled}")
             return asset_id
         except OSError as exc:
             raise OperationsError(f"کپی رسانه ناموفق بود: {exc}") from exc
@@ -834,6 +843,15 @@ class BusinessOperations:
             raise OperationsError("پاک‌کردن فایل رسانه ناموفق بود؛ رکورد برای بازیابی حفظ شد.") from exc
         self.db.execute("DELETE FROM content_assets WHERE id=?", (asset_id,))
         self._event("content_asset.deleted", row["content_id"], asset_id)
+        cancelled = self.db.execute(
+            """UPDATE content_calendar SET status='cancelled',updated_at=?
+               WHERE content_id=? AND status='planned'
+                 AND publication_state IN ('internal','ready')""",
+            (utc_now(), row["content_id"]),
+        ).rowcount
+        if cancelled:
+            self._event("content_calendar.invalidated_by_media_change", row["content_id"],
+                        f"cancelled_schedules={cancelled}")
 
     def verify_content_asset(self, asset: dict[str, Any]) -> bool:
         try:
