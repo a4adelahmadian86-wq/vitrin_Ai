@@ -184,6 +184,25 @@ class BusinessOperations:
             self.db.execute(
                 "ALTER TABLE service_offers ADD COLUMN owner_approved INTEGER NOT NULL DEFAULT 0"
             )
+        calendar_columns = {
+            row["name"] for row in self.db.execute("PRAGMA table_info(content_calendar)")
+        }
+        calendar_migrations = {
+            "publication_state": "TEXT NOT NULL DEFAULT 'internal'",
+            "destination": "TEXT NOT NULL DEFAULT ''",
+            "approved_body_sha256": "TEXT NOT NULL DEFAULT ''",
+            "attachments_json": "TEXT NOT NULL DEFAULT '[]'",
+            "attempted_at": "TEXT NOT NULL DEFAULT ''",
+            "published_message_id": "TEXT NOT NULL DEFAULT ''",
+            "published_chat_id": "TEXT NOT NULL DEFAULT ''",
+            "published_chat_username": "TEXT NOT NULL DEFAULT ''",
+            "publication_error": "TEXT NOT NULL DEFAULT ''",
+        }
+        for column, declaration in calendar_migrations.items():
+            if column not in calendar_columns:
+                self.db.execute(
+                    f"ALTER TABLE content_calendar ADD COLUMN {column} {declaration}"
+                )
         self.db.commit()
 
     def _event(self, event: str, entity_id: str, detail: str = "") -> None:
@@ -892,7 +911,8 @@ class BusinessOperations:
         )
         cancelled = self.db.execute(
             """UPDATE content_calendar SET status='cancelled',updated_at=?
-               WHERE content_id=? AND status='planned'""",
+               WHERE content_id=? AND status='planned'
+                 AND publication_state IN ('internal','ready')""",
             (now, content_id),
         ).rowcount
         self._event("content_draft.revised", content_id, f"revision={revision_no}")
