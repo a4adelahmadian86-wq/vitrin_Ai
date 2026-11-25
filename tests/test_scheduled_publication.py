@@ -186,3 +186,27 @@ def test_media_change_invalidates_scheduled_publication(tmp_path, monkeypatch):
         assert item["status"] == "cancelled"
     finally:
         store.close()
+
+
+def test_draft_and_media_cannot_change_while_publication_is_sending(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch, body="کپشن")
+    try:
+        source = tmp_path / "cover.png"
+        source.write_bytes(b"approved image")
+        asset_id = operations.add_content_asset(content_id, source)
+        schedule_id = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+        assert operations.begin_scheduled_publication(schedule_id)
+        with pytest.raises(OperationsError, match="در حال انجام است"):
+            operations.update_content_draft(content_id, title="ویرایش", body="متن جدید")
+        with pytest.raises(OperationsError, match="در حال انجام است"):
+            operations.add_content_asset(content_id, source)
+        with pytest.raises(OperationsError, match="در حال انجام است"):
+            operations.delete_content_asset(asset_id)
+        with pytest.raises(OperationsError, match="در حال انجام است"):
+            operations.record_content_qa(
+                content_id, {key: True for key in operations.CONTENT_QA_CHECKS}
+            )
+    finally:
+        store.close()
