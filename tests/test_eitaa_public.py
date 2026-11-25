@@ -4,6 +4,7 @@ from vitrin_ai.eitaa_public import (
     PublicChannelError,
     PublicEitaaChannelReader,
     _ChannelHTMLParser,
+    _SameOriginRedirect,
 )
 
 
@@ -47,3 +48,12 @@ def test_public_channel_parser_rejects_empty_or_unrecognized_page():
     parser = _ChannelHTMLParser("sample_channel")
     parser.feed("<html><body><div>not a channel page</div></body></html>")
     assert parser.posts == []
+
+
+
+def test_public_reader_blocks_cross_origin_redirects():
+    redirect = _SameOriginRedirect()
+    with pytest.raises(PublicChannelError, match="مبدأ غیرمجاز"):
+        redirect.redirect_request(
+            None, None, 302, "Found", {}, "https://evil.example/steal"
+        )
