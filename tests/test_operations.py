@@ -379,6 +379,10 @@ def test_content_library_lists_drafts_and_preserves_hashed_revision_history(tmp_
     )
     assert ops.get_content_draft(draft_id)["sources"] == ["https://example.com/a"]
     assert ops.list_content_drafts()[0]["id"] == draft_id
+    ops.record_content_qa(
+        draft_id, {key: True for key in ops.CONTENT_QA_CHECKS}
+    )
+    assert ops.get_content_draft(draft_id)["qa_status"] == "passed"
 
     revision = ops.update_content_draft(
         draft_id, title="پست بازنگری‌شده", body="متن نسخه دوم",
@@ -393,6 +397,9 @@ def test_content_library_lists_drafts_and_preserves_hashed_revision_history(tmp_
     assert history[0]["body"] == "متن نسخه اول"
     assert history[0]["body_sha256"] == hashlib.sha256("متن نسخه اول".encode()).hexdigest()
     assert history[0]["sources"] == ["https://example.com/a"]
+    with pytest.raises(OperationsError, match="عنوان محتوا"):
+        ops.update_content_draft(draft_id, title=" ", body="متن")
+    assert len(ops.list_content_revisions(draft_id)) == 1
     store.close()
 
 
