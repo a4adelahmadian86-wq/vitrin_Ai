@@ -74,7 +74,7 @@ class ChannelPerformanceAnalysis:
 def _normalize_tokens(value: str) -> set[str]:
     normalized = (value or "").replace("ي", "ی").replace("ك", "ک")
     return {
-        token for token in re.findall(r"[A-Za-z0-9\\u0600-\\u06FF]+", normalized.lower())
+        token for token in re.findall(r"[A-Za-z0-9\u0600-\u06FF]+", normalized.lower())
         if len(token) > 1
     }
 
@@ -86,7 +86,7 @@ def analyze_channel_topics(
     items = tuple(posts)
     summary = summarize_public_channel(items)
     pillars = []
-    for value in re.split(r"[\\n,،;؛|•]+", content_pillars or ""):
+    for value in re.split(r"[\n,،;؛|•]+", content_pillars or ""):
         label = " ".join(value.split()).strip()
         if label and label not in pillars:
             pillars.append(label[:90])
