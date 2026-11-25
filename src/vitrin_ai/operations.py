@@ -986,6 +986,8 @@ class BusinessOperations:
                 raise OperationsError(str(exc)) from exc
             if len(attachments) > 1:
                 raise OperationsError("زمان‌بندی انتشار فعلاً فقط یک رسانه برای هر پست پشتیبانی می‌کند.")
+            if not attachments and len(draft["body"]) > 4000:
+                raise OperationsError("متن انتشار نمی‌تواند بیش از ۴۰۰۰ نویسه باشد.")
             if attachments and len(draft["body"]) > 1000:
                 raise OperationsError("زیرنویس رسانه برای انتشار زمان‌بندی‌شده باید حداکثر ۱۰۰۰ نویسه باشد.")
             if not all(self.verify_content_asset(asset) for asset in attachments):
