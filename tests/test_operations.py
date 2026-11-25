@@ -449,3 +449,35 @@ def test_blocked_content_qa_cannot_be_added_to_calendar(tmp_path: Path):
     with pytest.raises(OperationsError, match="QA کامل"):
         ops.plan_content_publication(draft_id, future, owner_confirmed=True)
     store.close()
+
+
+
+def test_editing_or_blocking_qa_cancels_existing_calendar_entries(tmp_path: Path):
+    from datetime import datetime, timedelta
+
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(title="پست زمان‌بندی‌شده", body="نسخه اول")
+    checks = {key: True for key in ops.CONTENT_QA_CHECKS}
+    ops.record_content_qa(draft_id, checks)
+    future = (datetime.now().astimezone() + timedelta(days=3)).isoformat(timespec="minutes")
+    schedule_id = ops.plan_content_publication(
+        draft_id, future, owner_confirmed=True
+    )
+    ops.update_content_draft(draft_id, title="نسخه اصلاحی", body="نسخه دوم")
+    assert ops.get_content_draft(draft_id)["qa_status"] == "draft"
+    assert ops.list_content_calendar() == []
+    assert ops.list_content_calendar(include_cancelled=True)[0]["id"] == schedule_id
+
+    ops.record_content_qa(draft_id, checks)
+    second_time = (datetime.now().astimezone() + timedelta(days=4)).isoformat(timespec="minutes")
+    second_id = ops.plan_content_publication(
+        draft_id, second_time, owner_confirmed=True
+    )
+    blocked = dict(checks)
+    blocked["privacy_and_consent_checked"] = False
+    ops.record_content_qa(draft_id, blocked)
+    assert ops.list_content_calendar() == []
+    assert {item["id"] for item in ops.list_content_calendar(include_cancelled=True)} == {
+        schedule_id, second_id
+    }
+    store.close()
