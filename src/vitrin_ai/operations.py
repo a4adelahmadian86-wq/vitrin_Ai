@@ -735,7 +735,17 @@ class BusinessOperations:
             (normalized_title, normalized_body,
              json.dumps(normalized_sources, ensure_ascii=False), now, content_id),
         )
+        cancelled = self.db.execute(
+            """UPDATE content_calendar SET status='cancelled',updated_at=?
+               WHERE content_id=? AND status='planned'""",
+            (now, content_id),
+        ).rowcount
         self._event("content_draft.revised", content_id, f"revision={revision_no}")
+        if cancelled:
+            self._event(
+                "content_calendar.invalidated_by_revision", content_id,
+                f"cancelled_schedules={cancelled}",
+            )
         return revision_no
 
     def list_content_revisions(self, content_id: str) -> list[dict[str, Any]]:
@@ -817,11 +827,22 @@ class BusinessOperations:
         row = self.db.execute("SELECT id FROM content_drafts WHERE id=?", (content_id,)).fetchone()
         if not row:
             raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
+        now = utc_now()
         self.db.execute(
             "UPDATE content_drafts SET qa_status=?,updated_at=? WHERE id=?",
-            (status, utc_now(), content_id),
+            (status, now, content_id),
         )
+        cancelled = self.db.execute(
+            """UPDATE content_calendar SET status='cancelled',updated_at=?
+               WHERE content_id=? AND status='planned'""",
+            (now, content_id),
+        ).rowcount
         self._event("content_draft.qa_updated", content_id, status)
+        if cancelled:
+            self._event(
+                "content_calendar.invalidated_by_qa_change", content_id,
+                f"cancelled_schedules={cancelled}",
+            )
 
     def record_content_qa(
         self, content_id: str, checks: dict[str, bool], *, notes: str = ""
@@ -852,11 +873,23 @@ class BusinessOperations:
             "UPDATE content_drafts SET qa_status=?,updated_at=? WHERE id=?",
             (result, now, content_id),
         )
+        cancelled = 0
+        if result != "passed":
+            cancelled = self.db.execute(
+                """UPDATE content_calendar SET status='cancelled',updated_at=?
+                   WHERE content_id=? AND status='planned'""",
+                (now, content_id),
+            ).rowcount
         self._event(
             "content_draft.qa_reviewed", content_id,
             json.dumps({"review_id": review_id, "result": result,
                         "checks": checks}, ensure_ascii=False, sort_keys=True),
         )
+        if cancelled:
+            self._event(
+                "content_calendar.invalidated_by_qa_change", content_id,
+                f"cancelled_schedules={cancelled}",
+            )
         return review_id
 
     def list_content_qa_reviews(self, content_id: str) -> list[dict[str, Any]]:
