@@ -178,7 +178,7 @@ def build_channel_research_queries(
 
     channel_name = clean(profile.get("channel_name", ""), 100)
     audience = clean(profile.get("audience", ""), 120)
-    raw_pillars = clean(profile.get("content_pillars", ""), 1200)
+    raw_pillars = profile.get("content_pillars", "")\n    raw_pillars = raw_pillars[:1200] if isinstance(raw_pillars, str) else ""
     pillars = []
     for part in re.split(r"[\n,،;؛|•]+", raw_pillars):
         value = clean(part, 90)
