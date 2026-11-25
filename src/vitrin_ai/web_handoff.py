@@ -85,6 +85,13 @@ class WebAIHandoff:
                FROM mission_research_pages WHERE mission_id=? ORDER BY collected_at DESC LIMIT 2""",
             (mission_id,),
         ).fetchall()
+        if not sources and not pages:
+            return (
+                "\\n\\n## وضعیت تحقیق عمومی کانال\\n"
+                "هیچ نتیجه عمومی مرتبط با کانال از Firefox ثبت نشده است. "
+                "تحقیق زنده، روند بازار، رقبا یا نیاز مخاطب را انجام‌شده ادعا نکن؛ "
+                "موضوع را فقط به‌عنوان فرضیه پیشنهاد بده و کمبود شواهد را صریح بنویس."
+            )
         payload = {
             "search_snippets": [dict(row) for row in sources],
             "visible_pages": [dict(row) for row in pages],
