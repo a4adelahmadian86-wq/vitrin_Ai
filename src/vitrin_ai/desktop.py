@@ -39,7 +39,7 @@ BORDER = "#DCE4EF"
 class VitrinApp:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title(f"ویترین | دستیار هوشمند کسب‌وکار — {__version__}")
+        self.root.title(f"ویترین | دستیار تولید و مدیریت محتوای کانال — {__version__}")
         self.root.geometry("1280x820")
         self.root.minsize(1024, 700)
         self.root.configure(bg=BG)
@@ -173,7 +173,6 @@ class VitrinApp:
         self.home = ttk.Frame(self.root, padding=(28, 8, 28, 18))
         self.home.pack(fill="both", expand=True)
         self.tasks = ttk.Frame(self.root, padding=18)
-        self.approvals = ttk.Frame(self.root, padding=18)
         self.connections = ttk.Frame(self.root, padding=18)
         self.workflow_tab = ttk.Frame(self.root, padding=18)
         self.operations_tab = ttk.Frame(self.root, padding=18)
@@ -889,31 +888,6 @@ class VitrinApp:
             self.task_tree.heading(key, text=title)
             self.task_tree.column(key, width=width, anchor="e")
         self.task_tree.pack(fill="both", expand=True)
-
-    def _approvals_tab(self):
-        top = ttk.Frame(self.approvals)
-        top.pack(fill="x", pady=(0, 12))
-        ttk.Label(top, text="درخواست‌های ارسال پیام", style="Title.TLabel").pack(side="right")
-        ttk.Button(top, text="درخواست جدید +", command=self.add_approval,
-                   style="Accent.TButton").pack(side="left")
-        self.approval_tree = ttk.Treeview(
-            self.approvals, columns=("status", "destination", "message"),
-            show="headings", height=12
-        )
-        for key, title, width in [("status", "وضعیت", 110), ("destination", "مقصد", 230),
-                                  ("message", "متن پیام", 600)]:
-            self.approval_tree.heading(key, text=title)
-            self.approval_tree.column(key, width=width, anchor="e")
-        self.approval_tree.pack(fill="both", expand=True)
-        buttons = ttk.Frame(self.approvals)
-        buttons.pack(fill="x", pady=12)
-        ttk.Button(buttons, text="تأیید", command=lambda: self.decide("approved")).pack(side="right", padx=4)
-        ttk.Button(buttons, text="رد", command=lambda: self.decide("rejected")).pack(side="right", padx=4)
-        ttk.Button(buttons, text="ویرایش", command=self.edit_approval).pack(side="right", padx=4)
-        ttk.Button(buttons, text="نمایش درخواست", command=self.show_selected_approval).pack(side="right", padx=4)
-        ttk.Label(self.approvals,
-                  text="تأیید فقط برای همان متن و مقصد ثبت می‌شود؛ در این نسخه هیچ پیامی ارسال نمی‌شود.",
-                  style="Muted.TLabel").pack(anchor="e", pady=6)
 
     def _connections_tab(self):
         ttk.Label(self.connections, text="اتصال‌های دستیار محتوا", style="Title.TLabel").pack(anchor="e", pady=(4, 8))
@@ -2259,68 +2233,6 @@ class VitrinApp:
             return
         details = simpledialog.askstring("شرح کار", "توضیحات (اختیاری):", parent=self.root) or ""
         self.store.add_task(title, details)
-        self.refresh()
-
-    def add_approval(self):
-        destination = simpledialog.askstring("درخواست پیام", "مقصد دقیق (کانال یا مخاطب):", parent=self.root)
-        if not destination:
-            return
-        message = simpledialog.askstring("متن پیام", "متن کامل پیام:", parent=self.root)
-        if not message:
-            return
-        attachments = []
-        if messagebox.askyesno("پیوست پیام", "آیا این پیام فایل پیوست دارد؟", parent=self.root):
-            attachments = list(filedialog.askopenfilenames(parent=self.root, title="انتخاب پیوست‌ها"))
-        try:
-            self.store.add_approval(destination, message, attachments)
-        except (ValueError, OSError) as exc:
-            messagebox.showerror("خطا", str(exc), parent=self.root)
-        self.refresh()
-
-    def _selected_approval(self):
-        selected = self.approval_tree.selection()
-        if not selected:
-            messagebox.showinfo("انتخاب درخواست", "ابتدا یک درخواست را انتخاب کن.", parent=self.root)
-            return None
-        return selected[0]
-
-    def decide(self, decision: str):
-        approval_id = self._selected_approval()
-        if not approval_id:
-            return
-        item = next((x for x in self.store.list_approvals() if x["id"] == approval_id), None)
-        if item is None or item["status"] != "pending":
-            messagebox.showwarning("وضعیت درخواست", "این درخواست دیگر در انتظار تصمیم نیست.", parent=self.root)
-            return
-        label = "تأیید" if decision == "approved" else "رد"
-        if not messagebox.askyesno(label, f"مقصد:\n{item['destination']}\n\nمتن کامل:\n{item['message']}\n\n{label} شود؟",
-                                   parent=self.root):
-            return
-        self.store.decide_approval(approval_id, decision)
-        if decision == "approved":
-            messagebox.showinfo("ثبت شد", "تأیید ثبت شد؛ اما ارسال واقعی در این نسخه غیرفعال است.", parent=self.root)
-        self.refresh()
-
-    def edit_approval(self):
-        approval_id = self._selected_approval()
-        if approval_id:
-            self.edit_approval_by_id(approval_id)
-
-    def edit_approval_by_id(self, approval_id):
-        item = next((x for x in self.store.list_approvals() if x["id"] == approval_id), None)
-        if item is None or item["status"] != "pending":
-            return
-        destination = simpledialog.askstring("ویرایش مقصد", "مقصد:", initialvalue=item["destination"], parent=self.root)
-        if not destination:
-            return
-        message = simpledialog.askstring("ویرایش متن", "متن کامل پیام:", initialvalue=item["message"], parent=self.root)
-        if not message:
-            return
-        paths = [a["path"] for a in item.get("attachments", []) if a.get("path")]
-        try:
-            self.store.edit_approval(approval_id, destination, message, paths)
-        except ValueError as exc:
-            messagebox.showerror("ویرایش ناموفق", str(exc), parent=self.root)
         self.refresh()
 
     def open_browser(self, url: str) -> bool:
