@@ -233,6 +233,10 @@ class VitrinApp:
         )
         self.start_button.pack(side="right")
         ttk.Button(
+            scope_row, text="شروع چرخه خودکار محتوا",
+            command=self.start_content_cycle, style="Accent.TButton",
+        ).pack(side="right", padx=6)
+        ttk.Button(
             scope_row, text="مشخصات کانال",
             command=self.open_channel_profile,
         ).pack(side="right", padx=6)
@@ -773,7 +777,7 @@ class VitrinApp:
         ttk.Button(window, text="ثبت و تحویل خروجی", command=save_response,
                    style="Accent.TButton").pack(anchor="e", padx=18, pady=(6, 18))
 
-    def open_public_channel_overview(self):
+    def open_public_channel_overview(self, *, auto_start: bool = False):
         profile = self.operations.get_channel_profile()
         username = profile.get("public_channel_username", "").strip()
         if not username:
@@ -802,14 +806,18 @@ class VitrinApp:
                         text=f"دریافت کانال عمومی ناموفق بود: {error}"
                     )
                     messagebox.showwarning(
-                        "خواندن کانال عمومی انجام نشد", error, parent=self.root
+                        "خواندن کانال عمومی انجام نشد",
+                        error + ("\\nچرخه محتوا با مشخصات کانال و تحقیق عمومی ادامه می‌یابد." if auto_start else ""),
+                        parent=self.root,
                     )
+                    if auto_start:
+                        self._create_channel_topic_mission_from_snapshot(None)
                     return
                 self.home_channel_connection_status.configure(
                     text=f"صفحه عمومی @{snapshot.username} خوانده شد؛ "
                          f"{len(snapshot.posts)} پست قابل مشاهده دریافت شد. این اتصال فقط خواندنی است."
                 )
-                self._show_public_channel_snapshot(snapshot)
+                self._show_public_channel_snapshot(snapshot, auto_start=auto_start)
 
             try:
                 self.root.after(0, finish)
@@ -818,7 +826,80 @@ class VitrinApp:
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def _show_public_channel_snapshot(self, snapshot):
+    def start_content_cycle(self):
+        profile = self.operations.get_channel_profile()
+        username = profile.get("public_channel_username", "").strip()
+        if username:
+            self.open_public_channel_overview(auto_start=True)
+            return
+        messagebox.showinfo(
+            "تحلیل عمومی در دسترس نیست",
+            "شناسه عمومی کانال ثبت نشده است؛ چرخه محتوا بر اساس مشخصات کانال و تحقیق عمومی شروع می‌شود. "
+            "برای تحلیل آمار پست‌های منتشرشده، شناسه عمومی را یک‌بار در مشخصات کانال ثبت کن.",
+            parent=self.root,
+        )
+        self._create_channel_topic_mission_from_snapshot(None)
+
+    def _create_channel_topic_mission_from_snapshot(self, snapshot=None, parent=None):
+        parent = parent or self.root
+        active = next(
+            (
+                item for item in self.missions.list_runs()
+                if item["scope"] == "channel_management"
+                and (
+                    item["status"] not in {"completed", "failed", "cancelled"}
+                    or item["id"] in self._api_mission_running
+                )
+            ),
+            None,
+        )
+        if active:
+            messagebox.showwarning(
+                "مأموریت فعال وجود دارد",
+                "یک مأموریت تحلیل/مدیریت کانال هنوز ناتمام است؛ همان مأموریت را ادامه بده.",
+                parent=parent,
+            )
+            return
+        channel_profile = self.operations.get_channel_profile()
+        posts = snapshot.posts if snapshot else ()
+        brief = build_channel_performance_brief(
+            self.operations.channel_profile_brief(),
+            posts,
+            channel_profile=channel_profile,
+            pages_read=snapshot.pages_read if snapshot else 0,
+            more_available=snapshot.more_available if snapshot else False,
+        )
+        try:
+            mission_id = self.missions.create(
+                scope="channel_management",
+                title="تحلیل عملکرد و انتخاب موضوعات بعدی",
+                brief=brief,
+            )
+        except (MissionError, OSError, ValueError) as exc:
+            messagebox.showerror("چرخه محتوا شروع نشد", str(exc), parent=parent)
+            return
+        for label, value in self._scope_by_label.items():
+            if value == "channel_management":
+                self.scope_choice.set(label)
+                break
+        self.refresh_missions()
+        self.refresh()
+        if self.mission_tree.exists(mission_id):
+            self.mission_tree.selection_set(mission_id)
+            self.mission_tree.focus(mission_id)
+            self.show_mission_detail()
+        if snapshot and parent is not self.root:
+            parent.destroy()
+        self.mission_status.configure(
+            text="چرخه خودکار محتوا شروع شد؛ تحلیل، تحقیق، انتخاب موضوع و ساخت پیش‌نویس در حال انجام است."
+        )
+        if self.groq_ai.is_ready():
+            self.execute_selected_mission_with_groq(mission_id)
+        else:
+            self._collect_public_research_before_approval(mission_id, for_groq=False)
+        return mission_id
+
+    def _show_public_channel_snapshot(self, snapshot, *, auto_start: bool = False):
         window = tk.Toplevel(self.root)
         window.title(f"پست‌های عمومی ایتا — @{snapshot.username}")
         window.geometry("1080x700")
@@ -1007,58 +1088,8 @@ class VitrinApp:
         actions.pack(fill="x", padx=18, pady=(0, 14))
 
         def create_performance_topic_mission():
-            active = next(
-                (
-                    item for item in self.missions.list_runs()
-                    if item["scope"] == "channel_management"
-                    and (
-                        item["status"] not in {"completed", "failed", "cancelled"}
-                        or item["id"] in self._api_mission_running
-                    )
-                ),
-                None,
-            )
-            if active:
-                messagebox.showwarning(
-                    "مأموریت فعال وجود دارد",
-                    "یک مأموریت تحلیل/مدیریت کانال هنوز ناتمام است؛ ابتدا همان را تکمیل کن.",
-                    parent=window,
-                )
-                return
-            try:
-                brief = build_channel_performance_brief(
-                    self.operations.channel_profile_brief(),
-                    snapshot.posts,
-                    channel_profile=channel_profile,
-                    pages_read=snapshot.pages_read,
-                    more_available=snapshot.more_available,
-                )
-                mission_id = self.missions.create(
-                    scope="channel_management",
-                    title="تحلیل عملکرد و انتخاب موضوعات بعدی",
-                    brief=brief,
-                )
-            except (MissionError, OSError, ValueError) as exc:
-                messagebox.showerror("تحلیل کانال شروع نشد", str(exc), parent=window)
-                return
-            for label, value in self._scope_by_label.items():
-                if value == "channel_management":
-                    self.scope_choice.set(label)
-                    break
-            self.refresh_missions()
-            self.refresh()
-            if self.mission_tree.exists(mission_id):
-                self.mission_tree.selection_set(mission_id)
-                self.mission_tree.focus(mission_id)
-                self.show_mission_detail()
-            window.destroy()
-            self.mission_status.configure(
-                text="مأموریت تحلیل عملکرد کانال و انتخاب موضوعات بعدی ساخته شد."
-            )
-            if self.groq_ai.is_ready():
-                self.execute_selected_mission_with_groq(mission_id)
-            else:
-                self._collect_public_research_before_approval(mission_id, for_groq=False)
+            self._create_channel_topic_mission_from_snapshot(snapshot, parent=window)
+
 
         ttk.Button(
             actions, text="تحلیل عملکرد و انتخاب موضوعات بعدی",
@@ -1068,6 +1099,8 @@ class VitrinApp:
             actions, text="ایده‌گیری از پست انتخاب‌شده",
             command=create_inspired_content,
         ).pack(side="right", padx=4)
+        if auto_start:
+            window.after(250, create_performance_topic_mission)
 
     def open_channel_profile(self):
         window = tk.Toplevel(self.root)
