@@ -165,11 +165,7 @@ def default_market_queries() -> list[str]:
 def build_channel_research_queries(
     profile: dict[str, str] | None, *, scope: str = "channel_content"
 ) -> list[str]:
-    """Build bounded public-search queries from the saved channel identity.
-
-    Only public-facing channel profile fields are used. The free-form mission
-    brief and forbidden-topic notes are deliberately excluded from search terms.
-    """
+    """Build bounded public-search queries from public-facing channel settings."""
     allowed_scopes = {"channel_management", "channel_content", "marketing", "market_research"}
     if scope not in allowed_scopes:
         raise ResearchError("حوزه تحقیق کانال معتبر نیست.")
@@ -191,14 +187,15 @@ def build_channel_research_queries(
     pillars = pillars[:3]
 
     queries: list[str] = []
-    for pillar in pillars:
-        queries.append(f"{pillar} روندهای جدید و موضوعات روز فارسی")
-        if audience:
-            queries.append(f"{pillar} پرسش‌های پرتکرار و نیازهای {audience}")
     if audience:
         queries.append(f"مسائل و دغدغه‌های {audience} درباره موضوعات کانال‌های فارسی")
     if channel_name:
         queries.append(f"کانال‌های مشابه و رقبای محتوایی {channel_name} فارسی")
+    selected_pillars = pillars[:1] if scope in {"marketing", "market_research"} else pillars[:2]
+    for pillar in selected_pillars:
+        queries.append(f"{pillar} روندهای جدید و موضوعات روز فارسی")
+        if audience:
+            queries.append(f"{pillar} پرسش‌های پرتکرار و نیازهای {audience}")
     if scope == "marketing":
         queries.extend([
             f"روش‌های رشد ارگانیک کانال فارسی درباره {' و '.join(pillars[:2]) or 'موضوعات تخصصی'}",
