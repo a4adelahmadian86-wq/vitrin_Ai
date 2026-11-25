@@ -1410,6 +1410,49 @@ class VitrinApp:
         ttk.Button(controls, text="کنترل کیفیت", command=run_qa).pack(side="right", padx=4)
         ttk.Button(controls, text="تاریخچه نسخه‌ها", command=show_revision_history).pack(side="right", padx=4)
         ttk.Button(controls, text="افزودن به تقویم", command=plan_schedule).pack(side="right", padx=4)
+
+        def request_channel_publication():
+            save_draft()
+            if not selected_id["value"]:
+                return
+            draft = self.operations.get_content_draft(selected_id["value"])
+            if not draft or draft["qa_status"] != "passed":
+                messagebox.showwarning(
+                    "کنترل کیفیت لازم است",
+                    "برای ارسال به کانال، ابتدا همه موارد چک‌لیست QA را تأیید کن.",
+                    parent=window,
+                )
+                return
+            channel = self.store.get_setting("eitaayar_channel_id", "").strip()
+            if not channel or not self.eitaayar_token_store.path.is_file():
+                messagebox.showwarning(
+                    "اتصال ایتایار آماده نیست",
+                    "ابتدا در تنظیم هوش مصنوعی، توکن ایتایار و شناسه کانال را ذخیره و اتصال را آزمایش کن.",
+                    parent=window,
+                )
+                return
+            try:
+                channel = EitaaYarClient.validate_chat_id(channel)
+                approval_id = self.store.add_approval(
+                    destination=f"eitaayar:{channel}",
+                    message=draft["body"],
+                    attachments=[],
+                )
+            except (ValueError, EitaaYarError) as exc:
+                messagebox.showerror("آماده‌سازی انتشار", str(exc), parent=window)
+                return
+            self.refresh()
+            approval = next(
+                (item for item in self.store.list_approvals() if item["id"] == approval_id),
+                None,
+            )
+            if approval:
+                self._show_approval_popup(approval)
+
+        ttk.Button(
+            controls, text="ارسال به کانال ایتا",
+            command=request_channel_publication, style="Accent.TButton",
+        ).pack(side="right", padx=4)
         tree.bind("<<TreeviewSelect>>", load_selected)
         refresh_tree()
 
@@ -2646,7 +2689,13 @@ class VitrinApp:
             names = "بدون پیوست"
         ttk.Label(body, text=f"پیوست‌ها:\n{names}", justify="right",
                   style="Muted.TLabel", wraplength=700).pack(anchor="e", fill="x", pady=10)
-        ttk.Label(body, text="تأیید فقط ثبت اجازه برای همین مقصد، متن و هش پیوست‌هاست؛ در این نسخه ارسال واقعی غیرفعال است.",
+        approval_note = (
+            "با تأیید، همین متنِ نمایش‌داده‌شده به شناسه کانال ثبت‌شده در ایتایار ارسال می‌شود. "
+            "API ایتایار پیش از ارسال متد رسمی getChat برای راستی‌آزمایی کانال ندارد؛ شناسه مقصد را با پنل ایتایار تطبیق بده."
+            if str(item["destination"]).startswith("eitaayar:")
+            else "تأیید فقط برای همین مقصد، متن و هش پیوست‌ها ثبت می‌شود."
+        )
+        ttk.Label(body, text=approval_note,
                   style="Muted.TLabel", wraplength=700).pack(anchor="e", fill="x", pady=5)
         controls = ttk.Frame(body)
         controls.pack(fill="x", pady=(12, 0))
@@ -2676,11 +2725,65 @@ class VitrinApp:
             return
         self.store.decide_approval(approval_id, decision)
         window.destroy()
-        if decision == "approved":
-            messagebox.showinfo("تأیید ثبت شد",
-                                "تأیید برای همین نسخه ثبت شد؛ ارسال واقعی هنوز غیرفعال است.",
-                                parent=self.root)
+        if decision == "approved" and str(item["destination"]).startswith("eitaayar:"):
+            self._publish_approved_eitaayar(approval_id)
+        elif decision == "approved":
+            messagebox.showinfo(
+                "تأیید ثبت شد",
+                "تأیید برای همین مقصد، متن و پیوست‌ها ثبت شد؛ این درخواست به ایتایار متصل نیست.",
+                parent=self.root,
+            )
         self.refresh()
+
+    def _publish_approved_eitaayar(self, approval_id: str):
+        item = next(
+            (record for record in self.store.list_approvals() if record["id"] == approval_id),
+            None,
+        )
+        if not item or item["status"] != "approved" or not item["destination"].startswith("eitaayar:"):
+            messagebox.showerror("انتشار متوقف شد", "درخواست تأیید معتبر و فعال پیدا نشد.", parent=self.root)
+            return
+        channel = item["destination"].split(":", 1)[1]
+        configured_channel = self.store.get_setting("eitaayar_channel_id", "").strip()
+        try:
+            configured_channel = EitaaYarClient.validate_chat_id(configured_channel)
+            if channel != configured_channel:
+                raise EitaaYarError("شناسه مقصد با کانال تنظیم‌شده در اتصال ایتایار یکسان نیست.")
+            if item.get("attachments"):
+                raise EitaaYarError("ارسال این درخواستِ دارای پیوست از مسیر تأیید متنی فعال نیست؛ فعلاً فقط متن ارسال می‌شود.")
+            if not self.store.verify_approval_payload(
+                approval_id, item["destination"], item["message"], attachments=[]
+            ):
+                raise EitaaYarError("هش مقصد یا متن با نسخه تأییدشده یکسان نیست؛ ارسال مسدود شد.")
+            token = self.eitaayar_token_store.load()
+            result = EitaaYarClient(token).send_message(channel, item["message"])
+            if result.chat_username and result.chat_username.lstrip("@") != channel:
+                raise EitaaYarError(
+                    "API پیام را پذیرفت اما نام کاربری کانال بازگشتی با مقصد تأییدشده فرق دارد؛ "
+                    "ارسال تکرار نشود و کانال را دستی بررسی کن."
+                )
+            self.store._event(
+                "eitaayar.message_sent", approval_id,
+                f"message_id={result.message_id}; chat_id={result.chat_id}; username={result.chat_username}",
+            )
+            self.store.db.commit()
+            messagebox.showinfo(
+                "پاسخ API ایتایار موفق بود",
+                f"درخواست ارسال با موفقیت پذیرفته شد.\nشناسه پیام: {result.message_id or 'در پاسخ نبود'}\n"
+                f"شناسه مقصد بازگشتی: {result.chat_id or 'در پاسخ نبود'}\n"
+                f"نام کاربری مقصد: {result.chat_username or 'در پاسخ نبود'}\n\n"
+                "برای تأیید نمایش عمومی، کانال را بازبینی کن. در صورت ابهام، ویترین پیام را خودکار تکرار نمی‌کند.",
+                parent=self.root,
+            )
+        except (EitaaYarError, OSError, ValueError) as exc:
+            self.store._event("eitaayar.message_send_failed_or_ambiguous", approval_id, str(exc))
+            self.store.db.commit()
+            messagebox.showerror(
+                "نتیجه انتشار قطعی نیست",
+                f"{exc}\n\nبرای جلوگیری از ارسال تکراری، درخواست دوباره فرستاده نشد. "
+                "ابتدا کانال را دستی بررسی کن.",
+                parent=self.root,
+            )
 
     def _popup_edit(self, approval_id, window):
         window.destroy()
