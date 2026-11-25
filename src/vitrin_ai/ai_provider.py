@@ -3,6 +3,7 @@ from __future__ import annotations
 import ctypes
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -14,6 +15,8 @@ GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
 PRIMARY_MODEL = "openai/gpt-oss-120b"
 FAST_MODEL = "openai/gpt-oss-20b"
 EVALUATION_ONLY_MODELS = ("qwen/qwen3.8-27b",)
+MODEL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{2,99}$")
+SUGGESTED_MODELS = (PRIMARY_MODEL, FAST_MODEL, "llama-3.3-70b-versatile", "llama-3.1-8b-instant")
 MAX_PROMPT_CHARS = 60_000
 MAX_OUTPUT_TOKENS = 8_000
 
@@ -160,6 +163,17 @@ class GroqAIProvider:
         for key, value in values.items():
             self.store.set_setting(key, "1" if value else "0")
 
+    def selected_model(self) -> str:
+        model = self.store.get_setting("groq_model", PRIMARY_MODEL).strip()
+        if not MODEL_ID_RE.fullmatch(model):
+            return PRIMARY_MODEL
+        return model
+
+    def set_model(self, model: str) -> None:
+        if not isinstance(model, str) or not MODEL_ID_RE.fullmatch(model.strip()):
+            raise AIProviderError("شناسه مدل معتبر نیست.")
+        self.store.set_setting("groq_model", model.strip())
+
     def save_api_key(self, key: str) -> None:
         self.secret_store.save(key)
 
@@ -182,9 +196,9 @@ class GroqAIProvider:
             )
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > MAX_PROMPT_CHARS:
             raise AIProviderError("متن درخواست خالی است یا از سقف امن این نسخه بیشتر است.")
-        model = TASK_MODEL_ROUTING.get(task_type)
-        if model is None:
+        if task_type not in TASK_MODEL_ROUTING:
             raise AIProviderError("نوع وظیفه در مسیریاب هوش مصنوعی تعریف نشده است.")
+        model = self.selected_model()
         if evaluation_model is not None:
             allowed_evaluation_models = {PRIMARY_MODEL, FAST_MODEL, *EVALUATION_ONLY_MODELS}
             if evaluation_model not in allowed_evaluation_models:

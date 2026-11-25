@@ -177,3 +177,31 @@ def test_windows_dpapi_secret_roundtrip(tmp_path):
     assert secret.load() == original
     secret.delete()
     assert not secret.path.exists()
+
+
+def test_selected_model_is_saved_and_used_by_default(tmp_path, monkeypatch):
+    store, provider = configured_provider(tmp_path)
+    provider.set_model("llama-3.3-70b-versatile")
+    assert provider.selected_model() == "llama-3.3-70b-versatile"
+    seen = {}
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self, size):
+            return json.dumps({"choices": [{"message": {"content": "پاسخ"}}]}).encode()
+
+    class FakeOpener:
+        def open(self, request, timeout):
+            seen["model"] = json.loads(request.data.decode())["model"]
+            return Response()
+
+    monkeypatch.setattr("urllib.request.build_opener", lambda *args: FakeOpener())
+    provider.complete(task_type="writing", prompt="متن عمومی")
+    assert seen["model"] == "llama-3.3-70b-versatile"
+
+
+def test_invalid_model_id_is_rejected(tmp_path):
+    _, provider = configured_provider(tmp_path)
+    with pytest.raises(AIProviderError, match="شناسه مدل"):
+        provider.set_model("not a model")
