@@ -80,6 +80,7 @@ class VitrinApp:
         self._backup_error_shown = False
         self.workflow = WorkflowEngine(self.store)
         self.operations = BusinessOperations(self.store)
+        self.operations.reconcile_interrupted_publications()
         self.missions = MissionManager(self.store)
         self.w02_evidence_path = resource_path("docs/reference/W02_Market_Evidence.csv")
         self.w02_import_error = ""
@@ -99,6 +100,7 @@ class VitrinApp:
         self.eitaayar_token_store = EitaaYarTokenStore(app_data_dir() / "secrets" / "eitaayar.token.dpapi")
         self._api_mission_running = set()
         self._research_running = set()
+        self._scheduled_publications_running = set()
         self._start_running = False
         self.ai_provider_id = self.store.get_setting("ai_web_provider", DEFAULT_AI_PROVIDER)
         # Migrate the previous application-selected defaults to ChatGPT Web.
@@ -113,6 +115,7 @@ class VitrinApp:
             messagebox.showwarning("ورود شواهد W02", self.w02_import_error, parent=self.root)
         self.root.after(1000, self._poll_pending_approvals)
         self.root.after(5000, self._scheduled_backup_tick)
+        self.root.after(5000, self._poll_due_content_publications)
 
     def _style(self):
         style = ttk.Style()
@@ -2901,6 +2904,109 @@ class VitrinApp:
                 "ابتدا کانال را دستی بررسی کن.",
                 parent=self.root,
             )
+
+    def _poll_due_content_publications(self):
+        try:
+            self.operations.expire_overdue_content_schedules(max_late_minutes=15)
+            for item in self.operations.list_due_content_calendar(max_late_minutes=15):
+                if item["id"] not in self._scheduled_publications_running:
+                    self._dispatch_scheduled_content(item["id"])
+        except Exception as exc:
+            try:
+                self.mission_status.configure(text=f"بررسی تقویم انتشار ناموفق بود: {exc}")
+            except tk.TclError:
+                pass
+        try:
+            self.root.after(30000, self._poll_due_content_publications)
+        except tk.TclError:
+            pass
+
+    def _dispatch_scheduled_content(self, schedule_id: str):
+        item = self.operations.get_content_calendar_item(schedule_id)
+        if not item or item["status"] != "planned" or item["publication_state"] != "ready":
+            return
+        try:
+            configured_channel = EitaaYarClient.validate_chat_id(
+                self.store.get_setting("eitaayar_channel_id", "").strip()
+            )
+            if configured_channel != item["destination"]:
+                raise EitaaYarError("شناسه کانال با مقصدی که هنگام زمان‌بندی تأیید شده بود یکسان نیست.")
+            if item["qa_status"] != "passed":
+                raise EitaaYarError("وضعیت QA دیگر موفق نیست.")
+            body_digest = hashlib.sha256(item["body"].encode("utf-8")).hexdigest()
+            if body_digest != item["approved_body_sha256"]:
+                raise EitaaYarError("متن پس از تأیید زمان‌بندی تغییر کرده است.")
+            current_assets = self.operations.list_content_assets(item["content_id"])
+            approved_assets = item["attachments"]
+            if sorted((asset["id"], asset["sha256"]) for asset in current_assets) != sorted(
+                (asset["id"], asset["sha256"]) for asset in approved_assets
+            ):
+                raise EitaaYarError("فهرست رسانه‌ها پس از تأیید زمان‌بندی تغییر کرده است.")
+            if not all(self.operations.verify_content_asset(asset) for asset in current_assets):
+                raise EitaaYarError("هش یکی از فایل‌های رسانه‌ای تغییر کرده است.")
+            if len(approved_assets) > 1:
+                raise EitaaYarError("زمان‌بندی فقط یک رسانه برای هر پست پشتیبانی می‌کند.")
+            if approved_assets and len(item["body"]) > 1000:
+                raise EitaaYarError("زیرنویس رسانه بیش از ۱۰۰۰ نویسه است.")
+            token = self.eitaayar_token_store.load()
+        except (EitaaYarError, OSError, ValueError) as exc:
+            if self.operations.begin_scheduled_publication(schedule_id):
+                self.operations.fail_scheduled_publication(schedule_id, str(exc), ambiguous=False)
+            self.mission_status.configure(text=f"زمان‌بندی {item['title']} متوقف شد: {exc}")
+            return
+
+        if not self.operations.begin_scheduled_publication(schedule_id):
+            return
+        self._scheduled_publications_running.add(schedule_id)
+        self.mission_status.configure(text=f"در حال انتشار زمان‌بندی‌شده: {item['title']}…")
+
+        def worker():
+            result = None
+            error = None
+            try:
+                client = EitaaYarClient(token)
+                if approved_assets:
+                    result = client.send_file(
+                        configured_channel, Path(approved_assets[0]["stored_path"]),
+                        caption=item["body"],
+                    )
+                else:
+                    result = client.send_message(configured_channel, item["body"])
+            except Exception as exc:
+                error = str(exc)
+
+            def finish():
+                self._scheduled_publications_running.discard(schedule_id)
+                if error:
+                    self.operations.fail_scheduled_publication(schedule_id, error, ambiguous=True)
+                    self.mission_status.configure(
+                        text=f"نتیجه انتشار «{item['title']}» نامشخص است؛ برای جلوگیری از تکرار، ارسال مجدد انجام نمی‌شود."
+                    )
+                    return
+                if result.chat_username and result.chat_username.lstrip("@") != configured_channel:
+                    self.operations.fail_scheduled_publication(
+                        schedule_id,
+                        "نام کاربری مقصد بازگشتی با کانال تأییدشده تطبیق ندارد.",
+                        ambiguous=True,
+                    )
+                    self.mission_status.configure(
+                        text="API پاسخ ارسال داد اما هویت مقصد در پاسخ تطبیق نداشت؛ کانال را دستی بررسی کن."
+                    )
+                    return
+                self.operations.complete_scheduled_publication(
+                    schedule_id, message_id=result.message_id, chat_id=result.chat_id,
+                    chat_username=result.chat_username,
+                )
+                self.mission_status.configure(
+                    text=f"انتشار زمان‌بندی‌شده «{item['title']}» توسط API پذیرفته شد؛ نمایش عمومی را در کانال بررسی کن."
+                )
+
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                pass
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def _popup_edit(self, approval_id, window):
         window.destroy()
