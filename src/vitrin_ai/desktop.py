@@ -750,7 +750,7 @@ class VitrinApp:
             window.destroy()
             self.refresh_missions()
             self.refresh()
-            self.mission_status.configure(text="پاسخ سرویس وب ثبت شد؛ خروجی به‌صورت پیش‌نویس داخلی ذخیره شد.")
+            self.mission_status.configure(text="پاسخ سرویس وب ثبت شد؛ پیش‌نویس فقط در صورت معتبر بودن ساختار و تمامیت خروجی به کتابخانه وارد شد.")
             messagebox.showinfo(
                 "خروجی ثبت شد",
                 f"فایل تحویل ذخیره شد:\n{result['artifact_path']}\n\nSHA-256: {result['artifact_sha256']}"
