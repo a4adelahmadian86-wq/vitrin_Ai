@@ -1126,6 +1126,16 @@ class VitrinApp:
             font=("Segoe UI", 10),
         )
         editor.pack(fill="both", expand=True, pady=(5, 10))
+        asset_tree = ttk.Treeview(
+            right, columns=("size", "hash"), show="tree headings", height=3
+        )
+        asset_tree.heading("#0", text="رسانه‌های پیوست‌شده")
+        asset_tree.heading("size", text="حجم")
+        asset_tree.heading("hash", text="SHA-256")
+        asset_tree.column("#0", width=250, anchor="e")
+        asset_tree.column("size", width=90, anchor="center")
+        asset_tree.column("hash", width=330, anchor="w")
+        asset_tree.pack(fill="x", pady=(0, 6))
         selected_id = {"value": None}
         qa_labels = {
             "sources_and_claims_verified": "منابع و ادعاها بررسی شده‌اند",
@@ -1165,6 +1175,51 @@ class VitrinApp:
             sources_var.set(", ".join(draft["sources"]))
             editor.delete("1.0", "end")
             editor.insert("1.0", draft["body"])
+            refresh_assets(draft["id"])
+
+        def refresh_assets(content_id=None):
+            for item in asset_tree.get_children():
+                asset_tree.delete(item)
+            if not content_id:
+                return
+            for asset in self.operations.list_content_assets(content_id):
+                asset_tree.insert(
+                    "", "end", iid=asset["id"], text=asset["name"],
+                    values=(f"{asset['size_bytes']:,} بایت", asset["sha256"]),
+                )
+
+        def add_media():
+            if not selected_id["value"]:
+                save_draft()
+            if not selected_id["value"]:
+                return
+            selected = filedialog.askopenfilename(
+                parent=window, title="انتخاب رسانه برای پست",
+                filetypes=[
+                    ("رسانه‌های مجاز", "*.jpg *.jpeg *.png *.webp *.gif *.mp4 *.pdf"),
+                    ("همه فایل‌ها", "*.*"),
+                ],
+            )
+            if not selected:
+                return
+            try:
+                self.operations.add_content_asset(selected_id["value"], selected)
+                refresh_assets(selected_id["value"])
+            except (OperationsError, OSError) as exc:
+                messagebox.showerror("افزودن رسانه", str(exc), parent=window)
+
+        def remove_media():
+            selected = asset_tree.selection()
+            if not selected:
+                messagebox.showinfo("انتخاب رسانه", "ابتدا یک رسانه را انتخاب کن.", parent=window)
+                return
+            if not messagebox.askyesno("حذف رسانه", "رسانه انتخاب‌شده از این پیش‌نویس حذف شود؟", parent=window):
+                return
+            try:
+                self.operations.delete_content_asset(selected[0])
+                refresh_assets(selected_id["value"])
+            except OperationsError as exc:
+                messagebox.showerror("حذف رسانه", str(exc), parent=window)
 
         def new_draft():
             selected_id["value"] = None
@@ -1172,6 +1227,7 @@ class VitrinApp:
             title_var.set("")
             sources_var.set("")
             editor.delete("1.0", "end")
+            refresh_assets(None)
 
         def save_draft():
             title = title_var.get().strip()
@@ -1410,6 +1466,8 @@ class VitrinApp:
         ttk.Button(controls, text="کنترل کیفیت", command=run_qa).pack(side="right", padx=4)
         ttk.Button(controls, text="تاریخچه نسخه‌ها", command=show_revision_history).pack(side="right", padx=4)
         ttk.Button(controls, text="افزودن به تقویم", command=plan_schedule).pack(side="right", padx=4)
+        ttk.Button(controls, text="افزودن رسانه", command=add_media).pack(side="right", padx=4)
+        ttk.Button(controls, text="حذف رسانه", command=remove_media).pack(side="right", padx=4)
 
         def request_channel_publication():
             save_draft()
@@ -1431,12 +1489,31 @@ class VitrinApp:
                     parent=window,
                 )
                 return
+            assets = self.operations.list_content_assets(selected_id["value"])
+            if len(assets) > 1:
+                messagebox.showwarning(
+                    "تعداد رسانه‌ها",
+                    "این مرحله فعلاً یک رسانه برای هر پست می‌فرستد. یک رسانه را نگه دار یا بقیه را حذف کن.",
+                    parent=window,
+                )
+                return
+            if assets:
+                if len(draft["body"]) > 1000:
+                    messagebox.showwarning(
+                        "متن زیرنویس طولانی است",
+                        "برای ارسال همراه رسانه، متن باید حداکثر ۱۰۰۰ نویسه باشد. متن را کوتاه کن یا رسانه را جداگانه منتشر کن.",
+                        parent=window,
+                    )
+                    return
+                if not all(self.operations.verify_content_asset(asset) for asset in assets):
+                    messagebox.showerror("تمامیت رسانه", "هش رسانه تغییر کرده است؛ ارسال مسدود شد.", parent=window)
+                    return
             try:
                 channel = EitaaYarClient.validate_chat_id(channel)
                 approval_id = self.store.add_approval(
                     destination=f"eitaayar:{channel}",
                     message=draft["body"],
-                    attachments=[],
+                    attachments=[asset["stored_path"] for asset in assets],
                 )
             except (ValueError, EitaaYarError) as exc:
                 messagebox.showerror("آماده‌سازی انتشار", str(exc), parent=window)
@@ -2691,7 +2768,9 @@ class VitrinApp:
                   style="Muted.TLabel", wraplength=700).pack(anchor="e", fill="x", pady=10)
         approval_note = (
             "با تأیید، همین متنِ نمایش‌داده‌شده به شناسه کانال ثبت‌شده در ایتایار ارسال می‌شود. "
-            "API ایتایار پیش از ارسال متد رسمی getChat برای راستی‌آزمایی کانال ندارد؛ شناسه مقصد را با پنل ایتایار تطبیق بده."
+            "API ایتایار پیش از ارسال متد رسمی getChat برای راستی‌آزمایی کانال ندارد؛ شناسه مقصد را با پنل ایتایار تطبیق بده. "
+            + ("پیوست نیز دقیقاً با هش نمایش‌داده‌شده ارسال می‌شود؛ هر پست فقط یک رسانه و زیرنویس حداکثر ۱۰۰۰ نویسه دارد."
+               if item.get("attachments") else "")
             if str(item["destination"]).startswith("eitaayar:")
             else "تأیید فقط برای همین مقصد، متن و هش پیوست‌ها ثبت می‌شود."
         )
@@ -2762,24 +2841,39 @@ class VitrinApp:
             configured_channel = EitaaYarClient.validate_chat_id(configured_channel)
             if channel != configured_channel:
                 raise EitaaYarError("شناسه مقصد با کانال تنظیم‌شده در اتصال ایتایار یکسان نیست.")
-            if item.get("attachments"):
-                raise EitaaYarError("ارسال این درخواستِ دارای پیوست از مسیر تأیید متنی فعال نیست؛ فعلاً فقط متن ارسال می‌شود.")
+            approved_assets = item.get("attachments", [])
+            attachment_paths = [asset["path"] for asset in approved_assets]
+            if len(attachment_paths) > 1:
+                raise EitaaYarError("این نسخه برای هر پست فقط یک رسانه می‌فرستد.")
+            if attachment_paths and len(item["message"]) > 1000:
+                raise EitaaYarError("متن زیرنویس رسانه باید حداکثر ۱۰۰۰ نویسه باشد.")
             if not self.store.verify_approval_payload(
-                approval_id, item["destination"], item["message"], attachments=[]
+                approval_id, item["destination"], item["message"], attachments=attachment_paths
             ):
-                raise EitaaYarError("هش مقصد یا متن با نسخه تأییدشده یکسان نیست؛ ارسال مسدود شد.")
-            matching_drafts = [
-                draft for draft in self.operations.list_content_drafts()
-                if draft["body"] == item["message"] and draft["qa_status"] == "passed"
-            ]
+                raise EitaaYarError("هش مقصد، متن یا رسانه با نسخه تأییدشده یکسان نیست؛ ارسال مسدود شد.")
+            approved_hashes = sorted(asset["sha256"] for asset in approved_assets)
+            matching_drafts = []
+            for draft in self.operations.list_content_drafts():
+                if draft["body"] != item["message"] or draft["qa_status"] != "passed":
+                    continue
+                current_assets = self.operations.list_content_assets(draft["id"])
+                if sorted(asset["sha256"] for asset in current_assets) != approved_hashes:
+                    continue
+                if all(self.operations.verify_content_asset(asset) for asset in current_assets):
+                    matching_drafts.append(draft)
             if not matching_drafts:
                 raise EitaaYarError(
-                    "نسخه دقیق متن دیگر در کتابخانه با وضعیت QA موفق وجود ندارد؛ ارسال مسدود شد."
+                    "نسخه دقیق متن و رسانه دیگر در کتابخانه با وضعیت QA موفق وجود ندارد؛ ارسال مسدود شد."
                 )
             token = self.eitaayar_token_store.load()
             self.store._event("eitaayar.send_started", approval_id, item["payload_sha256"])
             self.store.db.commit()
-            result = EitaaYarClient(token).send_message(channel, item["message"])
+            client = EitaaYarClient(token)
+            result = (
+                client.send_file(channel, Path(attachment_paths[0]), caption=item["message"])
+                if attachment_paths
+                else client.send_message(channel, item["message"])
+            )
             if result.chat_username and result.chat_username.lstrip("@") != channel:
                 raise EitaaYarError(
                     "API پیام را پذیرفت اما نام کاربری کانال بازگشتی با مقصد تأییدشده فرق دارد؛ "

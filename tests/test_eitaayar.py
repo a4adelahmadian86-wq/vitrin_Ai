@@ -94,3 +94,36 @@ def test_redirect_is_not_followed():
     client = EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener)
     with pytest.raises(EitaaYarError):
         client.get_me()
+
+
+def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    url = f"https://eitaayar.ir/api/{token}/sendFile"
+    opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
+        "message_id": 91, "chat": {"id": -10, "username": "my_channel"}
+    }}).encode(), url))
+    source = tmp_path / "cover.png"
+    source.write_bytes(b"fake-image")
+    result = EitaaYarClient(token, opener=opener).send_file(
+        "@my_channel", source, caption="کپشن"
+    )
+    assert result.message_id == 91
+    assert result.chat_username == "my_channel"
+    assert b'name="chat_id"' in opener.request.data
+    assert b'name="file"; filename="cover.png"' in opener.request.data
+    assert b"fake-image" in opener.request.data
+    assert "multipart/form-data" in opener.request.get_header("Content-type")
+
+
+def test_send_file_rejects_long_caption_and_empty_file(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    opener = FakeOpener(FakeResponse(b'{"ok":true,"result":{}}',
+                                     f"https://eitaayar.ir/api/{token}/sendFile"))
+    client = EitaaYarClient(token, opener=opener)
+    source = tmp_path / "cover.png"
+    source.write_bytes(b"x")
+    with pytest.raises(EitaaYarError, match="۱۰۰۰ نویسه"):
+        client.send_file("my_channel", source, caption="x" * 1001)
+    source.write_bytes(b"")
+    with pytest.raises(EitaaYarError, match="۲۰ مگابایت"):
+        client.send_file("my_channel", source)
