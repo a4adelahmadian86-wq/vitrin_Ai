@@ -1,12 +1,20 @@
-# Vitrin AI — local business operations system
+# Vitrin AI — دستیار تولید و مدیریت محتوای کانال
 
-## Latest Preview — v0.3.31 (public-page DNS and redirect safety)
+## نسخه در حال آماده‌سازی — v0.3.33 (دستیار محتوای کانال)
 
 [Download Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.31/Vitrin.exe) · [Release notes](docs/RELEASE_NOTES_v0.3.31.md) · [Eitaa inbox implementation status](docs/EITAA_INBOX_IMPLEMENTATION.md) · [Iran free AI tools research](docs/IRAN_FREE_AI_TOOLS.md) · [Owner-machine smoke test](docs/OWNER_MACHINE_SMOKE_TEST.md) · [GitHub release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.31)
 
 
+## دامنه فعلی محصول — تصمیم جدید مالک
+
+این تصمیم جایگزین توصیف‌های قدیمی‌تر در ادامه README است. Vitrin دیگر برای اجرای پروژه، تحویل پروژه، بررسی پیام‌های خصوصی یا ارسال پیام به کاربران استفاده نمی‌شود. دامنه فعال فقط تولید و مدیریت محتوای کانال و کارهای وابسته است: ایده‌پردازی، تقویم محتوا، نگارش و بازنویسی پست، عنوان و هشتگ، تحقیق عمومی مرتبط با محتوا، بازاریابی محتوایی، کنترل کیفیت، کتابخانه پیش‌نویس و آماده‌سازی بسته انتشار.
+
+حوزه‌های قابل شروع: مدیریت کانال، تولید محتوا، بازاریابی محتوایی و تحقیق بازار مرتبط. رکوردهای قدیمی در پایگاه داده حذف نمی‌شوند، اما در گردش کار جدید نمایش داده یا اجرا نمی‌شوند.
+
+**وضعیت اتصال صادقانه:** باز کردن ChatGPT در Firefox اتصال خودکار نیست؛ ارسال پرامپت و واردکردن پاسخ همچنان دستی است. Groq فقط با کلید معتبر، چهار تأیید حریم خصوصی/طرح رایگان و آزمون زنده قابل استفاده است. ایتا در این نسخه فقط در مرورگر باز می‌شود؛ اتصال خودکار به کانال، خواندن آمار و انتشار پست هنوز پیاده‌سازی و آزموده نشده‌اند. هیچ‌یک از این موارد نباید به‌صورت اتصال فعال نمایش داده شود.
+
 ## Mission
-The product is intended to help build and operate the Vitrin business defined in «سند جامع شناخت مسئله و نیاز». It is not merely a chatbot or content scheduler: its target capabilities include market research, brand/content production and QA, audience and lead operations, approved services/products, order assessment, project delivery, customer communication, analytics and reliable operation.
+The product is a focused Persian channel-content assistant. Its supported work is channel strategy, ideation, editorial planning, drafting, rewriting, public topic research, content marketing, quality review, draft history, and owner-approved publication preparation. Project delivery, private-message review, and direct user messaging are out of scope.
 
 The problem/needs document is the business source of truth. Vitrin remains independent from Farast for now.
 
