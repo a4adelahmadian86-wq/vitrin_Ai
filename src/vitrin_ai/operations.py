@@ -4,6 +4,8 @@ import csv
 import json
 import sqlite3
 import uuid
+import hashlib
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -119,6 +121,29 @@ class BusinessOperations:
             notes TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS content_draft_revisions (
+            id TEXT PRIMARY KEY,
+            content_id TEXT NOT NULL REFERENCES content_drafts(id),
+            revision_no INTEGER NOT NULL CHECK(revision_no > 0),
+            title TEXT NOT NULL,
+            body TEXT NOT NULL,
+            body_sha256 TEXT NOT NULL,
+            sources_json TEXT NOT NULL DEFAULT '[]',
+            created_at TEXT NOT NULL,
+            UNIQUE(content_id, revision_no)
+        );
+        CREATE TABLE IF NOT EXISTS content_calendar (
+            id TEXT PRIMARY KEY,
+            content_id TEXT NOT NULL REFERENCES content_drafts(id),
+            scheduled_at TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK(status IN ('planned','cancelled','published')),
+            owner_approved INTEGER NOT NULL CHECK(owner_approved IN (0,1)),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_content_calendar_schedule
+            ON content_calendar(status, scheduled_at);
         CREATE TABLE IF NOT EXISTS qa_reports (
             id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id),
             version TEXT NOT NULL, criteria_json TEXT NOT NULL,
@@ -635,14 +660,156 @@ class BusinessOperations:
                              sources: list[str] | None = None) -> str:
         content_id = str(uuid.uuid4())
         now = utc_now()
+        if not isinstance(channel, str) or not channel.strip():
+            raise OperationsError("نام کانال نباید خالی باشد.")
+        normalized_sources = self._normalize_content_sources(sources)
         self.db.execute(
             "INSERT INTO content_drafts(id,title,body,channel,sources_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
             (content_id, self._required(title, "عنوان محتوا"),
              self._required(body, "متن محتوا"), channel.strip(),
-             json.dumps(sources or [], ensure_ascii=False), now, now),
+             json.dumps(normalized_sources, ensure_ascii=False), now, now),
         )
-        self._event("content_draft.created", content_id, channel)
+        self._event("content_draft.created", content_id, channel.strip())
         return content_id
+
+    @staticmethod
+    def _normalize_content_sources(sources: list[str] | None) -> list[str]:
+        if sources is None:
+            return []
+        if not isinstance(sources, list) or any(
+            not isinstance(item, str) or not item.strip() for item in sources
+        ):
+            raise OperationsError("فهرست منابع محتوا معتبر نیست.")
+        return list(dict.fromkeys(item.strip() for item in sources))
+
+    def list_content_drafts(self) -> list[dict[str, Any]]:
+        rows = self.db.execute(
+            "SELECT * FROM content_drafts ORDER BY updated_at DESC, created_at DESC"
+        )
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["sources"] = json.loads(item.pop("sources_json"))
+            result.append(item)
+        return result
+
+    def get_content_draft(self, content_id: str) -> dict[str, Any] | None:
+        row = self.db.execute(
+            "SELECT * FROM content_drafts WHERE id=?", (content_id,)
+        ).fetchone()
+        if row is None:
+            return None
+        item = dict(row)
+        item["sources"] = json.loads(item.pop("sources_json"))
+        return item
+
+    def update_content_draft(
+        self, content_id: str, *, title: str, body: str,
+        sources: list[str] | None = None,
+    ) -> int:
+        current = self.get_content_draft(content_id)
+        if current is None:
+            raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
+        normalized_title = self._required(title, "عنوان محتوا")
+        normalized_body = self._required(body, "متن محتوا")
+        normalized_sources = self._normalize_content_sources(
+            current["sources"] if sources is None else sources
+        )
+        revision_no = self.db.execute(
+            "SELECT COALESCE(MAX(revision_no),0)+1 FROM content_draft_revisions WHERE content_id=?",
+            (content_id,),
+        ).fetchone()[0]
+        now = utc_now()
+        self.db.execute(
+            """INSERT INTO content_draft_revisions
+               (id,content_id,revision_no,title,body,body_sha256,sources_json,created_at)
+               VALUES(?,?,?,?,?,?,?,?)""",
+            (str(uuid.uuid4()), content_id, revision_no, current["title"],
+             current["body"], hashlib.sha256(current["body"].encode("utf-8")).hexdigest(),
+             json.dumps(current["sources"], ensure_ascii=False), now),
+        )
+        self.db.execute(
+            """UPDATE content_drafts
+               SET title=?,body=?,sources_json=?,qa_status='draft',updated_at=?
+               WHERE id=?""",
+            (normalized_title, normalized_body,
+             json.dumps(normalized_sources, ensure_ascii=False), now, content_id),
+        )
+        cancelled = self.db.execute(
+            """UPDATE content_calendar SET status='cancelled',updated_at=?
+               WHERE content_id=? AND status='planned'""",
+            (now, content_id),
+        ).rowcount
+        self._event("content_draft.revised", content_id, f"revision={revision_no}")
+        if cancelled:
+            self._event(
+                "content_calendar.invalidated_by_revision", content_id,
+                f"cancelled_schedules={cancelled}",
+            )
+        return revision_no
+
+    def list_content_revisions(self, content_id: str) -> list[dict[str, Any]]:
+        rows = self.db.execute(
+            "SELECT * FROM content_draft_revisions WHERE content_id=? ORDER BY revision_no DESC",
+            (content_id,),
+        )
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["sources"] = json.loads(item.pop("sources_json"))
+            result.append(item)
+        return result
+
+    def plan_content_publication(
+        self, content_id: str, scheduled_at: str, *, owner_confirmed: bool = False
+    ) -> str:
+        draft = self.get_content_draft(content_id)
+        if draft is None:
+            raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
+        if draft["qa_status"] != "passed":
+            raise OperationsError("برنامه‌ریزی انتشار فقط برای محتوای دارای QA کامل و موفق مجاز است.")
+        if owner_confirmed is not True:
+            raise OperationsError("ثبت زمان انتشار نیازمند تأیید صریح مالک است.")
+        if not isinstance(scheduled_at, str):
+            raise OperationsError("زمان انتشار معتبر نیست.")
+        try:
+            parsed = datetime.fromisoformat(scheduled_at)
+        except ValueError as exc:
+            raise OperationsError("زمان انتشار باید تاریخ و ساعت معتبر ISO باشد.") from exc
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise OperationsError("زمان انتشار باید منطقه زمانی مشخص داشته باشد.")
+        if parsed <= datetime.now().astimezone():
+            raise OperationsError("زمان انتشار باید در آینده باشد.")
+        now = utc_now()
+        item_id = str(uuid.uuid4())
+        normalized_time = parsed.isoformat(timespec="minutes")
+        self.db.execute(
+            """INSERT INTO content_calendar
+               (id,content_id,scheduled_at,status,owner_approved,created_at,updated_at)
+               VALUES(?,?,?,'planned',1,?,?)""",
+            (item_id, content_id, normalized_time, now, now),
+        )
+        self._event("content_calendar.planned", item_id, f"{content_id}:{normalized_time}")
+        return item_id
+
+    def list_content_calendar(self, *, include_cancelled: bool = False) -> list[dict[str, Any]]:
+        where = "" if include_cancelled else "WHERE c.status<>'cancelled'"
+        rows = self.db.execute(
+            f"""SELECT c.*, d.title, d.channel, d.qa_status
+                FROM content_calendar c JOIN content_drafts d ON d.id=c.content_id
+                {where} ORDER BY c.scheduled_at ASC"""
+        )
+        return [dict(row) for row in rows]
+
+    def cancel_content_schedule(self, schedule_id: str) -> None:
+        cursor = self.db.execute(
+            """UPDATE content_calendar SET status='cancelled',updated_at=?
+               WHERE id=? AND status='planned'""",
+            (utc_now(), schedule_id),
+        )
+        if cursor.rowcount != 1:
+            raise OperationsError("برنامه انتشار پیدا نشد یا قبلاً تغییر وضعیت داده است.")
+        self._event("content_calendar.cancelled", schedule_id)
 
     CONTENT_QA_CHECKS = (
         "sources_and_claims_verified",
@@ -660,11 +827,22 @@ class BusinessOperations:
         row = self.db.execute("SELECT id FROM content_drafts WHERE id=?", (content_id,)).fetchone()
         if not row:
             raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
+        now = utc_now()
         self.db.execute(
             "UPDATE content_drafts SET qa_status=?,updated_at=? WHERE id=?",
-            (status, utc_now(), content_id),
+            (status, now, content_id),
         )
+        cancelled = self.db.execute(
+            """UPDATE content_calendar SET status='cancelled',updated_at=?
+               WHERE content_id=? AND status='planned'""",
+            (now, content_id),
+        ).rowcount
         self._event("content_draft.qa_updated", content_id, status)
+        if cancelled:
+            self._event(
+                "content_calendar.invalidated_by_qa_change", content_id,
+                f"cancelled_schedules={cancelled}",
+            )
 
     def record_content_qa(
         self, content_id: str, checks: dict[str, bool], *, notes: str = ""
@@ -695,11 +873,23 @@ class BusinessOperations:
             "UPDATE content_drafts SET qa_status=?,updated_at=? WHERE id=?",
             (result, now, content_id),
         )
+        cancelled = 0
+        if result != "passed":
+            cancelled = self.db.execute(
+                """UPDATE content_calendar SET status='cancelled',updated_at=?
+                   WHERE content_id=? AND status='planned'""",
+                (now, content_id),
+            ).rowcount
         self._event(
             "content_draft.qa_reviewed", content_id,
             json.dumps({"review_id": review_id, "result": result,
                         "checks": checks}, ensure_ascii=False, sort_keys=True),
         )
+        if cancelled:
+            self._event(
+                "content_calendar.invalidated_by_qa_change", content_id,
+                f"cancelled_schedules={cancelled}",
+            )
         return review_id
 
     def list_content_qa_reviews(self, content_id: str) -> list[dict[str, Any]]:
@@ -739,7 +929,7 @@ class BusinessOperations:
         tables = ("market_evidence", "customer_segments", "service_offers",
                   "capability_tests", "leads", "orders", "proposals",
                   "projects", "project_tasks", "content_drafts", "content_qa_reviews",
-                  "qa_reports", "kpi_snapshots")
+                  "content_draft_revisions", "content_calendar", "qa_reports", "kpi_snapshots")
         return {table: self.db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
                 for table in tables}
 
@@ -747,7 +937,7 @@ class BusinessOperations:
         allowed = {"market_evidence", "customer_segments", "service_offers",
                    "capability_tests", "leads", "orders", "proposals",
                    "projects", "project_tasks", "content_drafts", "content_qa_reviews",
-                   "qa_reports", "kpi_snapshots"}
+                   "content_draft_revisions", "content_calendar", "qa_reports", "kpi_snapshots"}
         if table not in allowed:
             raise OperationsError("نام جدول مجاز نیست.")
         return [dict(row) for row in self.db.execute(f"SELECT * FROM {table} ORDER BY created_at DESC")]

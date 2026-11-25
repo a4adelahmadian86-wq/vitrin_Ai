@@ -304,6 +304,8 @@ class VitrinApp:
         ttk.Label(delivery_header, text="محتوا و خروجی‌ها", style="PanelSection.TLabel").pack(side="right")
         ttk.Button(delivery_header, text="ثبت پاسخ هوش مصنوعی",
                    command=self.import_web_ai_response).pack(side="left", padx=3)
+        ttk.Button(delivery_header, text="کتابخانه محتوا و تقویم",
+                   command=self.open_content_library).pack(side="left", padx=3)
         ttk.Button(delivery_header, text="بازنویسی خروجی",
                    command=self.request_mission_revision).pack(side="left", padx=3)
         ttk.Button(delivery_header, text="اجرای AI با API متصل‌شده",
@@ -575,13 +577,19 @@ class VitrinApp:
                         self.mission_status.configure(text=f"اجرای API انجام نشد: {error}")
                         messagebox.showwarning("اجرای مأموریت متوقف شد", error, parent=self.root)
                     else:
+                        try:
+                            draft_id = self._save_delivery_to_content_library(mission_id, result)
+                            draft_note = f"\n\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
+                        except (OperationsError, OSError, KeyError, ValueError) as exc:
+                            draft_note = f"\n\nذخیره در کتابخانه محتوا انجام نشد: {exc}"
                         self.mission_status.configure(text=f"اجرای {result['stage_count']} مرحله پایان یافت؛ خروجی نهایی برای بازبینی آماده است. ادعاها و منابع باید راستی‌آزمایی شوند.")
                         messagebox.showinfo(
                             "خروجی آماده بازبینی است",
                             f"فایل خروجی:\n{result['artifact_path']}\n\n"
                             f"مدل: {result['model']}\n"
-                            f"SHA-256: {result['artifact_sha256']}\n\n"
-                            "این خروجی تأییدشده یا راستی‌آزمایی‌شده نیست. فقط snippetهای نتایج جست‌وجوی عمومی از Firefox جمع‌آوری شده‌اند؛ محتوای کامل صفحات و صحت ادعاها مستقل بررسی نشده است. هیچ پیام خصوصی خوانده یا اقدام بیرونی انجام نشده است.",
+                            f"SHA-256: {result['artifact_sha256']}"
+                            + draft_note + "\n\n"
+                            "این خروجی پیش‌نویس است و راستی‌آزمایی مستقل نشده. منابع و ادعاها را قبل از استفاده بررسی کن. هیچ پیام خصوصی خوانده یا اقدامی بیرونی انجام نشده است.",
                             parent=self.root,
                         )
                 try:
@@ -716,13 +724,20 @@ class VitrinApp:
             except (WebAIHandoffError, MissionError, OSError) as exc:
                 messagebox.showerror("ثبت تحویل ناموفق بود", str(exc), parent=window)
                 return
+            draft_note = ""
+            try:
+                draft_id = self._save_delivery_to_content_library(mission_id, result)
+                draft_note = f"\n\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
+            except (OperationsError, OSError, KeyError, ValueError) as exc:
+                draft_note = f"\n\nذخیره در کتابخانه محتوا انجام نشد: {exc}"
             window.destroy()
             self.refresh_missions()
             self.refresh()
-            self.mission_status.configure(text="پاسخ سرویس وب ثبت شد؛ خروجی داخلی آماده بررسی است.")
+            self.mission_status.configure(text="پاسخ سرویس وب ثبت شد؛ خروجی به‌صورت پیش‌نویس داخلی ذخیره شد.")
             messagebox.showinfo(
                 "خروجی ثبت شد",
-                f"فایل تحویل ذخیره شد:\n{result['artifact_path']}\n\nSHA-256: {result['artifact_sha256']}",
+                f"فایل تحویل ذخیره شد:\n{result['artifact_path']}\n\nSHA-256: {result['artifact_sha256']}"
+                + draft_note,
                 parent=self.root,
             )
             next_mission = next(
@@ -734,6 +749,362 @@ class VitrinApp:
                 self._dispatch_mission(next_mission["id"])
         ttk.Button(window, text="ثبت و تحویل خروجی", command=save_response,
                    style="Accent.TButton").pack(anchor="e", padx=18, pady=(6, 18))
+
+    def _save_delivery_to_content_library(self, mission_id: str, result: dict) -> str:
+        """Import a verified mission artifact into the local content draft library."""
+        artifact_path = Path(result["artifact_path"])
+        payload = artifact_path.read_bytes()
+        actual_hash = hashlib.sha256(payload).hexdigest()
+        if not result.get("artifact_sha256") or actual_hash != result["artifact_sha256"]:
+            raise OperationsError("تمامیت فایل تحویل تأیید نشد؛ پیش‌نویس محتوا ساخته نشد.")
+        try:
+            body = payload.decode("utf-8")
+        except UnicodeError as exc:
+            raise OperationsError("فایل تحویل متن UTF-8 معتبر نیست.") from exc
+        mission = self.missions.get(mission_id)
+        if not mission or mission["scope"] not in {
+            "channel_management", "channel_content", "marketing", "market_research"
+        }:
+            raise OperationsError("فقط خروجی مأموریت محتوای کانال به کتابخانه وارد می‌شود.")
+        sources = [f"mission://{mission_id}"]
+        try:
+            sources.extend(item["url"] for item in self.missions.list_research_sources(mission_id))
+            sources.extend(item["url"] for item in self.missions.list_research_pages(mission_id))
+        except (AttributeError, KeyError, TypeError):
+            pass
+        return self.operations.create_content_draft(
+            title=mission["title"], body=body, channel="eitaa",
+            sources=list(dict.fromkeys(sources)),
+        )
+
+    def open_content_library(self):
+        window = tk.Toplevel(self.root)
+        window.title("کتابخانه محتوای کانال")
+        window.geometry("1120x760")
+        window.minsize(900, 620)
+        window.configure(bg=BG)
+        window.transient(self.root)
+        ttk.Label(window, text="کتابخانه پیش‌نویس‌های کانال", style="Title.TLabel").pack(
+            anchor="e", padx=18, pady=(16, 4)
+        )
+        ttk.Label(
+            window,
+            text="خروجی مأموریت‌ها پس از بررسی هش فایل به‌صورت پیش‌نویس محلی ذخیره می‌شود. ویرایش، تاریخچه نسخه و چک‌لیست QA ثبت می‌شود. زمان‌بندی فقط در تقویم داخلی است و هیچ پستی خودکار ارسال نمی‌شود.",
+            style="Muted.TLabel", justify="right", wraplength=1060,
+        ).pack(anchor="e", padx=18, pady=(0, 12))
+        body = ttk.Frame(window)
+        body.pack(fill="both", expand=True, padx=16, pady=8)
+        left = ttk.Frame(body)
+        left.pack(side="left", fill="y", padx=(0, 12))
+        right = ttk.Frame(body)
+        right.pack(side="right", fill="both", expand=True)
+        tree = ttk.Treeview(left, columns=("qa", "updated"), show="tree headings", height=20)
+        tree.heading("#0", text="عنوان محتوا")
+        tree.heading("qa", text="QA")
+        tree.heading("updated", text="آخرین تغییر")
+        tree.column("#0", width=235, anchor="e")
+        tree.column("qa", width=90, anchor="center")
+        tree.column("updated", width=130, anchor="center")
+        tree.pack(fill="both", expand=True)
+        ttk.Label(right, text="عنوان", style="Section.TLabel").pack(anchor="e")
+        title_var = tk.StringVar()
+        ttk.Entry(right, textvariable=title_var, justify="right").pack(fill="x", pady=(5, 10))
+        ttk.Label(right, text="منابع (با ویرگول جدا شوند)", style="Section.TLabel").pack(anchor="e")
+        sources_var = tk.StringVar()
+        ttk.Entry(right, textvariable=sources_var, justify="right").pack(fill="x", pady=(5, 10))
+        ttk.Label(right, text="متن پیش‌نویس", style="Section.TLabel").pack(anchor="e")
+        editor = tk.Text(
+            right, wrap="word", bg=PANEL, fg=TEXT, insertbackground=TEXT,
+            selectbackground="#BFDBFE", relief="solid", bd=1, padx=12, pady=10,
+            font=("Segoe UI", 10),
+        )
+        editor.pack(fill="both", expand=True, pady=(5, 10))
+        selected_id = {"value": None}
+        qa_labels = {
+            "sources_and_claims_verified": "منابع و ادعاها بررسی شده‌اند",
+            "facts_and_numbers_checked": "واقعیت‌ها و اعداد بررسی شده‌اند",
+            "media_and_font_rights_cleared": "حقوق رسانه و قلم بررسی شده است",
+            "privacy_and_consent_checked": "حریم خصوصی و رضایت رعایت شده است",
+            "brand_voice_checked": "لحن برند رعایت شده است",
+            "proofread_and_formatted": "متن و قالب‌بندی بازبینی شده است",
+            "platform_policy_checked": "سیاست‌های پلتفرم بررسی شده‌اند",
+        }
+
+        def refresh_tree(select_id=None):
+            for item in tree.get_children():
+                tree.delete(item)
+            labels = {"draft": "پیش‌نویس", "needs_review": "نیازمند بازبینی",
+                      "passed": "QA موفق", "blocked": "مسدود"}
+            for item in self.operations.list_content_drafts():
+                tree.insert(
+                    "", "end", iid=item["id"], text=item["title"],
+                    values=(labels.get(item["qa_status"], item["qa_status"]),
+                            item["updated_at"][:16]),
+                )
+            if select_id and tree.exists(select_id):
+                tree.selection_set(select_id)
+                tree.focus(select_id)
+                load_selected()
+
+        def load_selected(_event=None):
+            selected = tree.selection()
+            if not selected:
+                return
+            draft = self.operations.get_content_draft(selected[0])
+            if not draft:
+                return
+            selected_id["value"] = draft["id"]
+            title_var.set(draft["title"])
+            sources_var.set(", ".join(draft["sources"]))
+            editor.delete("1.0", "end")
+            editor.insert("1.0", draft["body"])
+
+        def new_draft():
+            selected_id["value"] = None
+            tree.selection_remove(tree.selection())
+            title_var.set("")
+            sources_var.set("")
+            editor.delete("1.0", "end")
+
+        def save_draft():
+            title = title_var.get().strip()
+            content = editor.get("1.0", "end").strip()
+            sources = [part.strip() for part in sources_var.get().split(",") if part.strip()]
+            try:
+                if selected_id["value"]:
+                    existing = self.operations.get_content_draft(selected_id["value"])
+                    if not existing:
+                        raise OperationsError("پیش‌نویس انتخاب‌شده دیگر وجود ندارد.")
+                    if (existing["title"], existing["body"], existing["sources"]) != (title, content, sources):
+                        self.operations.update_content_draft(
+                            selected_id["value"], title=title, body=content, sources=sources
+                        )
+                    draft_id = selected_id["value"]
+                else:
+                    draft_id = self.operations.create_content_draft(
+                        title=title, body=content, channel="eitaa", sources=sources
+                    )
+                    selected_id["value"] = draft_id
+                refresh_tree(draft_id)
+                messagebox.showinfo("ذخیره شد", "پیش‌نویس در کتابخانه محلی ذخیره شد.", parent=window)
+            except (OperationsError, OSError) as exc:
+                messagebox.showerror("ذخیره پیش‌نویس", str(exc), parent=window)
+
+        def run_qa():
+            save_draft()
+            if not selected_id["value"]:
+                return
+            dialog = tk.Toplevel(window)
+            dialog.title("کنترل کیفیت محتوای کانال")
+            dialog.geometry("520x470")
+            dialog.transient(window)
+            ttk.Label(dialog, text="چک‌لیست بازبینی مالک", style="Title.TLabel").pack(
+                anchor="e", padx=16, pady=(14, 8)
+            )
+            ttk.Label(
+                dialog, text="فقط مواردی را علامت بزن که واقعاً بررسی کرده‌ای.",
+                style="Muted.TLabel",
+            ).pack(anchor="e", padx=16, pady=(0, 8))
+            vars_by_key = {}
+            for key, label in qa_labels.items():
+                value = tk.BooleanVar(value=False)
+                vars_by_key[key] = value
+                ttk.Checkbutton(dialog, text=label, variable=value).pack(anchor="e", padx=16, pady=4)
+            notes = tk.StringVar()
+            ttk.Entry(dialog, textvariable=notes, justify="right").pack(fill="x", padx=16, pady=10)
+            def submit_qa():
+                checks = {key: value.get() for key, value in vars_by_key.items()}
+                try:
+                    self.operations.record_content_qa(
+                        selected_id["value"], checks, notes=notes.get()
+                    )
+                except OperationsError as exc:
+                    messagebox.showerror("ثبت QA", str(exc), parent=dialog)
+                    return
+                dialog.destroy()
+                refresh_tree(selected_id["value"])
+                messagebox.showinfo(
+                    "نتیجه کنترل کیفیت",
+                    "همه معیارها تأیید شدند." if all(checks.values())
+                    else "محتوا مسدود شد؛ حداقل یک معیار هنوز تأیید نشده است.",
+                    parent=window,
+                )
+            ttk.Button(dialog, text="ثبت نتیجه QA", command=submit_qa,
+                       style="Accent.TButton").pack(pady=12)
+
+        def plan_schedule():
+            save_draft()
+            if not selected_id["value"]:
+                return
+            draft = self.operations.get_content_draft(selected_id["value"])
+            if not draft or draft["qa_status"] != "passed":
+                messagebox.showwarning(
+                    "QA لازم است", "برای برنامه‌ریزی انتشار، ابتدا همه معیارهای QA باید تأیید شوند.",
+                    parent=window,
+                )
+                return
+            dialog = tk.Toplevel(window)
+            dialog.title("زمان‌بندی محتوای کانال")
+            dialog.geometry("480x300")
+            dialog.transient(window)
+            ttk.Label(dialog, text="برنامه‌ریزی انتشار", style="Title.TLabel").pack(
+                anchor="e", padx=16, pady=(14, 8)
+            )
+            from datetime import timedelta
+            default_date = (datetime.now().astimezone() + timedelta(days=1)).strftime("%Y-%m-%d")
+            date_var = tk.StringVar(value=default_date)
+            time_var = tk.StringVar(value="12:00")
+            ttk.Label(dialog, text="تاریخ (سال-ماه-روز)", style="Section.TLabel").pack(anchor="e", padx=16)
+            ttk.Entry(dialog, textvariable=date_var, justify="right").pack(fill="x", padx=16, pady=(4, 10))
+            ttk.Label(dialog, text="ساعت محلی (۲۴ ساعته)", style="Section.TLabel").pack(anchor="e", padx=16)
+            ttk.Entry(dialog, textvariable=time_var, justify="right").pack(fill="x", padx=16, pady=(4, 10))
+            ttk.Label(
+                dialog, text="این فقط در تقویم داخلی ثبت می‌شود؛ اعلان یا انتشار خودکار ندارد.",
+                style="Muted.TLabel",
+            ).pack(anchor="e", padx=16, pady=4)
+            def submit_schedule():
+                try:
+                    local_time = datetime.strptime(
+                        date_var.get().strip() + " " + time_var.get().strip(),
+                        "%Y-%m-%d %H:%M",
+                    ).replace(tzinfo=datetime.now().astimezone().tzinfo)
+                    if not messagebox.askyesno(
+                        "تأیید زمان‌بندی",
+                        f"محتوا: {draft['title']}\nزمان محلی: {local_time:%Y-%m-%d %H:%M}\n\n"
+                        "این فقط در تقویم داخلی ثبت می‌شود و هیچ پستی ارسال نخواهد شد. تأیید می‌کنی؟",
+                        parent=dialog,
+                    ):
+                        return
+                    schedule_id = self.operations.plan_content_publication(
+                        selected_id["value"], local_time.isoformat(timespec="minutes"),
+                        owner_confirmed=True,
+                    )
+                except (ValueError, OperationsError) as exc:
+                    messagebox.showerror("زمان‌بندی نامعتبر", str(exc), parent=dialog)
+                    return
+                dialog.destroy()
+                messagebox.showinfo(
+                    "به تقویم افزوده شد",
+                    "محتوا در تقویم داخلی ثبت شد. ویترین در این نسخه آن را به ایتا ارسال نمی‌کند.",
+                    parent=window,
+                )
+                open_content_calendar()
+            ttk.Button(dialog, text="تأیید و افزودن به تقویم", command=submit_schedule,
+                       style="Accent.TButton").pack(pady=12)
+
+        def show_revision_history():
+            if not selected_id["value"]:
+                messagebox.showinfo("تاریخچه نسخه", "ابتدا یک پیش‌نویس را انتخاب کن.", parent=window)
+                return
+            history = self.operations.list_content_revisions(selected_id["value"])
+            if not history:
+                messagebox.showinfo("تاریخچه نسخه", "برای این پیش‌نویس هنوز نسخه بازنگری‌شده‌ای ثبت نشده است.", parent=window)
+                return
+            dialog = tk.Toplevel(window)
+            dialog.title("تاریخچه نسخه‌های محتوا")
+            dialog.geometry("900x620")
+            dialog.transient(window)
+            ttk.Label(dialog, text="نسخه‌های قبلی پیش‌نویس", style="Title.TLabel").pack(
+                anchor="e", padx=16, pady=(14, 8)
+            )
+            tree_history = ttk.Treeview(
+                dialog, columns=("date", "hash"), show="tree headings", height=8
+            )
+            tree_history.heading("#0", text="نسخه / عنوان")
+            tree_history.heading("date", text="زمان ثبت")
+            tree_history.heading("hash", text="SHA-256 متن قبلی")
+            tree_history.column("#0", width=330, anchor="e")
+            tree_history.column("date", width=180, anchor="center")
+            tree_history.column("hash", width=320, anchor="w")
+            tree_history.pack(fill="x", padx=16, pady=8)
+            body_view = tk.Text(
+                dialog, wrap="word", bg=PANEL, fg=TEXT, relief="solid",
+                bd=1, padx=12, pady=10, font=("Segoe UI", 10), state="disabled",
+            )
+            body_view.pack(fill="both", expand=True, padx=16, pady=(4, 14))
+            by_id = {}
+            for item in history:
+                iid = str(item["revision_no"])
+                by_id[iid] = item
+                tree_history.insert(
+                    "", "end", iid=iid,
+                    text=f"نسخه {item['revision_no']} — {item['title']}",
+                    values=(item["created_at"][:16], item["body_sha256"]),
+                )
+            def show_previous(_event=None):
+                selected = tree_history.selection()
+                if not selected:
+                    return
+                item = by_id[selected[0]]
+                body_view.configure(state="normal")
+                body_view.delete("1.0", "end")
+                body_view.insert("1.0", item["body"])
+                body_view.configure(state="disabled")
+            tree_history.bind("<<TreeviewSelect>>", show_previous)
+            first = tree_history.get_children()
+            if first:
+                tree_history.selection_set(first[0])
+                show_previous()
+
+        def open_content_calendar():
+            calendar = tk.Toplevel(window)
+            calendar.title("تقویم محتوای کانال")
+            calendar.geometry("850x520")
+            calendar.transient(window)
+            ttk.Label(calendar, text="تقویم انتشار داخلی", style="Title.TLabel").pack(
+                anchor="e", padx=16, pady=(14, 8)
+            )
+            ttk.Label(
+                calendar, text="موارد زیر فقط برنامه‌ریزی شده‌اند و هیچ پستی خودکار منتشر نمی‌شود.",
+                style="Muted.TLabel",
+            ).pack(anchor="e", padx=16, pady=(0, 10))
+            calendar_tree = ttk.Treeview(
+                calendar, columns=("date", "status", "qa"), show="tree headings", height=15
+            )
+            calendar_tree.heading("#0", text="محتوا")
+            calendar_tree.heading("date", text="زمان")
+            calendar_tree.heading("status", text="وضعیت")
+            calendar_tree.heading("qa", text="QA")
+            calendar_tree.column("#0", width=360, anchor="e")
+            calendar_tree.column("date", width=190, anchor="center")
+            calendar_tree.column("status", width=120, anchor="center")
+            calendar_tree.column("qa", width=100, anchor="center")
+            calendar_tree.pack(fill="both", expand=True, padx=16, pady=8)
+            for item in self.operations.list_content_calendar():
+                calendar_tree.insert(
+                    "", "end", iid=item["id"], text=item["title"],
+                    values=(item["scheduled_at"], "برنامه‌ریزی‌شده", item["qa_status"]),
+                )
+            def cancel_selected():
+                selected = calendar_tree.selection()
+                if not selected:
+                    return
+                if not messagebox.askyesno(
+                    "لغو زمان‌بندی", "این مورد از تقویم داخلی لغو شود؟",
+                    parent=calendar,
+                ):
+                    return
+                try:
+                    self.operations.cancel_content_schedule(selected[0])
+                except OperationsError as exc:
+                    messagebox.showerror("لغو ناموفق", str(exc), parent=calendar)
+                    return
+                calendar.destroy()
+                open_content_calendar()
+            ttk.Button(calendar, text="لغو مورد انتخاب‌شده",
+                       command=cancel_selected).pack(anchor="e", padx=16, pady=10)
+
+        ttk.Button(left, text="پیش‌نویس جدید", command=new_draft).pack(fill="x", pady=(8, 4))
+        ttk.Button(left, text="تقویم محتوا", command=open_content_calendar).pack(fill="x", pady=4)
+        ttk.Button(right, text="ذخیره پیش‌نویس", command=save_draft,
+                   style="Accent.TButton").pack(anchor="e", pady=(4, 4))
+        controls = ttk.Frame(right)
+        controls.pack(fill="x", pady=4)
+        ttk.Button(controls, text="کنترل کیفیت", command=run_qa).pack(side="right", padx=4)
+        ttk.Button(controls, text="تاریخچه نسخه‌ها", command=show_revision_history).pack(side="right", padx=4)
+        ttk.Button(controls, text="افزودن به تقویم", command=plan_schedule).pack(side="right", padx=4)
+        tree.bind("<<TreeviewSelect>>", load_selected)
+        refresh_tree()
 
     def _create_mission(self, scope: str, title: str = "", brief: str = "", attachments=()):
         try:
