@@ -22,7 +22,7 @@ from .mission_executor import GroqMissionExecutor, MissionExecutionError
 from .research import ResearchError, build_channel_research_queries, collect_market_research, collect_market_pages, persist_research_results
 from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectionError, EitaaPageError)
 from .eitaa_public import (PublicEitaaChannelReader, PublicChannelError, build_public_post_inspiration_brief)
-from .channel_analytics import analyze_channel_topics, build_channel_performance_brief, summarize_public_channel
+from .channel_analytics import analyze_channel_topics, build_channel_performance_brief, extract_selected_topic_draft, summarize_public_channel
 from .eitaayar import EitaaYarClient, EitaaYarTokenStore, EitaaYarError
 
 
@@ -1147,19 +1147,36 @@ class VitrinApp:
             "channel_management", "channel_content", "marketing", "market_research"
         }:
             raise OperationsError("فقط خروجی مأموریت محتوای کانال به کتابخانه وارد می‌شود.")
+        draft_title = mission["title"]
+        if mission["scope"] == "channel_management":
+            selected = extract_selected_topic_draft(body)
+            draft_title = selected["title"]
+            body = selected["body"]
+            extras = []
+            if selected["cta"] and selected["cta"] not in body:
+                extras.append(selected["cta"])
+            missing_tags = [tag for tag in selected["hashtags"] if tag not in body]
+            if missing_tags:
+                extras.append(" ".join(missing_tags))
+            if extras:
+                body = body.rstrip() + "\\n\\n" + "\\n".join(extras)
+            if len(body) > 4000:
+                raise OperationsError("پیش‌نویس موضوع منتخب پس از افزودن CTA و هشتگ‌ها بیش از ۴۰۰۰ نویسه شد.")
         sources = [f"mission://{mission_id}"]
         try:
             sources.extend(item["url"] for item in self.missions.list_research_sources(mission_id))
             sources.extend(item["url"] for item in self.missions.list_research_pages(mission_id))
         except (AttributeError, KeyError, TypeError):
             pass
+        if mission["scope"] == "channel_management":
+            sources.extend(selected["source_urls"])
         for line in mission.get("brief", "").splitlines():
             if line.startswith("منبع عمومی ایتا:"):
                 source_url = line.split(":", 1)[1].strip()
                 if source_url.startswith("https://eitaa.com/"):
                     sources.append(source_url)
         return self.operations.create_content_draft(
-            title=mission["title"], body=body, channel="eitaa",
+            title=draft_title, body=body, channel="eitaa",
             sources=list(dict.fromkeys(sources)),
         )
 
