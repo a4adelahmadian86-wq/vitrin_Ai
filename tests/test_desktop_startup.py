@@ -24,6 +24,7 @@ def test_desktop_constructs_and_refreshes_before_showing_window(tmp_path, monkey
         assert app.start_button.winfo_exists()
         assert app.home_channel_connection_status.winfo_exists()
         assert callable(app.open_content_library)
+        assert callable(app.open_channel_profile)
         assert callable(app._save_delivery_to_content_library)
         assert not hasattr(app, "approval_tree")
         assert not hasattr(app, "eitaa_inbox")
