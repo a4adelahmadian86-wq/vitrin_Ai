@@ -34,6 +34,8 @@ def test_public_channel_parser_extracts_only_public_post_metadata():
     assert posts[0].photos == ("https://eitaa.com/file/photo.jpg",)
     assert posts[0].url == "https://eitaa.com/sample_channel/123"
     assert posts[1].views == 456
+    assert _ChannelHTMLParser._parse_views("۱.۲ هزار") == 1200
+    assert _ChannelHTMLParser._parse_views("1,200 views") == 1200
 
 
 def test_public_channel_username_is_strictly_validated():
