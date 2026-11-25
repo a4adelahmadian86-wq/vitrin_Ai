@@ -23,6 +23,7 @@ from .research import ResearchError, collect_market_research, collect_market_pag
 from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectionError, EitaaPageError)
 from .eitaa_public import (PublicEitaaChannelReader, PublicChannelError, build_public_post_inspiration_brief)
 from .channel_analytics import summarize_public_channel
+from .eitaayar import EitaaYarClient, EitaaYarTokenStore, EitaaYarError
 
 
 def resource_path(relative: str) -> Path:
@@ -95,6 +96,7 @@ class VitrinApp:
         self.web_handoff = WebAIHandoff(self.store, app_data_dir() / "deliveries")
         self.groq_ai = GroqAIProvider(self.store, WindowsDPAPISecretStore(app_data_dir() / "secrets" / "groq.key.dpapi"))
         self.mission_executor = GroqMissionExecutor(self.missions, self.groq_ai, app_data_dir() / "deliveries")
+        self.eitaayar_token_store = EitaaYarTokenStore(app_data_dir() / "secrets" / "eitaayar.token.dpapi")
         self._api_mission_running = set()
         self._research_running = set()
         self._start_running = False
@@ -2729,6 +2731,7 @@ class VitrinApp:
                    command=self.import_web_ai_response).pack(side="right", padx=4)
         self._show_ai_provider_info()
         self._build_groq_controls()
+        self._build_eitaayar_controls()
 
     def _build_groq_controls(self):
         panel = ttk.LabelFrame(self.ai_tab, text="اتصال API با کنترل حریم خصوصی", padding=12)
@@ -2753,6 +2756,19 @@ class VitrinApp:
         }
         for key, label in labels.items():
             ttk.Checkbutton(panel, text=label, variable=self.groq_consent_vars[key]).pack(anchor="e", pady=2)
+        model_row = ttk.Frame(panel)
+        model_row.pack(fill="x", pady=6)
+        ttk.Label(model_row, text="شناسه مدل Groq:").pack(side="right", padx=5)
+        from .ai_provider import SUGGESTED_MODELS
+        self.groq_model_var = tk.StringVar(value=self.groq_ai.selected_model())
+        ttk.Combobox(
+            model_row, textvariable=self.groq_model_var, values=SUGGESTED_MODELS,
+            width=42, justify="left",
+        ).pack(side="right", padx=5)
+        ttk.Label(
+            model_row, text="می‌توانی شناسه مدل دیگری را که در حساب Groq فعال است وارد کنی.",
+            style="Muted.TLabel",
+        ).pack(side="right", padx=8)
         row = ttk.Frame(panel)
         row.pack(fill="x", pady=6)
         ttk.Label(row, text="کلید API (رمزگذاری‌شده با Windows DPAPI):").pack(side="right", padx=5)
@@ -2780,6 +2796,7 @@ class VitrinApp:
         consent = AIConsent(**{key: bool(var.get()) for key, var in self.groq_consent_vars.items()})
         try:
             self.groq_ai.set_consent(consent)
+            self.groq_ai.set_model(self.groq_model_var.get().strip())
             key = self.groq_key_var.get().strip()
             if key:
                 if not consent.complete:
@@ -2828,6 +2845,83 @@ class VitrinApp:
             except Exception as exc:
                 safe = str(exc)
                 self.root.after(0, lambda: self.groq_status.configure(text=f"آزمون متوقف شد: {safe}"))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _build_eitaayar_controls(self):
+        panel = ttk.LabelFrame(self.ai_tab, text="اتصال مستقیم انتشار کانال از طریق ایتایار", padding=12)
+        panel.pack(fill="x", pady=12)
+        ttk.Label(
+            panel,
+            text="توکن را از پنل ایتایار دریافت کن و شناسه دقیق کانال را از بخش کانال‌ها وارد کن. "
+                 "توکن فقط با DPAPI ویندوز برای همین کاربر رمزگذاری می‌شود. آزمون اتصال فقط getMe را اجرا می‌کند "
+                 "و هیچ پیامی نمی‌فرستد. API عمومی ایتایار متد مستقلی برای تأیید کانال پیش از ارسال مستند نکرده است؛ "
+                 "بنابراین مقصدی که وارد می‌کنی باید دقیقاً شناسه پنل ایتایار یا نام کاربری عمومی کانال باشد.",
+            style="Muted.TLabel", justify="right", wraplength=950,
+        ).pack(anchor="e", fill="x", pady=(0, 8))
+        token_row = ttk.Frame(panel)
+        token_row.pack(fill="x", pady=4)
+        ttk.Label(token_row, text="توکن ایتایار:").pack(side="right", padx=5)
+        self.eitaayar_token_var = tk.StringVar()
+        ttk.Entry(token_row, textvariable=self.eitaayar_token_var, show="•", width=54).pack(side="right", padx=5)
+        channel_row = ttk.Frame(panel)
+        channel_row.pack(fill="x", pady=4)
+        ttk.Label(channel_row, text="شناسه کانال / username:").pack(side="right", padx=5)
+        self.eitaayar_channel_var = tk.StringVar(value=self.store.get_setting("eitaayar_channel_id", ""))
+        ttk.Entry(channel_row, textvariable=self.eitaayar_channel_var, width=40, justify="left").pack(side="right", padx=5)
+        actions = ttk.Frame(panel)
+        actions.pack(anchor="e", pady=5)
+        ttk.Button(actions, text="ذخیره اتصال", command=self.save_eitaayar_settings).pack(side="right", padx=4)
+        ttk.Button(actions, text="آزمون امن اتصال (بدون ارسال پیام)",
+                   command=self.test_eitaayar_connection, style="Accent.TButton").pack(side="right", padx=4)
+        ttk.Button(actions, text="حذف توکن", command=self.delete_eitaayar_token).pack(side="right", padx=4)
+        self.eitaayar_status = ttk.Label(
+            panel,
+            text="توکن ایتایار ثبت نشده است." if not self.eitaayar_token_store.path.is_file()
+                 else "توکن رمزگذاری‌شده موجود است؛ برای آزمون اتصال اقدام کن.",
+            style="Muted.TLabel", justify="right", wraplength=950,
+        )
+        self.eitaayar_status.pack(anchor="e", fill="x", pady=4)
+
+    def save_eitaayar_settings(self):
+        channel = self.eitaayar_channel_var.get().strip()
+        try:
+            EitaaYarClient.validate_chat_id(channel)
+            token = self.eitaayar_token_var.get().strip()
+            if token:
+                self.eitaayar_token_store.save(token)
+                self.eitaayar_token_var.set("")
+            elif not self.eitaayar_token_store.path.is_file():
+                raise EitaaYarError("ابتدا توکن ایتایار را وارد کن.")
+            self.store.set_setting("eitaayar_channel_id", channel.lstrip("@"))
+            self.eitaayar_status.configure(
+                text="تنظیمات ذخیره شد. مقصد فقط همان شناسه ثبت‌شده است؛ برای بررسی توکن، آزمون اتصال را اجرا کن."
+            )
+        except (EitaaYarError, OSError) as exc:
+            messagebox.showerror("تنظیم اتصال ایتایار", str(exc), parent=self.root)
+
+    def delete_eitaayar_token(self):
+        self.eitaayar_token_store.delete()
+        self.eitaayar_status.configure(text="توکن رمزگذاری‌شده از این رایانه حذف شد.")
+
+    def test_eitaayar_connection(self):
+        try:
+            self.save_eitaayar_settings()
+            if not self.eitaayar_token_store.path.is_file():
+                return
+            token = self.eitaayar_token_store.load()
+        except (EitaaYarError, OSError):
+            return
+        self.eitaayar_status.configure(text="در حال اجرای getMe؛ هیچ پیامی ارسال نمی‌شود…")
+        def worker():
+            try:
+                bot = EitaaYarClient(token).get_me()
+                detail = f"اتصال API موفق است؛ بات: {bot.first_name or bot.username or bot.bot_id}. این آزمون مقصد کانال را تأیید نمی‌کند."
+            except Exception as exc:
+                detail = f"اتصال API ناموفق بود: {exc}"
+            try:
+                self.root.after(0, lambda: self.eitaayar_status.configure(text=detail))
+            except tk.TclError:
+                pass
         threading.Thread(target=worker, daemon=True).start()
 
     def _save_ai_provider(self, _event=None):
