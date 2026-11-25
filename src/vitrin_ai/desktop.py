@@ -415,7 +415,7 @@ class VitrinApp:
             return
         self._research_running.add(mission_id)
         self.mission_status.configure(
-            text="در حال آماده‌سازی Firefox اختصاصی و گردآوری سرنخ‌های عمومی بازار؛ هنوز هیچ داده‌ای به Groq ارسال نشده است…"
+            text="در حال آماده‌سازی Firefox اختصاصی و گردآوری منابع عمومی مرتبط با موضوع و مخاطب کانال؛ هنوز داده‌ای به هوش مصنوعی ارسال نشده است…"
         )
 
         def worker():
