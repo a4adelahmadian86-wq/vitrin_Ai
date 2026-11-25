@@ -952,48 +952,29 @@ class VitrinApp:
         ttk.Button(row, text="باز کردن سرویس هوش مصنوعی منتخب",
                    command=self.open_selected_ai_provider).pack(side="right", padx=5)
 
-        eitaa_card = ttk.Frame(self.connections, padding=18, style="TFrame")
-        eitaa_card.pack(fill="x", pady=(16, 6))
-        ttk.Label(eitaa_card, text="آزمایش خواندن پیام‌های ایتا", style="Section.TLabel").pack(anchor="e")
+        channel_card = ttk.Frame(self.connections, padding=18, style="TFrame")
+        channel_card.pack(fill="x", pady=(16, 6))
+        ttk.Label(channel_card, text="اتصال کانال ایتا", style="Section.TLabel").pack(anchor="e")
         ttk.Label(
-            eitaa_card,
-            text="این اتصال آزمایشی فقط پیام‌های قابل‌مشاهده در صفحه وب ایتا را می‌خواند و در پایگاه محلی ذخیره می‌کند. "
-                 "ابتدا Firefox اختصاصی را در حالت کنترل‌شده باز کن، ورود را خودت انجام بده و سپس خواندن را اجرا کن. "
-                 "در این مرحله هیچ پیامی ارسال نمی‌شود و تشخیص موضوع فقط قاعده‌محور است.",
+            channel_card,
+            text="در این نسخه، دکمه زیر فقط وب‌سایت ایتا را در Firefox باز می‌کند. اتصال خودکار به کانال، خواندن آمار و انتشار پست هنوز در این برنامه پیاده‌سازی و آزموده نشده است؛ بنابراین وضعیت اتصال به‌عنوان فعال نمایش داده نمی‌شود. ورود را فقط در صفحه رسمی ایتا انجام بده.",
             style="Muted.TLabel", justify="right", wraplength=900,
         ).pack(anchor="e", fill="x", pady=(6, 12))
-        eitaa_actions = ttk.Frame(eitaa_card)
-        eitaa_actions.pack(fill="x")
+        channel_actions = ttk.Frame(channel_card)
+        channel_actions.pack(fill="x")
         ttk.Button(
-            eitaa_actions, text="۱. اجرای Firefox کنترل‌شده",
-            command=self.start_eitaa_automation, style="Accent.TButton",
+            channel_actions, text="باز کردن ایتا وب",
+            command=lambda: self.open_browser(EITAA_WEB), style="Accent.TButton",
         ).pack(side="right", padx=5)
         ttk.Button(
-            eitaa_actions, text="۲. خواندن پیام‌های قابل مشاهده",
-            command=self.read_eitaa_messages,
+            channel_actions, text="تنظیم اتصال هوش مصنوعی",
+            command=self.show_ai_settings,
         ).pack(side="right", padx=5)
-        self.eitaa_status = ttk.Label(
-            eitaa_card,
-            text="وضعیت: هنوز اتصال آزمایشی اجرا نشده است. نمایه شخصی Firefox دست‌نخورده می‌ماند.",
+        self.channel_connection_status = ttk.Label(
+            channel_card, text="وضعیت ایتا: اتصال خودکار کانال در این نسخه فعال نیست.",
             style="Muted.TLabel", justify="right", wraplength=900,
         )
-        self.eitaa_status.pack(anchor="e", fill="x", pady=(12, 0))
-        self.eitaa_tree = ttk.Treeview(
-            eitaa_card, columns=("category", "sender", "message"), show="headings", height=6,
-        )
-        for key, label, width in (
-            ("category", "دسته‌بندی اولیه", 150),
-            ("sender", "فرستنده", 150),
-            ("message", "متن پیام", 620),
-        ):
-            self.eitaa_tree.heading(key, text=label)
-            self.eitaa_tree.column(key, width=width, anchor="e")
-        self.eitaa_tree.pack(fill="both", expand=True, pady=(10, 6))
-        ttk.Button(
-            eitaa_card, text="علامت‌گذاری به‌عنوان بازبینی‌شده",
-            command=self.mark_eitaa_message_reviewed,
-        ).pack(anchor="e", pady=(2, 0))
-        self.refresh_eitaa_inbox()
+        self.channel_connection_status.pack(anchor="e", fill="x", pady=(10, 0))
         self._refresh_firefox_profiles()
 
     def start_eitaa_automation(self):
