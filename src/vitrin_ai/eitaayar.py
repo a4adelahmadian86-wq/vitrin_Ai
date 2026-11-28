@@ -215,7 +215,7 @@ class EitaaYarClient:
 def verify_eitaayar_destination(chat_id: str, result: EitaaYarSendResult) -> None:
     """Require the API response to identify the exact approved destination."""
     expected = EitaaYarClient.validate_chat_id(chat_id)
-    if re.fullmatch(r"-?\\d{1,24}", expected):
+    if re.fullmatch(r"-?\d{1,24}", expected):
         if str(result.chat_id or "") != expected:
             raise EitaaYarError(
                 "API پاسخ ارسال داد اما شناسه عددی مقصد با مقصد تأییدشده تطبیق ندارد؛ ارسال تکرار نشود."
