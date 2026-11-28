@@ -1497,8 +1497,8 @@ class VitrinApp:
                 ).pack(anchor="e", padx=16, pady=5)
                 ttk.Label(
                     review,
-                    text="تأیید این پنجره اجازه انتشار همین نسخه در مقصد و زمان نمایش‌داده‌شده است. "
-                         "پس از شروع ارسال، نتیجه مبهم به‌صورت خودکار تکرار نخواهد شد.",
+                    text="تأیید این پنجره اجازه ثبت همین نسخه در صف سروری ایتایار برای مقصد و زمان نمایش‌داده‌شده است. "
+                         "پس از ثبت، لغو یا ویرایش باید از پنل ایتایار انجام شود؛ درخواست مبهم خودکار تکرار نمی‌شود.",
                     style="Muted.TLabel", wraplength=850, justify="right",
                 ).pack(anchor="e", padx=16, pady=5)
 
@@ -1581,7 +1581,7 @@ class VitrinApp:
                 actions = ttk.Frame(review)
                 actions.pack(fill="x", padx=16, pady=12)
                 ttk.Button(
-                    actions, text="تأیید و فعال‌سازی انتشار خودکار",
+                    actions, text="تأیید و ثبت در صف ایتایار",
                     command=confirm_schedule, style="Accent.TButton",
                 ).pack(side="right", padx=4)
                 ttk.Button(actions, text="بازگشت", command=review.destroy).pack(side="right", padx=4)
@@ -1667,7 +1667,7 @@ class VitrinApp:
             calendar_tree.heading("date", text="زمان")
             calendar_tree.heading("state", text="وضعیت انتشار")
             calendar_tree.heading("qa", text="QA")
-            calendar_tree.heading("result", text="شناسه پیام")
+            calendar_tree.heading("result", text="شناسه برنامه / پیام")
             calendar_tree.column("#0", width=300, anchor="e")
             calendar_tree.column("date", width=180, anchor="center")
             calendar_tree.column("state", width=150, anchor="center")
