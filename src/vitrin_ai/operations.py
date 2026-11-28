@@ -896,7 +896,7 @@ class BusinessOperations:
         ).fetchone()
         if row:
             raise OperationsError(
-                "انتشار این محتوا در حال انجام است؛ تا تعیین نتیجه ارسال، متن و رسانه قابل تغییر نیستند."
+                "این محتوا در حال ارسال یا در صف سروری ایتایار است؛ تا تعیین وضعیت نهایی، متن و رسانه قابل تغییر نیستند."
             )
 
     def get_content_draft(self, content_id: str) -> dict[str, Any] | None:
