@@ -259,3 +259,22 @@ def test_remote_scheduled_content_cannot_be_cancelled_or_edited(tmp_path, monkey
             operations.update_content_draft(content_id, title="تغییر", body="متن جدید")
     finally:
         store.close()
+
+
+
+def test_one_active_or_ambiguous_external_schedule_per_draft(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
+    try:
+        first = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+        assert operations.begin_scheduled_publication(first)
+        operations.complete_remote_scheduled_publication(
+            first, message_id=989, chat_id=-100123456789, chat_username="my_channel"
+        )
+        with pytest.raises(OperationsError, match="برنامه انتشار فعال"):
+            operations.plan_content_publication(
+                content_id, future_time(20), owner_confirmed=True, destination="my_channel"
+            )
+    finally:
+        store.close()
