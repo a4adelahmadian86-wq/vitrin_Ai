@@ -210,7 +210,7 @@ class VitrinApp:
         ).pack(anchor="e")
         ttk.Label(
             start_panel,
-            text="ویترین موضوعات و کارهای محتوایی را آماده می‌کند. می‌توانی کل مدیریت محتوا یا فقط تولید محتوا، بازاریابی محتوایی یا تحقیق را انتخاب کنی.",
+            text="چرخه کامل شامل تحلیل، تحقیق، انتخاب موضوع، تولید پیش‌نویس و آماده‌سازی انتشار است. با API مدل اجرا خودکارتر است؛ بدون API مسیر ChatGPT نیازمند ارسال و ثبت دستی پاسخ است.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         ).pack(anchor="e", fill="x", pady=(5, 10))
         scope_row = ttk.Frame(start_panel, style="Panel.TFrame")
