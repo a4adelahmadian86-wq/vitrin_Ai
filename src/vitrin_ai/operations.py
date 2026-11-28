@@ -999,6 +999,18 @@ class BusinessOperations:
                 normalized_destination = EitaaYarClient.validate_chat_id(destination)
             except EitaaYarError as exc:
                 raise OperationsError(str(exc)) from exc
+            active_schedule = self.db.execute(
+                """SELECT id FROM content_calendar
+                   WHERE content_id=? AND status='planned'
+                     AND publication_state IN ('ready','sending','remote_scheduled','ambiguous')
+                   LIMIT 1""",
+                (content_id,),
+            ).fetchone()
+            if active_schedule:
+                raise OperationsError(
+                    "برای این پیش‌نویس یک برنامه انتشار فعال یا با نتیجه نامشخص وجود دارد؛ "
+                    "برای جلوگیری از انتشار تکراری، برنامه دوم ثبت نمی‌شود."
+                )
             if len(attachments) > 1:
                 raise OperationsError("زمان‌بندی انتشار فعلاً فقط یک رسانه برای هر پست پشتیبانی می‌کند.")
             if not attachments and len(draft["body"]) > 4000:
