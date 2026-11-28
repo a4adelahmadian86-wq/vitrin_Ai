@@ -891,7 +891,7 @@ class BusinessOperations:
     def _ensure_no_scheduled_send_in_progress(self, content_id: str) -> None:
         row = self.db.execute(
             """SELECT id FROM content_calendar WHERE content_id=?
-               AND status='planned' AND publication_state IN ('sending','remote_scheduled') LIMIT 1""",
+               AND status='planned' AND publication_state IN ('sending','remote_scheduled','ambiguous') LIMIT 1""",
             (content_id,),
         ).fetchone()
         if row:
@@ -1206,11 +1206,11 @@ class BusinessOperations:
         cursor = self.db.execute(
             """UPDATE content_calendar SET status='cancelled',updated_at=?
                WHERE id=? AND status='planned'
-                 AND publication_state NOT IN ('sending','published','remote_scheduled')""",
+                 AND publication_state NOT IN ('sending','published','remote_scheduled','ambiguous')""",
             (utc_now(), schedule_id),
         )
         if cursor.rowcount != 1:
-            raise OperationsError("برنامه پیدا نشد، در حال ارسال است یا قبلاً تغییر وضعیت داده است.")
+            raise OperationsError("برنامه پیدا نشد، در صف سرور است، نتیجه آن مبهم است یا قبلاً تغییر وضعیت داده است.")
         self._event("content_calendar.cancelled", schedule_id)
         self.db.commit()
 
