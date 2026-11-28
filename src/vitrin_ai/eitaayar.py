@@ -144,18 +144,22 @@ class EitaaYarClient:
             raw=result,
         )
 
-    def send_file(self, chat_id: str, file_path: Path, *, caption: str = "") -> EitaaYarSendResult:
+    def send_file(self, chat_id: str, file_path: Path, *, caption: str = "",
+                   date: int | None = None) -> EitaaYarSendResult:
         destination = self.validate_chat_id(chat_id)
         path = Path(file_path).expanduser().resolve(strict=True)
         if not path.is_file() or path.stat().st_size <= 0 or path.stat().st_size > MAX_UPLOAD_BYTES:
             raise EitaaYarError("فایل پیوست خالی، نامعتبر یا بزرگ‌تر از سقف ۲۰ مگابایت است.")
         if len(caption) > 1000:
             raise EitaaYarError("توضیح پیوست بیش از ۱۰۰۰ نویسه است.")
+        if date is not None and (type(date) is not int or date <= 0):
+            raise EitaaYarError("زمان‌بندی API باید timestamp مثبت باشد.")
         content = path.read_bytes()
         boundary = "----VitrinAI" + uuid.uuid4().hex
         mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         parts = []
-        for name, value in (("chat_id", destination), ("caption", caption)):
+        for name, value in (("chat_id", destination), ("caption", caption),
+                            ("date", str(date) if date is not None else "")):
             if value:
                 parts.extend([
                     f"--{boundary}\r\n".encode(),
@@ -198,9 +202,27 @@ class EitaaYarClient:
             raise EitaaYarError("ایتایار ارسال فایل را تأیید نکرد.")
         result = data["result"]
         chat = result.get("chat") if isinstance(result.get("chat"), dict) else {}
+        returned_caption = result.get("caption")
+        if returned_caption is not None and returned_caption != caption:
+            raise EitaaYarError("زیرنویس بازگشتی با متن تأییدشده یکسان نیست؛ وضعیت ارسال نیازمند بررسی دستی است.")
         return EitaaYarSendResult(
             message_id=result.get("message_id"), chat_id=chat.get("id"),
-            chat_username=str(chat.get("username") or ""), text=caption, raw=result,
+            chat_username=str(chat.get("username") or ""),
+            text=str(returned_caption if returned_caption is not None else caption), raw=result,
+        )
+
+
+def verify_eitaayar_destination(chat_id: str, result: EitaaYarSendResult) -> None:
+    """Require the API response to identify the exact approved destination."""
+    expected = EitaaYarClient.validate_chat_id(chat_id)
+    if re.fullmatch(r"-?\\d{1,24}", expected):
+        if str(result.chat_id or "") != expected:
+            raise EitaaYarError(
+                "API پاسخ ارسال داد اما شناسه عددی مقصد با مقصد تأییدشده تطبیق ندارد؛ ارسال تکرار نشود."
+            )
+    elif result.chat_username.lstrip("@") != expected:
+        raise EitaaYarError(
+            "API پاسخ ارسال داد اما نام کاربری مقصد با مقصد تأییدشده تطبیق ندارد؛ ارسال تکرار نشود."
         )
 
 
