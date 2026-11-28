@@ -328,3 +328,25 @@ def test_owner_can_resolve_ambiguous_schedule_after_manual_eitaayar_check(tmp_pa
         operations.update_content_draft(not_found_content, title="نسخه اصلاحی", body="متن تازه")
     finally:
         store.close()
+
+
+
+def test_owner_can_record_remote_schedule_cancelled_in_eitaayar_panel(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
+    try:
+        schedule_id = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+        assert operations.begin_scheduled_publication(schedule_id)
+        operations.complete_remote_scheduled_publication(
+            schedule_id, message_id=990, chat_id=-100123456789, chat_username="my_channel"
+        )
+        with pytest.raises(OperationsError, match="تأیید صریح مالک"):
+            operations.confirm_remote_schedule_cancelled(schedule_id)
+        operations.confirm_remote_schedule_cancelled(schedule_id, owner_confirmed=True)
+        item = operations.get_content_calendar_item(schedule_id)
+        assert item["status"] == "cancelled"
+        assert item["publication_state"] == "cancelled"
+        operations.update_content_draft(content_id, title="نسخه جدید", body="متن جدید")
+    finally:
+        store.close()
