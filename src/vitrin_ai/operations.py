@@ -778,6 +778,7 @@ class BusinessOperations:
         draft = self.get_content_draft(content_id)
         if draft is None:
             raise OperationsError("پیش‌نویس محتوا برای افزودن رسانه پیدا نشد.")
+        self._ensure_no_scheduled_send_in_progress(content_id)
         try:
             source = Path(source_path).expanduser().resolve(strict=True)
             if not source.is_file():
@@ -837,6 +838,7 @@ class BusinessOperations:
         ).fetchone()
         if row is None:
             raise OperationsError("رسانه انتخاب‌شده پیدا نشد.")
+        self._ensure_no_scheduled_send_in_progress(row["content_id"])
         try:
             Path(row["stored_path"]).unlink(missing_ok=True)
         except OSError as exc:
@@ -885,6 +887,17 @@ class BusinessOperations:
             result.append(item)
         return result
 
+    def _ensure_no_scheduled_send_in_progress(self, content_id: str) -> None:
+        row = self.db.execute(
+            """SELECT id FROM content_calendar WHERE content_id=?
+               AND status='planned' AND publication_state='sending' LIMIT 1""",
+            (content_id,),
+        ).fetchone()
+        if row:
+            raise OperationsError(
+                "انتشار این محتوا در حال انجام است؛ تا تعیین نتیجه ارسال، متن و رسانه قابل تغییر نیستند."
+            )
+
     def get_content_draft(self, content_id: str) -> dict[str, Any] | None:
         row = self.db.execute(
             "SELECT * FROM content_drafts WHERE id=?", (content_id,)
@@ -902,6 +915,7 @@ class BusinessOperations:
         current = self.get_content_draft(content_id)
         if current is None:
             raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
+        self._ensure_no_scheduled_send_in_progress(content_id)
         normalized_title = self._required(title, "عنوان محتوا")
         normalized_body = self._required(body, "متن محتوا")
         normalized_sources = self._normalize_content_sources(
@@ -1187,6 +1201,7 @@ class BusinessOperations:
         row = self.db.execute("SELECT id FROM content_drafts WHERE id=?", (content_id,)).fetchone()
         if not row:
             raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
+        self._ensure_no_scheduled_send_in_progress(content_id)
         now = utc_now()
         self.db.execute(
             "UPDATE content_drafts SET qa_status=?,updated_at=? WHERE id=?",
@@ -1212,6 +1227,7 @@ class BusinessOperations:
             raise OperationsError("چک‌لیست QA محتوا باید همه معیارهای الزامی را داشته باشد.")
         if not isinstance(notes, str):
             raise OperationsError("یادداشت QA باید متن باشد.")
+        self._ensure_no_scheduled_send_in_progress(content_id)
         if any(type(checks[key]) is not bool for key in self.CONTENT_QA_CHECKS):
             raise OperationsError("نتیجه هر معیار QA باید درست/نادرست باشد.")
         row = self.db.execute(
