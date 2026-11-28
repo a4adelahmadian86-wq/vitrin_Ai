@@ -16,7 +16,7 @@ PRIMARY_MODEL = "openai/gpt-oss-120b"
 FAST_MODEL = "openai/gpt-oss-20b"
 EVALUATION_ONLY_MODELS = ("qwen/qwen3.8-27b",)
 MODEL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{2,99}$")
-SUGGESTED_MODELS = (PRIMARY_MODEL, FAST_MODEL, "llama-3.3-70b-versatile", "llama-3.1-8b-instant")
+SUGGESTED_MODELS = (PRIMARY_MODEL, FAST_MODEL)
 MAX_PROMPT_CHARS = 60_000
 MAX_OUTPUT_TOKENS = 8_000
 
@@ -165,13 +165,15 @@ class GroqAIProvider:
 
     def selected_model(self) -> str:
         model = self.store.get_setting("groq_model", PRIMARY_MODEL).strip()
-        if not MODEL_ID_RE.fullmatch(model):
+        if model not in SUGGESTED_MODELS:
             return PRIMARY_MODEL
         return model
 
     def set_model(self, model: str) -> None:
-        if not isinstance(model, str) or not MODEL_ID_RE.fullmatch(model.strip()):
-            raise AIProviderError("شناسه مدل معتبر نیست.")
+        if not isinstance(model, str) or model.strip() not in SUGGESTED_MODELS:
+            raise AIProviderError(
+                "برای تولید فقط GPT-OSS 120B یا GPT-OSS 20B مجاز است؛ Qwen 3.8 فعلاً فقط برای آزمون ارزیابی است."
+            )
         self.store.set_setting("groq_model", model.strip())
 
     def save_api_key(self, key: str) -> None:
