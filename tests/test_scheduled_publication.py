@@ -68,8 +68,14 @@ def test_ambiguous_and_interrupted_schedules_are_never_retried(tmp_path, monkeyp
         assert operations.get_content_calendar_item(first)["publication_state"] == "ambiguous"
         assert operations.list_due_content_calendar(now=datetime.now().astimezone() + timedelta(minutes=5)) == []
 
+        second_content_id = operations.create_content_draft(
+            title="پست دوم", body="متن دوم"
+        )
+        operations.record_content_qa(
+            second_content_id, {key: True for key in operations.CONTENT_QA_CHECKS}
+        )
         second = operations.plan_content_publication(
-            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+            second_content_id, future_time(), owner_confirmed=True, destination="my_channel"
         )
         assert operations.begin_scheduled_publication(second)
         assert operations.reconcile_interrupted_publications() == 1
