@@ -1631,8 +1631,9 @@ class VitrinApp:
             )
             ttk.Label(
                 calendar,
-                text="زمان‌بندی‌های سروری در ایتایار اجرا می‌شوند و نیاز به بازماندن ویترین ندارند. "
-                     "برنامه‌های ثبت‌شده در سرور را باید از پنل ایتایار لغو یا ویرایش کنی.",
+                text="زمان‌بندی‌های جدید در صف سروری ایتایار ثبت می‌شوند و نیاز به بازماندن ویترین ندارند. "
+                     "برنامه‌های قدیمی با وضعیت محلی هنوز به بازبودن ویترین نیاز دارند. "
+                     "لغو یا ویرایش برنامه‌های سروری از پنل ایتایار انجام می‌شود.",
                 style="Muted.TLabel", wraplength=1000, justify="right",
             ).pack(anchor="e", padx=16, pady=(0, 10))
             calendar_tree = ttk.Treeview(
@@ -1652,7 +1653,7 @@ class VitrinApp:
             calendar_tree.pack(fill="both", expand=True, padx=16, pady=8)
             state_labels = {
                 "internal": "فقط تقویم",
-                "ready": "منتظر موعد",
+                "ready": "زمان‌بندی محلی قدیمی",
                 "sending": "در حال ارسال",
                 "published": "منتشر شد",
                 "remote_scheduled": "در صف سروری ایتایار",
