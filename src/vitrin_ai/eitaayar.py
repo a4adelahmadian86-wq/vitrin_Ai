@@ -16,7 +16,7 @@ API_ORIGIN = "https://eitaayar.ir"
 MAX_RESPONSE_BYTES = 1_000_000
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 _TOKEN_RE = re.compile(r"^[A-Za-z0-9:_-]{12,512}$")
-_CHAT_RE = re.compile(r"^(?:@[A-Za-z0-9_]{3,64}|[A-Za-z0-9_]{3,64}|-?\\d{1,24})$")
+_CHAT_RE = re.compile(r"^(?:@[A-Za-z0-9_]{3,64}|[A-Za-z0-9_]{3,64}|-?\d{1,24})$")
 
 
 class EitaaYarError(RuntimeError):
