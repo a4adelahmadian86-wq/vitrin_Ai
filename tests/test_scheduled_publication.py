@@ -210,3 +210,52 @@ def test_draft_and_media_cannot_change_while_publication_is_sending(tmp_path, mo
             )
     finally:
         store.close()
+
+
+
+def test_remote_eitaayar_schedule_is_persisted_and_never_locally_retried(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
+    try:
+        schedule_id = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+        assert operations.begin_scheduled_publication(schedule_id)
+        operations.complete_remote_scheduled_publication(
+            schedule_id, message_id=987, chat_id=-100123456789, chat_username="my_channel"
+        )
+        item = operations.get_content_calendar_item(schedule_id)
+        assert item["status"] == "planned"
+        assert item["publication_state"] == "remote_scheduled"
+        assert item["remote_schedule_id"] == "987"
+        assert item["published_chat_username"] == "my_channel"
+        assert operations.list_due_content_calendar(
+            now=datetime.now().astimezone() + timedelta(days=2)
+        ) == []
+        with pytest.raises(OperationsError):
+            operations.cancel_content_schedule(schedule_id)
+        with pytest.raises(OperationsError, match="در حال انجام است"):
+            operations.update_content_draft(content_id, title="تغییر", body="متن جدید")
+        with pytest.raises(OperationsError, match="در حال انجام است"):
+            operations.record_content_qa(
+                content_id, {key: True for key in operations.CONTENT_QA_CHECKS}
+            )
+    finally:
+        store.close()
+
+
+def test_remote_scheduled_content_cannot_be_cancelled_or_edited(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
+    try:
+        schedule_id = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+        assert operations.begin_scheduled_publication(schedule_id)
+        operations.complete_remote_scheduled_publication(
+            schedule_id, message_id=988, chat_id=-100123456789, chat_username="my_channel"
+        )
+        with pytest.raises(OperationsError):
+            operations.cancel_content_schedule(schedule_id)
+        with pytest.raises(OperationsError, match="در حال انجام است"):
+            operations.update_content_draft(content_id, title="تغییر", body="متن جدید")
+    finally:
+        store.close()
