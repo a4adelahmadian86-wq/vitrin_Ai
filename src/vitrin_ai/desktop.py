@@ -1837,6 +1837,40 @@ class VitrinApp:
                 calendar, text="تعیین تکلیف نتیجه نامشخص",
                 command=resolve_ambiguous_selected,
             ).pack(anchor="e", padx=16, pady=(10, 4))
+
+            def confirm_remote_cancel_selected():
+                selected = calendar_tree.selection()
+                if not selected:
+                    return
+                item = self.operations.get_content_calendar_item(selected[0])
+                if not item or item["publication_state"] != "remote_scheduled":
+                    messagebox.showinfo(
+                        "برنامه سروری انتخاب نشده",
+                        "فقط برنامه‌هایی که در صف سروری ایتایار ثبت شده‌اند از این مسیر لغو می‌شوند.",
+                        parent=calendar,
+                    )
+                    return
+                if not messagebox.askyesno(
+                    "تأیید لغو در پنل ایتایار",
+                    "آیا شخصاً وارد پنل ایتایار شدی و لغو همین برنامه را تأیید می‌کنی؟ "
+                    "ویترین امکان لغو مستقیم برنامه سروری را ندارد.",
+                    parent=calendar,
+                ):
+                    return
+                try:
+                    self.operations.confirm_remote_schedule_cancelled(
+                        selected[0], owner_confirmed=True,
+                    )
+                except OperationsError as exc:
+                    messagebox.showerror("ثبت لغو ناموفق بود", str(exc), parent=calendar)
+                    return
+                calendar.destroy()
+                open_content_calendar()
+
+            ttk.Button(
+                calendar, text="ثبت لغو تأییدشده از پنل ایتایار",
+                command=confirm_remote_cancel_selected,
+            ).pack(anchor="e", padx=16, pady=4)
             ttk.Button(
                 calendar, text="لغو برنامه انتخاب‌شده",
                 command=cancel_selected,
