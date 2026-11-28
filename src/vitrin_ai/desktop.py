@@ -1529,11 +1529,11 @@ class VitrinApp:
                             if assets:
                                 result = client.send_file(
                                     channel, Path(assets[0]["stored_path"]),
-                                    caption=draft["body"], date=api_date,
+                                    caption=draft["body"], title=draft["title"], date=api_date,
                                 )
                             else:
                                 result = client.send_message(
-                                    channel, draft["body"], date=api_date,
+                                    channel, draft["body"], title=draft["title"], date=api_date,
                                 )
                             verify_eitaayar_destination(channel, result)
                         except Exception as exc:
@@ -3234,9 +3234,10 @@ class VitrinApp:
             self.store.db.commit()
             client = EitaaYarClient(token)
             result = (
-                client.send_file(channel, Path(attachment_paths[0]), caption=item["message"])
+                client.send_file(channel, Path(attachment_paths[0]), caption=item["message"],
+                                  title=matching_drafts[0]["title"])
                 if attachment_paths
-                else client.send_message(channel, item["message"])
+                else client.send_message(channel, item["message"], title=matching_drafts[0]["title"])
             )
             verify_eitaayar_destination(channel, result)
             self.store._event(
@@ -3327,10 +3328,10 @@ class VitrinApp:
                 if approved_assets:
                     result = client.send_file(
                         configured_channel, Path(approved_assets[0]["stored_path"]),
-                        caption=item["body"],
+                        caption=item["body"], title=item["title"],
                     )
                 else:
-                    result = client.send_message(configured_channel, item["body"])
+                    result = client.send_message(configured_channel, item["body"], title=item["title"])
             except Exception as exc:
                 error = str(exc)
 
