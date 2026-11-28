@@ -170,7 +170,9 @@ class GroqAIProvider:
         return model
 
     def set_model(self, model: str) -> None:
-        if not isinstance(model, str) or model.strip() not in SUGGESTED_MODELS:
+        if not isinstance(model, str) or not MODEL_ID_RE.fullmatch(model.strip()):
+            raise AIProviderError("شناسه مدل معتبر نیست.")
+        if model.strip() not in SUGGESTED_MODELS:
             raise AIProviderError(
                 "برای تولید فقط GPT-OSS 120B یا GPT-OSS 20B مجاز است؛ Qwen 3.8 فعلاً فقط برای آزمون ارزیابی است."
             )
