@@ -249,6 +249,7 @@ def build_channel_performance_brief(
         '{ "selected_topic": "...", "title": "...", "body": "متن کامل پست حداکثر ۴۰۰۰ نویسه", '
         '"cta": "...", "hashtags": ["..."], "source_urls": ["https://..."] }'
         '\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]\n'
+        "فیلد body باید با title دقیقاً در خط اول آغاز شود؛ عنوان را در body دوباره تکرار نکن. "
         "پست را منتشر نکن؛ فقط پیش‌نویس را بساز تا مالک بازبینی و تأیید کند."
     )
 
