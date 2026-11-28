@@ -297,11 +297,11 @@ class VitrinApp:
             command=self.test_eitaayar_connection,
         ).pack(side="right", padx=4)
         ttk.Button(
-            connect_actions, text="اتصال مرورگر (اختیاری)",
+            connect_actions, text="بازکردن Firefox اختیاری",
             command=self.start_eitaa_automation,
         ).pack(side="right", padx=4)
         ttk.Button(
-            connect_actions, text="بررسی صفحه مرورگر",
+            connect_actions, text="بررسی صفحه بازشده (اختیاری)",
             command=self.verify_eitaa_channel_connection,
         ).pack(side="right", padx=4)
         ttk.Button(
@@ -313,7 +313,7 @@ class VitrinApp:
             command=self.show_ai_settings,
         ).pack(side="left", padx=4)
         self.home_channel_connection_status = ttk.Label(
-            connect_panel, text="وضعیت: هنوز اتصال کنترل‌شده ایتا برقرار نشده است.",
+            connect_panel, text="Firefox اختیاری: هنوز صفحه ایتا بررسی نشده است؛ برای اتصال API و انتشار لازم نیست.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         )
         self.home_channel_connection_status.pack(anchor="e", fill="x", pady=(10, 0))
