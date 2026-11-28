@@ -106,3 +106,11 @@ def test_channel_performance_brief_keeps_public_sources_and_unknown_view_limits(
     assert "اطلاعات محرمانه" in brief
     assert "غیرقابل‌اعتماد" in brief
     assert "هیچ پستی را منتشر نکن" in brief
+
+
+
+def test_topic_planner_uses_explicit_evidence_weighted_scoring():
+    brief = build_channel_performance_brief("پروفایل", [], channel_profile={})
+    assert "نیاز مخاطب ۳۰٪" in brief
+    assert "قدرت شواهد ۲۵٪" in brief
+    assert "تناسب با هویت کانال ۲۰٪" in brief
