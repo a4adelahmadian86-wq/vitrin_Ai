@@ -144,3 +144,11 @@ def test_extract_selected_topic_draft_rejects_invalid_or_unsafe_payloads():
     [[/VITRIN_SELECTED_TOPIC_DRAFT]]"""
     with pytest.raises(ValueError, match="HTTPS"):
         extract_selected_topic_draft(unsafe)
+
+
+
+def test_topic_planner_uses_explicit_evidence_weighted_scoring():
+    brief = build_channel_performance_brief("پروفایل", [], channel_profile={})
+    assert "نیاز مخاطب ۳۰٪" in brief
+    assert "قدرت شواهد ۲۵٪" in brief
+    assert "تناسب با هویت کانال ۲۰٪" in brief
