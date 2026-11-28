@@ -145,13 +145,15 @@ class EitaaYarClient:
         )
 
     def send_file(self, chat_id: str, file_path: Path, *, caption: str = "",
-                   date: int | None = None) -> EitaaYarSendResult:
+                   title: str | None = None, date: int | None = None) -> EitaaYarSendResult:
         destination = self.validate_chat_id(chat_id)
         path = Path(file_path).expanduser().resolve(strict=True)
         if not path.is_file() or path.stat().st_size <= 0 or path.stat().st_size > MAX_UPLOAD_BYTES:
             raise EitaaYarError("فایل پیوست خالی، نامعتبر یا بزرگ‌تر از سقف ۲۰ مگابایت است.")
         if len(caption) > 1000:
             raise EitaaYarError("توضیح پیوست بیش از ۱۰۰۰ نویسه است.")
+        if title is not None and (not isinstance(title, str) or len(title) > 255):
+            raise EitaaYarError("عنوان رسانه معتبر نیست یا بیش از ۲۵۵ نویسه است.")
         if date is not None and (type(date) is not int or date <= 0):
             raise EitaaYarError("زمان‌بندی API باید timestamp مثبت باشد.")
         content = path.read_bytes()
@@ -159,6 +161,7 @@ class EitaaYarClient:
         mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         parts = []
         for name, value in (("chat_id", destination), ("caption", caption),
+                            ("title", title or ""),
                             ("date", str(date) if date is not None else "")):
             if value:
                 parts.extend([
