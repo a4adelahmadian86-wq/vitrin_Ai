@@ -40,6 +40,8 @@ def test_token_and_chat_id_validation():
     with pytest.raises(EitaaYarError):
         EitaaYarClient.validate_chat_id("@bad channel")
     assert EitaaYarClient.validate_chat_id("@my_channel") == "my_channel"
+    assert EitaaYarClient.validate_chat_id("123456789") == "123456789"
+    assert EitaaYarClient.validate_chat_id("-100123456789") == "-100123456789"
 
 
 def test_get_me_uses_documented_endpoint_and_parses_bot():
