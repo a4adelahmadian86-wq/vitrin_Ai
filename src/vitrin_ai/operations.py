@@ -1186,6 +1186,23 @@ class BusinessOperations:
             self._event(f"content_calendar.{state}", schedule_id, str(error)[:500])
             self.db.commit()
 
+    def confirm_remote_schedule_cancelled(
+        self, schedule_id: str, *, owner_confirmed: bool = False
+    ) -> None:
+        if owner_confirmed is not True:
+            raise OperationsError("ثبت لغو برنامه سروری نیازمند تأیید صریح مالک پس از بررسی پنل ایتایار است.")
+        cursor = self.db.execute(
+            """UPDATE content_calendar SET status='cancelled',publication_state='cancelled',
+               publication_error='مالک لغو برنامه را در پنل ایتایار تأیید کرد.',
+               updated_at=?
+               WHERE id=? AND status='planned' AND publication_state='remote_scheduled'""",
+            (utc_now(), schedule_id),
+        )
+        if cursor.rowcount != 1:
+            raise OperationsError("برنامه سروری فعال پیدا نشد یا قبلاً تعیین تکلیف شده است.")
+        self._event("content_calendar.remote_cancelled_confirmed", schedule_id)
+        self.db.commit()
+
     def resolve_ambiguous_scheduled_publication(
         self, schedule_id: str, *, found_in_eitaayar: bool,
         owner_confirmed: bool = False, remote_schedule_id: str = "",
