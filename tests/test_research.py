@@ -295,3 +295,20 @@ def test_channel_content_research_is_bound_to_approval_and_topic_stage(tmp_path,
     assert "متن صفحه عمومی برای تحلیل موضوع" in prompt
     assert "تأییدنشده" in prompt
     store.close()
+
+
+
+def test_channel_research_collects_multiple_results_per_query():
+    class Client:
+        def __init__(self):
+            self.query = ""
+        def navigate_public_research(self, url):
+            self.query = url
+        def execute_script(self, script):
+            return [
+                {"title": f"منبع {i}", "url": f"https://source{i}.example.org/article", "snippet": "شاهد عمومی"}
+                for i in range(3)
+            ]
+    sources = collect_market_research(Client(), ["موضوع کانال"])
+    assert len(sources) == 3
+    assert len({item.url for item in sources}) == 3
