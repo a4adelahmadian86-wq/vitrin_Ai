@@ -66,6 +66,10 @@ def test_ambiguous_and_interrupted_schedules_are_never_retried(tmp_path, monkeyp
         assert operations.begin_scheduled_publication(first)
         operations.fail_scheduled_publication(first, "network timeout", ambiguous=True)
         assert operations.get_content_calendar_item(first)["publication_state"] == "ambiguous"
+        with pytest.raises(OperationsError, match="نتیجه آن مبهم است"):
+            operations.cancel_content_schedule(first)
+        with pytest.raises(OperationsError, match="در حال ارسال یا در صف سروری ایتایار"):
+            operations.update_content_draft(content_id, title="تغییر پس از ابهام", body="متن جدید")
         assert operations.list_due_content_calendar(now=datetime.now().astimezone() + timedelta(minutes=5)) == []
 
         second_content_id = operations.create_content_draft(
