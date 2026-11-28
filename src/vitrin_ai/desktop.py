@@ -3355,8 +3355,9 @@ class VitrinApp:
         actions = ttk.Frame(panel)
         actions.pack(anchor="e")
         ttk.Button(actions, text="ذخیره تأییدها و کلید", command=self.save_groq_settings).pack(side="right", padx=4)
-        ttk.Button(actions, text="آزمون اتصال و کیفیت فارسی", command=self.run_groq_benchmark,
+        ttk.Button(actions, text="آزمون اتصال کوتاه (۱ درخواست)", command=self.run_groq_connection_test,
                    style="Accent.TButton").pack(side="right", padx=4)
+        ttk.Button(actions, text="مقایسه کیفیت مدل‌ها (۶ درخواست)", command=self.run_groq_benchmark).pack(side="right", padx=4)
         ttk.Button(actions, text="حذف کلید", command=self.delete_groq_key).pack(side="right", padx=4)
         ttk.Button(actions, text="تنظیم ZDR", command=lambda: self.open_browser(
             "https://console.groq.com/settings/data-controls"
@@ -3390,6 +3391,34 @@ class VitrinApp:
     def delete_groq_key(self):
         self.groq_ai.clear_api_key()
         self.groq_status.configure(text="کلید رمزگذاری‌شده از رایانه حذف شد.")
+
+    def run_groq_connection_test(self):
+        if not self.groq_ai.is_ready():
+            messagebox.showwarning(
+                "اتصال قفل است",
+                "تأییدهای حریم خصوصی را کامل و کلید API را ذخیره کن.",
+                parent=self.root,
+            )
+            return
+        self.groq_status.configure(
+            text="آزمون اتصال کوتاه با یک درخواست مصنوعی و بدون داده شخصی در حال اجراست…"
+        )
+
+        def worker():
+            try:
+                result = self.groq_ai.test_connection()
+                detail = (
+                    f"اتصال موفق است؛ مدل: {result['model']}؛ "
+                    f"مصرف این آزمون: {result['usage']['total_tokens']} توکن."
+                )
+            except Exception as exc:
+                detail = f"آزمون اتصال ناموفق بود: {exc}"
+            try:
+                self.root.after(0, lambda value=detail: self.groq_status.configure(text=value))
+            except tk.TclError:
+                pass
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def run_groq_benchmark(self):
         if not self.groq_ai.is_ready():
