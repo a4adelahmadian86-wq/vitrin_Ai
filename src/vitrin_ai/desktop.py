@@ -23,7 +23,7 @@ from .research import ResearchError, build_channel_research_queries, collect_mar
 from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectionError, EitaaPageError)
 from .eitaa_public import (PublicEitaaChannelReader, PublicChannelError, build_public_post_inspiration_brief)
 from .channel_analytics import analyze_channel_topics, build_channel_performance_brief, extract_selected_topic_draft, summarize_public_channel
-from .eitaayar import EitaaYarClient, EitaaYarTokenStore, EitaaYarError
+from .eitaayar import EitaaYarClient, EitaaYarTokenStore, EitaaYarError, verify_eitaayar_destination
 
 
 def resource_path(relative: str) -> Path:
@@ -1506,8 +1506,8 @@ class VitrinApp:
             ttk.Entry(dialog, textvariable=time_var, justify="right").pack(fill="x", padx=16, pady=(4, 10))
             ttk.Label(
                 dialog,
-                text="با تأیید نهایی، همین متن و رسانه در موعد مقرر منتشر می‌شود. ویترین باید باز و آنلاین باشد؛ "
-                     "اگر بیش از ۱۵ دقیقه از موعد بگذرد، انتشار خودکار متوقف می‌شود.",
+                text="با تأیید نهایی، برنامه انتشار در صف سروری ایتایار ثبت می‌شود و ویترین لازم نیست باز بماند. "
+                     "پس از ثبت، لغو یا ویرایش برنامه باید از پنل ایتایار انجام شود؛ ویترین API لغو برنامه سروری ندارد.",
                 style="Muted.TLabel", wraplength=430, justify="right",
             ).pack(anchor="e", padx=16, pady=4)
 
@@ -1562,24 +1562,79 @@ class VitrinApp:
 
                 def confirm_schedule():
                     try:
+                        token = self.eitaayar_token_store.load()
                         schedule_id = self.operations.plan_content_publication(
                             selected_id["value"], local_time.isoformat(timespec="minutes"),
                             owner_confirmed=True, destination=channel,
                         )
-                    except (ValueError, OperationsError) as exc:
+                        if not self.operations.begin_scheduled_publication(schedule_id):
+                            raise OperationsError("ثبت درخواست زمان‌بندی در وضعیت مورد انتظار ممکن نشد.")
+                    except (ValueError, OperationsError, EitaaYarError, OSError) as exc:
                         messagebox.showerror("ثبت زمان‌بندی ناموفق بود", str(exc), parent=review)
                         return
                     review.destroy()
                     dialog.destroy()
-                    messagebox.showinfo(
-                        "انتشار خودکار فعال شد",
-                        f"زمان‌بندی ثبت شد. شناسه برنامه: {schedule_id}\n"
-                        "برای انتشار، ویترین باید در زمان مقرر باز و آنلاین باشد. "
-                        "اگر برنامه بسته باشد، ارسال در زمان دیگری به‌صورت خودکار جبران نمی‌شود؛ "
-                        "برنامه‌های بیش از ۱۵ دقیقه دیرشده منقضی می‌شوند.",
-                        parent=window,
+                    self.mission_status.configure(
+                        text=f"در حال ثبت زمان‌بندی «{draft['title']}» در سرور ایتایار؛ ارسال تکراری خودکار غیرفعال است."
                     )
-                    open_content_calendar()
+
+                    def worker():
+                        result = None
+                        error = None
+                        try:
+                            client = EitaaYarClient(token)
+                            api_date = int(local_time.timestamp())
+                            if assets:
+                                result = client.send_file(
+                                    channel, Path(assets[0]["stored_path"]),
+                                    caption=draft["body"], date=api_date,
+                                )
+                            else:
+                                result = client.send_message(
+                                    channel, draft["body"], date=api_date,
+                                )
+                            verify_eitaayar_destination(channel, result)
+                        except Exception as exc:
+                            error = str(exc)
+
+                        def finish():
+                            if error:
+                                self.operations.fail_scheduled_publication(
+                                    schedule_id, error, ambiguous=True
+                                )
+                                self.mission_status.configure(
+                                    text="ثبت برنامه در ایتایار تأیید نشد یا نتیجه مبهم است؛ ارسال خودکار تکرار نمی‌شود."
+                                )
+                                messagebox.showwarning(
+                                    "نتیجه زمان‌بندی قطعی نیست",
+                                    f"{error}\n\nبرای جلوگیری از ثبت تکراری، درخواست دوباره ارسال نشد. "
+                                    "صف زمان‌بندی ایتایار را دستی بررسی کن.",
+                                    parent=window,
+                                )
+                            else:
+                                self.operations.complete_remote_scheduled_publication(
+                                    schedule_id, message_id=result.message_id,
+                                    chat_id=result.chat_id, chat_username=result.chat_username,
+                                )
+                                self.mission_status.configure(
+                                    text=f"زمان‌بندی «{draft['title']}» در صف سروری ایتایار ثبت شد."
+                                )
+                                messagebox.showinfo(
+                                    "زمان‌بندی در ایتایار ثبت شد",
+                                    f"درخواست زمان‌بندی پذیرفته شد. شناسه برنامه در ایتایار: {result.message_id or 'در پاسخ نبود'}\n"
+                                    f"مقصد بازگشتی: {result.chat_username or result.chat_id}\n"
+                                    f"زمان محلی انتشار: {local_time:%Y-%m-%d %H:%M}\n\n"
+                                    "ویترین لازم نیست در موعد انتشار باز باشد. لغو یا ویرایش برنامه را از پنل ایتایار انجام بده.",
+                                    parent=window,
+                                )
+                            open_content_calendar()
+
+                        try:
+                            self.root.after(0, finish)
+                        except tk.TclError:
+                            pass
+
+                    threading.Thread(target=worker, daemon=True).start()
 
                 actions = ttk.Frame(review)
                 actions.pack(fill="x", padx=16, pady=12)
@@ -1658,8 +1713,8 @@ class VitrinApp:
             )
             ttk.Label(
                 calendar,
-                text="انتشار فقط برای برنامه‌هایی فعال است که مالک متن کامل و مقصد را تأیید کرده باشد. "
-                     "ویترین باید در موعد مقرر باز و آنلاین باشد؛ موارد بیش از ۱۵ دقیقه دیرشده منقضی می‌شوند.",
+                text="زمان‌بندی‌های سروری در ایتایار اجرا می‌شوند و نیاز به بازماندن ویترین ندارند. "
+                     "برنامه‌های ثبت‌شده در سرور را باید از پنل ایتایار لغو یا ویرایش کنی.",
                 style="Muted.TLabel", wraplength=1000, justify="right",
             ).pack(anchor="e", padx=16, pady=(0, 10))
             calendar_tree = ttk.Treeview(
@@ -1682,6 +1737,7 @@ class VitrinApp:
                 "ready": "منتظر موعد",
                 "sending": "در حال ارسال",
                 "published": "منتشر شد",
+                "remote_scheduled": "در صف سروری ایتایار",
                 "ambiguous": "نتیجه نامشخص",
                 "failed": "متوقف",
                 "expired": "منقضی",
@@ -1693,13 +1749,22 @@ class VitrinApp:
                         item["scheduled_at"],
                         state_labels.get(item["publication_state"], item["publication_state"]),
                         item["qa_status"],
-                        item["published_message_id"] or "—",
+                        item["remote_schedule_id"] or item["published_message_id"] or "—",
                     ),
                 )
 
             def cancel_selected():
                 selected = calendar_tree.selection()
                 if not selected:
+                    return
+                selected_item = self.operations.get_content_calendar_item(selected[0])
+                if selected_item and selected_item["publication_state"] == "remote_scheduled":
+                    messagebox.showwarning(
+                        "لغو از پنل ایتایار",
+                        "این برنامه در صف سروری ایتایار ثبت شده است. ویترین API لغو برنامه سروری ندارد؛ "
+                        "برای لغو یا ویرایش، از پنل ایتایار اقدام کن.",
+                        parent=calendar,
+                    )
                     return
                 if not messagebox.askyesno(
                     "لغو زمان‌بندی",
@@ -3140,11 +3205,7 @@ class VitrinApp:
                 if attachment_paths
                 else client.send_message(channel, item["message"])
             )
-            if result.chat_username and result.chat_username.lstrip("@") != channel:
-                raise EitaaYarError(
-                    "API پیام را پذیرفت اما نام کاربری کانال بازگشتی با مقصد تأییدشده فرق دارد؛ "
-                    "ارسال تکرار نشود و کانال را دستی بررسی کن."
-                )
+            verify_eitaayar_destination(channel, result)
             self.store._event(
                 "eitaayar.message_sent", approval_id,
                 f"message_id={result.message_id}; chat_id={result.chat_id}; username={result.chat_username}",
@@ -3248,14 +3309,12 @@ class VitrinApp:
                         text=f"نتیجه انتشار «{item['title']}» نامشخص است؛ برای جلوگیری از تکرار، ارسال مجدد انجام نمی‌شود."
                     )
                     return
-                if result.chat_username and result.chat_username.lstrip("@") != configured_channel:
-                    self.operations.fail_scheduled_publication(
-                        schedule_id,
-                        "نام کاربری مقصد بازگشتی با کانال تأییدشده تطبیق ندارد.",
-                        ambiguous=True,
-                    )
+                try:
+                    verify_eitaayar_destination(configured_channel, result)
+                except EitaaYarError as exc:
+                    self.operations.fail_scheduled_publication(schedule_id, str(exc), ambiguous=True)
                     self.mission_status.configure(
-                        text="API پاسخ ارسال داد اما هویت مقصد در پاسخ تطبیق نداشت؛ کانال را دستی بررسی کن."
+                        text="API پاسخ داد اما هویت مقصد تطبیق نداشت؛ نتیجه نامشخص است و باید کانال دستی بررسی شود."
                     )
                     return
                 self.operations.complete_scheduled_publication(
