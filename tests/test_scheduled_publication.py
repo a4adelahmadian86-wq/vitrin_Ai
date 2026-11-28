@@ -208,13 +208,13 @@ def test_draft_and_media_cannot_change_while_publication_is_sending(tmp_path, mo
             content_id, future_time(), owner_confirmed=True, destination="my_channel"
         )
         assert operations.begin_scheduled_publication(schedule_id)
-        with pytest.raises(OperationsError, match="در حال انجام است"):
+        with pytest.raises(OperationsError, match="در حال ارسال یا در صف سروری ایتایار"):
             operations.update_content_draft(content_id, title="ویرایش", body="متن جدید")
-        with pytest.raises(OperationsError, match="در حال انجام است"):
+        with pytest.raises(OperationsError, match="در حال ارسال یا در صف سروری ایتایار"):
             operations.add_content_asset(content_id, source)
-        with pytest.raises(OperationsError, match="در حال انجام است"):
+        with pytest.raises(OperationsError, match="در حال ارسال یا در صف سروری ایتایار"):
             operations.delete_content_asset(asset_id)
-        with pytest.raises(OperationsError, match="در حال انجام است"):
+        with pytest.raises(OperationsError, match="در حال ارسال یا در صف سروری ایتایار"):
             operations.record_content_qa(
                 content_id, {key: True for key in operations.CONTENT_QA_CHECKS}
             )
@@ -243,9 +243,9 @@ def test_remote_eitaayar_schedule_is_persisted_and_never_locally_retried(tmp_pat
         ) == []
         with pytest.raises(OperationsError):
             operations.cancel_content_schedule(schedule_id)
-        with pytest.raises(OperationsError, match="در حال انجام است"):
+        with pytest.raises(OperationsError, match="در حال ارسال یا در صف سروری ایتایار"):
             operations.update_content_draft(content_id, title="تغییر", body="متن جدید")
-        with pytest.raises(OperationsError, match="در حال انجام است"):
+        with pytest.raises(OperationsError, match="در حال ارسال یا در صف سروری ایتایار"):
             operations.record_content_qa(
                 content_id, {key: True for key in operations.CONTENT_QA_CHECKS}
             )
@@ -265,7 +265,7 @@ def test_remote_scheduled_content_cannot_be_cancelled_or_edited(tmp_path, monkey
         )
         with pytest.raises(OperationsError):
             operations.cancel_content_schedule(schedule_id)
-        with pytest.raises(OperationsError, match="در حال انجام است"):
+        with pytest.raises(OperationsError, match="در حال ارسال یا در صف سروری ایتایار"):
             operations.update_content_draft(content_id, title="تغییر", body="متن جدید")
     finally:
         store.close()
