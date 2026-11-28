@@ -1723,10 +1723,66 @@ class VitrinApp:
                 calendar.destroy()
                 open_content_calendar()
 
+            def resolve_ambiguous_selected():
+                selected = calendar_tree.selection()
+                if not selected:
+                    return
+                item = self.operations.get_content_calendar_item(selected[0])
+                if not item or item["publication_state"] != "ambiguous":
+                    messagebox.showinfo(
+                        "نیاز به بررسی نیست",
+                        "فقط برنامه‌هایی که نتیجه API آن‌ها نامشخص است از این مسیر تعیین تکلیف می‌شوند.",
+                        parent=calendar,
+                    )
+                    return
+                found = messagebox.askyesno(
+                    "بررسی صف ایتایار",
+                    "پنل ایتایار را بازبینی کن. آیا همین برنامه را در صف زمان‌بندی ایتایار پیدا کردی؟\n\n"
+                    "بله: برنامه در صف سرور ثبت شده و متن قفل می‌ماند.\n"
+                    "خیر: در مرحله بعد باید نبود آن را نیز صریحاً تأیید کنی.",
+                    parent=calendar,
+                )
+                if found:
+                    remote_id = simpledialog.askstring(
+                        "شناسه برنامه ایتایار",
+                        "شناسه برنامه در پنل ایتایار (اختیاری):",
+                        parent=calendar,
+                    )
+                    try:
+                        self.operations.resolve_ambiguous_scheduled_publication(
+                            selected[0], found_in_eitaayar=True,
+                            owner_confirmed=True, remote_schedule_id=remote_id or "",
+                        )
+                    except OperationsError as exc:
+                        messagebox.showerror("تعیین وضعیت ناموفق بود", str(exc), parent=calendar)
+                        return
+                else:
+                    absent = messagebox.askyesno(
+                        "تأیید نهایی نبود برنامه",
+                        "آیا شخصاً صف ایتایار را بررسی کردی و مطمئنی این برنامه در سرور ثبت نشده است؟ "
+                        "فقط در صورت اطمینان، ادامه بده؛ بعد از این تأیید امکان تلاش مجدد برای همین پیش‌نویس باز می‌شود.",
+                        parent=calendar,
+                    )
+                    if not absent:
+                        return
+                    try:
+                        self.operations.resolve_ambiguous_scheduled_publication(
+                            selected[0], found_in_eitaayar=False, owner_confirmed=True,
+                        )
+                    except OperationsError as exc:
+                        messagebox.showerror("تعیین وضعیت ناموفق بود", str(exc), parent=calendar)
+                        return
+                calendar.destroy()
+                open_content_calendar()
+
+            ttk.Button(
+                calendar, text="تعیین تکلیف نتیجه نامشخص",
+                command=resolve_ambiguous_selected,
+            ).pack(anchor="e", padx=16, pady=(10, 4))
             ttk.Button(
                 calendar, text="لغو برنامه انتخاب‌شده",
                 command=cancel_selected,
-            ).pack(anchor="e", padx=16, pady=10)
+            ).pack(anchor="e", padx=16, pady=(4, 10))
 
 
         ttk.Button(left, text="پیش‌نویس جدید", command=new_draft).pack(fill="x", pady=(8, 4))
