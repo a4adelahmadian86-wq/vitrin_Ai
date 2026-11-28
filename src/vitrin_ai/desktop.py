@@ -466,7 +466,7 @@ class VitrinApp:
                     try:
                         with client:
                             sources = collect_market_research(client, queries=queries)
-                            pages = collect_market_pages(client, sources, limit=2)
+                            pages = collect_market_pages(client, sources, limit=3)
                         break
                     except EitaaConnectionError as exc:
                         last_error = exc
