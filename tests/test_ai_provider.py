@@ -181,8 +181,9 @@ def test_windows_dpapi_secret_roundtrip(tmp_path):
 
 def test_selected_model_is_saved_and_used_by_default(tmp_path, monkeypatch):
     store, provider = configured_provider(tmp_path)
-    provider.set_model("llama-3.3-70b-versatile")
-    assert provider.selected_model() == "llama-3.3-70b-versatile"
+    from vitrin_ai.ai_provider import FAST_MODEL
+    provider.set_model(FAST_MODEL)
+    assert provider.selected_model() == FAST_MODEL
     seen = {}
 
     class Response:
@@ -198,10 +199,19 @@ def test_selected_model_is_saved_and_used_by_default(tmp_path, monkeypatch):
 
     monkeypatch.setattr("urllib.request.build_opener", lambda *args: FakeOpener())
     provider.complete(task_type="writing", prompt="متن عمومی")
-    assert seen["model"] == "llama-3.3-70b-versatile"
+    assert seen["model"] == FAST_MODEL
 
 
 def test_invalid_model_id_is_rejected(tmp_path):
     _, provider = configured_provider(tmp_path)
     with pytest.raises(AIProviderError, match="شناسه مدل"):
         provider.set_model("not a model")
+
+
+
+@pytest.mark.parametrize("model", ["qwen/qwen3.8-27b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"])
+def test_evaluation_only_or_deprecated_models_cannot_be_selected_for_production(tmp_path, model):
+    _, provider = configured_provider(tmp_path)
+    with pytest.raises(AIProviderError, match="فقط GPT-OSS"):
+        provider.set_model(model)
+    assert provider.selected_model() == PRIMARY_MODEL
