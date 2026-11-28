@@ -290,6 +290,10 @@ def extract_selected_topic_draft(text: str) -> dict[str, object]:
     selected_topic = required_string("selected_topic", 160)
     title = required_string("title", 160)
     body = required_string("body", 4000)
+    if not body.startswith(title):
+        body = f"{title}\\n\\n{body}"
+        if len(body) > 4000:
+            raise ValueError("متن پست با افزودن عنوان از سقف ۴۰۰۰ نویسه بیشتر شد.")
     cta = payload.get("cta", "")
     if not isinstance(cta, str):
         raise ValueError("CTA باید متن باشد.")
