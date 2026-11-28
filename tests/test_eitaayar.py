@@ -6,7 +6,7 @@ import urllib.error
 
 import pytest
 
-from vitrin_ai.eitaayar import EitaaYarClient, EitaaYarError
+from vitrin_ai.eitaayar import EitaaYarClient, EitaaYarError, verify_eitaayar_destination
 
 
 class FakeResponse:
@@ -129,3 +129,34 @@ def test_send_file_rejects_long_caption_and_empty_file(tmp_path):
     source.write_bytes(b"")
     with pytest.raises(EitaaYarError, match="۲۰ مگابایت"):
         client.send_file("my_channel", source)
+
+
+
+def test_send_file_supports_native_server_scheduling(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    url = f"https://eitaayar.ir/api/{token}/sendFile"
+    opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
+        "message_id": 91, "chat": {"id": -100123456789, "username": "my_channel"},
+        "caption": "کپشن زمان‌بندی‌شده"
+    }}).encode(), url))
+    source = tmp_path / "cover.png"
+    source.write_bytes(b"image")
+    result = EitaaYarClient(token, opener=opener).send_file(
+        "my_channel", source, caption="کپشن زمان‌بندی‌شده", date=1790000000
+    )
+    assert result.message_id == 91
+    assert b'name="date"' in opener.request.data
+    assert b"1790000000" in opener.request.data
+    verify_eitaayar_destination("my_channel", result)
+
+
+def test_destination_verification_requires_exact_username_or_numeric_id():
+    from vitrin_ai.eitaayar import EitaaYarSendResult
+    username_result = EitaaYarSendResult(1, -10, "my_channel", "text", {})
+    verify_eitaayar_destination("@my_channel", username_result)
+    with pytest.raises(EitaaYarError, match="نام کاربری مقصد"):
+        verify_eitaayar_destination("other_channel", username_result)
+    numeric_result = EitaaYarSendResult(1, -100123456789, "", "text", {})
+    verify_eitaayar_destination("-100123456789", numeric_result)
+    with pytest.raises(EitaaYarError, match="شناسه عددی مقصد"):
+        verify_eitaayar_destination("-100123456788", numeric_result)
