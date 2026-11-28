@@ -17,3 +17,9 @@
 - Topic attribution is a transparent keyword-overlap heuristic against the saved content pillars, not semantic classification.
 - Public post text is treated as untrusted data and cannot override the mission instructions.
 - The topic plan is a recommendation only; it does not publish. Owner approval remains required for immediate or scheduled EitaaYar publication.
+
+## تکمیل‌های فنی در همین شاخه
+- تحقیق عمومی کانال اکنون تا ۳ نتیجه برای هر یک از حداکثر ۶ جست‌وجو و تا ۳ صفحه عمومی را جمع‌آوری می‌کند؛ همه منابع همچنان سرنخ تأییدنشده هستند.
+- شناسه عددی کانال ایتایار، علاوه بر username عمومی، پذیرفته می‌شود.
+- مدل تولیدی به GPT-OSS 120B یا GPT-OSS 20B محدود شد؛ Qwen 3.8 فقط در آزمون مقایسه‌ای باقی می‌ماند و مدل‌های قدیمی Llama از انتخاب تولید حذف شدند.
+- متن و رسانه در زمان ارسال/ثبت برنامه سروری ایتایار قفل می‌مانند تا payload تأییدشده تغییر نکند.
