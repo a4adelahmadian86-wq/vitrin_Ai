@@ -1186,6 +1186,38 @@ class BusinessOperations:
             self._event(f"content_calendar.{state}", schedule_id, str(error)[:500])
             self.db.commit()
 
+    def resolve_ambiguous_scheduled_publication(
+        self, schedule_id: str, *, found_in_eitaayar: bool,
+        owner_confirmed: bool = False, remote_schedule_id: str = "",
+    ) -> None:
+        if owner_confirmed is not True:
+            raise OperationsError("رفع ابهام فقط پس از تأیید صریح مالک مجاز است.")
+        if type(found_in_eitaayar) is not bool:
+            raise OperationsError("نتیجه بررسی دستی پنل ایتایار معتبر نیست.")
+        if not isinstance(remote_schedule_id, str) or len(remote_schedule_id) > 128:
+            raise OperationsError("شناسه برنامه سروری معتبر نیست.")
+        state = "remote_scheduled" if found_in_eitaayar else "failed"
+        detail = (
+            "مالک پس از بررسی دستی پنل ایتایار، وجود برنامه در صف سرور را تأیید کرد."
+            if found_in_eitaayar else
+            "مالک پس از بررسی دستی پنل ایتایار، نبود برنامه در صف سرور را تأیید کرد؛ ارسال مجدد خودکار انجام نشد."
+        )
+        cursor = self.db.execute(
+            """UPDATE content_calendar SET publication_state=?,remote_schedule_id=?,
+               publication_error=?,updated_at=?
+               WHERE id=? AND status='planned' AND publication_state='ambiguous'""",
+            (state, remote_schedule_id.strip(), "" if found_in_eitaayar else detail,
+             utc_now(), schedule_id),
+        )
+        if cursor.rowcount != 1:
+            raise OperationsError("برنامه مبهم پیدا نشد یا قبلاً تعیین تکلیف شده است.")
+        self._event(
+            "content_calendar.ambiguous_resolved",
+            schedule_id,
+            ("found_in_eitaayar;" if found_in_eitaayar else "not_found_in_eitaayar;") + detail,
+        )
+        self.db.commit()
+
     def reconcile_interrupted_publications(self) -> int:
         rows = self.db.execute(
             "SELECT id FROM content_calendar WHERE status='planned' AND publication_state='sending'"
