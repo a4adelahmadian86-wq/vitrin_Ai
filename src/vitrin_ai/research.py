@@ -20,7 +20,7 @@ MAX_QUERIES = 6
 MAX_TITLE_CHARS = 300
 MAX_SNIPPET_CHARS = 600
 MAX_PAGE_CHARS = 2500
-MAX_PAGES_PER_MISSION = 2
+MAX_PAGES_PER_MISSION = 3
 VISIBLE_PAGE_SCRIPT = r"""
 return (() => {
   const body = document.body;
@@ -238,7 +238,7 @@ def collect_market_research(client, queries: list[str] | None = None) -> list[Se
     seen: set[str] = set()
     for query in chosen:
         try:
-            items = collect_visible_search_results(client, query, limit=1)
+            items = collect_visible_search_results(client, query, limit=3)
         except ResearchError:
             continue
         for item in items:
