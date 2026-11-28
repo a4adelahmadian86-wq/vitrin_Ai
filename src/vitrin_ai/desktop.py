@@ -3347,6 +3347,13 @@ class VitrinApp:
         }
         for key, label in labels.items():
             ttk.Checkbutton(panel, text=label, variable=self.groq_consent_vars[key]).pack(anchor="e", pady=2)
+        ttk.Label(
+            panel,
+            text="مدل اصلی تولید: OpenAI GPT-OSS 120B؛ گزینه سریع‌تر: GPT-OSS 20B. "
+                 "Qwen 3.8 27B فقط در آزمون مقایسه کیفیت فارسی اجرا می‌شود و برای تولید روزمره انتخاب‌پذیر نیست. "
+                 "با پایان سهمیه رایگان، ویترین متوقف می‌شود و به مدل پولی یا سرویس دیگر سوئیچ نمی‌کند.",
+            style="Muted.TLabel", justify="right", wraplength=950,
+        ).pack(anchor="e", fill="x", pady=(0, 6))
         model_row = ttk.Frame(panel)
         model_row.pack(fill="x", pady=6)
         ttk.Label(model_row, text="شناسه مدل Groq:").pack(side="right", padx=5)
