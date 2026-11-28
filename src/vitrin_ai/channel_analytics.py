@@ -291,7 +291,7 @@ def extract_selected_topic_draft(text: str) -> dict[str, object]:
     title = required_string("title", 160)
     body = required_string("body", 4000)
     if not body.startswith(title):
-        body = f"{title}\\n\\n{body}"
+        body = f"{title}\n\n{body}"
         if len(body) > 4000:
             raise ValueError("متن پست با افزودن عنوان از سقف ۴۰۰۰ نویسه بیشتر شد.")
     cta = payload.get("cta", "")
