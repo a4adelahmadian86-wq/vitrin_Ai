@@ -16,7 +16,7 @@ API_ORIGIN = "https://eitaayar.ir"
 MAX_RESPONSE_BYTES = 1_000_000
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 _TOKEN_RE = re.compile(r"^[A-Za-z0-9:_-]{12,512}$")
-_CHAT_RE = re.compile(r"^@[A-Za-z0-9_]{3,64}$|^[A-Za-z0-9_]{3,64}$")
+_CHAT_RE = re.compile(r"^(?:@[A-Za-z0-9_]{3,64}|[A-Za-z0-9_]{3,64}|-?\\d{1,24})$")
 
 
 class EitaaYarError(RuntimeError):
@@ -63,7 +63,7 @@ class EitaaYarClient:
     @staticmethod
     def validate_chat_id(chat_id: str) -> str:
         if not isinstance(chat_id, str) or not _CHAT_RE.fullmatch(chat_id.strip()):
-            raise EitaaYarError("شناسه کانال نامعتبر است؛ شناسه پنل یا نام کاربری عمومی بدون @ را وارد کن.")
+            raise EitaaYarError("شناسه مقصد معتبر نیست؛ نام کاربری کانال یا شناسه عددی دریافتی از پنل ایتایار را وارد کن.")
         return chat_id.strip().lstrip("@")
 
     def _request(self, method: str, fields: dict[str, Any] | None = None) -> dict[str, Any]:
