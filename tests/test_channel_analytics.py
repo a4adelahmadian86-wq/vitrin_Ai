@@ -128,7 +128,7 @@ def test_extract_selected_topic_draft_validates_and_returns_only_post_content():
     result = extract_selected_topic_draft(text)
     assert result["selected_topic"] == "آموزش کاربردی هوش مصنوعی"
     assert result["title"] == "۵ کاربرد هوش مصنوعی"
-    assert result["body"] == "۵ کاربرد هوش مصنوعی\\n\\nمتن کامل پست با CTA و هشتگ"
+    assert result["body"] == "۵ کاربرد هوش مصنوعی\n\nمتن کامل پست با CTA و هشتگ"
     assert result["source_urls"] == ["https://example.com/source"]
 
 
