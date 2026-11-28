@@ -298,7 +298,7 @@ class VitrinApp:
             command=self.show_ai_settings,
         ).pack(side="left", padx=4)
         self.home_channel_connection_status = ttk.Label(
-            connect_panel, text="وضعیت: هنوز اتصال کنترل‌شده ایتا برقرار نشده است.",
+            connect_panel, text="Firefox اختیاری: هنوز صفحه ایتا بررسی نشده است؛ برای اتصال API و انتشار لازم نیست.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         )
         self.home_channel_connection_status.pack(anchor="e", fill="x", pady=(10, 0))
