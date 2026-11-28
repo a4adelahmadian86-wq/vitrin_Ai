@@ -197,6 +197,7 @@ class BusinessOperations:
             "published_chat_id": "TEXT NOT NULL DEFAULT ''",
             "published_chat_username": "TEXT NOT NULL DEFAULT ''",
             "publication_error": "TEXT NOT NULL DEFAULT ''",
+            "remote_schedule_id": "TEXT NOT NULL DEFAULT ''",
         }
         for column, declaration in calendar_migrations.items():
             if column not in calendar_columns:
@@ -890,7 +891,7 @@ class BusinessOperations:
     def _ensure_no_scheduled_send_in_progress(self, content_id: str) -> None:
         row = self.db.execute(
             """SELECT id FROM content_calendar WHERE content_id=?
-               AND status='planned' AND publication_state='sending' LIMIT 1""",
+               AND status='planned' AND publication_state IN ('sending','remote_scheduled') LIMIT 1""",
             (content_id,),
         ).fetchone()
         if row:
@@ -1128,6 +1129,22 @@ class BusinessOperations:
         self.db.commit()
         return True
 
+    def complete_remote_scheduled_publication(
+        self, schedule_id: str, *, message_id: str | int | None,
+        chat_id: str | int | None, chat_username: str = "",
+    ) -> None:
+        cursor = self.db.execute(
+            """UPDATE content_calendar SET publication_state='remote_scheduled',
+               remote_schedule_id=?,published_chat_id=?,published_chat_username=?,
+               publication_error='',updated_at=?
+               WHERE id=? AND status='planned' AND publication_state='sending'""",
+            (str(message_id or ""), str(chat_id or ""), chat_username, utc_now(), schedule_id),
+        )
+        if cursor.rowcount != 1:
+            raise OperationsError("وضعیت برنامه زمان‌بندی برای ثبت پاسخ ایتایار تغییر کرده است.")
+        self._event("content_calendar.remote_scheduled", schedule_id, f"remote_schedule_id={message_id}")
+        self.db.commit()
+
     def complete_scheduled_publication(
         self, schedule_id: str, *, message_id: str | int | None,
         chat_id: str | int | None, chat_username: str = "",
@@ -1177,7 +1194,7 @@ class BusinessOperations:
         cursor = self.db.execute(
             """UPDATE content_calendar SET status='cancelled',updated_at=?
                WHERE id=? AND status='planned'
-                 AND publication_state NOT IN ('sending','published')""",
+                 AND publication_state NOT IN ('sending','published','remote_scheduled')""",
             (utc_now(), schedule_id),
         )
         if cursor.rowcount != 1:
