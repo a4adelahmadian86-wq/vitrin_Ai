@@ -15,3 +15,12 @@
 - The cycle creates a draft only; QA, owner review, destination confirmation, and publishing approval remain required.
 
 - Home now presents EitaaYar API token/channel setup and a safe getMe connection test as the primary publishing connection. Firefox is explicitly optional and is not required for sending or scheduling channel posts.
+
+## تکمیل چرخه و انتشار سروری
+- چرخه یک‌کلیکی، تحلیل کانال، تحقیق عمومی چندمنبعی، انتخاب موضوع و تولید پیش‌نویس را در یک جریان به هم متصل می‌کند.
+- زمان‌بندی با پارامتر date در API ایتایار به صف سروری ارسال می‌شود؛ ویترین لازم نیست هنگام موعد انتشار باز بماند.
+- شناسه برنامه سروری در تقویم ثبت می‌شود. چون API عمومی لغو برنامه سروری را در اختیار ویترین نمی‌گذارد، لغو/ویرایش باید از پنل ایتایار انجام شود.
+- پس از ثبت در صف سرور، متن و پیوست‌های تأییدشده در ویترین قفل می‌مانند.
+- نتیجه مبهم هرگز خودکار تکرار نمی‌شود و تطبیق مقصد از پاسخ API الزامی است.
+- شناسه عددی مقصد ایتایار نیز پشتیبانی می‌شود.
+- مدل اصلی تولید GPT-OSS 120B، گزینه سریع‌تر GPT-OSS 20B و Qwen 3.8 فقط مدل ارزیابی باقی می‌ماند.
