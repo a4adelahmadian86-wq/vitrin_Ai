@@ -288,3 +288,43 @@ def test_one_active_or_ambiguous_external_schedule_per_draft(tmp_path, monkeypat
             )
     finally:
         store.close()
+
+
+
+def test_owner_can_resolve_ambiguous_schedule_after_manual_eitaayar_check(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
+    try:
+        found = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+        assert operations.begin_scheduled_publication(found)
+        operations.fail_scheduled_publication(found, "network timeout", ambiguous=True)
+        with pytest.raises(OperationsError, match="تأیید صریح مالک"):
+            operations.resolve_ambiguous_scheduled_publication(
+                found, found_in_eitaayar=False
+            )
+        operations.resolve_ambiguous_scheduled_publication(
+            found, found_in_eitaayar=True, owner_confirmed=True, remote_schedule_id="remote-123"
+        )
+        item = operations.get_content_calendar_item(found)
+        assert item["publication_state"] == "remote_scheduled"
+        assert item["remote_schedule_id"] == "remote-123"
+        with pytest.raises(OperationsError, match="در حال ارسال یا در صف سروری ایتایار"):
+            operations.update_content_draft(content_id, title="تغییر", body="متن جدید")
+
+        not_found_content = operations.create_content_draft(title="پست دیگر", body="متن دیگر")
+        operations.record_content_qa(
+            not_found_content, {key: True for key in operations.CONTENT_QA_CHECKS}
+        )
+        not_found = operations.plan_content_publication(
+            not_found_content, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+        assert operations.begin_scheduled_publication(not_found)
+        operations.fail_scheduled_publication(not_found, "network timeout", ambiguous=True)
+        operations.resolve_ambiguous_scheduled_publication(
+            not_found, found_in_eitaayar=False, owner_confirmed=True
+        )
+        assert operations.get_content_calendar_item(not_found)["publication_state"] == "failed"
+        operations.update_content_draft(not_found_content, title="نسخه اصلاحی", body="متن تازه")
+    finally:
+        store.close()
