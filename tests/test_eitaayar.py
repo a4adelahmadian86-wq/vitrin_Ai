@@ -50,6 +50,18 @@ def test_token_and_chat_id_validation():
 
 
 
+
+def test_publishing_target_must_match_public_channel_profile():
+    from vitrin_ai.eitaayar import validate_eitaayar_channel_target
+
+    assert validate_eitaayar_channel_target("@my_channel", "MY_CHANNEL") == "my_channel"
+    with pytest.raises(EitaaYarError, match="در مشخصات کانال ثبت کن"):
+        validate_eitaayar_channel_target("my_channel", "")
+    with pytest.raises(EitaaYarError, match="دقیقاً با نام کاربری عمومی"):
+        validate_eitaayar_channel_target("other_channel", "my_channel")
+
+
+
 def test_numeric_destinations_are_blocked_before_any_send_request(tmp_path):
     token = "bot123456:abcdefghijklmnop"
     opener = FakeOpener()
