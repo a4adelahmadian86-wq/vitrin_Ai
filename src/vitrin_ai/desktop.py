@@ -112,7 +112,7 @@ class VitrinApp:
         self._style()
         self._build()
         self.refresh()
-        if self.w02_import_error:
+        if self.w02_import_error and not getattr(self.root, "_vitrin_smoke_test", False):
             messagebox.showwarning("ورود شواهد W02", self.w02_import_error, parent=self.root)
         self.root.after(1000, self._poll_pending_approvals)
         self.root.after(5000, self._scheduled_backup_tick)
@@ -3991,6 +3991,7 @@ def main():
     root = tk.Tk()
     if smoke_test:
         root.withdraw()
+        root._vitrin_smoke_test = True
     try:
         app = VitrinApp(root)
     except (DatabaseIntegrityError, ValueError) as exc:
@@ -4010,6 +4011,11 @@ def main():
                 raise RuntimeError("Windows package startup smoke test: required channel UI widgets are missing.")
             if not app.w02_evidence_path.is_file():
                 raise RuntimeError("Windows package startup smoke test: bundled W02 evidence file is missing.")
+            if app.w02_import_error:
+                raise RuntimeError(
+                    "Windows package startup smoke test: bundled W02 evidence could not be imported: "
+                    + app.w02_import_error
+                )
         finally:
             app.store.close()
             try:
