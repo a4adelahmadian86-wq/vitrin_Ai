@@ -4020,9 +4020,9 @@ class VitrinApp:
         panel.pack(fill="x", pady=12)
         ttk.Label(
             panel,
-            text="توکن را از پنل ایتایار دریافت کن و شناسه دقیق کانال را از بخش کانال‌ها وارد کن. "
+            text="توکن را از پنل ایتایار دریافت کن و نام کاربری عمومی کانال را بدون @ وارد کن. "
                  "توکن فقط با DPAPI ویندوز برای همین کاربر رمزگذاری می‌شود. آزمون اتصال فقط getMe را اجرا می‌کند "
-                 "و هیچ پیامی نمی‌فرستد. API عمومی ایتایار متد مستقلی برای تأیید کانال پیش از ارسال مستند نکرده است؛ "
+                 "و هیچ پیامی نمی‌فرستد. برای جلوگیری از ارسال پیام شخصی، شناسه عددی پذیرفته نمی‌شود و فقط username عمومی کانال مجاز است؛ "
                  "بنابراین مقصدی که وارد می‌کنی باید دقیقاً شناسه پنل ایتایار یا نام کاربری عمومی کانال باشد.",
             style="Muted.TLabel", justify="right", wraplength=950,
         ).pack(anchor="e", fill="x", pady=(0, 8))
@@ -4033,7 +4033,7 @@ class VitrinApp:
         ttk.Entry(token_row, textvariable=self.eitaayar_token_var, show="•", width=54).pack(side="right", padx=5)
         channel_row = ttk.Frame(panel)
         channel_row.pack(fill="x", pady=4)
-        ttk.Label(channel_row, text="شناسه کانال / username:").pack(side="right", padx=5)
+        ttk.Label(channel_row, text="نام کاربری عمومی کانال:").pack(side="right", padx=5)
         self.eitaayar_channel_var = tk.StringVar(value=self.store.get_setting("eitaayar_channel_id", ""))
         ttk.Entry(channel_row, textvariable=self.eitaayar_channel_var, width=40, justify="left").pack(side="right", padx=5)
         actions = ttk.Frame(panel)
