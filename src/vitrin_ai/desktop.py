@@ -629,11 +629,14 @@ class VitrinApp:
                         messagebox.showwarning("اجرای مأموریت متوقف شد", error, parent=self.root)
                     else:
                         draft_id = None
-                        try:
-                            draft_id = self._save_delivery_to_content_library(mission_id, result)
-                            draft_note = f"\n\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
-                        except (OperationsError, OSError, KeyError, ValueError) as exc:
-                            draft_note = f"\n\nذخیره در کتابخانه محتوا انجام نشد: {exc}"
+                        if mission["scope"] in {"channel_management", "channel_content"}:
+                            try:
+                                draft_id = self._save_delivery_to_content_library(mission_id, result)
+                                draft_note = f"\n\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
+                            except (OperationsError, OSError, KeyError, ValueError) as exc:
+                                draft_note = f"\n\nاستخراج پیش‌نویس ساختاریافته انجام نشد: {exc}"
+                        else:
+                            draft_note = "\n\nاین خروجی گزارش تحلیلی است؛ به‌عنوان پست قابل انتشار وارد کتابخانه نشد."
                         self.mission_status.configure(text=f"اجرای {result['stage_count']} مرحله پایان یافت؛ خروجی نهایی برای بازبینی آماده است. ادعاها و منابع باید راستی‌آزمایی شوند.")
                         messagebox.showinfo(
                             "خروجی آماده بازبینی است",
@@ -780,11 +783,14 @@ class VitrinApp:
                 return
             draft_note = ""
             draft_id = None
-            try:
-                draft_id = self._save_delivery_to_content_library(mission_id, result)
-                draft_note = f"\n\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
-            except (OperationsError, OSError, KeyError, ValueError) as exc:
-                draft_note = f"\n\nذخیره در کتابخانه محتوا انجام نشد: {exc}"
+            if mission["scope"] in {"channel_management", "channel_content"}:
+                try:
+                    draft_id = self._save_delivery_to_content_library(mission_id, result)
+                    draft_note = f"\n\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
+                except (OperationsError, OSError, KeyError, ValueError) as exc:
+                    draft_note = f"\n\nاستخراج پیش‌نویس ساختاریافته انجام نشد: {exc}"
+            else:
+                draft_note = "\n\nاین خروجی گزارش تحلیلی است؛ به‌عنوان پست قابل انتشار وارد کتابخانه نشد."
             window.destroy()
             self.refresh_missions()
             self.refresh()
