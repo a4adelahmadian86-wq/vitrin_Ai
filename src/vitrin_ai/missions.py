@@ -215,18 +215,31 @@ class MissionManager:
                 if not source.is_file():
                     raise MissionError(f"فایل پیوست معتبر نیست: {source.name}")
                 size = source.stat().st_size
-                total_bytes += size
-                if size > 100 * 1024 * 1024 or total_bytes > 300 * 1024 * 1024:
+                if size > 100 * 1024 * 1024 or total_bytes + size > 300 * 1024 * 1024:
                     raise MissionError("حجم پیوست‌ها بیش از حد مجاز است (۱۰۰ مگابایت برای هر فایل و ۳۰۰ مگابایت مجموع).")
                 base.mkdir(parents=True, exist_ok=True)
                 target = base / f"{len(copied)+1:02d}_{source.name}"
-                shutil.copy2(source, target)
-                digest = hashlib.sha256(target.read_bytes()).hexdigest()
+                digest_builder = hashlib.sha256()
+                copied_size = 0
+                with source.open("rb") as input_file, target.open("xb") as output_file:
+                    while True:
+                        chunk = input_file.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        copied_size += len(chunk)
+                        if copied_size > 100 * 1024 * 1024 or total_bytes + copied_size > 300 * 1024 * 1024:
+                            raise MissionError("حجم پیوست هنگام کپی از سقف مجاز عبور کرد.")
+                        output_file.write(chunk)
+                        digest_builder.update(chunk)
+                    output_file.flush()
+                if copied_size <= 0 or copied_size != size:
+                    raise MissionError("اندازه پیوست هنگام کپی تغییر کرد؛ ثبت مأموریت متوقف شد.")
+                total_bytes += copied_size
                 copied.append({
                     "name": source.name,
                     "stored_path": str(target),
-                    "size_bytes": size,
-                    "sha256": digest,
+                    "size_bytes": copied_size,
+                    "sha256": digest_builder.hexdigest(),
                 })
             now = utc_now()
             plan = PLAN_TEMPLATES[scope]
