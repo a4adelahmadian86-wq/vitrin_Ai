@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
-from .missions import MISSION_SCOPES, MissionError
+from .missions import MISSION_SCOPES, SUPPORTED_MISSION_SCOPES, MissionError
 from .browser import AI_WEB_PROVIDERS, DEFAULT_AI_PROVIDER
 from .store import utc_now
 
@@ -116,6 +116,10 @@ class WebAIHandoff:
         if row is None:
             raise MissionError("مأموریت پیدا نشد.")
         mission = dict(row)
+        if mission["scope"] not in SUPPORTED_MISSION_SCOPES:
+            raise WebAIHandoffError(
+                "این مأموریت خارج از دامنه دستیار محتوای کانال است؛ ارسال آن به سرویس وب مسدود شد."
+            )
         if mission["status"] not in {"waiting_for_executor", "waiting_for_web_response"}:
             raise WebAIHandoffError("این مأموریت در وضعیت آماده ارسال به سرویس وب نیست.")
         mission["attachments"] = json.loads(mission.pop("attachments_json"))
@@ -168,6 +172,10 @@ class WebAIHandoff:
         if row is None:
             raise MissionError("مأموریت پیدا نشد.")
         mission = dict(row)
+        if mission["scope"] not in SUPPORTED_MISSION_SCOPES:
+            raise WebAIHandoffError(
+                "این مأموریت خارج از دامنه دستیار محتوای کانال است؛ ثبت پاسخ آن مسدود شد."
+            )
         if mission["status"] != "waiting_for_web_response":
             raise WebAIHandoffError("این مأموریت در انتظار پاسخ سرویس وب نیست.")
         event = self.db.execute(
