@@ -32,6 +32,12 @@ def test_desktop_constructs_and_refreshes_before_showing_window(tmp_path, monkey
         assert not hasattr(app, "eitaa_inbox")
         assert app.scope_combo.winfo_exists()
         assert app.scope_choice.get() == desktop.MISSION_SCOPES["channel_management"]
+        assert app.settings_notebook.winfo_exists()
+        assert app.settings_notebook.index("end") == 2
+        app.show_eitaayar_settings()
+        assert app.settings_notebook.index(app.settings_notebook.select()) == 1
+        app.show_ai_settings()
+        assert app.settings_notebook.index(app.settings_notebook.select()) == 0
         assert app._scope_by_label[app.scope_choice.get()] == "channel_management"
         assert set(app._scope_by_label.values()) == {
             "channel_management", "channel_content", "marketing", "market_research"
