@@ -2132,7 +2132,13 @@ class VitrinApp:
             save_draft()
             if not selected_id["value"]:
                 return
-            draft = self.operations.get_content_draft(selected_id["value"])
+            try:
+                publication_snapshot = self.operations.content_publication_snapshot(selected_id["value"])
+            except (OperationsError, OSError) as exc:
+                messagebox.showerror("نسخه انتشار", str(exc), parent=window)
+                return
+            draft = publication_snapshot["draft"]
+            assets = publication_snapshot["assets"]
             if not draft or draft["qa_status"] != "passed":
                 messagebox.showwarning(
                     "کنترل کیفیت لازم است",
@@ -2155,7 +2161,6 @@ class VitrinApp:
                     parent=window,
                 )
                 return
-            assets = self.operations.list_content_assets(selected_id["value"])
             if len(assets) > 1:
                 messagebox.showwarning(
                     "تعداد رسانه‌ها",
@@ -2185,9 +2190,7 @@ class VitrinApp:
                     message=draft["body"],
                     attachments=[asset["stored_path"] for asset in assets],
                 )
-                approved_snapshot = self.operations.content_publication_snapshot_sha256(
-                    selected_id["value"]
-                )
+                approved_snapshot = publication_snapshot["sha256"]
                 self.store._event(
                     "eitaayar.content_approval_linked",
                     approval_id,
