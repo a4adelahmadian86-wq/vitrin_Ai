@@ -125,3 +125,35 @@ def test_manual_chatgpt_handoff_includes_channel_research_as_untrusted_evidence(
         assert "غیرقابل‌اعتمادند" in prompt
     finally:
         store.close()
+
+
+def test_legacy_non_channel_missions_are_blocked_from_web_handoff(tmp_path):
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        manager.db.execute(
+            "UPDATE mission_runs SET scope='private_messages' WHERE id=?", (mission_id,)
+        )
+        manager.db.commit()
+        with pytest.raises(ChatGPTWebHandoffError, match="خارج از دامنه"):
+            handoff.prepare(mission_id)
+        with pytest.raises(ChatGPTWebHandoffError, match="خارج از دامنه"):
+            handoff.deliver(mission_id, "پاسخ کامل " * 100)
+    finally:
+        store.close()
+
+
+def test_scope_change_after_web_prompt_blocks_response_import(tmp_path):
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        handoff.prepare(mission_id)
+        manager.db.execute(
+            "UPDATE mission_runs SET scope='projects' WHERE id=?", (mission_id,)
+        )
+        manager.db.commit()
+        with pytest.raises(ChatGPTWebHandoffError, match="خارج از دامنه"):
+            handoff.deliver(mission_id, "پاسخ کامل " * 100)
+        assert not list((tmp_path / "deliveries" / mission_id).glob("delivery-v*.md"))
+    finally:
+        store.close()
