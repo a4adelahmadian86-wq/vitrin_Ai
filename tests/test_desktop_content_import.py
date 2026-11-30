@@ -1,4 +1,5 @@
 import hashlib
+from pathlib import Path
 
 import pytest
 
@@ -56,7 +57,10 @@ def _delivery(tmp_path, mission, *, with_stages=True):
         stage.write_text(stage_text, encoding="utf-8")
         result.update({
             "stage_count": len(mission["plan"]),
-            "stages": [{
+            "stages": [
+                {"stage": index + 1, "title": title}
+                for index, title in enumerate(mission["plan"][:-1])
+            ] + [{
                 "stage": len(mission["plan"]),
                 "title": mission["plan"][-1],
                 "artifact_path": str(stage),
@@ -95,7 +99,6 @@ def test_channel_draft_import_rejects_tampered_final_stage(tmp_path):
     mission = {"scope": "channel_content", "title": "مأموریت", "brief": "", "plan": ["تحقیق", "تولید"]}
     app = _app(mission)
     result = _delivery(tmp_path, mission)
-    Path = __import__("pathlib").Path
     Path(result["stages"][-1]["artifact_path"]).write_text("tampered", encoding="utf-8")
 
     with pytest.raises(OperationsError, match="تمامیت خروجی مرحله نهایی"):
