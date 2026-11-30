@@ -400,6 +400,11 @@ class VitrinApp:
     def _on_home_mousewheel(self, event):
         if not self.home_shell.winfo_ismapped():
             return
+        try:
+            if event.widget.winfo_toplevel() is not self.root:
+                return
+        except (AttributeError, tk.TclError):
+            return
         if getattr(event, "num", None) == 4:
             self.home_canvas.yview_scroll(-3, "units")
         elif getattr(event, "num", None) == 5:
