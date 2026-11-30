@@ -172,12 +172,14 @@ def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
     source = tmp_path / "cover.png"
     source.write_bytes(b"fake-image")
     result = EitaaYarClient(token, opener=opener).send_file(
-        "@my_channel", source, caption="کپشن"
+        "@my_channel", source, caption="کپشن", title="عنوان پست"
     )
     assert result.message_id == 91
     assert result.chat_username == "my_channel"
     assert result.chat_type == "public"
     assert b'name="chat_id"' in opener.request.data
+    assert b'name="title"' in opener.request.data
+    assert "عنوان پست".encode("utf-8") in opener.request.data
     assert b'name="file"; filename="cover.png"' in opener.request.data
     assert b"fake-image" in opener.request.data
     assert "multipart/form-data" in opener.request.get_header("Content-type")
