@@ -437,23 +437,21 @@ class GroqMissionExecutor:
                 and index == CHANNEL_RESEARCH_STAGE_INDEX[mission["scope"]]
                 else ""
             )
-            approved_urls: set[str] = set()
-            if stage_id == "S02":
-                approved_urls = {
-                    item["url"] for item in (
-                        self.missions.list_research_sources(mission_id)
-                        + self.missions.list_research_pages(mission_id)
-                    )
-                }
-                # Public Eitaa post URLs embedded in the owner-approved channel
-                # snapshot are legitimate citations; never trust arbitrary brief URLs.
-                for candidate in extract_urls(mission["brief"]):
-                    parsed = urlsplit(candidate)
-                    if (
-                        parsed.scheme == "https" and parsed.hostname == "eitaa.com"
-                        and parsed.username is None and parsed.password is None
-                    ):
-                        approved_urls.add(candidate)
+            approved_urls: set[str] = {
+                item["url"] for item in (
+                    self.missions.list_research_sources(mission_id)
+                    + self.missions.list_research_pages(mission_id)
+                )
+            }
+            # Carry the same evidence allowlist through later stages so a final
+            # structured post can cite sources approved during S02.
+            for candidate in extract_urls(mission["brief"]):
+                parsed = urlsplit(candidate)
+                if (
+                    parsed.scheme == "https" and parsed.hostname == "eitaa.com"
+                    and parsed.username is None and parsed.password is None
+                ):
+                    approved_urls.add(candidate)
             quality_gate = validate_stage_output(stage_id, content, approved_urls)
             if quality_gate["status"] == "blocked":
                 codes = ", ".join(item["code"] for item in quality_gate["findings"]
