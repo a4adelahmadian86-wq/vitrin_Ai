@@ -77,7 +77,7 @@ def test_scheduled_claim_holds_sqlite_write_lock_during_revalidation(tmp_path, m
 
         monkeypatch.setattr(operations, "get_content_calendar_item", inspect_under_lock)
         assert operations.begin_scheduled_publication(schedule_id) is True
-        assert operations.get_content_calendar_item(schedule_id)["publication_state"] == "sending"
+        assert original_get(schedule_id)["publication_state"] == "sending"
     finally:
         contender.close()
         store.close()
