@@ -125,3 +125,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - The AI provider reachability probe now identifies the actual package version in its User-Agent instead of a stale development version; a mocked-network regression test covers the request.
 
 - Media uploads preserve the original owner-supplied filename (after multipart-header sanitization) instead of exposing the app's internal UUID storage name.
+
+- Publishable draft import now checks URLs embedded directly in the title/body against the mission's captured public evidence, not only the structured source list; invented inline links are rejected with regression coverage.
