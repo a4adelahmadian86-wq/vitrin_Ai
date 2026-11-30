@@ -43,3 +43,13 @@ def test_desktop_constructs_and_refreshes_before_showing_window(tmp_path, monkey
         if app is not None:
             app.store.close()
         root.destroy()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="The hidden Tk entrypoint smoke test is Windows-only.")
+def test_desktop_main_smoke_test_mode_constructs_and_closes_cleanly(tmp_path, monkeypatch):
+    import sys
+    from vitrin_ai import desktop
+
+    monkeypatch.setattr(desktop, "app_data_dir", lambda: tmp_path)
+    monkeypatch.setattr(sys, "argv", ["Vitrin.exe", "--smoke-test"])
+    desktop.main()
