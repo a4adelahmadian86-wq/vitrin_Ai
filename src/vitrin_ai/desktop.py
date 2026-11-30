@@ -178,8 +178,26 @@ class VitrinApp:
 
         # Only the three owner-facing activities are shown in the main window.
         # Technical workspaces stay internal and are not exposed as navigation.
-        self.home = ttk.Frame(self.root, padding=(28, 8, 28, 18))
-        self.home.pack(fill="both", expand=True)
+        self.home_shell = ttk.Frame(self.root)
+        self.home_shell.pack(fill="both", expand=True)
+        self.home_canvas = tk.Canvas(
+            self.home_shell, background=BG, highlightthickness=0, borderwidth=0
+        )
+        self.home_scrollbar = ttk.Scrollbar(
+            self.home_shell, orient="vertical", command=self.home_canvas.yview
+        )
+        self.home_canvas.configure(yscrollcommand=self.home_scrollbar.set)
+        self.home_scrollbar.pack(side="right", fill="y")
+        self.home_canvas.pack(side="left", fill="both", expand=True)
+        self.home = ttk.Frame(self.home_canvas, padding=(28, 8, 28, 18))
+        self._home_canvas_window = self.home_canvas.create_window(
+            (0, 0), window=self.home, anchor="nw"
+        )
+        self.home.bind("<Configure>", self._update_home_scrollregion)
+        self.home_canvas.bind("<Configure>", self._resize_home_canvas_window)
+        self.root.bind_all("<MouseWheel>", self._on_home_mousewheel, add="+")
+        self.root.bind_all("<Button-4>", self._on_home_mousewheel, add="+")
+        self.root.bind_all("<Button-5>", self._on_home_mousewheel, add="+")
         self.tasks = ttk.Frame(self.root, padding=18)
         self.connections = ttk.Frame(self.root, padding=18)
         self.workflow_tab = ttk.Frame(self.root, padding=18)
@@ -373,13 +391,29 @@ class VitrinApp:
         self.backup_status.pack(side="right")
         ttk.Button(footer, text="تنظیم اتصال هوش مصنوعی", command=self.show_ai_settings).pack(side="left")
 
+    def _update_home_scrollregion(self, _event=None):
+        self.home_canvas.configure(scrollregion=self.home_canvas.bbox("all"))
+
+    def _resize_home_canvas_window(self, event):
+        self.home_canvas.itemconfigure(self._home_canvas_window, width=event.width)
+
+    def _on_home_mousewheel(self, event):
+        if not self.home_shell.winfo_ismapped():
+            return
+        if getattr(event, "num", None) == 4:
+            self.home_canvas.yview_scroll(-3, "units")
+        elif getattr(event, "num", None) == 5:
+            self.home_canvas.yview_scroll(3, "units")
+        elif getattr(event, "delta", 0):
+            self.home_canvas.yview_scroll(int(-event.delta / 120), "units")
+
     def show_ai_settings(self):
-        self.home.pack_forget()
+        self.home_shell.pack_forget()
         self.ai_tab.pack(fill="both", expand=True)
 
     def show_home(self):
         self.ai_tab.pack_forget()
-        self.home.pack(fill="both", expand=True)
+        self.home_shell.pack(fill="both", expand=True)
 
     def start_selected_mission(self):
         if self._start_running:
