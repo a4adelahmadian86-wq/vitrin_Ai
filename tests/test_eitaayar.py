@@ -160,6 +160,7 @@ def test_destination_verification_requires_exact_username_or_numeric_id():
     from vitrin_ai.eitaayar import EitaaYarSendResult
     username_result = EitaaYarSendResult(1, -10, "my_channel", "text", {})
     verify_eitaayar_destination("@my_channel", username_result)
+    verify_eitaayar_destination("@MY_CHANNEL", username_result)
     with pytest.raises(EitaaYarError, match="نام کاربری مقصد"):
         verify_eitaayar_destination("other_channel", username_result)
     numeric_result = EitaaYarSendResult(1, -100123456789, "", "text", {})
