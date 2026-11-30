@@ -510,9 +510,11 @@ class GroqMissionExecutor:
         version = 1 + len(list(folder.glob("delivery-v*.md")))
         target = folder / f"delivery-v{version}.md"
         research_summary = (
-            "- تحقیق S02: حداکثر دو صفحه عمومی و چند snippet قابل‌مشاهده از Firefox ثبت شده‌اند؛ این موارد مستقل راستی‌آزمایی نشده‌اند.\n"
-            if mission["scope"] in {"business", "market_research"} else
-            "- این مأموریت به تحقیق عمومی Firefox متصل نبوده است.\n"
+            "- تحقیق عمومی: حداکثر دو صفحه عمومی و چند snippet قابل‌مشاهده از Firefox ثبت شده‌اند؛ این موارد مستقل راستی‌آزمایی نشده‌اند.\\n"
+            if mission["scope"] in {
+                "channel_management", "channel_content", "marketing", "market_research"
+            } else
+            "- این مأموریت به تحقیق عمومی Firefox متصل نبوده است.\\n"
         )
         sections = [self._read_verified_artifact(result) for result in stage_results]
         header = (
