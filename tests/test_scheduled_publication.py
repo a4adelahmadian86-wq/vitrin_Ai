@@ -365,3 +365,44 @@ def test_owner_can_record_remote_schedule_cancelled_in_eitaayar_panel(tmp_path, 
         operations.update_content_draft(content_id, title="نسخه جدید", body="متن جدید")
     finally:
         store.close()
+
+
+def test_begin_scheduled_publication_rechecks_body_hash_before_claim(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
+    try:
+        schedule_id = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+        store.db.execute(
+            "UPDATE content_drafts SET body=? WHERE id=?",
+            ("متن دستکاری‌شده", content_id),
+        )
+        store.db.commit()
+        with pytest.raises(OperationsError, match="متن پست پس از تأیید"):
+            operations.begin_scheduled_publication(schedule_id)
+        assert operations.get_content_calendar_item(schedule_id)["publication_state"] == "ready"
+    finally:
+        store.close()
+
+
+def test_begin_scheduled_publication_rechecks_media_hash_before_claim(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(
+        tmp_path, monkeypatch, body="کپشن کوتاه"
+    )
+    try:
+        source = tmp_path / "approved.png"
+        source.write_bytes(b"approved-image")
+        operations.add_content_asset(content_id, source)
+        operations.record_content_qa(
+            content_id, {key: True for key in operations.CONTENT_QA_CHECKS}
+        )
+        schedule_id = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+        asset = operations.list_content_assets(content_id)[0]
+        Path(asset["stored_path"]).write_bytes(b"replaced-image")
+        with pytest.raises(OperationsError, match="تمامیت رسانه"):
+            operations.begin_scheduled_publication(schedule_id)
+        assert operations.get_content_calendar_item(schedule_id)["publication_state"] == "ready"
+    finally:
+        store.close()
