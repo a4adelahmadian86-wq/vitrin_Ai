@@ -3507,10 +3507,8 @@ class VitrinApp:
             window.destroy()
             self.refresh()
             return
-        label = "تأیید" if decision == "approved" else "رد"
-        if not messagebox.askyesno(label, f"مقصد:\n{item['destination']}\n\nمتن کامل:\n{item['message']}\n\n{label} شود؟",
-                                   parent=window):
-            return
+        # The explicit approve/reject button in the full-content review window
+        # is the owner's confirmation; do not ask for a redundant second click.
         self.store.decide_approval(approval_id, decision)
         window.destroy()
         if decision == "approved" and str(item["destination"]).startswith("eitaayar:"):
