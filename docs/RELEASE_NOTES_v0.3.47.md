@@ -104,3 +104,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Owners can open the exact hash-verified media file from the content library, immediate approval, recovery, and scheduled-publication review dialogs before confirming publication.
 
 - Local schedule entry now rejects nonexistent wall-clock times during spring-forward DST gaps instead of silently shifting publication to a different time.
+
+- Adding or removing media now resets a previously passed content QA status and score to needs_review/0, and records an audit event in the same transaction. Planned schedules are invalidated at the same time. Regression tests cover both add and delete paths plus rollback behavior.
