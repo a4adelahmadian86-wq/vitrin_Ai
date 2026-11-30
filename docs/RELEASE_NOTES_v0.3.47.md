@@ -58,3 +58,7 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Fixed research-stage identity across all channel mission types so S02 receives the recorded public evidence and its output is checked against approved URLs; final post-production stages now use the writing task type.
 - The final channel-management/channel-content stage is required to emit a strict structured post block; only that validated post body is imported into the publishable content library. Research/marketing reports are not misfiled as ready-to-publish posts.
 - Media import now streams in bounded chunks and enforces the 20 MiB cap even if the source file grows after its initial size check.
+
+- Legacy private-message/project missions are now blocked from both Groq execution and manual web-AI handoff, including after a prompt has been prepared; automatic continuation selects only channel-content missions.
+- The manual free web-AI route now receives the same strict structured post-delivery contract as the API route, allowing validated final posts to enter the library instead of importing an unstructured report.
+- Mission attachment copying, hashing, and web-handoff document extraction are streamed/bounded to avoid unbounded memory use on large files; DOCX XML extraction is capped.
