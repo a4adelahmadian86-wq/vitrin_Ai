@@ -4088,15 +4088,27 @@ class VitrinApp:
 
     def probe_selected_ai_provider(self):
         self.ai_status.configure(text="در حال بررسی دسترسی سایت از اینترنت فعلی این رایانه…")
-        self.root.update_idletasks()
-        ok, detail = probe_ai_provider(self.ai_provider_id)
-        stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
-        status = "پاسخ دریافت شد" if ok else "دسترسی تأیید نشد"
-        self.ai_status.configure(
-            text=f"{status} — {detail} — زمان آزمون: {stamp}. "
-                 "این آزمون فقط دسترسی صفحه اصلی را می‌سنجد و VPN را تشخیص نمی‌دهد؛ "
-                 "برای آزمون بدون فیلترشکن، خودت VPN را خاموش نگه دار."
-        )
+        provider_id = self.ai_provider_id
+
+        def worker():
+            ok, detail = probe_ai_provider(provider_id)
+            stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
+            status = "پاسخ دریافت شد" if ok else "دسترسی تأیید نشد"
+            message = (
+                f"{status} — {detail} — زمان آزمون: {stamp}. "
+                "این آزمون فقط دسترسی صفحه اصلی را می‌سنجد و VPN را تشخیص نمی‌دهد؛ "
+                "برای آزمون بدون فیلترشکن، خودت VPN را خاموش نگه دار."
+            )
+
+            def finish():
+                self.ai_status.configure(text=message)
+
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                pass
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def refresh_ai_status(self):
         if hasattr(self, "ai_status"):
