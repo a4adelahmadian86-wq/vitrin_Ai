@@ -302,9 +302,14 @@ class PublicEitaaChannelReader:
             for post in new_posts:
                 posts_by_id[post.post_id] = post
             if not new_posts:
+                # A non-empty repeated page after a before_id request means the
+                # server did not advance pagination; do not claim the history is complete.
+                if before_id is not None and page_posts:
+                    more_available = True
                 break
             oldest_id = min(post.post_id for post in page_posts)
             if oldest_id <= 0 or (before_id is not None and oldest_id >= before_id):
+                more_available = True
                 break
             before_id = oldest_id
             if page_index == max_pages - 1:
