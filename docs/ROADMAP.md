@@ -130,3 +130,5 @@
 نسخه کد شاخه توسعه 0.3.47 است. چند کنترل ایتایار و آزمون‌ها تقویت شده‌اند و workflowها برای Python 3.11–3.13 و ساخت ویندوز با Python 3.12 تنظیم شده‌اند. با این حال GitHub Actions در اجراهای اخیر قبل از آغاز اولین step متوقف شده و هیچ log/step قابل بررسی برنگردانده است؛ بنابراین نتیجه تست کد و ساخت EXE هنوز نامعلوم است. انتشار نهایی انجام نشده است.
 
 **قاعده گزارش پیشرفت:** «کد نوشته شد»، «تست خودکار پاس شد»، «روی ویندوز اجرا شد» و «با حساب/کانال واقعی تأیید شد» چهار وضعیت جدا هستند و نباید با هم اشتباه شوند.
+
+- [x] Keep media file staging, library rows, audit events, and schedule invalidation transactionally consistent; restore files and roll back SQLite changes on write failures.
