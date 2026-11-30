@@ -172,3 +172,15 @@ def test_text_attachment_extraction_is_bounded_before_prompt_construction(tmp_pa
         assert len(prompt) < 100000
     finally:
         store.close()
+
+
+def test_deliver_rejects_oversized_web_response(tmp_path):
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        handoff.prepare(mission_id)
+        with pytest.raises(ChatGPTWebHandoffError, match="سقف امن"):
+            handoff.deliver(mission_id, "x" * (handoff.MAX_RESPONSE_CHARS + 1))
+        assert manager.get(mission_id)["status"] == "waiting_for_web_response"
+    finally:
+        store.close()
