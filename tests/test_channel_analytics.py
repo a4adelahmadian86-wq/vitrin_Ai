@@ -204,6 +204,19 @@ def test_channel_performance_brief_samples_both_top_viewed_and_recent_posts():
 
 
 
+
+def test_channel_performance_brief_does_not_infer_recency_without_timestamps():
+    import json
+
+    posts = [post(index, index * 10) for index in range(1, 8)]
+    brief = build_channel_performance_brief("پروفایل", posts, channel_profile={})
+    marker = "گزارش ساختاریافته آمار و نمونه پست‌ها (JSON):\\n"
+    payload_text = brief.split(marker, 1)[1].split("\\n\\nخروجی مورد انتظار", 1)[0]
+    payload = json.loads(payload_text)
+    assert all(item["selection_reason"] != "recent" for item in payload["sample_posts"])
+
+
+
 def test_topic_planner_uses_explicit_evidence_weighted_scoring():
     brief = build_channel_performance_brief("پروفایل", [], channel_profile={})
     assert "نیاز مخاطب ۳۰٪" in brief
