@@ -384,7 +384,10 @@ class VitrinApp:
     def start_selected_mission(self):
         if self._start_running:
             return
-        scope = self._scope_by_label.get(self.scope_choice.get(), "business")
+        # Fail closed to an in-scope channel task; never fall back to the legacy business scope.
+        scope = self._scope_by_label.get(
+            self.scope_choice.get(), "channel_management"
+        )
         self._start_running = True
         self.start_button.configure(state="disabled")
         try:
