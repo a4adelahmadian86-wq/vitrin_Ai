@@ -44,14 +44,12 @@ class EitaaYarSendResult:
 
 def _safe_multipart_filename(value: str) -> str:
     """Keep user-controlled filenames from injecting multipart header lines."""
-    basename = str(value).replace("\\\\", "/").rsplit("/", 1)[-1]
+    basename = str(value).replace("\\", "/").rsplit("/", 1)[-1]
     cleaned = "".join(
-        "_" if char in {'\\\\', '"', "\\r", "\\n"} or ord(char) < 32 else char
+        "_" if char in {'\\', '"', "\r", "\n"} or ord(char) < 32 else char
         for char in basename
     ).strip().strip(".")
     return cleaned[:180] or "attachment"
-
-
 def _validated_message_id(result: dict[str, Any]) -> int | str:
     value = result.get("message_id")
     if isinstance(value, bool) or not isinstance(value, (int, str)):
