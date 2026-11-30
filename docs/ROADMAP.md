@@ -189,3 +189,5 @@
 - [x] Preserve sanitized original media filenames in EitaaYar uploads rather than internal UUID names.
 
 - [x] Mark scraped public channel posts embedded in mission briefs as untrusted prompt data in both AI execution paths.
+
+- [x] Fence prior AI stage outputs as untrusted context before later-stage model calls.
