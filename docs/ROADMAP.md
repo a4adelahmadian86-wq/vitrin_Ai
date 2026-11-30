@@ -132,3 +132,5 @@
 **قاعده گزارش پیشرفت:** «کد نوشته شد»، «تست خودکار پاس شد»، «روی ویندوز اجرا شد» و «با حساب/کانال واقعی تأیید شد» چهار وضعیت جدا هستند و نباید با هم اشتباه شوند.
 
 - [x] Keep media file staging, library rows, audit events, and schedule invalidation transactionally consistent; restore files and roll back SQLite changes on write failures. Added regression coverage for failed inserts, deletes and schedule invalidation.
+
+- [x] Enforce channel-only execution even for legacy database records; validate the S02 research stage against approved public URLs for every channel mission; require a structured, parseable final post draft and route production stages to the writing capability.
