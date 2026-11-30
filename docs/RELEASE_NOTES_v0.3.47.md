@@ -100,3 +100,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - If the app closes after an owner approves an immediate send but before the send-start event is committed, the approved payload can be explicitly resumed after the owner rechecks the channel; once a send-start event exists, retries remain blocked.
 
 - Added regression coverage that the content library imports only the final hash-verified stage and rejects any source URL absent from the mission's captured public evidence.
+
+- Owners can open the exact hash-verified media file from the content library, immediate approval, recovery, and scheduled-publication review dialogs before confirming publication.
