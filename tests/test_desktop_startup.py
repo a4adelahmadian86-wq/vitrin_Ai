@@ -153,3 +153,26 @@ def test_content_library_import_rejects_sources_not_in_captured_evidence(tmp_pat
     with pytest.raises(OperationsError, match="منبعی ارجاع داده"):
         app._save_delivery_to_content_library("mission-1", result)
     assert app.operations.created is None
+
+
+def test_open_local_media_verifies_exact_approved_hash_before_launch(tmp_path, monkeypatch):
+    import hashlib
+    from vitrin_ai import desktop
+    from vitrin_ai.desktop import VitrinApp
+
+    app = object.__new__(VitrinApp)
+    media = tmp_path / "approved.png"
+    media.write_bytes(b"approved-image")
+    launched = []
+    errors = []
+    monkeypatch.setattr(desktop.os, "startfile", lambda path: launched.append(path), raising=False)
+    monkeypatch.setattr(desktop.messagebox, "showerror", lambda *args, **kwargs: errors.append(args))
+    digest = hashlib.sha256(b"approved-image").hexdigest()
+
+    assert app._open_local_file(
+        media, expected_sha256=digest, expected_size=len(b"approved-image")
+    )
+    assert launched == [str(media.resolve())]
+    assert not app._open_local_file(media, expected_sha256="0" * 64)
+    assert len(launched) == 1
+    assert errors
