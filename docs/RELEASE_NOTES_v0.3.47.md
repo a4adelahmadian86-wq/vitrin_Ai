@@ -145,3 +145,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - The Groq task router no longer exposes project-execution or customer/private-support task types; only channel-content research, strategy, writing, quality review and classification remain callable.
 
 - Channel analysis now samples both highest-viewed posts and posts with the most recent known timestamps; unknown dates and unknown view counts are not mislabeled as recent or top-performing.
+
+- External Eitaa schedules can no longer be created through the operations layer without the exact SHA-256 snapshot reviewed by the owner; internal calendar entries remain separate.
