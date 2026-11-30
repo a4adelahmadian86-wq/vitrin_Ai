@@ -131,4 +131,4 @@
 
 **قاعده گزارش پیشرفت:** «کد نوشته شد»، «تست خودکار پاس شد»، «روی ویندوز اجرا شد» و «با حساب/کانال واقعی تأیید شد» چهار وضعیت جدا هستند و نباید با هم اشتباه شوند.
 
-- [x] Keep media file staging, library rows, audit events, and schedule invalidation transactionally consistent; restore files and roll back SQLite changes on write failures.
+- [x] Keep media file staging, library rows, audit events, and schedule invalidation transactionally consistent; restore files and roll back SQLite changes on write failures. Added regression coverage for failed inserts, deletes and schedule invalidation.
