@@ -44,7 +44,11 @@ class EitaaYarSendResult:
 
 def _safe_multipart_filename(value: str) -> str:
     """Keep user-controlled filenames from injecting multipart header lines."""
-    cleaned = re.sub(r'[\\\\"\\r\\n]', "_", Path(value).name).strip()
+    basename = str(value).replace("\\\\", "/").rsplit("/", 1)[-1]
+    cleaned = "".join(
+        "_" if char in {'\\\\', '"', "\\r", "\\n"} or ord(char) < 32 else char
+        for char in basename
+    ).strip().strip(".")
     return cleaned[:180] or "attachment"
 
 
