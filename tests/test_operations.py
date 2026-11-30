@@ -776,3 +776,34 @@ def test_deleting_media_resets_passed_qa_and_requires_new_owner_review(tmp_path,
     assert draft["qa_score"] == 0
     assert ops.list_content_assets(draft_id) == []
     store.close()
+
+
+def test_schedule_requires_the_exact_reviewed_content_and_media_snapshot(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta
+    from vitrin_ai import operations as operations_module
+
+    monkeypatch.setattr(
+        operations_module, "app_data_dir", lambda: tmp_path / "review-snapshot-assets"
+    )
+    store = Store(tmp_path / "review-snapshot.sqlite3")
+    ops = BusinessOperations(store)
+    draft_id = ops.create_content_draft(title="عنوان مصوب", body="متن مصوب")
+    ops.record_content_qa(
+        draft_id, {key: True for key in ops.CONTENT_QA_CHECKS}
+    )
+    reviewed_snapshot = ops.content_publication_snapshot_sha256(draft_id)
+
+    ops.update_content_draft(draft_id, title="عنوان تغییرکرده", body="متن تغییرکرده")
+    ops.record_content_qa(
+        draft_id, {key: True for key in ops.CONTENT_QA_CHECKS}
+    )
+    scheduled_at = (
+        datetime.now().astimezone() + timedelta(days=2)
+    ).isoformat(timespec="minutes")
+    with pytest.raises(OperationsError, match="پس از بازبینی تغییر کرده‌اند"):
+        ops.plan_content_publication(
+            draft_id, scheduled_at, owner_confirmed=True,
+            expected_snapshot_sha256=reviewed_snapshot,
+        )
+    assert ops.list_content_calendar() == []
+    store.close()
