@@ -94,11 +94,13 @@ def test_send_message_form_encodes_channel_and_verifies_response():
         "text": "سلام کانال"
     }}, "sendMessage"))
     client = EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener)
-    sent = client.send_message("@my_channel", "سلام کانال")
+    sent = client.send_message("@my_channel", "سلام کانال", title="عنوان پست")
     assert sent.message_id == 88
     assert sent.chat_username == "my_channel"
     assert sent.chat_type == "public"
     assert b"chat_id=my_channel" in opener.request.data
+    assert b"title=" in opener.request.data
+    assert "عنوان پست".encode("utf-8") in opener.request.data
     assert b"%D8%B3%D9%84%D8%A7" in opener.request.data
 
 
