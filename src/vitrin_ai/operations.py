@@ -826,6 +826,14 @@ class BusinessOperations:
                 (asset_id, content_id, source.name, str(target), mime, size, digest, now),
             )
             self.store._event("content_asset.added", content_id, f"{asset_id}:{digest}")
+            self.db.execute(
+                """UPDATE content_drafts SET qa_status='needs_review',qa_score=0,updated_at=?
+                   WHERE id=?""",
+                (now, content_id),
+            )
+            self.store._event(
+                "content_draft.qa_reset_by_media_change", content_id, "asset_added"
+            )
             cancelled = self.db.execute(
                 """UPDATE content_calendar SET status='cancelled',publication_state='cancelled',updated_at=?
                    WHERE content_id=? AND status='planned'
@@ -887,6 +895,14 @@ class BusinessOperations:
                 stored_path.replace(tombstone)
             self.db.execute("DELETE FROM content_assets WHERE id=?", (asset_id,))
             self.store._event("content_asset.deleted", row["content_id"], asset_id)
+            self.db.execute(
+                """UPDATE content_drafts SET qa_status='needs_review',qa_score=0,updated_at=?
+                   WHERE id=?""",
+                (utc_now(), row["content_id"]),
+            )
+            self.store._event(
+                "content_draft.qa_reset_by_media_change", row["content_id"], "asset_deleted"
+            )
             cancelled = self.db.execute(
                 """UPDATE content_calendar SET status='cancelled',publication_state='cancelled',updated_at=?
                    WHERE content_id=? AND status='planned'
