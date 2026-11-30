@@ -62,7 +62,7 @@ def test_public_channel_parser_keeps_text_after_self_closing_break():
       </div>
     """)
     assert len(parser.posts) == 1
-    assert parser.posts[0].text == "خط اول\\nخط دوم"
+    assert parser.posts[0].text == "خط اول\nخط دوم"
     assert parser.posts[0].views == 123
 
 
