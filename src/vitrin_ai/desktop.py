@@ -311,7 +311,7 @@ class VitrinApp:
         connect_actions = ttk.Frame(connect_panel, style="Panel.TFrame")
         connect_actions.pack(fill="x")
         ttk.Button(
-            connect_actions, text="تنظیم توکن و شناسه کانال",
+            connect_actions, text="تنظیم توکن و نام کاربری عمومی کانال",
             command=self.show_ai_settings, style="Accent.TButton",
         ).pack(side="right", padx=4)
         ttk.Button(
@@ -914,7 +914,7 @@ class VitrinApp:
         if not username:
             messagebox.showinfo(
                 "شناسه کانال لازم است",
-                "اگر کانال عمومی است، شناسه آن را یک‌بار در «مشخصات کانال» ثبت کن. "
+                "اگر کانال عمومی است، نام کاربری عمومی آن را یک‌بار در «مشخصات کانال» ثبت کن. "
                 "برای کانال خصوصی، این مسیر عمومی قابل استفاده نیست.",
                 parent=self.root,
             )
@@ -1688,7 +1688,7 @@ class VitrinApp:
             if not channel or not self.eitaayar_token_store.path.is_file():
                 messagebox.showwarning(
                     "اتصال ایتایار آماده نیست",
-                    "برای زمان‌بندی انتشار خودکار، ابتدا توکن ایتایار و شناسه کانال را در تنظیمات ثبت کن.",
+                    "برای زمان‌بندی انتشار خودکار، توکن ایتایار و نام کاربری عمومی کانال را در تنظیمات ثبت کن.",
                     parent=window,
                 )
                 return
@@ -3514,8 +3514,8 @@ class VitrinApp:
         ttk.Label(body, text=f"پیوست‌ها:\n{names}", justify="right",
                   style="Muted.TLabel", wraplength=700).pack(anchor="e", fill="x", pady=10)
         approval_note = (
-            "با تأیید، همین متنِ نمایش‌داده‌شده به شناسه کانال ثبت‌شده در ایتایار ارسال می‌شود. "
-            "API ایتایار پیش از ارسال متد رسمی getChat برای راستی‌آزمایی کانال ندارد؛ شناسه مقصد را با پنل ایتایار تطبیق بده. "
+            "با تأیید، همین متنِ نمایش‌داده‌شده به نام کاربری عمومی کانال ثبت‌شده در ایتایار ارسال می‌شود. "
+            "API ایتایار پیش از ارسال متد رسمی getChat برای راستی‌آزمایی کانال ندارد؛ نام کاربری مقصد را با پنل ایتایار تطبیق بده. "
             + ("پیوست نیز دقیقاً با هش نمایش‌داده‌شده ارسال می‌شود؛ هر پست فقط یک رسانه و زیرنویس حداکثر ۱۰۰۰ نویسه دارد."
                if item.get("attachments") else "")
             if str(item["destination"]).startswith("eitaayar:")
