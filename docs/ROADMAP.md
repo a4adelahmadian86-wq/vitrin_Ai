@@ -162,3 +162,5 @@
 - [x] Reserve a larger output-token budget for final structured channel posts.
 
 - [x] Import publishable posts exclusively from the final hash-verified generation stage.
+
+- [x] Commit new content drafts, revisions, QA reviews and QA status updates immediately; verify all survive closing and reopening SQLite.
