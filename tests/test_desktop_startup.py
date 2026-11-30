@@ -23,6 +23,13 @@ def test_desktop_constructs_and_refreshes_before_showing_window(tmp_path, monkey
         assert app.task_tree.winfo_exists()
         assert app.start_button.winfo_exists()
         assert app.home_shell.winfo_exists()
+        assert app.home_shell.winfo_manager() == "pack"
+        # Legacy project, business-operation, workflow and connection workspaces
+        # must not be reachable through the owner-facing navigation.
+        for hidden_frame in (
+            app.tasks, app.connections, app.workflow_tab, app.operations_tab,
+        ):
+            assert hidden_frame.winfo_manager() == ""
         assert app.home_canvas.winfo_exists()
         assert app.home_scrollbar.winfo_exists()
         assert app.home_channel_connection_status.winfo_exists()
