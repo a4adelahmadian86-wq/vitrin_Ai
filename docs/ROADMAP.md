@@ -150,3 +150,5 @@
 - [x] Block research-stage completion when supplied public evidence is not explicitly cited by URL; continue to block invented/unapproved URLs.
 
 - [x] Restrict GitHub repository write permission to the release job after a successful Windows build.
+
+- [x] Replace the process-alive packaging check with a hidden deterministic EXE smoke test that constructs the real Tk UI and verifies bundled W02 evidence import.
