@@ -3519,8 +3519,11 @@ class VitrinApp:
                 body, text=f"عنوان پست: {linked_draft['title']}",
                 style="Section.TLabel", wraplength=700, justify="right",
             ).pack(anchor="e", fill="x", pady=4)
-            linked_sources = linked_draft.get("sources", [])
-            source_text = "\n".join(linked_sources[:5]) if linked_sources else "منبع ثبت‌شده ندارد"
+            linked_sources = [
+                source for source in linked_draft.get("sources", [])
+                if isinstance(source, str) and source.startswith("https://")
+            ]
+            source_text = "\n".join(linked_sources[:5]) if linked_sources else "منبع اینترنتی ثبت‌شده ندارد"
             ttk.Label(
                 body, text=f"منابع ثبت‌شده:\n{source_text}",
                 style="Muted.TLabel", wraplength=700, justify="right",
