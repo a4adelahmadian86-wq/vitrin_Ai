@@ -10,6 +10,8 @@ import urllib.error
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import __version__
+
 
 EITAA_WEB = "https://web.eitaa.com/"
 # Provider URLs are browser handoffs only; no site is automated or scraped.
@@ -37,7 +39,7 @@ def probe_ai_provider(provider_id: str, timeout: float = 8.0) -> tuple[bool, str
         return False, "سرویس‌دهنده ناشناخته است."
     request = urllib.request.Request(
         provider["url"],
-        headers={"User-Agent": "VitrinAI/0.3.12 reachability-check"},
+        headers={"User-Agent": f"VitrinAI/{__version__} reachability-check"},
         method="GET",
     )
     try:
