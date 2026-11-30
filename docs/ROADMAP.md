@@ -175,3 +175,5 @@
 - [x] Provide hash-verified media inspection in the owner approval and schedule-review steps.
 
 - [x] Reject nonexistent local schedule times at daylight-saving spring-forward transitions.
+
+- [x] Reset passed QA to needs_review whenever media is added or removed, in the same transaction as media persistence and schedule invalidation.
