@@ -173,3 +173,5 @@
 - [x] Add regression coverage for final-stage-only draft import and rejection of fabricated source URLs.
 
 - [x] Provide hash-verified media inspection in the owner approval and schedule-review steps.
+
+- [x] Reject nonexistent local schedule times at daylight-saving spring-forward transitions.
