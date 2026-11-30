@@ -64,3 +64,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Mission attachment copying, hashing, and web-handoff document extraction are streamed/bounded to avoid unbounded memory use on large files; DOCX XML extraction is capped.
 
 - Structured post import now rejects every cited URL that is not present in the mission's captured public evidence; research and marketing reports cannot be accidentally filed as publishable posts.
+
+- The Persian channel-content home is now vertically scrollable with a dedicated scrollbar and wheel support; modal dialogs are excluded from background scrolling.
