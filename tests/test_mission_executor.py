@@ -301,6 +301,7 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
     result = executor.execute(mission_id, approved_scope_sha256=digest)
     assert provider.calls[1]["task_type"] == "research"
     assert "https://example.com/trends" in provider.calls[1]["prompt"]
+    assert provider.calls[-1]["task_type"] == "writing"
     assert result["stages"][1]["stage_id"] == "S02"
     assert "https://example.com/trends" in result["stages"][1]["quality_gate"]["approved_urls"]
     assert "[[VITRIN_SELECTED_TOPIC_DRAFT]]" in provider.calls[-1]["prompt"]
