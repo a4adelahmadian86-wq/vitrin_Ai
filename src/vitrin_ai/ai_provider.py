@@ -218,7 +218,9 @@ class GroqAIProvider:
                 {"role": "user", "content": prompt},
             ],
             "temperature": 0.2,
-            "max_tokens": int(max_tokens),
+            "max_completion_tokens": int(max_tokens),
+            # Do not expose raw reasoning tokens in user-facing mission artifacts.
+            "reasoning_format": "hidden",
         }
         request = urllib.request.Request(
             GROQ_ENDPOINT,
