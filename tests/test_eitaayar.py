@@ -49,6 +49,21 @@ def test_token_and_chat_id_validation():
         EitaaYarClient.validate_chat_id("-100123456789")
 
 
+
+def test_numeric_destinations_are_blocked_before_any_send_request(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    opener = FakeOpener()
+    client = EitaaYarClient(token, opener=opener)
+    with pytest.raises(EitaaYarError, match="ارسال پیام شخصی"):
+        client.send_message("123456789", "متن")
+    source = tmp_path / "cover.png"
+    source.write_bytes(b"image")
+    with pytest.raises(EitaaYarError, match="ارسال پیام شخصی"):
+        client.send_file("123456789", source)
+    assert opener.request is None
+
+
+
 def test_get_me_uses_documented_endpoint_and_parses_bot():
     opener = FakeOpener(response({"ok": True, "result": {
         "id": 42, "username": "vitrin_bot", "first_name": "Vitrin"
