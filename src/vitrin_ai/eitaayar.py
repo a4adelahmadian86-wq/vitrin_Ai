@@ -51,6 +51,8 @@ def _safe_multipart_filename(value: str) -> str:
         for char in basename
     ).strip().strip(".")
     return cleaned[:180] or "attachment"
+
+
 def _validated_message_id(result: dict[str, Any]) -> int | str:
     value = result.get("message_id")
     if isinstance(value, bool) or not isinstance(value, (int, str)):
