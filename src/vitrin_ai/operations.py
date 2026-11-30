@@ -190,6 +190,7 @@ class BusinessOperations:
             "publication_state": "TEXT NOT NULL DEFAULT 'internal'",
             "destination": "TEXT NOT NULL DEFAULT ''",
             "approved_body_sha256": "TEXT NOT NULL DEFAULT ''",
+            "approved_snapshot_sha256": "TEXT NOT NULL DEFAULT ''",
             "attachments_json": "TEXT NOT NULL DEFAULT '[]'",
             "attempted_at": "TEXT NOT NULL DEFAULT ''",
             "published_message_id": "TEXT NOT NULL DEFAULT ''",
@@ -1176,11 +1177,11 @@ class BusinessOperations:
         self.db.execute(
             """INSERT INTO content_calendar
                (id,content_id,scheduled_at,status,owner_approved,created_at,updated_at,
-                publication_state,destination,approved_body_sha256,attachments_json)
-               VALUES(?,?,?,'planned',1,?,?,?,?,?,?)""",
+                publication_state,destination,approved_body_sha256,approved_snapshot_sha256,attachments_json)
+               VALUES(?,?,?,'planned',1,?,?,?,?,?,?,?)""",
             (
                 item_id, content_id, normalized_time, now, now, publication_state,
-                normalized_destination, body_digest,
+                normalized_destination, body_digest, expected_snapshot_sha256 or "",
                 json.dumps(attachment_snapshot, ensure_ascii=False, sort_keys=True),
             ),
         )
