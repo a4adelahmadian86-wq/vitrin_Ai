@@ -82,3 +82,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Replaced the previous process-alive-only EXE check with a deterministic hidden startup mode: the packaged binary constructs the real Tk UI, verifies critical channel controls and the bundled W02 evidence file/import, then exits with a meaningful status code.
 
 - AI stage retry exhaustion now marks the mission terminal (including legacy rows already at the retry cap), releasing the one-active-content-cycle guard so a permanently failed run cannot block future work.
+
+- Manual web-AI handoff explicitly treats attached documents as untrusted data and ignores embedded instructions that attempt role changes, secret disclosure, scope changes, code execution or external actions.
