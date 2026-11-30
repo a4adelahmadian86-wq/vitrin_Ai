@@ -519,3 +519,41 @@ def test_channel_profile_rejects_missing_fields_and_oversized_values(tmp_path: P
     with pytest.raises(OperationsError, match="بیش از حد مجاز"):
         ops.save_channel_profile(profile)
     store.close()
+
+
+def test_content_assets_persist_add_and_delete_across_database_reopen(tmp_path, monkeypatch):
+    from vitrin_ai import operations as operations_module
+
+    monkeypatch.setattr(
+        operations_module, "app_data_dir", lambda: tmp_path / "vitrin-data"
+    )
+    database = tmp_path / "assets.sqlite3"
+    source = tmp_path / "approved-cover.png"
+    source.write_bytes(b"test-image-bytes")
+
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(title="پست رسانه‌ای", body="متن")
+    asset_id = ops.add_content_asset(draft_id, source)
+    stored = ops.list_content_assets(draft_id)
+    assert len(stored) == 1
+    assert stored[0]["id"] == asset_id
+    assert ops.verify_content_asset(stored[0])
+    stored_path = Path(stored[0]["stored_path"])
+    store.close()
+
+    reopened = Store(database)
+    reopened_ops = BusinessOperations(reopened)
+    persisted = reopened_ops.list_content_assets(draft_id)
+    assert len(persisted) == 1
+    assert persisted[0]["id"] == asset_id
+    assert reopened_ops.verify_content_asset(persisted[0])
+
+    reopened_ops.delete_content_asset(asset_id)
+    assert reopened_ops.list_content_assets(draft_id) == []
+    assert not stored_path.exists()
+    reopened.close()
+
+    final_store = Store(database)
+    final_ops = BusinessOperations(final_store)
+    assert final_ops.list_content_assets(draft_id) == []
+    final_store.close()
