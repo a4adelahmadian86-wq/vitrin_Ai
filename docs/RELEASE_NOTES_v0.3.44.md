@@ -21,3 +21,4 @@
 - Live authenticated EitaaYar delivery is not performed in CI and has not been independently verified in this environment.
 - Windows executable publication is conditional on the Windows test suite and the packaged 15-second startup smoke test passing; source presence alone is not a downloadable release.
 - Media requests now pass the documented optional Unix `date`, `title`, and `disable_notification` fields. Server-side media scheduling remains disabled until the provider behavior is verified with its test facility/live account.
+- Windows packaging now targets the currently supported Windows Server 2025 hosted runner; the release remains gated on Windows tests and the packaged startup smoke test.
