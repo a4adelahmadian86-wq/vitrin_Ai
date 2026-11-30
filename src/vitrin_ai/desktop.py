@@ -1739,6 +1739,15 @@ class VitrinApp:
                     review, text=f"رسانه: {asset_note}",
                     style="Muted.TLabel", wraplength=850, justify="right",
                 ).pack(anchor="e", padx=16, pady=5)
+                if assets:
+                    ttk.Button(
+                        review, text="بازکردن رسانه برای بازبینی",
+                        command=lambda: self._open_local_file(
+                            assets[0]["stored_path"],
+                            expected_sha256=assets[0]["sha256"],
+                            expected_size=assets[0]["size_bytes"], parent=review,
+                        ),
+                    ).pack(anchor="e", padx=16, pady=4)
                 ttk.Label(
                     review,
                     text="تأیید این پنجره اجازه ثبت همین نسخه در صف سروری ایتایار برای مقصد و زمان نمایش‌داده‌شده است. "
@@ -3398,6 +3407,16 @@ class VitrinApp:
 
         controls = ttk.Frame(body)
         controls.pack(fill="x", pady=(8, 0))
+        attachments = item.get("attachments", [])
+        if attachments:
+            attachment = attachments[0]
+            ttk.Button(
+                controls, text="بازکردن رسانه",
+                command=lambda: self._open_local_file(
+                    attachment["path"], expected_sha256=attachment["sha256"],
+                    expected_size=attachment["size"], parent=window,
+                ),
+            ).pack(side="right", padx=4)
         ttk.Button(
             controls, text="تأیید شروع ارسال اکنون", command=resume,
             style="Accent.TButton",
@@ -3457,6 +3476,15 @@ class VitrinApp:
                    command=lambda: self._popup_decide(item["id"], "rejected", window)).pack(side="right", padx=4)
         ttk.Button(controls, text="ویرایش",
                    command=lambda: self._popup_edit(item["id"], window)).pack(side="right", padx=4)
+        if attachments:
+            attachment = attachments[0]
+            ttk.Button(
+                controls, text="بازکردن رسانه",
+                command=lambda: self._open_local_file(
+                    attachment["path"], expected_sha256=attachment["sha256"],
+                    expected_size=attachment["size"], parent=window,
+                ),
+            ).pack(side="right", padx=4)
         ttk.Button(controls, text="بستن؛ بدون تأیید",
                    command=window.destroy).pack(side="left", padx=4)
         window.protocol("WM_DELETE_WINDOW", window.destroy)
