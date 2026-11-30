@@ -252,3 +252,24 @@ def test_send_file_checks_approved_sha256_before_upload(tmp_path):
         EitaaYarClient(token, opener=FakeOpener()).send_file(
             "my_channel", source, expected_sha256="not-a-sha256"
         )
+
+
+def test_send_file_enforces_upload_limit_even_if_file_grows_after_stat(tmp_path, monkeypatch):
+    import io
+    from pathlib import Path
+
+    token = "bot123456:abcdefghijklmnop"
+    source = tmp_path / "growing.png"
+    source.write_bytes(b"x")
+    original_open = Path.open
+
+    def growing_open(path, *args, **kwargs):
+        if path == source and args and args[0] == "rb":
+            return io.BytesIO(b"x" * (20 * 1024 * 1024 + 1))
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", growing_open)
+    opener = FakeOpener()
+    with pytest.raises(EitaaYarError, match="۲۰ مگابایت"):
+        EitaaYarClient(token, opener=opener).send_file("my_channel", source)
+    assert opener.request is None
