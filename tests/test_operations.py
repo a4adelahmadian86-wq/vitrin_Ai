@@ -595,6 +595,9 @@ def test_adding_media_invalidates_an_already_planned_publication(tmp_path, monke
     assert item["status"] == "cancelled"
     assert item["publication_state"] == "cancelled"
     assert len(ops.list_content_assets(draft_id)) == 2
+    updated_draft = ops.get_content_draft(draft_id)
+    assert updated_draft["qa_status"] == "needs_review"
+    assert updated_draft["qa_score"] == 0
     store.close()
 
 
@@ -747,3 +750,28 @@ def test_content_draft_revision_and_qa_are_durable_after_database_reopen(tmp_pat
     assert revisions[0]["body"] == "متن اولیه"
     assert final_ops.list_content_qa_reviews(draft_id)[0]["id"] == review_id
     final_store.close()
+
+
+def test_deleting_media_resets_passed_qa_and_requires_new_owner_review(tmp_path, monkeypatch):
+    from vitrin_ai import operations as operations_module
+
+    monkeypatch.setattr(
+        operations_module, "app_data_dir", lambda: tmp_path / "delete-qa-assets"
+    )
+    store = Store(tmp_path / "delete-qa.sqlite3")
+    ops = BusinessOperations(store)
+    draft_id = ops.create_content_draft(title="پست تصویری", body="متن")
+    source = tmp_path / "cover.png"
+    source.write_bytes(b"image-for-qa")
+    asset_id = ops.add_content_asset(draft_id, source)
+    ops.record_content_qa(
+        draft_id, {key: True for key in ops.CONTENT_QA_CHECKS}
+    )
+    assert ops.get_content_draft(draft_id)["qa_status"] == "passed"
+
+    ops.delete_content_asset(asset_id)
+    draft = ops.get_content_draft(draft_id)
+    assert draft["qa_status"] == "needs_review"
+    assert draft["qa_score"] == 0
+    assert ops.list_content_assets(draft_id) == []
+    store.close()
