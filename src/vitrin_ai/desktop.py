@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import sys
+import os
+import webbrowser
 import hashlib
 import re
 import threading
@@ -412,6 +414,36 @@ class VitrinApp:
             self.home_canvas.yview_scroll(3, "units")
         elif getattr(event, "delta", 0):
             self.home_canvas.yview_scroll(int(-event.delta / 120), "units")
+
+    def _open_local_file(
+        self, path: str | Path, *, expected_sha256: str = "",
+        expected_size: int | None = None, parent=None,
+    ) -> bool:
+        try:
+            target = Path(path).expanduser().resolve(strict=True)
+            if not target.is_file():
+                raise OSError("فایل رسانه معتبر نیست.")
+            digest = hashlib.sha256()
+            size = 0
+            with target.open("rb") as handle:
+                for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                    size += len(chunk)
+                    digest.update(chunk)
+            if expected_size is not None and size != expected_size:
+                raise OSError("اندازه فایل با نسخه ثبت‌شده مطابقت ندارد.")
+            if expected_sha256 and digest.hexdigest() != expected_sha256:
+                raise OSError("هش فایل با نسخه تأییدشده مطابقت ندارد؛ فایل باز نشد.")
+            startfile = getattr(os, "startfile", None)
+            if startfile is not None:
+                startfile(str(target))
+            else:
+                webbrowser.open(target.as_uri())
+            return True
+        except (OSError, ValueError) as exc:
+            messagebox.showerror(
+                "بازکردن رسانه ناموفق بود", str(exc), parent=parent or self.root
+            )
+            return False
 
     def show_ai_settings(self):
         self.home_shell.pack_forget()
@@ -1503,6 +1535,24 @@ class VitrinApp:
             except (OperationsError, OSError) as exc:
                 messagebox.showerror("افزودن رسانه", str(exc), parent=window)
 
+        def open_selected_media():
+            selected = asset_tree.selection()
+            if not selected or not selected_id["value"]:
+                messagebox.showinfo("انتخاب رسانه", "ابتدا رسانه موردنظر را انتخاب کن.", parent=window)
+                return
+            asset = next(
+                (item for item in self.operations.list_content_assets(selected_id["value"])
+                 if item["id"] == selected[0]),
+                None,
+            )
+            if not asset:
+                messagebox.showerror("رسانه پیدا نشد", "رسانه انتخاب‌شده دیگر وجود ندارد.", parent=window)
+                return
+            self._open_local_file(
+                asset["stored_path"], expected_sha256=asset["sha256"],
+                expected_size=asset["size_bytes"], parent=window,
+            )
+
         def remove_media():
             selected = asset_tree.selection()
             if not selected:
@@ -2024,6 +2074,7 @@ class VitrinApp:
         ttk.Button(controls, text="تاریخچه نسخه‌ها", command=show_revision_history).pack(side="right", padx=4)
         ttk.Button(controls, text="افزودن به تقویم", command=plan_schedule).pack(side="right", padx=4)
         ttk.Button(controls, text="افزودن رسانه", command=add_media).pack(side="right", padx=4)
+        ttk.Button(controls, text="بازکردن رسانه", command=open_selected_media).pack(side="right", padx=4)
         ttk.Button(controls, text="حذف رسانه", command=remove_media).pack(side="right", padx=4)
 
         def request_channel_publication():
