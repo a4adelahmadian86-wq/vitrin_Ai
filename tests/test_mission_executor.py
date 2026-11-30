@@ -301,6 +301,13 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
             result = super().complete(**kwargs)
             if kwargs["task_type"] == "research":
                 result["content"] += "\\nمنبع: https://example.com/trends\\nپست عمومی کانال: https://eitaa.com/my_channel/123"
+            elif kwargs["task_type"] == "writing":
+                result["content"] = (
+                    "پیش‌نویس نهایی\\n"
+                    "[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+                    '{"selected_topic":"موضوع","title":"عنوان","body":"عنوان","cta":"","hashtags":[],"source_urls":["https://example.com/trends","https://eitaa.com/my_channel/123"]}\\n'
+                    "[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+                )
             return result
 
     provider = EvidenceProvider()
@@ -318,6 +325,8 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
     assert result["stages"][1]["stage_id"] == "S02"
     assert "https://example.com/trends" in result["stages"][1]["quality_gate"]["approved_urls"]
     assert "https://eitaa.com/my_channel/123" in result["stages"][1]["quality_gate"]["approved_urls"]
+    assert result["stages"][-1]["quality_gate"]["status"] == "passed"
+    assert "https://example.com/trends" in result["stages"][-1]["quality_gate"]["approved_urls"]
     assert "[[VITRIN_SELECTED_TOPIC_DRAFT]]" in provider.calls[-1]["prompt"]
     assert result["stage_count"] == len(missions.get(mission_id)["plan"])
     delivery = Path(result["artifact_path"]).read_text(encoding="utf-8")
