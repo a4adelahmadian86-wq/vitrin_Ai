@@ -269,7 +269,7 @@ class Store:
         )]
 
     def add_approval(self, destination: str, message: str,
-                     attachments: list[str] | None = None) -> str:
+                     attachments: list[str] | None = None, *, commit: bool = True) -> str:
         if not destination.strip() or not message.strip():
             raise ValueError("مقصد و متن پیام نباید خالی باشند.")
         approval_id = str(uuid.uuid4())
@@ -282,7 +282,8 @@ class Store:
              json.dumps(manifest, ensure_ascii=False, sort_keys=True), digest, utc_now()),
         )
         self._event("approval.created", approval_id, digest)
-        self.db.commit()
+        if commit:
+            self.db.commit()
         return approval_id
 
     def list_approvals(self, status: str | None = None) -> list[dict[str, Any]]:
