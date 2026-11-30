@@ -558,3 +558,36 @@ def test_content_assets_persist_add_and_delete_across_database_reopen(tmp_path, 
     final_ops = BusinessOperations(final_store)
     assert final_ops.list_content_assets(draft_id) == []
     final_store.close()
+
+
+def test_adding_media_invalidates_an_already_planned_publication(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta
+    from vitrin_ai import operations as operations_module
+
+    monkeypatch.setattr(
+        operations_module, "app_data_dir", lambda: tmp_path / "vitrin-data"
+    )
+    store = Store(tmp_path / "media-schedule.sqlite3")
+    ops = BusinessOperations(store)
+    draft_id = ops.create_content_draft(title="پست با رسانه", body="متن تأییدشده")
+    first = tmp_path / "first.png"
+    second = tmp_path / "second.png"
+    first.write_bytes(b"first-image")
+    second.write_bytes(b"second-image")
+    ops.add_content_asset(draft_id, first)
+    ops.record_content_qa(
+        draft_id, {key: True for key in ops.CONTENT_QA_CHECKS}
+    )
+    scheduled_at = (
+        datetime.now().astimezone() + timedelta(days=2)
+    ).isoformat(timespec="minutes")
+    schedule_id = ops.plan_content_publication(
+        draft_id, scheduled_at, owner_confirmed=True
+    )
+    assert ops.get_content_calendar_item(schedule_id)["status"] == "planned"
+
+    ops.add_content_asset(draft_id, second)
+    item = ops.get_content_calendar_item(schedule_id)
+    assert item["status"] == "cancelled"
+    assert len(ops.list_content_assets(draft_id)) == 2
+    store.close()
