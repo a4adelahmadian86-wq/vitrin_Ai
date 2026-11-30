@@ -141,3 +141,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Channel draft import now fails closed if the mission's recorded research evidence cannot be read; it no longer silently falls back to an empty source list.
 
 - Public Eitaa channel analysis now rejects same-origin redirects to a different channel, reports repeated/non-advancing pagination as incomplete history, and preserves post text across self-closing HTML line breaks.
+
+- The Groq task router no longer exposes project-execution or customer/private-support task types; only channel-content research, strategy, writing, quality review and classification remain callable.
