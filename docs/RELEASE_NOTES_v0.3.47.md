@@ -108,3 +108,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Adding or removing media now resets a previously passed content QA status and score to needs_review/0, and records an audit event in the same transaction. Planned schedules are invalidated at the same time. Regression tests cover both add and delete paths plus rollback behavior.
 
 - Server-side scheduling now compares a canonical SHA-256 snapshot of the exact reviewed draft title/body/sources, QA state and media manifest before creating the schedule. If another edit or media change occurred while the review was open, scheduling is refused and the owner must review the new version.
+
+- If the isolated Firefox profile cannot launch, the manual ChatGPT prompt remains copied and the UI gives a clear fallback instruction to use another browser; the mission is not incorrectly reported as unprepared.
