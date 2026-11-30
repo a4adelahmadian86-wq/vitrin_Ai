@@ -3713,11 +3713,14 @@ class VitrinApp:
                     result = (
                         client.send_file(
                             channel, Path(attachment_paths[0]), caption=item["message"],
+                            title=linked_draft["title"],
                             expected_sha256=approved_assets[0]["sha256"],
                             filename=approved_assets[0]["name"],
                         )
                         if attachment_paths
-                        else client.send_message(channel, item["message"])
+                        else client.send_message(
+                            channel, item["message"], title=linked_draft["title"]
+                        )
                     )
                     verify_eitaayar_destination(channel, result)
                 except (EitaaYarError, OSError, ValueError) as exc:
