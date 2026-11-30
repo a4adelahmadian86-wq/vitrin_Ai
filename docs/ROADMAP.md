@@ -138,3 +138,5 @@
 - [x] Apply the same channel-only boundary to manual web-AI handoff and automatic mission continuation; require the structured post block in the free web-AI prompt as well as the API prompt.
 
 - [x] Reject fabricated source URLs when importing structured channel posts; research-only and marketing reports stay outside the publishable post library.
+
+- [x] Make the Persian owner-facing home screen scrollable without changing the channel-only navigation.
