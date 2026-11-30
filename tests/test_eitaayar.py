@@ -203,3 +203,11 @@ def test_multipart_filename_rejects_header_injection_characters():
     assert "\r" not in cleaned
     assert "\n" not in cleaned
     assert cleaned.endswith("name.png__X-Evil: yes")
+
+
+def test_multipart_filename_handles_windows_paths_and_control_chars():
+    assert _safe_multipart_filename(r"C:\Users\owner\Desktop\photo.png") == "photo.png"
+    cleaned = _safe_multipart_filename("bad\tname.png")
+    assert "\t" not in cleaned
+    assert cleaned == "bad_name.png"
+
