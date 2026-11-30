@@ -1295,6 +1295,12 @@ class VitrinApp:
                 or type(expected_stage_count) is not int
                 or expected_stage_count != len(stage_results)
                 or expected_stage_count != len(mission.get("plan") or [])
+                or any(
+                    not isinstance(stage, dict)
+                    or stage.get("stage") != index + 1
+                    or stage.get("title") != mission["plan"][index]
+                    for index, stage in enumerate(stage_results)
+                )
             ):
                 raise OperationsError(
                     "فهرست کامل مراحل مأموریت موجود نیست؛ ورود پیش‌نویس به کتابخانه مسدود شد."
