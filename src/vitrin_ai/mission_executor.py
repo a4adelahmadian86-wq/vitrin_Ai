@@ -192,6 +192,24 @@ class GroqMissionExecutor:
             )
         business_stage = STAGES[index] if (mission["scope"] == "business" and mission["plan"] == [stage.title for stage in STAGES] and index < len(STAGES)) else None
         stage_guidance = ""
+        content_draft_guidance = ""
+        if (
+            mission["scope"] in {"channel_management", "channel_content"}
+            and index == len(mission["plan"]) - 1
+        ):
+            content_draft_guidance = (
+                "\\n## قرارداد الزامی تحویل پیش‌نویس نهایی کانال\\n"
+                "در انتهای همین پاسخ دقیقاً یک بلوک ساختاریافته با نشانگرهای زیر تولید کن. "
+                "متن داخل بلوک فقط JSON معتبر باشد و هیچ توضیح یا Markdown دیگری داخل آن نیاور. "
+                "فیلد body متن کامل پست حداکثر ۴۰۰۰ نویسه و خط اول آن باید دقیقاً title باشد. "
+                "CTA و هشتگ‌ها را در فیلدهای جداگانه بده. source_urls فقط URLهای واقعی موجود "
+                "در شواهد تحقیق همین مأموریت باشند؛ اگر منبعی در اختیار نیست آرایه را خالی بگذار. "
+                "موضوع یا منبع ساختگی نساز و پیش‌نویس را منتشر نکن.\\n"
+                "[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+                '{ "selected_topic": "...", "title": "...", "body": "...", '
+                '"cta": "...", "hashtags": [], "source_urls": [] }\\n'
+                "[[/VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+            )
         if business_stage:
             detail = SPECIALIST_DETAILS[business_stage.id]
             dependencies = "، ".join(business_stage.dependencies) if business_stage.dependencies else "ندارد"
@@ -225,11 +243,12 @@ class GroqMissionExecutor:
                 mission["id"],
                 business_stage.id if business_stage else (
                     "S02" if (
-                        (mission["scope"] in CHANNEL_RESEARCH_STAGE_INDEX
-                            and index == CHANNEL_RESEARCH_STAGE_INDEX[mission["scope"]])
+                        mission["scope"] in CHANNEL_RESEARCH_STAGE_INDEX
+                        and index == CHANNEL_RESEARCH_STAGE_INDEX[mission["scope"]]
                     ) else ""
                 ),
             )
+            + content_draft_guidance
             + "## خروجی مراحل قبلی (متن تولیدشده توسط همین اجرای AI، نه مدرک مستقل)\n"
             f"{context or 'مرحله اول است؛ خروجی قبلی وجود ندارد.'}\n\n"
             "## الزام خروجی\n"
@@ -374,11 +393,16 @@ class GroqMissionExecutor:
             usage = response.get("usage") or {}
             if not isinstance(content, str) or not content.strip() or not isinstance(model, str):
                 raise MissionExecutionError("پاسخ مدل برای این مرحله ساختار معتبر نداشت.")
-            stage_id = STAGES[index].id if (
-                mission["scope"] == "business"
+            stage_id = (
+                STAGES[index].id
+                if mission["scope"] == "business"
                 and mission["plan"] == [stage.title for stage in STAGES]
                 and index < len(STAGES)
-            ) else ("S02" if mission["scope"] == "market_research" and index == 2 else "")
+                else "S02"
+                if mission["scope"] in CHANNEL_RESEARCH_STAGE_INDEX
+                and index == CHANNEL_RESEARCH_STAGE_INDEX[mission["scope"]]
+                else ""
+            )
             approved_urls: set[str] = set()
             if stage_id == "S02":
                 approved_urls = {
