@@ -169,3 +169,5 @@
 - [x] Keep calendar status and publication_state synchronized when a schedule is cancelled or invalidated.
 
 - [x] Recover an approved immediate send only when no network-start event exists, with a fresh owner confirmation.
+
+- [x] Add regression coverage for final-stage-only draft import and rejection of fabricated source URLs.
