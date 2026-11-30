@@ -675,6 +675,7 @@ def test_asset_and_schedule_invalidation_commit_as_one_transaction(tmp_path, mon
         ops.add_content_asset(draft_id, source)
     assert ops.list_content_assets(draft_id) == []
     assert ops.get_content_calendar_item(schedule_id)["status"] == "planned"
+    assert ops.get_content_draft(draft_id)["qa_status"] == "passed"
     assert store.db.execute(
         "SELECT COUNT(*) FROM events WHERE event_type='content_asset.added'"
     ).fetchone()[0] == 0
