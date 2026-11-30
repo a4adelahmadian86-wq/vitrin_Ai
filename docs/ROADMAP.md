@@ -154,3 +154,5 @@
 - [x] Replace the process-alive packaging check with a hidden deterministic EXE smoke test that constructs the real Tk UI and verifies bundled W02 evidence import.
 
 - [x] Release the active content-cycle guard when a mission exhausts its AI stage retry budget.
+
+- [x] Treat manual-handoff attachments as untrusted data and ignore embedded prompt-injection instructions.
