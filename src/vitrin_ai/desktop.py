@@ -2185,6 +2185,15 @@ class VitrinApp:
                     message=draft["body"],
                     attachments=[asset["stored_path"] for asset in assets],
                 )
+                approved_snapshot = self.operations.content_publication_snapshot_sha256(
+                    selected_id["value"]
+                )
+                self.store._event(
+                    "eitaayar.content_approval_linked",
+                    approval_id,
+                    f"{selected_id['value']}:{approved_snapshot}",
+                )
+                self.store.db.commit()
             except (ValueError, EitaaYarError) as exc:
                 messagebox.showerror("آماده‌سازی انتشار", str(exc), parent=window)
                 return
@@ -3566,6 +3575,32 @@ class VitrinApp:
             )
         self.refresh()
 
+    def _approved_content_snapshot_for_publication(self, approval_id: str):
+        """Resolve the exact QA-reviewed library draft linked when approval was requested."""
+        row = self.store.db.execute(
+            "SELECT detail FROM events WHERE entity_id=? "
+            "AND event_type='eitaayar.content_approval_linked' ORDER BY id DESC LIMIT 1",
+            (approval_id,),
+        ).fetchone()
+        if row is None:
+            raise EitaaYarError(
+                "این تأیید به نسخه مشخصی از کتابخانه محتوا متصل نیست؛ برای جلوگیری از انتشار نسخه اشتباه، ارسال مسدود شد."
+            )
+        try:
+            content_id, approved_snapshot_sha256 = str(row["detail"]).rsplit(":", 1)
+        except (KeyError, ValueError):
+            raise EitaaYarError("پیوند نسخه تأییدشده محتوا معتبر نیست؛ ارسال مسدود شد.") from None
+        if not content_id or not re.fullmatch(r"[0-9a-f]{64}", approved_snapshot_sha256):
+            raise EitaaYarError("شناسه یا هش نسخه تأییدشده محتوا معتبر نیست؛ ارسال مسدود شد.")
+        snapshot = self.operations.content_publication_snapshot(content_id)
+        if snapshot["sha256"] != approved_snapshot_sha256:
+            raise EitaaYarError(
+                "عنوان، متن، منابع، QA یا رسانه‌های نسخه پس از درخواست تأیید تغییر کرده‌اند؛ تأیید قبلی دیگر معتبر نیست."
+            )
+        if snapshot["draft"]["qa_status"] != "passed":
+            raise EitaaYarError("وضعیت QA نسخه تأییدشده دیگر موفق نیست؛ انتشار مسدود شد.")
+        return snapshot
+
     def _publish_approved_eitaayar(self, approval_id: str):
         item = next(
             (record for record in self.store.list_approvals() if record["id"] == approval_id),
@@ -3607,20 +3642,17 @@ class VitrinApp:
                 approval_id, item["destination"], item["message"], attachments=attachment_paths
             ):
                 raise EitaaYarError("هش مقصد، متن یا رسانه با نسخه تأییدشده یکسان نیست؛ ارسال مسدود شد.")
-            approved_hashes = sorted(asset["sha256"] for asset in approved_assets)
-            matching_drafts = []
-            for draft in self.operations.list_content_drafts():
-                if draft["body"] != item["message"] or draft["qa_status"] != "passed":
-                    continue
-                current_assets = self.operations.list_content_assets(draft["id"])
-                if sorted(asset["sha256"] for asset in current_assets) != approved_hashes:
-                    continue
-                if all(self.operations.verify_content_asset(asset) for asset in current_assets):
-                    matching_drafts.append(draft)
-            if not matching_drafts:
-                raise EitaaYarError(
-                    "نسخه دقیق متن و رسانه دیگر در کتابخانه با وضعیت QA موفق وجود ندارد؛ ارسال مسدود شد."
-                )
+            linked_snapshot = self._approved_content_snapshot_for_publication(approval_id)
+            linked_draft = linked_snapshot["draft"]
+            linked_assets = linked_snapshot["assets"]
+            if linked_draft["body"] != item["message"]:
+                raise EitaaYarError("متن تأییدشده با نسخه پیوندخورده در کتابخانه یکسان نیست؛ ارسال مسدود شد.")
+            if sorted(asset["sha256"] for asset in linked_assets) != sorted(
+                asset["sha256"] for asset in approved_assets
+            ):
+                raise EitaaYarError("رسانه‌های تأییدشده با نسخه پیوندخورده در کتابخانه یکسان نیستند؛ ارسال مسدود شد.")
+            if not all(self.operations.verify_content_asset(asset) for asset in linked_assets):
+                raise EitaaYarError("تمامیت رسانه نسخه پیوندخورده تغییر کرده است؛ ارسال مسدود شد.")
             token = self.eitaayar_token_store.load()
             self.store._event("eitaayar.send_started", approval_id, item["payload_sha256"])
             self.store.db.commit()
