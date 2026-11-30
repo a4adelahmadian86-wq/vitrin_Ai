@@ -53,3 +53,56 @@ def test_desktop_main_smoke_test_mode_constructs_and_closes_cleanly(tmp_path, mo
     monkeypatch.setattr(desktop, "app_data_dir", lambda: tmp_path)
     monkeypatch.setattr(sys, "argv", ["Vitrin.exe", "--smoke-test"])
     desktop.main()
+
+
+def test_content_library_import_uses_only_the_final_verified_stage(tmp_path):
+    import hashlib
+    import json
+    from vitrin_ai.desktop import VitrinApp
+
+    class FakeMissions:
+        def get(self, _mission_id):
+            return {"scope": "channel_content", "title": "چرخه کانال", "brief": ""}
+
+        def list_research_sources(self, _mission_id):
+            return []
+
+        def list_research_pages(self, _mission_id):
+            return []
+
+    class FakeOperations:
+        def __init__(self):
+            self.created = None
+
+        def create_content_draft(self, **kwargs):
+            self.created = kwargs
+            return "draft-final"
+
+    app = object.__new__(VitrinApp)
+    app.missions = FakeMissions()
+    app.operations = FakeOperations()
+
+    old_block = """[[VITRIN_SELECTED_TOPIC_DRAFT]]
+{"selected_topic":"قدیمی","title":"پست قدیمی","body":"پست قدیمی","cta":"","hashtags":[],"source_urls":[]}
+[[/VITRIN_SELECTED_TOPIC_DRAFT]]"""
+    final_block = """[[VITRIN_SELECTED_TOPIC_DRAFT]]
+{"selected_topic":"موضوع نهایی","title":"پست نهایی","body":"پست نهایی\\nمتن نهایی","cta":"اقدام کن","hashtags":["#کانال"],"source_urls":[]}
+[[/VITRIN_SELECTED_TOPIC_DRAFT]]"""
+    report = tmp_path / "delivery.md"
+    report.write_text(old_block, encoding="utf-8")
+    final_stage = tmp_path / "final-stage.md"
+    final_stage.write_text(final_block, encoding="utf-8")
+    result = {
+        "artifact_path": str(report),
+        "artifact_sha256": hashlib.sha256(report.read_bytes()).hexdigest(),
+        "stages": [{
+            "artifact_path": str(final_stage),
+            "artifact_sha256": hashlib.sha256(final_stage.read_bytes()).hexdigest(),
+        }],
+    }
+
+    assert app._save_delivery_to_content_library("mission-1", result) == "draft-final"
+    assert app.operations.created["title"] == "پست نهایی"
+    assert app.operations.created["body"].startswith("پست نهایی\\nمتن نهایی")
+    assert "#کانال" in app.operations.created["body"]
+    assert app.operations.created["channel"] == "eitaa"
