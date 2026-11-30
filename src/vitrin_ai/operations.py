@@ -822,6 +822,8 @@ class BusinessOperations:
             if cancelled:
                 self._event("content_calendar.invalidated_by_media_change", content_id,
                             f"cancelled_schedules={cancelled}")
+            # Persist the asset, audit event, and invalidated schedules together.
+            self.db.commit()
             return asset_id
         except OSError as exc:
             raise OperationsError(f"کپی رسانه ناموفق بود: {exc}") from exc
@@ -855,6 +857,8 @@ class BusinessOperations:
         if cancelled:
             self._event("content_calendar.invalidated_by_media_change", row["content_id"],
                         f"cancelled_schedules={cancelled}")
+        # Persist deletion and schedule invalidation before returning to the UI.
+        self.db.commit()
 
     def verify_content_asset(self, asset: dict[str, Any]) -> bool:
         try:
