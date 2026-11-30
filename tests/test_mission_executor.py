@@ -284,7 +284,8 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
     store = Store(tmp_path / "vitrin.sqlite3")
     missions = MissionManager(store)
     mission_id = missions.create(
-        scope="channel_content", title="انتخاب موضوع", brief="تحلیل و تولید محتوای عمومی"
+        scope="channel_content", title="انتخاب موضوع",
+        brief="تحلیل و تولید محتوای عمومی\\nhttps://eitaa.com/my_channel/123"
     )
     source = SearchResult(
         query="روندهای محتوای هوش مصنوعی",
@@ -299,7 +300,7 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
         def complete(self, **kwargs):
             result = super().complete(**kwargs)
             if kwargs["task_type"] == "research":
-                result["content"] += "\\nمنبع: https://example.com/trends"
+                result["content"] += "\\nمنبع: https://example.com/trends\\nپست عمومی کانال: https://eitaa.com/my_channel/123"
             return result
 
     provider = EvidenceProvider()
@@ -314,6 +315,7 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
     assert provider.calls[-1]["max_tokens"] == 3600
     assert result["stages"][1]["stage_id"] == "S02"
     assert "https://example.com/trends" in result["stages"][1]["quality_gate"]["approved_urls"]
+    assert "https://eitaa.com/my_channel/123" in result["stages"][1]["quality_gate"]["approved_urls"]
     assert "[[VITRIN_SELECTED_TOPIC_DRAFT]]" in provider.calls[-1]["prompt"]
     assert result["stage_count"] == len(missions.get(mission_id)["plan"])
     delivery = Path(result["artifact_path"]).read_text(encoding="utf-8")
