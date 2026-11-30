@@ -1225,7 +1225,7 @@ class VitrinApp:
         }:
             raise OperationsError("فقط خروجی مأموریت محتوای کانال به کتابخانه وارد می‌شود.")
         draft_title = mission["title"]
-        if mission["scope"] == "channel_management":
+        if mission["scope"] in {"channel_management", "channel_content"}:
             selected = extract_selected_topic_draft(body)
             draft_title = selected["title"]
             body = selected["body"]
@@ -1245,7 +1245,7 @@ class VitrinApp:
             sources.extend(item["url"] for item in self.missions.list_research_pages(mission_id))
         except (AttributeError, KeyError, TypeError):
             pass
-        if mission["scope"] == "channel_management":
+        if mission["scope"] in {"channel_management", "channel_content"}:
             known_sources = set(sources)
             sources.extend(url for url in selected["source_urls"] if url in known_sources)
         for line in mission.get("brief", "").splitlines():
