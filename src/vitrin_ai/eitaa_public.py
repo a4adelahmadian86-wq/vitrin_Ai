@@ -263,7 +263,7 @@ class PublicEitaaChannelReader:
                     or final.password is not None
                 ):
                     raise PublicChannelError("مبدأ نهایی صفحه عمومی ایتا معتبر نیست.")
-                if final.path.rstrip("/") != f"/{channel}":
+                if final.path.rstrip("/").casefold() != f"/{channel}".casefold():
                     raise PublicChannelError("صفحه عمومی به مسیر کانال دیگری تغییرمسیر داد؛ تحلیل متوقف شد.")
                 content_type = response.headers.get("Content-Type", "")
                 if "text/html" not in content_type.lower():
