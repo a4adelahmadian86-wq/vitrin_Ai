@@ -142,11 +142,12 @@ def test_send_file_supports_native_server_scheduling(tmp_path):
     source = tmp_path / "cover.png"
     source.write_bytes(b"image")
     result = EitaaYarClient(token, opener=opener).send_file(
-        "my_channel", source, caption="کپشن زمان‌بندی‌شده", date=1790000000
+        "my_channel", source, caption="کپشن زمان‌بندی‌شده",
+        title="عنوان رسانه", date=1790000000
     )
     assert result.message_id == 91
     assert b'name="title"' in opener.request.data
-    assert b"عنوان رسانه" in opener.request.data
+    assert "عنوان رسانه".encode("utf-8") in opener.request.data
     assert b'name="date"' in opener.request.data
     assert b"1790000000" in opener.request.data
     verify_eitaayar_destination("my_channel", result)
