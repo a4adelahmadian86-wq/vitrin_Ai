@@ -800,11 +800,24 @@ class BusinessOperations:
             asset_id = uuid.uuid4().hex
             suffix = source.suffix.lower()[:12]
             target = folder / f"{asset_id}{suffix}"
-            shutil.copy2(source, target)
-            payload = target.read_bytes()
-            digest = hashlib.sha256(payload).hexdigest()
-            if len(payload) != size:
+            digest_builder = hashlib.sha256()
+            copied_size = 0
+            # Stream with a hard cap: a file may grow after stat(), so neither
+            # copy2() nor read_bytes() is safe for this untrusted input.
+            with source.open("rb") as input_file, target.open("xb") as output_file:
+                while True:
+                    chunk = input_file.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    copied_size += len(chunk)
+                    if copied_size > 20 * 1024 * 1024:
+                        raise OperationsError("حجم رسانه هنگام کپی از سقف ۲۰ مگابایت عبور کرد.")
+                    output_file.write(chunk)
+                    digest_builder.update(chunk)
+                output_file.flush()
+            if copied_size <= 0 or copied_size != size:
                 raise OperationsError("اندازه رسانه پس از کپی تغییر کرده است.")
+            digest = digest_builder.hexdigest()
             now = utc_now()
             self.db.execute(
                 """INSERT INTO content_assets
