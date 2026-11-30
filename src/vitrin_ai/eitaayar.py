@@ -45,7 +45,7 @@ def _validated_message_id(result: dict[str, Any]) -> int | str:
     if isinstance(value, bool) or not isinstance(value, (int, str)):
         raise EitaaYarError("پاسخ ایتایار شناسه پیام معتبر ندارد؛ وضعیت انتشار قطعی نیست.")
     text = str(value).strip()
-    if not text.isdecimal() or int(text) <= 0:
+    if len(text) > 24 or not text.isdecimal() or int(text) <= 0:
         raise EitaaYarError("پاسخ ایتایار شناسه پیام معتبر ندارد؛ وضعیت انتشار قطعی نیست.")
     return value
 
