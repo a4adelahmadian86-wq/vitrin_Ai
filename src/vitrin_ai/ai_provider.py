@@ -215,15 +215,25 @@ class GroqAIProvider:
         api_key = self.secret_store.load()
         payload = {
             "model": model,
-            "messages": [
-                {"role": "system", "content": "پاسخ را دقیق، مستند و به زبان فارسی معیار ارائه کن. اگر داده کافی نیست، صریحاً اعلام کن و چیزی جعل نکن."},
-                {"role": "user", "content": prompt},
-            ],
+            # Groq's reasoning-model guidance recommends placing instructions in
+            # the user message rather than using a system role.
+            "messages": [{
+                "role": "user",
+                "content": (
+                    "پاسخ را دقیق، مستند و به زبان فارسی معیار ارائه کن. "
+                    "اگر داده کافی نیست، صریحاً اعلام کن و چیزی جعل نکن.\\n\\n"
+                    + prompt
+                ),
+            }],
             "temperature": 0.2,
             "max_completion_tokens": int(max_tokens),
-            # Do not expose raw reasoning tokens in user-facing mission artifacts.
-            "reasoning_format": "hidden",
         }
+        # Groq documents different controls: GPT-OSS rejects reasoning_format;
+        # Qwen 3.8 supports reasoning_format=hidden.
+        if model in {PRIMARY_MODEL, FAST_MODEL}:
+            payload["include_reasoning"] = False
+        else:
+            payload["reasoning_format"] = "hidden"
         request = urllib.request.Request(
             GROQ_ENDPOINT,
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
