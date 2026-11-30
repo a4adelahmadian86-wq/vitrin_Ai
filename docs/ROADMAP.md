@@ -158,3 +158,5 @@
 - [x] Treat manual-handoff attachments as untrusted data and ignore embedded prompt-injection instructions.
 
 - [x] Revalidate attachment hashes and byte counts after extraction to close file-replacement windows.
+
+- [x] Reserve a larger output-token budget for final structured channel posts.
