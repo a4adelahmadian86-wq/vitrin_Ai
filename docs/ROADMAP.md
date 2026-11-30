@@ -1,3 +1,33 @@
+# Current owner-approved scope override — 2026-11-30
+
+The earlier M0–M7 roadmap below is retained as historical planning context. It is **not** authorization to continue business/project-management, lead, order, customer-inbox, or personal-message features. The active product is the channel-content assistant only.
+
+## Active scope
+- Research and analyze public channel context and public topic sources.
+- Discover and prioritize topics for the channel using its saved audience, voice, content pillars, prohibited topics and CTA.
+- Draft, revise, version, attach media to, and quality-review channel content.
+- Maintain the editorial calendar and publication queue.
+- Publish to the owner's explicitly confirmed Eitaa channel through the separately configured EitaaYar API only after exact content/destination/media approval.
+- Keep all private inbox, personal messaging, project intake, lead/order management and customer follow-up workflows out of the owner-facing product.
+
+## Verified source state
+- Main branch source and package version: `0.3.44`.
+- The latest published Windows executable currently discoverable in GitHub Releases is `v0.3.43`; the `v0.3.44` release/tag and downloadable EXE were not present when this baseline was checked.
+- v0.3.44 adds exact-payload, owner-approved scheduled publishing. The app must be open and online at the scheduled time; schedules more than 15 minutes late expire. Ambiguous outcomes are never retried.
+- EitaaYar live authenticated delivery and public visibility on the owner's channel remain unverified. Unit tests and Windows packaging do not prove live account access.
+- Groq is optional and gated; ChatGPT Web remains a manual owner-mediated path. Neither should be described as unattended autonomous execution.
+
+## Remaining acceptance gates
+1. Restore a reproducible Windows release for the current source version and verify the actual downloadable EXE.
+2. Run the full test suite and Windows packaged-startup smoke test for that exact commit.
+3. On the owner's machine, verify Firefox/Eitaa Web connection diagnostics without reading private content.
+4. Verify EitaaYar `getMe` with the owner's token, then separately verify one owner-approved test publication to the exact intended channel; inspect the resulting public post manually.
+5. Verify the Groq synthetic-only connection and quality test only if the owner has genuinely confirmed every privacy and Free-tier gate.
+6. Verify the end-to-end channel workflow: research → topic choice → draft → revision/media → QA → exact approval → publication → local record and analytics.
+7. Keep all unverified capabilities visibly marked as unverified; do not treat a mock test, code path, or successful package build as live acceptance.
+
+---
+
 # Roadmap — Vitrin autonomous AI business system
 
 This roadmap is governed by «سند جامع شناخت مسئله و نیاز». Milestones describe validated progress toward the business outcome, not merely completion of local app features. Do not mark a capability complete until its acceptance tests and evidence exist.
