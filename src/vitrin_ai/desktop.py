@@ -26,9 +26,11 @@ from .mission_executor import GroqMissionExecutor, MissionExecutionError
 from .research import ResearchError, build_channel_research_queries, collect_market_research, collect_market_pages, persist_research_results
 from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectionError, EitaaPageError)
 from .eitaa_public import (PublicEitaaChannelReader, PublicChannelError, build_public_post_inspiration_brief)
-from .eitaayar import validate_eitaayar_channel_target
+from .eitaayar import (
+    EitaaYarClient, EitaaYarTokenStore, EitaaYarError,
+    verify_eitaayar_destination, validate_eitaayar_channel_target,
+)
 from .channel_analytics import analyze_channel_topics, build_channel_performance_brief, extract_selected_topic_draft, summarize_public_channel
-from .eitaayar import EitaaYarClient, EitaaYarTokenStore, EitaaYarError, verify_eitaayar_destination
 
 
 def resource_path(relative: str) -> Path:
