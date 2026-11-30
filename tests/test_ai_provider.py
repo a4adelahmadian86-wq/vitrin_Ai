@@ -108,12 +108,42 @@ def test_successful_request_uses_fixed_endpoint_and_primary_model(monkeypatch, t
     assert seen["body"]["model"] == PRIMARY_MODEL
     assert seen["body"]["max_completion_tokens"] == 4000
     assert "max_tokens" not in seen["body"]
-    assert seen["body"]["reasoning_format"] == "hidden"
+    assert seen["body"]["include_reasoning"] is False
+    assert "reasoning_format" not in seen["body"]
+    assert [item["role"] for item in seen["body"]["messages"]] == ["user"]
+    assert seen["body"]["messages"][0]["content"].startswith("پاسخ را دقیق، مستند")
     assert seen["authorization"].startswith("Bearer gsk_")
     from vitrin_ai import __version__
     assert seen["user_agent"] == f"VitrinAI/{__version__} privacy-gated"
     assert result["content"] == "پاسخ فارسی"
     assert result["usage"]["total_tokens"] == 20
+
+
+
+def test_qwen_evaluation_request_uses_supported_hidden_reasoning_format(monkeypatch, tmp_path):
+    _, provider = configured_provider(tmp_path)
+    seen = {}
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self, size):
+            return json.dumps({"choices": [{"message": {"content": "پاسخ ارزیابی"}}]}).encode()
+
+    class FakeOpener:
+        def open(self, request, timeout):
+            seen.update(json.loads(request.data.decode()))
+            return Response()
+
+    monkeypatch.setattr("urllib.request.build_opener", lambda *args: FakeOpener())
+    provider.complete(
+        task_type="quality_review", prompt="آزمون عمومی",
+        evaluation_model="qwen/qwen3.8-27b",
+    )
+    assert seen["model"] == "qwen/qwen3.8-27b"
+    assert seen["reasoning_format"] == "hidden"
+    assert "include_reasoning" not in seen
+
 
 
 def test_rate_limit_fails_closed_without_retry_or_fallback(monkeypatch, tmp_path):
