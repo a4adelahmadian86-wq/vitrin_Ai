@@ -772,6 +772,7 @@ class BusinessOperations:
              json.dumps(normalized_sources, ensure_ascii=False), now, now),
         )
         self._event("content_draft.created", content_id, channel.strip())
+        self.db.commit()
         return content_id
 
     def add_content_asset(self, content_id: str, source_path: str | Path) -> str:
@@ -1019,6 +1020,7 @@ class BusinessOperations:
                 "content_calendar.invalidated_by_revision", content_id,
                 f"cancelled_schedules={cancelled}",
             )
+        self.db.commit()
         return revision_no
 
     def list_content_revisions(self, content_id: str) -> list[dict[str, Any]]:
@@ -1362,6 +1364,7 @@ class BusinessOperations:
                 "content_calendar.invalidated_by_qa_change", content_id,
                 f"cancelled_schedules={cancelled}",
             )
+        self.db.commit()
 
     def record_content_qa(
         self, content_id: str, checks: dict[str, bool], *, notes: str = ""
@@ -1411,6 +1414,7 @@ class BusinessOperations:
                 "content_calendar.invalidated_by_qa_change", content_id,
                 f"cancelled_schedules={cancelled}",
             )
+        self.db.commit()
         return review_id
 
     def list_content_qa_reviews(self, content_id: str) -> list[dict[str, Any]]:
