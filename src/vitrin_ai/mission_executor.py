@@ -480,9 +480,13 @@ class GroqMissionExecutor:
                 "UPDATE mission_steps SET status='failed',updated_at=? WHERE id=?",
                 (utc_now(), step_id),
             )
+            terminal = attempt >= MAX_STAGE_ATTEMPTS
             self.missions.db.execute(
-                "UPDATE mission_runs SET blocker=?,updated_at=? WHERE id=?",
-                (safe_error, utc_now(), mission_id),
+                "UPDATE mission_runs SET status=?,blocker=?,updated_at=? WHERE id=?",
+                (
+                    "failed" if terminal else "waiting_for_executor",
+                    safe_error, utc_now(), mission_id,
+                ),
             )
             self.missions.db.commit()
             self._event(
