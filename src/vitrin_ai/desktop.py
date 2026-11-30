@@ -913,7 +913,7 @@ class VitrinApp:
         username = profile.get("public_channel_username", "").strip()
         if not username:
             messagebox.showinfo(
-                "شناسه کانال لازم است",
+                "نام کاربری عمومی کانال لازم است",
                 "اگر کانال عمومی است، نام کاربری عمومی آن را یک‌بار در «مشخصات کانال» ثبت کن. "
                 "برای کانال خصوصی، این مسیر عمومی قابل استفاده نیست.",
                 parent=self.root,
@@ -2150,7 +2150,7 @@ class VitrinApp:
             if not channel or not self.eitaayar_token_store.path.is_file():
                 messagebox.showwarning(
                     "اتصال ایتایار آماده نیست",
-                    "ابتدا در تنظیم هوش مصنوعی، توکن ایتایار و شناسه کانال را ذخیره و اتصال را آزمایش کن.",
+                    "ابتدا در تنظیم هوش مصنوعی، توکن ایتایار و نام کاربری عمومی کانال را ذخیره و اتصال را آزمایش کن.",
                     parent=window,
                 )
                 return
@@ -3596,7 +3596,7 @@ class VitrinApp:
         try:
             configured_channel = EitaaYarClient.validate_chat_id(configured_channel)
             if channel != configured_channel:
-                raise EitaaYarError("شناسه مقصد با کانال تنظیم‌شده در اتصال ایتایار یکسان نیست.")
+                raise EitaaYarError("نام کاربری عمومی مقصد با کانال تنظیم‌شده در اتصال ایتایار یکسان نیست.")
             approved_assets = item.get("attachments", [])
             attachment_paths = [asset["path"] for asset in approved_assets]
             if len(attachment_paths) > 1:
@@ -3677,7 +3677,7 @@ class VitrinApp:
                         messagebox.showinfo(
                             "پاسخ API ایتایار موفق بود",
                             f"درخواست ارسال با موفقیت پذیرفته شد.\\nشناسه پیام: {result.message_id}\\n"
-                            f"شناسه مقصد بازگشتی: {result.chat_id or 'در پاسخ نبود'}\\n"
+                            f"نوع مقصد بازگشتی: {result.chat_type or 'در پاسخ نبود'}\\n"
                             f"نام کاربری مقصد: {result.chat_username or 'در پاسخ نبود'}\\n\\n"
                             "برای تأیید نمایش عمومی، کانال را بازبینی کن. در صورت ابهام، ویترین پیام را خودکار تکرار نمی‌کند.",
                             parent=self.root,
@@ -3726,7 +3726,7 @@ class VitrinApp:
                 self.store.get_setting("eitaayar_channel_id", "").strip()
             )
             if configured_channel != item["destination"]:
-                raise EitaaYarError("شناسه کانال با مقصدی که هنگام زمان‌بندی تأیید شده بود یکسان نیست.")
+                raise EitaaYarError("نام کاربری عمومی کانال با مقصدی که هنگام زمان‌بندی تأیید شده بود یکسان نیست.")
             if item["qa_status"] != "passed":
                 raise EitaaYarError("وضعیت QA دیگر موفق نیست.")
             body_digest = hashlib.sha256(item["body"].encode("utf-8")).hexdigest()
