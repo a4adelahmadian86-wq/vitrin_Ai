@@ -1251,7 +1251,7 @@ class VitrinApp:
         profile = self.operations.get_channel_profile()
         fields = [
             ("channel_name", "نام و موضوع کانال", 2),
-            ("public_channel_username", "شناسه عمومی کانال در ایتا (اختیاری)", 2),
+            ("public_channel_username", "شناسه عمومی کانال در ایتا (اختیاری؛ فقط نام کاربری مانند vitrin_channel)", 2),
             ("audience", "مخاطبان هدف و نیازهای آن‌ها", 4),
             ("brand_voice", "لحن و شخصیت برند؛ چه‌طور بنویسیم؟", 4),
             ("content_pillars", "ستون‌ها و موضوعات اصلی محتوا", 4),
