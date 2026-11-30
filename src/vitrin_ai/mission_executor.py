@@ -371,10 +371,20 @@ class GroqMissionExecutor:
         if step["status"] == "completed":
             return json.loads(step["result"])
         if int(step["attempts"]) >= MAX_STAGE_ATTEMPTS:
-            raise MissionExecutionError(
+            exhausted = (
                 f"مرحله «{title}» پس از {MAX_STAGE_ATTEMPTS} تلاش ناموفق متوقف شده است؛ "
-                "برای جلوگیری از تکرار بی‌پایان، بازنگری لازم است."
+                "برای جلوگیری از تکرار بی‌پایان، مأموریت پایان‌یافته علامت‌گذاری شد."
             )
+            self.missions.db.execute(
+                "UPDATE mission_runs SET status='failed',blocker=?,updated_at=? WHERE id=?",
+                (exhausted, utc_now(), mission_id),
+            )
+            self.missions.db.commit()
+            self._event(
+                mission_id, "mission.stage_attempts_exhausted",
+                json.dumps({"stage": index + 1, "title": title}, ensure_ascii=False),
+            )
+            raise MissionExecutionError(exhausted)
 
         attempt = int(step["attempts"]) + 1
         now = utc_now()
