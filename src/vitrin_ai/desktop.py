@@ -394,8 +394,14 @@ class VitrinApp:
             active = next(
                 (
                     item for item in self.missions.list_runs()
-                    if item["scope"] == scope
-                    and item["status"] in {"waiting_for_executor", "waiting_for_web_response"}
+                    if item["scope"] in {
+                        "channel_management", "channel_content", "marketing", "market_research"
+                    }
+                    and (
+                        item["status"] not in {"completed", "failed", "cancelled"}
+                        or item["id"] in self._api_mission_running
+                        or item["id"] in self._research_running
+                    )
                 ),
                 None,
             )
