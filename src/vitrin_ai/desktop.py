@@ -3690,6 +3690,8 @@ class VitrinApp:
             linked_snapshot = self._approved_content_snapshot_for_publication(approval_id)
             linked_draft = linked_snapshot["draft"]
             linked_assets = linked_snapshot["assets"]
+            if len(linked_draft["title"]) > 255:
+                raise EitaaYarError("عنوان پست برای API ایتایار نباید بیش از ۲۵۵ نویسه باشد.")
             if linked_draft["body"] != item["message"]:
                 raise EitaaYarError("متن تأییدشده با نسخه پیوندخورده در کتابخانه یکسان نیست؛ ارسال مسدود شد.")
             if sorted(asset["sha256"] for asset in linked_assets) != sorted(
