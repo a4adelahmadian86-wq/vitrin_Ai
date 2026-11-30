@@ -713,7 +713,17 @@ class VitrinApp:
                    style="Accent.TButton").pack(pady=14)
 
     def _dispatch_mission(self, mission_id: str) -> bool:
-        """Prepare one mission for manual execution in the selected free web AI."""
+        """Prepare one channel-content mission for manual execution in the selected free web AI."""
+        mission = self.missions.get(mission_id)
+        if not mission or mission["scope"] not in {
+            "channel_management", "channel_content", "marketing", "market_research"
+        }:
+            messagebox.showwarning(
+                "مأموریت خارج از دامنه",
+                "فقط مأموریت‌های مرتبط با محتوای کانال در این دستیار اجرا می‌شوند.",
+                parent=self.root,
+            )
+            return False
         try:
             prompt = self.web_handoff.prepare(mission_id, self.ai_provider_id)
             self.root.clipboard_clear()
@@ -805,7 +815,9 @@ class VitrinApp:
                 self.open_content_library(draft_id)
             next_mission = next(
                 (item for item in reversed(self.missions.list_runs())
-                 if item["status"] == "waiting_for_executor"),
+                 if item["scope"] in {
+                     "channel_management", "channel_content", "marketing", "market_research"
+                 } and item["status"] == "waiting_for_executor"),
                 None,
             )
             if next_mission:
