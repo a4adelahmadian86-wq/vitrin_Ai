@@ -96,3 +96,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - [x] Fail closed when channel-draft import lacks a complete ordered stage manifest, mismatches the approved plan, fails the final static quality gate, or has a changed final-stage artifact; regression tests cover missing manifests, valid final-stage import, and tampering.
 
 - Schedule invalidation now updates both the calendar status and publication_state to cancelled for media changes, revisions, QA failures and owner cancellation.
+
+- If the app closes after an owner approves an immediate send but before the send-start event is committed, the approved payload can be explicitly resumed after the owner rechecks the channel; once a send-start event exists, retries remain blocked.
