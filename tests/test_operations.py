@@ -807,3 +807,42 @@ def test_schedule_requires_the_exact_reviewed_content_and_media_snapshot(tmp_pat
         )
     assert ops.list_content_calendar() == []
     store.close()
+
+
+def test_schedule_snapshot_is_rechecked_after_sqlite_write_lock_acquisition(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta
+
+    store = Store(tmp_path / "schedule-race.sqlite3")
+    ops = BusinessOperations(store)
+    draft_id = ops.create_content_draft(title="عنوان مصوب", body="متن مصوب")
+    ops.record_content_qa(
+        draft_id, {key: True for key in ops.CONTENT_QA_CHECKS}
+    )
+    expected = ops.content_publication_snapshot_sha256(draft_id)
+    original_snapshot = ops.content_publication_snapshot_sha256
+    calls = {"count": 0}
+
+    def simulate_other_instance_edit(content_id):
+        result = original_snapshot(content_id)
+        calls["count"] += 1
+        if calls["count"] == 1:
+            store.db.execute(
+                "UPDATE content_drafts SET body=? WHERE id=?",
+                ("متن تغییرکرده هم‌زمان", content_id),
+            )
+            store.db.commit()
+        return result
+
+    monkeypatch.setattr(
+        ops, "content_publication_snapshot_sha256", simulate_other_instance_edit
+    )
+    scheduled_at = (
+        datetime.now().astimezone() + timedelta(days=2)
+    ).isoformat(timespec="minutes")
+    with pytest.raises(OperationsError, match="هنگام ثبت زمان‌بندی تغییر کرد"):
+        ops.plan_content_publication(
+            draft_id, scheduled_at, owner_confirmed=True,
+            destination="my_channel", expected_snapshot_sha256=expected,
+        )
+    assert ops.list_content_calendar() == []
+    store.close()
