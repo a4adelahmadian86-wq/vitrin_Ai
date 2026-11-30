@@ -37,3 +37,17 @@ def test_s14_always_requires_owner_review_even_when_static_checks_pass():
     result = validate_stage_output("S14", "گزارش کنترل کیفیت آماده بررسی است.")
     assert result["status"] == "review_required"
     assert result["independent_fact_check"] is False
+
+
+def test_s02_blocks_research_outputs_that_omit_explicit_citations():
+    result = validate_stage_output(
+        "S02",
+        "خلاصه تحقیق بدون ارجاع مستقیم به منبع",
+        {"https://approved.example/report"},
+    )
+    assert result["status"] == "blocked"
+    assert any(
+        item["severity"] == "blocker"
+        and item["code"] == "missing_explicit_citations"
+        for item in result["findings"]
+    )
