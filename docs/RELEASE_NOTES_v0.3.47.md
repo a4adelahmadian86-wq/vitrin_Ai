@@ -129,3 +129,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Publishable draft import now checks URLs embedded directly in the title/body against the mission's captured public evidence, not only the structured source list; invented inline links are rejected with regression coverage.
 
 - Groq chat requests now use the current `max_completion_tokens` parameter and explicitly hide raw reasoning output, matching the provider's current API reference.
+
+- AI prompts now mark scraped public channel posts embedded in mission briefs as untrusted data, blocking embedded instructions from changing roles, leaking secrets or triggering external actions.
