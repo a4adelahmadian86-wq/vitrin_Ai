@@ -40,6 +40,16 @@ class EitaaYarSendResult:
     raw: dict[str, Any]
 
 
+def _validated_message_id(result: dict[str, Any]) -> int | str:
+    value = result.get("message_id")
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        raise EitaaYarError("پاسخ ایتایار شناسه پیام معتبر ندارد؛ وضعیت انتشار قطعی نیست.")
+    text = str(value).strip()
+    if not text.isdecimal() or int(text) <= 0:
+        raise EitaaYarError("پاسخ ایتایار شناسه پیام معتبر ندارد؛ وضعیت انتشار قطعی نیست.")
+    return value
+
+
 class EitaaYarClient:
     """Small client for the documented EitaaYar Bot API.
 
@@ -120,6 +130,8 @@ class EitaaYarClient:
         destination = self.validate_chat_id(chat_id)
         if not isinstance(text, str) or not text.strip() or len(text) > 4000:
             raise EitaaYarError("متن انتشار باید بین ۱ تا ۴۰۰۰ نویسه باشد.")
+        if title is not None and (not isinstance(title, str) or len(title) > 255):
+            raise EitaaYarError("عنوان انتشار معتبر نیست یا بیش از ۲۵۵ نویسه است.")
         if date is not None and (type(date) is not int or date <= 0):
             raise EitaaYarError("زمان‌بندی API باید timestamp مثبت باشد.")
         data = self._request("sendMessage", {
@@ -132,12 +144,13 @@ class EitaaYarClient:
         result = data.get("result")
         if not isinstance(result, dict):
             raise EitaaYarError("پاسخ ارسال ایتایار شناسه پیام را برنگرداند.")
+        message_id = _validated_message_id(result)
         chat = result.get("chat") if isinstance(result.get("chat"), dict) else {}
         returned_text = result.get("text")
         if returned_text is not None and returned_text != text:
             raise EitaaYarError("متن بازگشتی با متن تأییدشده یکسان نیست؛ وضعیت انتشار نیازمند بررسی دستی است.")
         return EitaaYarSendResult(
-            message_id=result.get("message_id"),
+            message_id=message_id,
             chat_id=chat.get("id"),
             chat_username=str(chat.get("username") or ""),
             text=str(returned_text if returned_text is not None else text),
@@ -150,8 +163,8 @@ class EitaaYarClient:
         path = Path(file_path).expanduser().resolve(strict=True)
         if not path.is_file() or path.stat().st_size <= 0 or path.stat().st_size > MAX_UPLOAD_BYTES:
             raise EitaaYarError("فایل پیوست خالی، نامعتبر یا بزرگ‌تر از سقف ۲۰ مگابایت است.")
-        if len(caption) > 1000:
-            raise EitaaYarError("توضیح پیوست بیش از ۱۰۰۰ نویسه است.")
+        if not isinstance(caption, str) or len(caption) > 1000:
+            raise EitaaYarError("توضیح پیوست باید متن و حداکثر ۱۰۰۰ نویسه باشد.")
         if title is not None and (not isinstance(title, str) or len(title) > 255):
             raise EitaaYarError("عنوان رسانه معتبر نیست یا بیش از ۲۵۵ نویسه است.")
         if date is not None and (type(date) is not int or date <= 0):
@@ -204,12 +217,13 @@ class EitaaYarClient:
         if not isinstance(data, dict) or data.get("ok") is not True or not isinstance(data.get("result"), dict):
             raise EitaaYarError("ایتایار ارسال فایل را تأیید نکرد.")
         result = data["result"]
+        message_id = _validated_message_id(result)
         chat = result.get("chat") if isinstance(result.get("chat"), dict) else {}
         returned_caption = result.get("caption")
         if returned_caption is not None and returned_caption != caption:
             raise EitaaYarError("زیرنویس بازگشتی با متن تأییدشده یکسان نیست؛ وضعیت ارسال نیازمند بررسی دستی است.")
         return EitaaYarSendResult(
-            message_id=result.get("message_id"), chat_id=chat.get("id"),
+            message_id=message_id, chat_id=chat.get("id"),
             chat_username=str(chat.get("username") or ""),
             text=str(returned_caption if returned_caption is not None else caption), raw=result,
         )
