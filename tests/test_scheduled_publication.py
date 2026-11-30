@@ -516,3 +516,19 @@ def test_begin_scheduled_publication_rechecks_media_hash_before_claim(tmp_path, 
         assert operations.get_content_calendar_item(schedule_id)["publication_state"] == "ready"
     finally:
         store.close()
+
+
+def test_external_schedule_rejects_title_over_api_limit_before_recording(tmp_path, monkeypatch):
+    store, operations, _ = make_ready_draft(tmp_path, monkeypatch)
+    try:
+        content_id = operations.create_content_draft(title="عنوان" * 60, body="متن")
+        operations.record_content_qa(
+            content_id, {key: True for key in operations.CONTENT_QA_CHECKS}
+        )
+        with pytest.raises(OperationsError, match="۲۵۵ نویسه"):
+            operations.plan_content_publication(
+                content_id, future_time(), owner_confirmed=True, destination="my_channel"
+            )
+        assert operations.list_content_calendar() == []
+    finally:
+        store.close()
