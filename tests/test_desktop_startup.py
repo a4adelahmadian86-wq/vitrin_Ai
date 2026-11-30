@@ -103,6 +103,6 @@ def test_content_library_import_uses_only_the_final_verified_stage(tmp_path):
 
     assert app._save_delivery_to_content_library("mission-1", result) == "draft-final"
     assert app.operations.created["title"] == "پست نهایی"
-    assert app.operations.created["body"].startswith("پست نهایی\\nمتن نهایی")
+    assert app.operations.created["body"].startswith("پست نهایی\nمتن نهایی")
     assert "#کانال" in app.operations.created["body"]
     assert app.operations.created["channel"] == "eitaa"
