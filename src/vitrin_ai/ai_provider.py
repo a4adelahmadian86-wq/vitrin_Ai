@@ -225,7 +225,7 @@ class GroqAIProvider:
                     + prompt
                 ),
             }],
-            "temperature": 0.2,
+            "temperature": 0.6 if task_type == "writing" else 0.2,
             "max_completion_tokens": int(max_tokens),
         }
         # Groq documents different controls: GPT-OSS rejects reasoning_format;
