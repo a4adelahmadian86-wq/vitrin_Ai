@@ -33,9 +33,7 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
 TASK_MODEL_ROUTING = {
     "research": PRIMARY_MODEL,
     "strategy": PRIMARY_MODEL,
-    "project": PRIMARY_MODEL,
     "writing": PRIMARY_MODEL,
-    "customer_support": PRIMARY_MODEL,
     "quality_review": PRIMARY_MODEL,
     "classification": PRIMARY_MODEL,
 }
