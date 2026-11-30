@@ -4131,15 +4131,18 @@ class VitrinApp:
     def save_eitaayar_settings(self):
         channel = self.eitaayar_channel_var.get().strip()
         try:
-            EitaaYarClient.validate_chat_id(channel)
+            channel = validate_eitaayar_channel_target(
+                channel,
+                self.operations.get_channel_profile().get("public_channel_username", ""),
+            )
             token = self.eitaayar_token_var.get().strip()
             if token:
                 self.eitaayar_token_store.save(token)
                 self.eitaayar_token_var.set("")
             elif not self.eitaayar_token_store.path.is_file():
                 raise EitaaYarError("ابتدا توکن ایتایار را وارد کن.")
-            self.store.set_setting("eitaayar_channel_id", channel.lstrip("@"))
-            detail = "تنظیمات ذخیره شد؛ مقصد همان شناسه ثبت‌شده است. آزمون اتصال را اجرا کن."
+            self.store.set_setting("eitaayar_channel_id", channel)
+            detail = "توکن و نام کاربری مقصد با پروفایل کانال تطبیق دارند؛ آزمون getMe را اجرا کن. این آزمون هنوز دسترسی انتشار در کانال را اثبات نمی‌کند."
             self.eitaayar_status.configure(text=detail)
             if hasattr(self, "home_eitaayar_status"):
                 self.home_eitaayar_status.configure(text=f"API ایتایار: {detail}")
