@@ -236,10 +236,12 @@ def test_send_file_checks_approved_sha256_before_upload(tmp_path):
         "caption": "کپشن"
     }}).encode(), url))
     result = EitaaYarClient(token, opener=opener).send_file(
-        "my_channel", source, caption="کپشن", expected_sha256=digest
+        "my_channel", source, caption="کپشن", expected_sha256=digest,
+        filename="original-cover.png",
     )
     assert result.message_id == 99
     assert b"approved-image-bytes" in opener.request.data
+    assert b'filename="original-cover.png"' in opener.request.data
 
     source.write_bytes(b"changed-image-bytes")
     blocked_opener = FakeOpener(FakeResponse(b"", url))
