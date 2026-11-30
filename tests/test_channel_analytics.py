@@ -147,6 +147,19 @@ def test_extract_selected_topic_draft_rejects_invalid_or_unsafe_payloads():
 
 
 
+
+def test_extract_selected_topic_draft_requires_title_on_its_own_first_line():
+    payload = """[[VITRIN_SELECTED_TOPIC_DRAFT]]
+    {
+      "selected_topic": "موضوع",
+      "title": "عنوان",
+      "body": "عنوان فرعی و ادامه متن"
+    }
+    [[/VITRIN_SELECTED_TOPIC_DRAFT]]"""
+    result = extract_selected_topic_draft(payload)
+    assert result["body"] == "عنوان\\n\\nعنوان فرعی و ادامه متن"
+
+
 def test_topic_planner_uses_explicit_evidence_weighted_scoring():
     brief = build_channel_performance_brief("پروفایل", [], channel_profile={})
     assert "نیاز مخاطب ۳۰٪" in brief
