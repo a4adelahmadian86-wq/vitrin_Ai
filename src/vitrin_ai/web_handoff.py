@@ -34,8 +34,12 @@ class WebAIHandoff:
 
     @staticmethod
     def _extract_docx(path: Path) -> str:
+        max_xml_bytes = 8 * 1024 * 1024
         with zipfile.ZipFile(path) as archive:
-            raw = archive.read("word/document.xml")
+            with archive.open("word/document.xml") as document:
+                raw = document.read(max_xml_bytes + 1)
+        if len(raw) > max_xml_bytes:
+            raise WebAIHandoffError("حجم متن استخراج‌شده از سند Word از سقف امن ۸ مگابایت بیشتر است.")
         root = ElementTree.fromstring(raw)
         ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
         paragraphs = []
@@ -52,13 +56,24 @@ class WebAIHandoff:
             path = Path(item["stored_path"])
             if not path.is_file():
                 raise WebAIHandoffError(f"فایل مستندات پیدا نشد: {item['name']}")
-            if hashlib.sha256(path.read_bytes()).hexdigest() != item["sha256"]:
+            digest = hashlib.sha256()
+            with path.open("rb") as handle:
+                for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            if digest.hexdigest() != item["sha256"]:
                 raise WebAIHandoffError(f"محتوای فایل پس از ثبت تغییر کرده است: {item['name']}")
             suffix = path.suffix.lower()
             if suffix == ".docx":
-                text = self._extract_docx(path)
+                try:
+                    text = self._extract_docx(path)
+                except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, OSError) as exc:
+                    raise WebAIHandoffError(f"سند Word معتبر یا قابل استخراج نیست: {item['name']}") from exc
             elif suffix in {".md", ".txt", ".csv", ".json", ".yaml", ".yml", ".xml", ".html"}:
-                text = path.read_text(encoding="utf-8-sig")
+                try:
+                    with path.open("r", encoding="utf-8-sig") as handle:
+                        text = handle.read(self.MAX_FILE_CHARS + 1)
+                except UnicodeError as exc:
+                    raise WebAIHandoffError(f"رمزگذاری متن سند معتبر نیست: {item['name']}") from exc
             else:
                 raise WebAIHandoffError(
                     f"قالب فایل «{item['name']}» هنوز استخراج متن آزموده‌شده ندارد؛ "
