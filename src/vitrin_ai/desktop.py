@@ -3373,11 +3373,12 @@ class VitrinApp:
             self.store.db.commit()
             client = EitaaYarClient(token)
             result = (
-                client.send_file(channel, Path(attachment_paths[0]), caption=item["message"],
-                                  title=matching_drafts[0]["title"],
-                                  expected_sha256=approved_assets[0]["sha256"])
+                client.send_file(
+                    channel, Path(attachment_paths[0]), caption=item["message"],
+                    expected_sha256=approved_assets[0]["sha256"],
+                )
                 if attachment_paths
-                else client.send_message(channel, item["message"], title=matching_drafts[0]["title"])
+                else client.send_message(channel, item["message"])
             )
             verify_eitaayar_destination(channel, result)
             self.store._event(
