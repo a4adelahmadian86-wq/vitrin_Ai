@@ -69,6 +69,15 @@ def test_all_sensitive_tasks_are_routed_to_production_model_until_benchmark():
     assert set(TASK_MODEL_ROUTING.values()) == {PRIMARY_MODEL}
 
 
+
+@pytest.mark.parametrize("task_type", ["project", "customer_support"])
+def test_out_of_scope_task_types_are_rejected_before_network(tmp_path, task_type):
+    _, provider = configured_provider(tmp_path)
+    with pytest.raises(AIProviderError, match="نوع وظیفه"):
+        provider.complete(task_type=task_type, prompt="داده عمومی")
+
+
+
 def test_unknown_task_type_is_rejected_without_network(tmp_path):
     _, provider = configured_provider(tmp_path)
     with pytest.raises(AIProviderError, match="نوع وظیفه"):
