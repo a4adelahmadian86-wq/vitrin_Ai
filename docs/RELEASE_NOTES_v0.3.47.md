@@ -112,3 +112,6 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - If the isolated Firefox profile cannot launch, the manual ChatGPT prompt remains copied and the UI gives a clear fallback instruction to use another browser; the mission is not incorrectly reported as unprepared.
 
 - Before a scheduled publication enters the sending state, the app now rechecks the exact approved body hash, QA status, attached asset manifest and actual media bytes. Regression tests tamper with body/media after planning and verify that no send-start claim occurs.
+
+- The local due-publication worker now verifies the API-returned chat identity against the approved destination before recording success; a mismatch remains ambiguous and cannot trigger an automatic retry.
+- Structured draft extraction now requires the title to occupy the complete first line, preventing title-prefix collisions from being imported as publishable copy; a regression test covers the case.
