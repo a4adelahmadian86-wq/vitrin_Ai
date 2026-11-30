@@ -291,7 +291,10 @@ def extract_selected_topic_draft(text: str) -> dict[str, object]:
     selected_topic = required_string("selected_topic", 160)
     title = required_string("title", 160)
     body = required_string("body", 4000)
-    if not body.startswith(title):
+    # The contract requires the title to occupy the complete first line.
+    # A mere string prefix (for example, title="AI", body="AIO ...") is not enough.
+    first_line = body.splitlines()[0].strip() if body.splitlines() else ""
+    if first_line != title:
         body = f"{title}\n\n{body}"
         if len(body) > 4000:
             raise ValueError("متن پست با افزودن عنوان از سقف ۴۰۰۰ نویسه بیشتر شد.")
