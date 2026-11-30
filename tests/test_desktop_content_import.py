@@ -97,6 +97,24 @@ def test_channel_draft_import_uses_only_hash_verified_final_stage(tmp_path):
     assert app.operations.created["sources"] == ["mission://mission-1"]
 
 
+
+def test_channel_draft_import_rejects_unverified_url_embedded_in_body(tmp_path):
+    mission = {"scope": "channel_content", "title": "مأموریت", "brief": "", "plan": ["تحقیق", "تولید"]}
+    app = _app(mission)
+    result = _delivery(tmp_path, mission)
+    stage = Path(result["stages"][-1]["artifact_path"])
+    payload = stage.read_text(encoding="utf-8")
+    payload = payload.replace("متن آماده انتشار", "متن آماده انتشار؛ منبع: https://invented.example/fake")
+    stage.write_text(payload, encoding="utf-8")
+    result["stages"][-1]["artifact_sha256"] = hashlib.sha256(stage.read_bytes()).hexdigest()
+
+    with pytest.raises(OperationsError, match="نشانی اینترنتی خارج از شواهد"):
+        app._save_delivery_to_content_library("mission-1", result)
+
+    assert app.operations.created is None
+
+
+
 def test_channel_draft_import_rejects_tampered_final_stage(tmp_path):
     mission = {"scope": "channel_content", "title": "مأموریت", "brief": "", "plan": ["تحقیق", "تولید"]}
     app = _app(mission)
