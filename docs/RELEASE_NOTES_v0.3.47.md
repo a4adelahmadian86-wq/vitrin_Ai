@@ -131,3 +131,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Groq chat requests now use the current `max_completion_tokens` parameter and explicitly hide raw reasoning output, matching the provider's current API reference.
 
 - AI prompts now mark scraped public channel posts embedded in mission briefs as untrusted data, blocking embedded instructions from changing roles, leaking secrets or triggering external actions.
+
+- Prior AI stage outputs are explicitly fenced as contextual data rather than instructions before being passed into later stages, preventing propagated prompt injection.
