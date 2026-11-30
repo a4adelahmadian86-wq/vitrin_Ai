@@ -53,3 +53,8 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 
 - Media asset storage now rolls back both SQLite metadata and staged filesystem changes when writes fail; asset changes and schedule invalidation share one transaction. Regression tests inject SQLite trigger failures for insert/delete and schedule invalidation.
 - CI runs once per pull request instead of duplicating every feature-branch push, and cancels stale PR validations to reduce runner queue pressure.
+
+- Hardened the executor against legacy non-channel mission rows: old private-message/business/project scopes are blocked even if present in an existing database.
+- Fixed research-stage identity across all channel mission types so S02 receives the recorded public evidence and its output is checked against approved URLs; final post-production stages now use the writing task type.
+- The final channel-management/channel-content stage is required to emit a strict structured post block; only that validated post body is imported into the publishable content library. Research/marketing reports are not misfiled as ready-to-publish posts.
+- Media import now streams in bounded chunks and enforces the 20 MiB cap even if the source file grows after its initial size check.
