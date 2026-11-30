@@ -61,6 +61,7 @@ BUSINESS_STAGE_TASK_TYPES = {
 
 MAX_STAGE_CONTEXT_CHARS = 10000
 MAX_STAGE_OUTPUT_TOKENS = 1800
+MAX_FINAL_DRAFT_OUTPUT_TOKENS = 3600
 MAX_STAGE_ATTEMPTS = 2
 
 
@@ -402,8 +403,14 @@ class GroqMissionExecutor:
             prompt = self._stage_prompt(
                 mission, index, title, self._prior_artifacts(mission_id)
             )
+            output_limit = (
+                MAX_FINAL_DRAFT_OUTPUT_TOKENS
+                if mission["scope"] in {"channel_management", "channel_content"}
+                and index == len(mission["plan"]) - 1
+                else MAX_STAGE_OUTPUT_TOKENS
+            )
             response = self.provider.complete(
-                task_type=task_type, prompt=prompt, data_class="public", max_tokens=MAX_STAGE_OUTPUT_TOKENS,
+                task_type=task_type, prompt=prompt, data_class="public", max_tokens=output_limit,
             )
             content = response.get("content")
             model = response.get("model")
