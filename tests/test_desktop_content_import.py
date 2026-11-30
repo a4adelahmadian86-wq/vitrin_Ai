@@ -114,6 +114,23 @@ def test_channel_draft_import_fails_closed_when_research_evidence_cannot_be_read
 
 
 
+
+def test_channel_draft_import_accepts_inline_url_from_captured_research(tmp_path):
+    mission = {"scope": "channel_content", "title": "مأموریت", "brief": "", "plan": ["تحقیق", "تولید"]}
+    app = _app(mission)
+    app.missions.list_research_sources = lambda _mission_id: [{"url": "https://source.example/report"}]
+    result = _delivery(tmp_path, mission)
+    stage = Path(result["stages"][-1]["artifact_path"])
+    payload = stage.read_text(encoding="utf-8")
+    payload = payload.replace("متن آماده انتشار", "متن آماده انتشار؛ منبع: https://source.example/report")
+    stage.write_text(payload, encoding="utf-8")
+    result["stages"][-1]["artifact_sha256"] = hashlib.sha256(stage.read_bytes()).hexdigest()
+
+    assert app._save_delivery_to_content_library("mission-1", result) == "draft-1"
+    assert "https://source.example/report" in app.operations.created["sources"]
+
+
+
 def test_channel_draft_import_rejects_unverified_url_embedded_in_body(tmp_path):
     mission = {"scope": "channel_content", "title": "مأموریت", "brief": "", "plan": ["تحقیق", "تولید"]}
     app = _app(mission)
