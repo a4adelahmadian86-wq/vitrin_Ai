@@ -142,3 +142,5 @@
 - [x] Make the Persian owner-facing home screen scrollable without changing the channel-only navigation.
 
 - [x] Bound manual web-AI response import and attachment text extraction/decompression.
+
+- [x] Keep the owner UI responsive during immediate EitaaYar sends while preserving one-shot approval semantics.
