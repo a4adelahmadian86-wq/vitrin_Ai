@@ -1699,10 +1699,18 @@ class VitrinApp:
                 try:
                     # Interpret the requested wall-clock time in the machine's
                     # local timezone for that date (including its DST offset).
-                    local_time = datetime.strptime(
+                    wall_time = datetime.strptime(
                         date_var.get().strip() + " " + time_var.get().strip(),
                         "%Y-%m-%d %H:%M",
-                    ).astimezone()
+                    )
+                    local_time = wall_time.astimezone()
+                    round_trip = datetime.fromtimestamp(
+                        local_time.timestamp()
+                    ).replace(tzinfo=None)
+                    if round_trip != wall_time:
+                        raise OperationsError(
+                            "این ساعت محلی در تغییر ساعت تابستانی وجود ندارد؛ زمان دیگری انتخاب کن."
+                        )
                     if local_time <= datetime.now().astimezone():
                         raise OperationsError("زمان انتشار باید در آینده باشد.")
                 except (ValueError, OperationsError) as exc:
