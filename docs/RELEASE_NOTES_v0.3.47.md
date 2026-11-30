@@ -66,3 +66,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Structured post import now rejects every cited URL that is not present in the mission's captured public evidence; research and marketing reports cannot be accidentally filed as publishable posts.
 
 - The Persian channel-content home is now vertically scrollable with a dedicated scrollbar and wheel support; modal dialogs are excluded from background scrolling.
+
+- Manual web-AI response import is capped at 200,000 characters; large attachments are hashed in streaming mode, text extraction is capped at 40,000 characters per file, and DOCX XML decompression is capped at 8 MiB.
