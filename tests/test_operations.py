@@ -591,3 +591,46 @@ def test_adding_media_invalidates_an_already_planned_publication(tmp_path, monke
     assert item["status"] == "cancelled"
     assert len(ops.list_content_assets(draft_id)) == 2
     store.close()
+
+
+def test_content_asset_filesystem_changes_roll_back_with_sqlite_failures(tmp_path, monkeypatch):
+    from vitrin_ai import operations as operations_module
+
+    monkeypatch.setattr(
+        operations_module, "app_data_dir", lambda: tmp_path / "transactional-assets"
+    )
+    store = Store(tmp_path / "transactional-assets.sqlite3")
+    ops = BusinessOperations(store)
+    draft_id = ops.create_content_draft(title="رسانه آزمایشی", body="متن")
+    source = tmp_path / "cover.png"
+    source.write_bytes(b"transactional-image")
+
+    store.db.execute(
+        """CREATE TRIGGER reject_asset_insert BEFORE INSERT ON content_assets
+           BEGIN SELECT RAISE(ABORT, 'forced insert failure'); END"""
+    )
+    with pytest.raises(OperationsError, match="ثبت رسانه"):
+        ops.add_content_asset(draft_id, source)
+    assert ops.list_content_assets(draft_id) == []
+    asset_dir = tmp_path / "transactional-assets" / "content-assets" / draft_id
+    assert not asset_dir.exists() or list(asset_dir.iterdir()) == []
+    store.db.execute("DROP TRIGGER reject_asset_insert")
+
+    asset_id = ops.add_content_asset(draft_id, source)
+    asset = ops.list_content_assets(draft_id)[0]
+    stored_path = Path(asset["stored_path"])
+    assert stored_path.is_file()
+
+    store.db.execute(
+        """CREATE TRIGGER reject_asset_delete BEFORE DELETE ON content_assets
+           BEGIN SELECT RAISE(ABORT, 'forced delete failure'); END"""
+    )
+    with pytest.raises(OperationsError, match="حذف رسانه"):
+        ops.delete_content_asset(asset_id)
+    persisted = ops.list_content_assets(draft_id)
+    assert len(persisted) == 1
+    assert persisted[0]["id"] == asset_id
+    assert stored_path.is_file()
+    assert ops.verify_content_asset(persisted[0])
+    assert not list(stored_path.parent.glob("*.deleting"))
+    store.close()
