@@ -179,7 +179,7 @@ def build_channel_performance_brief(
         key=lambda post: (post.views is not None, post.views or -1, post.post_id),
         reverse=True,
     )
-    top_by_views = all_by_views[:5]
+    top_by_views = [post for post in all_by_views if post.views is not None][:5]
 
     def published_timestamp(post: PublicChannelPost) -> float | None:
         if not post.published_at:
