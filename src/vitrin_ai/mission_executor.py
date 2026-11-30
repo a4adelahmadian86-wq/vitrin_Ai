@@ -543,13 +543,24 @@ class GroqMissionExecutor:
         folder.mkdir(parents=True, exist_ok=True)
         version = 1 + len(list(folder.glob("delivery-v*.md")))
         target = folder / f"delivery-v{version}.md"
-        research_summary = (
-            "- تحقیق عمومی: حداکثر دو صفحه عمومی و چند snippet قابل‌مشاهده از Firefox ثبت شده‌اند؛ این موارد مستقل راستی‌آزمایی نشده‌اند.\\n"
-            if mission["scope"] in {
-                "channel_management", "channel_content", "marketing", "market_research"
-            } else
-            "- این مأموریت به تحقیق عمومی Firefox متصل نبوده است.\\n"
-        )
+        research_scopes = {
+            "channel_management", "channel_content", "marketing", "market_research"
+        }
+        if mission["scope"] in research_scopes:
+            source_count = len(self.missions.list_research_sources(mission_id))
+            page_count = len(self.missions.list_research_pages(mission_id))
+            if source_count or page_count:
+                research_summary = (
+                    f"- تحقیق عمومی: {source_count} سرنخ جست‌وجو و {page_count} متن صفحه قابل‌مشاهده ثبت شده‌اند؛ "
+                    "این موارد مستقل راستی‌آزمایی نشده‌اند.\\n"
+                )
+            else:
+                research_summary = (
+                    "- تحقیق عمومی: هیچ منبع یا متن صفحه‌ای ثبت نشد؛ یافته زنده، روند یا ادعای بازار "
+                    "نباید به این مأموریت نسبت داده شود.\\n"
+                )
+        else:
+            research_summary = "- این مأموریت به تحقیق عمومی Firefox متصل نبوده است.\\n"
         sections = [self._read_verified_artifact(result) for result in stage_results]
         header = (
             f"# {mission['title']}\n\n"
