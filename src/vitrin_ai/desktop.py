@@ -346,7 +346,13 @@ class VitrinApp:
         footer.pack(fill="x", pady=(8, 0))
         self.backup_status = ttk.Label(footer, text="", style="PanelMuted.TLabel")
         self.backup_status.pack(side="right")
-        ttk.Button(footer, text="تنظیم اتصال هوش مصنوعی", command=self.show_ai_settings).pack(side="left")
+        ttk.Button(
+            footer, text="تنظیم اتصال ایتایار",
+            command=self.show_ai_settings, style="Accent.TButton",
+        ).pack(side="left", padx=(0, 6))
+        ttk.Button(
+            footer, text="تنظیم هوش مصنوعی", command=self.show_ai_settings,
+        ).pack(side="left")
 
     def show_ai_settings(self):
         self.home.pack_forget()
@@ -1822,7 +1828,7 @@ class VitrinApp:
         ttk.Label(channel_card, text="اتصال کانال ایتا", style="Section.TLabel").pack(anchor="e")
         ttk.Label(
             channel_card,
-            text="در این نسخه، دکمه زیر فقط وب‌سایت ایتا را در Firefox باز می‌کند. اتصال خودکار به کانال، خواندن آمار و انتشار پست هنوز در این برنامه پیاده‌سازی و آزموده نشده است؛ بنابراین وضعیت اتصال به‌عنوان فعال نمایش داده نمی‌شود. ورود را فقط در صفحه رسمی ایتا انجام بده.",
+            text="Firefox فقط برای ورود دستی و بررسی محدودِ سربرگ صفحه ایتا استفاده می‌شود. انتشار کانال مسیر جداگانه‌ای دارد: توکن ایتایار و شناسه دقیق کانال را در تنظیمات ثبت کن و آزمون امن getMe را اجرا کن. این آزمون هیچ پیامی نمی‌فرستد و مجوز انتشار در کانال را ثابت نمی‌کند؛ ارسال فقط پس از کنترل کیفیت و تأیید نهایی متن و مقصد انجام می‌شود.",
             style="Muted.TLabel", justify="right", wraplength=900,
         ).pack(anchor="e", fill="x", pady=(6, 12))
         channel_actions = ttk.Frame(channel_card)
