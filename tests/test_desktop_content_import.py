@@ -3,6 +3,8 @@ from pathlib import Path
 
 import pytest
 
+pytest.importorskip("tkinter")
+
 from vitrin_ai.desktop import VitrinApp
 from vitrin_ai.operations import OperationsError
 
