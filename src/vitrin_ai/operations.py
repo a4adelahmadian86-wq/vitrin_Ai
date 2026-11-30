@@ -825,14 +825,27 @@ class BusinessOperations:
             # Commit the asset, audit event and invalidated schedules as one DB unit.
             self.db.commit()
             return asset_id
+        except OperationsError:
+            if target is not None:
+                try:
+                    target.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            raise
         except sqlite3.Error as exc:
             self.db.rollback()
             if target is not None:
-                target.unlink(missing_ok=True)
+                try:
+                    target.unlink(missing_ok=True)
+                except OSError:
+                    pass
             raise OperationsError("ثبت رسانه در کتابخانه انجام نشد؛ تغییرات پایگاه داده بازگردانده شد.") from exc
         except OSError as exc:
             if target is not None:
-                target.unlink(missing_ok=True)
+                try:
+                    target.unlink(missing_ok=True)
+                except OSError:
+                    pass
             raise OperationsError(f"کپی رسانه ناموفق بود: {exc}") from exc
 
     def list_content_assets(self, content_id: str) -> list[dict[str, Any]]:
