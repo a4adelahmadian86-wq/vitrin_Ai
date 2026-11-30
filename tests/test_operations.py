@@ -673,3 +673,33 @@ def test_asset_and_schedule_invalidation_commit_as_one_transaction(tmp_path, mon
     asset_dir = tmp_path / "atomic-assets" / "content-assets" / draft_id
     assert not asset_dir.exists() or list(asset_dir.iterdir()) == []
     store.close()
+
+
+def test_media_import_stream_enforces_size_limit_even_if_file_grows_after_stat(
+    tmp_path, monkeypatch
+):
+    import io
+    from vitrin_ai import operations as operations_module
+
+    monkeypatch.setattr(
+        operations_module, "app_data_dir", lambda: tmp_path / "bounded-assets"
+    )
+    store = Store(tmp_path / "bounded-assets.sqlite3")
+    ops = BusinessOperations(store)
+    draft_id = ops.create_content_draft(title="رسانه", body="متن")
+    source = tmp_path / "growing.png"
+    source.write_bytes(b"x")
+    original_open = Path.open
+
+    def growing_open(path, *args, **kwargs):
+        if path == source and args and args[0] == "rb":
+            return io.BytesIO(b"x" * (20 * 1024 * 1024 + 1))
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", growing_open)
+    with pytest.raises(OperationsError, match="سقف ۲۰ مگابایت"):
+        ops.add_content_asset(draft_id, source)
+    assert ops.list_content_assets(draft_id) == []
+    asset_dir = tmp_path / "bounded-assets" / "content-assets" / draft_id
+    assert not asset_dir.exists() or list(asset_dir.iterdir()) == []
+    store.close()
