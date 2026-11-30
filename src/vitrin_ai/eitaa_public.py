@@ -155,7 +155,11 @@ class _ChannelHTMLParser(HTMLParser):
 
     @classmethod
     def _parse_views(cls, value: str) -> int | None:
-        normalized = value.translate(cls._DIGIT_TRANSLATION).replace("٬", "")
+        normalized = (
+            value.translate(cls._DIGIT_TRANSLATION)
+            .replace("٬", "")
+            .replace("٫", ".")
+        )
         if re.search(r"\d,\d{3}(?:\D|$)", normalized):
             normalized = normalized.replace(",", "")
         else:
