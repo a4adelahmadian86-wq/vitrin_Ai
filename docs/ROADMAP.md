@@ -187,3 +187,5 @@
 - [x] Use the official EitaaYar `sendDocument` media endpoint and its documented multipart `file` field.
 
 - [x] Preserve sanitized original media filenames in EitaaYar uploads rather than internal UUID names.
+
+- [x] Mark scraped public channel posts embedded in mission briefs as untrusted prompt data in both AI execution paths.
