@@ -140,3 +140,5 @@
 - [x] Reject fabricated source URLs when importing structured channel posts; research-only and marketing reports stay outside the publishable post library.
 
 - [x] Make the Persian owner-facing home screen scrollable without changing the channel-only navigation.
+
+- [x] Bound manual web-AI response import and attachment text extraction/decompression.
