@@ -23,7 +23,7 @@ Two independent Eitaa paths exist and must not be conflated:
 - Client origin: `https://eitaayar.ir`; methods currently allowed by the client: `getMe`, `sendMessage`, and `sendFile`.
 - The token is stored locally using Windows DPAPI; it must never be committed, logged, pasted into chat, or included in a report.
 - Destination is the channel username/ID entered by the owner. The API client strips a leading `@` after validation.
-- Text-only publication is limited to 4,000 characters. One media file per post is supported; media captions are limited to 1,000 characters and uploads to 20 MB.
+- Text-only publication is limited to 4,000 characters. One media file per post is supported; media captions are limited to 1,000 characters and uploads to 20 MB. The client now also passes the documented optional `date` Unix timestamp, `title`, and `disable_notification` fields for media requests; server-side scheduled media delivery is not enabled until confirmed with the provider.
 - The client rejects redirects, bounds response size/time, and does not automatically retry network failures because the remote outcome may be ambiguous.
 - A successful API response is not independent proof of public visibility. The owner must inspect the intended channel after a real authorized test.
 
