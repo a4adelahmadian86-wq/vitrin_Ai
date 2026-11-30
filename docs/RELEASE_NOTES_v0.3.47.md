@@ -115,3 +115,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 
 - The local due-publication worker now verifies the API-returned chat identity against the approved destination before recording success; a mismatch remains ambiguous and cannot trigger an automatic retry.
 - Structured draft extraction now requires the title to occupy the complete first line, preventing title-prefix collisions from being imported as publishable copy; a regression test covers the case.
+
+- EitaaYar media upload now targets the documented `sendDocument` method with multipart field `file` (official API reference: https://eitaayar.ir/assets/download/API_eitaayar.ir.pdf), replacing the legacy `sendFile` endpoint assumption.
