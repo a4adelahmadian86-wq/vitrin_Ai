@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import mimetypes
 import re
@@ -168,7 +169,8 @@ class EitaaYarClient:
         )
 
     def send_file(self, chat_id: str, file_path: Path, *, caption: str = "",
-                   title: str | None = None, date: int | None = None) -> EitaaYarSendResult:
+                   title: str | None = None, date: int | None = None,
+                   expected_sha256: str | None = None) -> EitaaYarSendResult:
         destination = self.validate_chat_id(chat_id)
         path = Path(file_path).expanduser().resolve(strict=True)
         if not path.is_file() or path.stat().st_size <= 0 or path.stat().st_size > MAX_UPLOAD_BYTES:
@@ -180,6 +182,12 @@ class EitaaYarClient:
         if date is not None and (type(date) is not int or date <= 0):
             raise EitaaYarError("زمان‌بندی API باید timestamp مثبت باشد.")
         content = path.read_bytes()
+        if expected_sha256 is not None:
+            if not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
+                raise EitaaYarError("هش تأییدشده رسانه معتبر نیست؛ ارسال مسدود شد.")
+            actual_sha256 = hashlib.sha256(content).hexdigest()
+            if actual_sha256.lower() != expected_sha256.lower():
+                raise EitaaYarError("محتوای فایل رسانه با هش نسخه تأییدشده یکسان نیست؛ ارسال مسدود شد.")
         boundary = "----VitrinAI" + uuid.uuid4().hex
         mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         parts = []
