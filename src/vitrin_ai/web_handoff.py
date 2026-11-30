@@ -26,6 +26,7 @@ class WebAIHandoff:
     MAX_FILE_CHARS = 40_000
     MAX_TOTAL_CONTEXT = 100_000
     MIN_RESPONSE_CHARS = 300
+    MAX_RESPONSE_CHARS = 200_000
 
     def __init__(self, store, output_root: Path):
         self.store = store
@@ -222,6 +223,10 @@ class WebAIHandoff:
         if len(response_text) < self.MIN_RESPONSE_CHARS:
             raise WebAIHandoffError(
                 f"پاسخ برای ثبت تحویل کوتاه است؛ حداقل {self.MIN_RESPONSE_CHARS} نویسه لازم است."
+            )
+        if len(response_text) > self.MAX_RESPONSE_CHARS:
+            raise WebAIHandoffError(
+                f"پاسخ از سقف امن {self.MAX_RESPONSE_CHARS:,} نویسه بیشتر است؛ آن را بخش‌بندی و جداگانه بازبینی کن."
             )
         folder = self.output_root / mission_id
         folder.mkdir(parents=True, exist_ok=True)
