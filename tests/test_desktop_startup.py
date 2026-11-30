@@ -161,6 +161,7 @@ def test_open_local_media_verifies_exact_approved_hash_before_launch(tmp_path, m
     from vitrin_ai.desktop import VitrinApp
 
     app = object.__new__(VitrinApp)
+    app.root = None
     media = tmp_path / "approved.png"
     media.write_bytes(b"approved-image")
     launched = []
