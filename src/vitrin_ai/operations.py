@@ -1051,11 +1051,8 @@ class BusinessOperations:
             result.append(item)
         return result
 
-    def content_publication_snapshot_sha256(self, content_id: str) -> str:
-        draft = self.get_content_draft(content_id)
-        if draft is None:
-            raise OperationsError("پیش‌نویس محتوا برای بازبینی انتشار پیدا نشد.")
-        assets = self.list_content_assets(content_id)
+    @staticmethod
+    def _content_publication_snapshot_hash(draft: dict[str, Any], assets: list[dict[str, Any]]) -> str:
         snapshot = {
             "id": draft["id"],
             "title": draft["title"],
@@ -1076,6 +1073,25 @@ class BusinessOperations:
         }
         encoded = json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+    def content_publication_snapshot(self, content_id: str) -> dict[str, Any]:
+        # Read the draft and its assets from one SQLite snapshot so the owner
+        # reviews exactly the same values that the hash represents.
+        self.db.execute("BEGIN")
+        try:
+            draft = self.get_content_draft(content_id)
+            if draft is None:
+                raise OperationsError("پیش‌نویس محتوا برای بازبینی انتشار پیدا نشد.")
+            assets = self.list_content_assets(content_id)
+            digest = self._content_publication_snapshot_hash(draft, assets)
+            self.db.commit()
+            return {"draft": draft, "assets": assets, "sha256": digest}
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def content_publication_snapshot_sha256(self, content_id: str) -> str:
+        return self.content_publication_snapshot(content_id)["sha256"]
 
     def plan_content_publication(
         self, content_id: str, scheduled_at: str, *, owner_confirmed: bool = False,
@@ -1163,7 +1179,11 @@ class BusinessOperations:
         if expected_snapshot_sha256 is not None:
             # The INSERT holds SQLite's write lock. Recheck after acquiring it so
             # another app instance cannot change content between review and commit.
-            locked_snapshot = self.content_publication_snapshot_sha256(content_id)
+            locked_draft = self.get_content_draft(content_id)
+            locked_assets = self.list_content_assets(content_id)
+            locked_snapshot = self._content_publication_snapshot_hash(
+                locked_draft, locked_assets
+            )
             if locked_snapshot != expected_snapshot_sha256:
                 self.db.rollback()
                 raise OperationsError(
