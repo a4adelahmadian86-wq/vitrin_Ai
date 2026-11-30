@@ -94,6 +94,7 @@ def test_successful_request_uses_fixed_endpoint_and_primary_model(monkeypatch, t
         seen["url"] = request.full_url
         seen["body"] = json.loads(request.data.decode())
         seen["authorization"] = request.get_header("Authorization")
+    seen["user_agent"] = request.get_header("User-agent")
         seen["timeout"] = timeout
         return Response()
 
@@ -109,6 +110,8 @@ def test_successful_request_uses_fixed_endpoint_and_primary_model(monkeypatch, t
     assert "max_tokens" not in seen["body"]
     assert seen["body"]["reasoning_format"] == "hidden"
     assert seen["authorization"].startswith("Bearer gsk_")
+    from vitrin_ai import __version__
+    assert seen["user_agent"] == f"VitrinAI/{__version__} privacy-gated"
     assert result["content"] == "پاسخ فارسی"
     assert result["usage"]["total_tokens"] == 20
 
