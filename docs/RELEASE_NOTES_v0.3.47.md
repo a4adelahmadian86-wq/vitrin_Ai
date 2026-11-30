@@ -90,3 +90,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Final structured channel-post stages receive a larger dedicated token budget to reduce truncated JSON and incomplete post drafts.
 
 - Publishable draft extraction now reads only the final stage's hash-verified artifact, so an earlier topic/analysis marker cannot silently substitute for the owner's final post.
+
+- Fixed a durability gap in the content library: draft creation, revision edits, QA reviews and QA status updates now commit at the operation boundary. Added a close/reopen SQLite regression test that verifies the draft, revision history and QA record persist.
