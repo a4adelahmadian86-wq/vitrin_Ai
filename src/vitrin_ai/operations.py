@@ -1111,6 +1111,8 @@ class BusinessOperations:
         draft = self.get_content_draft(content_id)
         if draft is None:
             raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
+        if destination and len(draft["title"]) > 255:
+            raise OperationsError("عنوان پست برای API ایتایار نباید بیش از ۲۵۵ نویسه باشد.")
         if destination and (
             not isinstance(expected_snapshot_sha256, str)
             or len(expected_snapshot_sha256) != 64
