@@ -1284,22 +1284,55 @@ class VitrinApp:
             )
         draft_title = mission["title"]
         if mission["scope"] in {"channel_management", "channel_content"}:
-            draft_source = body
+            # The aggregate delivery is a convenience report, never the source of
+            # publishable copy. Require a complete ordered stage manifest and import
+            # only the final generation-stage artifact after verifying its digest.
             stage_results = result.get("stages")
-            if isinstance(stage_results, list) and stage_results:
-                final_stage = stage_results[-1]
-                try:
-                    stage_path = Path(final_stage["artifact_path"])
-                    stage_payload = stage_path.read_bytes()
-                    stage_digest = hashlib.sha256(stage_payload).hexdigest()
-                except (KeyError, TypeError, OSError) as exc:
-                    raise OperationsError("خروجی مرحله نهایی برای استخراج پیش‌نویس پیدا نشد.") from exc
-                if not final_stage.get("artifact_sha256") or stage_digest != final_stage["artifact_sha256"]:
-                    raise OperationsError("تمامیت خروجی مرحله نهایی تأیید نشد؛ پیش‌نویس وارد کتابخانه نشد.")
-                try:
-                    draft_source = stage_payload.decode("utf-8")
-                except UnicodeError as exc:
-                    raise OperationsError("خروجی مرحله نهایی متن UTF-8 معتبر نیست.") from exc
+            expected_stage_count = result.get("stage_count")
+            if (
+                not isinstance(stage_results, list)
+                or not stage_results
+                or type(expected_stage_count) is not int
+                or expected_stage_count != len(stage_results)
+                or expected_stage_count != len(mission.get("plan") or [])
+            ):
+                raise OperationsError(
+                    "فهرست کامل مراحل مأموریت موجود نیست؛ ورود پیش‌نویس به کتابخانه مسدود شد."
+                )
+            final_stage = stage_results[-1]
+            if (
+                not isinstance(final_stage, dict)
+                or final_stage.get("stage") != expected_stage_count
+                or final_stage.get("title") != mission["plan"][-1]
+            ):
+                raise OperationsError(
+                    "مرحله نهایی تولید محتوا با برنامه مصوب مأموریت تطبیق ندارد."
+                )
+            quality_gate = final_stage.get("quality_gate")
+            if not isinstance(quality_gate, dict) or quality_gate.get("status") not in {
+                "passed", "review_required"
+            }:
+                raise OperationsError(
+                    "دروازه کنترل ایستای مرحله نهایی تأیید نشده؛ پیش‌نویس وارد کتابخانه نشد."
+                )
+            try:
+                stage_path = Path(final_stage["artifact_path"])
+                stage_payload = stage_path.read_bytes()
+                stage_digest = hashlib.sha256(stage_payload).hexdigest()
+            except (KeyError, TypeError, OSError) as exc:
+                raise OperationsError("خروجی مرحله نهایی برای استخراج پیش‌نویس پیدا نشد.") from exc
+            expected_digest = final_stage.get("artifact_sha256")
+            if (
+                not isinstance(expected_digest, str)
+                or len(expected_digest) != 64
+                or any(char not in "0123456789abcdef" for char in expected_digest)
+                or stage_digest != expected_digest
+            ):
+                raise OperationsError("تمامیت خروجی مرحله نهایی تأیید نشد؛ پیش‌نویس وارد کتابخانه نشد.")
+            try:
+                draft_source = stage_payload.decode("utf-8")
+            except UnicodeError as exc:
+                raise OperationsError("خروجی مرحله نهایی متن UTF-8 معتبر نیست.") from exc
             selected = extract_selected_topic_draft(draft_source)
             draft_title = selected["title"]
             body = selected["body"]
