@@ -152,7 +152,7 @@
 
 - [x] Restrict GitHub repository write permission to the release job after a successful Windows build.
 
-- [x] Replace the process-alive packaging check with a hidden deterministic EXE smoke test that constructs the real Tk UI and verifies bundled W02 evidence import.
+- [x] Replace the process-alive packaging check with a hidden deterministic EXE smoke test that constructs the real Tk UI and verifies required channel controls without legacy W02 market-data dependencies.
 
 - [x] Release the active content-cycle guard when a mission exhausts its AI stage retry budget.
 
@@ -185,7 +185,7 @@
 
 - [x] Revalidate the approved body hash, QA status, asset manifest and actual media bytes immediately before claiming a scheduled publication for network I/O.
 
-- [x] Use the official EitaaYar `sendDocument` media endpoint and its documented multipart `file` field.
+- [ ] Confirm the EitaaYar media endpoint against current provider documentation and a real account; the client currently uses `sendFile` with multipart field `file`, while the available trial guide also lists `sendDocument`. No live media upload is claimed.
 
 - [x] Preserve sanitized original media filenames in EitaaYar uploads rather than internal UUID names.
 
