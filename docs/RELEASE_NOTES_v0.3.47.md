@@ -121,3 +121,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Scheduled publication claims now acquire a SQLite write reservation before re-reading QA, approved text and media metadata; this closes the cross-instance edit window between validation and the durable send-start event. A regression test verifies a second writer cannot acquire the lock during revalidation.
 
 - Due schedules that fail token, destination, QA or content preflight are now marked terminally failed before any network request, instead of remaining eligible for a 30-second retry loop. The owner can correct the issue and create a newly reviewed schedule.
+
+- The AI provider reachability probe now identifies the actual package version in its User-Agent instead of a stale development version; a mocked-network regression test covers the request.
