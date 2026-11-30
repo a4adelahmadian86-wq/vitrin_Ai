@@ -6,7 +6,10 @@ import urllib.error
 
 import pytest
 
-from vitrin_ai.eitaayar import EitaaYarClient, EitaaYarError, verify_eitaayar_destination
+from vitrin_ai.eitaayar import (
+    EitaaYarClient, EitaaYarError, _safe_multipart_filename,
+    verify_eitaayar_destination,
+)
 
 
 class FakeResponse:
@@ -189,3 +192,13 @@ def test_send_file_rejects_missing_message_id(tmp_path):
     client = EitaaYarClient(token, opener=opener)
     with pytest.raises(EitaaYarError, match="شناسه پیام معتبر"):
         client.send_file("my_channel", source, caption="کپشن")
+
+
+
+def test_multipart_filename_rejects_header_injection_characters():
+    cleaned = _safe_multipart_filename('cover"\\\\name.png\\r\\nX-Evil: yes')
+    assert '"' not in cleaned
+    assert "\\\\" not in cleaned
+    assert "\\r" not in cleaned
+    assert "\\n" not in cleaned
+    assert cleaned.endswith("name.png__X-Evil: yes")
