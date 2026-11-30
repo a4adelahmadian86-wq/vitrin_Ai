@@ -47,3 +47,6 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - `send_file` اکنون می‌تواند SHA-256 مورد انتظار را بگیرد و هش را روی همان بایت‌هایی که قرار است آپلود شوند بررسی کند.
 - انتشار فوری، زمان‌بندی محلی و زمان‌بندی سروری، هش رسانه ثبت‌شده هنگام تأیید را تا مرز آپلود منتقل می‌کنند؛ تغییر فایل بین کنترل اولیه و ارسال، درخواست را قبل از شبکه مسدود می‌کند.
 - آزمون‌های مسیر ویندوز، کنترل‌کاراکترها، هش درست، هش نامنطبق و هش نامعتبر افزوده شدند.
+
+- Fixed a persistence defect: content asset add/delete operations now commit their database changes and schedule invalidations. Added regression coverage that closes/reopens SQLite and verifies the media library remains consistent.
+- Made media file add/delete recoverable across filesystem and SQLite failures: file staging is restored if database writes fail, and library metadata, audit events, and schedule invalidation are committed as one database transaction. Added trigger-based rollback regression tests.
