@@ -1399,8 +1399,10 @@ class VitrinApp:
         try:
             sources.extend(item["url"] for item in self.missions.list_research_sources(mission_id))
             sources.extend(item["url"] for item in self.missions.list_research_pages(mission_id))
-        except (AttributeError, KeyError, TypeError):
-            pass
+        except Exception as exc:
+            raise OperationsError(
+                "خواندن شواهد تحقیق ثبت‌شده ناموفق بود؛ پیش‌نویس بدون امکان ردیابی منابع وارد کتابخانه نمی‌شود."
+            ) from exc
         for line in mission.get("brief", "").splitlines():
             if line.startswith("منبع عمومی ایتا:"):
                 source_url = line.split(":", 1)[1].strip()
