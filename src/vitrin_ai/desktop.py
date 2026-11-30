@@ -1654,7 +1654,16 @@ class VitrinApp:
             save_draft()
             if not selected_id["value"]:
                 return
-            draft = self.operations.get_content_draft(selected_id["value"])
+            try:
+                reviewed_snapshot = self.operations.content_publication_snapshot(
+                    selected_id["value"]
+                )
+            except OperationsError as exc:
+                messagebox.showerror("بازبینی محتوا", str(exc), parent=window)
+                return
+            draft = reviewed_snapshot["draft"]
+            assets = reviewed_snapshot["assets"]
+            expected_snapshot_sha256 = reviewed_snapshot["sha256"]
             if not draft or draft["qa_status"] != "passed":
                 messagebox.showwarning(
                     "QA لازم است", "برای برنامه‌ریزی انتشار، ابتدا همه معیارهای QA باید تأیید شوند.",
@@ -1675,16 +1684,12 @@ class VitrinApp:
                     raise OperationsError("متن پست باید غیرخالی و حداکثر ۴۰۰۰ نویسه باشد.")
                 token = self.eitaayar_token_store.load()
                 EitaaYarClient(token)  # Validate the stored token before creating a schedule.
-                assets = self.operations.list_content_assets(selected_id["value"])
                 if len(assets) > 1:
                     raise OperationsError("زمان‌بندی فعلاً فقط یک رسانه برای هر پست پشتیبانی می‌کند.")
                 if assets and len(draft["body"]) > 1000:
                     raise OperationsError("زیرنویس رسانه باید حداکثر ۱۰۰۰ نویسه باشد.")
                 if not all(self.operations.verify_content_asset(asset) for asset in assets):
                     raise OperationsError("هش رسانه تغییر کرده است؛ زمان‌بندی مسدود شد.")
-                expected_snapshot_sha256 = self.operations.content_publication_snapshot_sha256(
-                    selected_id["value"]
-                )
             except (OperationsError, EitaaYarError) as exc:
                 messagebox.showerror("آماده‌سازی زمان‌بندی", str(exc), parent=window)
                 return
