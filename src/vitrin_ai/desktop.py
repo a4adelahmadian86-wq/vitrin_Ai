@@ -3371,36 +3371,77 @@ class VitrinApp:
             token = self.eitaayar_token_store.load()
             self.store._event("eitaayar.send_started", approval_id, item["payload_sha256"])
             self.store.db.commit()
-            client = EitaaYarClient(token)
-            result = (
-                client.send_file(
-                    channel, Path(attachment_paths[0]), caption=item["message"],
-                    expected_sha256=approved_assets[0]["sha256"],
-                )
-                if attachment_paths
-                else client.send_message(channel, item["message"])
+            self.mission_status.configure(
+                text="تأیید ثبت شد؛ درخواست انتشار در حال ارسال به API ایتایار است. تا روشن‌شدن نتیجه، ارسال دوباره مسدود است."
             )
-            verify_eitaayar_destination(channel, result)
-            self.store._event(
-                "eitaayar.message_sent", approval_id,
-                f"message_id={result.message_id}; chat_id={result.chat_id}; username={result.chat_username}",
-            )
-            self.store.db.commit()
-            messagebox.showinfo(
-                "پاسخ API ایتایار موفق بود",
-                f"درخواست ارسال با موفقیت پذیرفته شد.\nشناسه پیام: {result.message_id or 'در پاسخ نبود'}\n"
-                f"شناسه مقصد بازگشتی: {result.chat_id or 'در پاسخ نبود'}\n"
-                f"نام کاربری مقصد: {result.chat_username or 'در پاسخ نبود'}\n\n"
-                "برای تأیید نمایش عمومی، کانال را بازبینی کن. در صورت ابهام، ویترین پیام را خودکار تکرار نمی‌کند.",
-                parent=self.root,
-            )
+
+            def worker():
+                result = None
+                error = None
+                try:
+                    client = EitaaYarClient(token)
+                    result = (
+                        client.send_file(
+                            channel, Path(attachment_paths[0]), caption=item["message"],
+                            expected_sha256=approved_assets[0]["sha256"],
+                        )
+                        if attachment_paths
+                        else client.send_message(channel, item["message"])
+                    )
+                    verify_eitaayar_destination(channel, result)
+                except (EitaaYarError, OSError, ValueError) as exc:
+                    error = str(exc)
+                except Exception:
+                    error = "خطای غیرمنتظره هنگام ارتباط با ایتایار؛ نتیجه انتشار قطعی نیست."
+
+                def finish():
+                    if error:
+                        self.store._event(
+                            "eitaayar.message_send_failed_or_ambiguous", approval_id, error
+                        )
+                        self.store.db.commit()
+                        self.mission_status.configure(
+                            text="نتیجه انتشار قطعی نیست؛ برای جلوگیری از ارسال تکراری، درخواست دوباره فرستاده نمی‌شود."
+                        )
+                        messagebox.showerror(
+                            "نتیجه انتشار قطعی نیست",
+                            f"{error}\\n\\nبرای جلوگیری از ارسال تکراری، درخواست دوباره فرستاده نشد. "
+                            "ابتدا کانال را دستی بررسی کن.",
+                            parent=self.root,
+                        )
+                    else:
+                        self.store._event(
+                            "eitaayar.message_sent", approval_id,
+                            f"message_id={result.message_id}; chat_id={result.chat_id}; username={result.chat_username}",
+                        )
+                        self.store.db.commit()
+                        self.mission_status.configure(
+                            text="API ایتایار درخواست انتشار را پذیرفت؛ نمایش عمومی کانال را بررسی کن."
+                        )
+                        messagebox.showinfo(
+                            "پاسخ API ایتایار موفق بود",
+                            f"درخواست ارسال با موفقیت پذیرفته شد.\\nشناسه پیام: {result.message_id}\\n"
+                            f"شناسه مقصد بازگشتی: {result.chat_id or 'در پاسخ نبود'}\\n"
+                            f"نام کاربری مقصد: {result.chat_username or 'در پاسخ نبود'}\\n\\n"
+                            "برای تأیید نمایش عمومی، کانال را بازبینی کن. در صورت ابهام، ویترین پیام را خودکار تکرار نمی‌کند.",
+                            parent=self.root,
+                        )
+                    self.refresh()
+
+                try:
+                    self.root.after(0, finish)
+                except tk.TclError:
+                    # The send-started event remains committed, so a later app
+                    # session still blocks retries until the owner checks Eitaa.
+                    pass
+
+            threading.Thread(target=worker, daemon=True).start()
         except (EitaaYarError, OSError, ValueError) as exc:
             self.store._event("eitaayar.message_send_failed_or_ambiguous", approval_id, str(exc))
             self.store.db.commit()
             messagebox.showerror(
-                "نتیجه انتشار قطعی نیست",
-                f"{exc}\n\nبرای جلوگیری از ارسال تکراری، درخواست دوباره فرستاده نشد. "
-                "ابتدا کانال را دستی بررسی کن.",
+                "آماده‌سازی انتشار ناموفق بود",
+                f"{exc}\\n\\nدرخواست ارسال شروع نشد؛ پس از رفع مشکل می‌توان دوباره تأیید کرد.",
                 parent=self.root,
             )
 
