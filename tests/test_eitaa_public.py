@@ -52,6 +52,21 @@ def test_public_channel_username_is_strictly_validated():
             reader.validate_username(invalid)
 
 
+
+def test_public_channel_parser_keeps_text_after_self_closing_break():
+    parser = _ChannelHTMLParser("sample_channel")
+    parser.feed("""
+      <div class="etme_widget_message" data-post="sample_channel/77">
+        <div class="etme_widget_message_text">خط اول<br/>خط دوم</div>
+        <span class="etme_widget_message_views">۱۲۳</span>
+      </div>
+    """)
+    assert len(parser.posts) == 1
+    assert parser.posts[0].text == "خط اول\\nخط دوم"
+    assert parser.posts[0].views == 123
+
+
+
 def test_public_channel_parser_rejects_empty_or_unrecognized_page():
     parser = _ChannelHTMLParser("sample_channel")
     parser.feed("<html><body><div>not a channel page</div></body></html>")
