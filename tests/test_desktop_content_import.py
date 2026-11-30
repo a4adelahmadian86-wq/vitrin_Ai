@@ -1,0 +1,104 @@
+import hashlib
+
+import pytest
+
+from vitrin_ai.desktop import VitrinApp
+from vitrin_ai.operations import OperationsError
+
+
+class FakeMissions:
+    def __init__(self, mission):
+        self.mission = mission
+
+    def get(self, mission_id):
+        return self.mission
+
+    def list_research_sources(self, mission_id):
+        return []
+
+    def list_research_pages(self, mission_id):
+        return []
+
+
+class FakeOperations:
+    def __init__(self):
+        self.created = None
+
+    def create_content_draft(self, **kwargs):
+        self.created = kwargs
+        return "draft-1"
+
+
+def _app(mission):
+    app = object.__new__(VitrinApp)
+    app.missions = FakeMissions(mission)
+    app.operations = FakeOperations()
+    return app
+
+
+def _delivery(tmp_path, mission, *, with_stages=True):
+    aggregate = tmp_path / "aggregate.md"
+    aggregate.write_text("گزارش تجمیعی؛ منبع پیش‌نویس قابل انتشار نیست.", encoding="utf-8")
+    result = {
+        "artifact_path": str(aggregate),
+        "artifact_sha256": hashlib.sha256(aggregate.read_bytes()).hexdigest(),
+    }
+    if with_stages:
+        stage_text = (
+            "# مرحله نهایی\n\n"
+            "[[VITRIN_SELECTED_TOPIC_DRAFT]]\n"
+            '{"selected_topic":"موضوع منتخب","title":"عنوان پست",'
+            '"body":"عنوان پست\\n\\nمتن آماده انتشار","cta":"اقدام کن",'
+            '"hashtags":["#موضوع"],"source_urls":[]}\n'
+            "[[/VITRIN_SELECTED_TOPIC_DRAFT]]\n"
+        )
+        stage = tmp_path / "final-stage.md"
+        stage.write_text(stage_text, encoding="utf-8")
+        result.update({
+            "stage_count": len(mission["plan"]),
+            "stages": [{
+                "stage": len(mission["plan"]),
+                "title": mission["plan"][-1],
+                "artifact_path": str(stage),
+                "artifact_sha256": hashlib.sha256(stage.read_bytes()).hexdigest(),
+                "quality_gate": {"status": "passed"},
+            }],
+        })
+    return result
+
+
+def test_channel_draft_import_requires_complete_final_stage_manifest(tmp_path):
+    mission = {"scope": "channel_content", "title": "مأموریت", "brief": "", "plan": ["تحقیق", "تولید"]}
+    app = _app(mission)
+    result = _delivery(tmp_path, mission, with_stages=False)
+
+    with pytest.raises(OperationsError, match="فهرست کامل مراحل"):
+        app._save_delivery_to_content_library("mission-1", result)
+
+    assert app.operations.created is None
+
+
+def test_channel_draft_import_uses_only_hash_verified_final_stage(tmp_path):
+    mission = {"scope": "channel_content", "title": "مأموریت", "brief": "", "plan": ["تحقیق", "تولید"]}
+    app = _app(mission)
+    result = _delivery(tmp_path, mission)
+
+    draft_id = app._save_delivery_to_content_library("mission-1", result)
+
+    assert draft_id == "draft-1"
+    assert app.operations.created["title"] == "عنوان پست"
+    assert app.operations.created["body"].startswith("عنوان پست")
+    assert app.operations.created["sources"] == ["mission://mission-1"]
+
+
+def test_channel_draft_import_rejects_tampered_final_stage(tmp_path):
+    mission = {"scope": "channel_content", "title": "مأموریت", "brief": "", "plan": ["تحقیق", "تولید"]}
+    app = _app(mission)
+    result = _delivery(tmp_path, mission)
+    Path = __import__("pathlib").Path
+    Path(result["stages"][-1]["artifact_path"]).write_text("tampered", encoding="utf-8")
+
+    with pytest.raises(OperationsError, match="تمامیت خروجی مرحله نهایی"):
+        app._save_delivery_to_content_library("mission-1", result)
+
+    assert app.operations.created is None
