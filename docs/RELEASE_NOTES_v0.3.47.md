@@ -146,4 +146,4 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 
 - Channel analysis now samples both highest-viewed posts and posts with the most recent known timestamps; unknown dates and unknown view counts are not mislabeled as recent or top-performing.
 
-- External Eitaa schedules can no longer be created through the operations layer without the exact SHA-256 snapshot reviewed by the owner; internal calendar entries remain separate.
+- External Eitaa schedules require and persist the exact owner-reviewed SHA-256 snapshot covering title, body, channel, sources, QA state and media. The complete snapshot is rechecked under the send lock; internal calendar entries remain separate.
