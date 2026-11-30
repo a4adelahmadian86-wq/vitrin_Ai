@@ -2189,6 +2189,7 @@ class VitrinApp:
                     destination=f"eitaayar:{channel}",
                     message=draft["body"],
                     attachments=[asset["stored_path"] for asset in assets],
+                    commit=False,
                 )
                 approved_snapshot = publication_snapshot["sha256"]
                 self.store._event(
@@ -2197,7 +2198,8 @@ class VitrinApp:
                     f"{selected_id['value']}:{approved_snapshot}",
                 )
                 self.store.db.commit()
-            except (ValueError, EitaaYarError) as exc:
+            except Exception as exc:
+                self.store.db.rollback()
                 messagebox.showerror("آماده‌سازی انتشار", str(exc), parent=window)
                 return
             self.refresh()
