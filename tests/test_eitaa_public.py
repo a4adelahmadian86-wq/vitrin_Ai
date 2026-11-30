@@ -123,6 +123,25 @@ def test_public_reader_pages_back_with_before_and_deduplicates(monkeypatch):
     assert snapshot.more_available is False
 
 
+
+def test_public_reader_marks_repeated_nonempty_page_as_incomplete_history(monkeypatch):
+    reader = PublicEitaaChannelReader()
+    repeated = [_post(5), _post(4)]
+    calls = []
+
+    def fake_page(channel, before_id):
+        calls.append(before_id)
+        return repeated
+
+    monkeypatch.setattr(reader, "_fetch_page", fake_page)
+    monkeypatch.setattr("vitrin_ai.eitaa_public.time.sleep", lambda _seconds: None)
+    snapshot = reader.fetch("sample_channel", max_pages=5)
+    assert calls == [None, 4]
+    assert snapshot.pages_read == 2
+    assert snapshot.more_available is True
+
+
+
 def test_public_reader_reports_when_page_limit_may_hide_older_posts(monkeypatch):
     reader = PublicEitaaChannelReader()
     pages = {None: [_post(5), _post(4)], 4: [_post(3), _post(2)]}
