@@ -28,7 +28,7 @@ The earlier M0–M7 roadmap below is retained as historical planning context. It
 
 ---
 
-# Roadmap — Vitrin autonomous AI business system
+# Historical roadmap — superseded whole-business automation plan
 
 This roadmap is governed by «سند جامع شناخت مسئله و نیاز». Milestones describe validated progress toward the business outcome, not merely completion of local app features. Do not mark a capability complete until its acceptance tests and evidence exist.
 
