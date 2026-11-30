@@ -812,7 +812,7 @@ class BusinessOperations:
                    VALUES(?,?,?,?,?,?,?,?)""",
                 (asset_id, content_id, source.name, str(target), mime, size, digest, now),
             )
-            self._event("content_asset.added", content_id, f"{asset_id}:{digest}")
+            self.store._event("content_asset.added", content_id, f"{asset_id}:{digest}")
             cancelled = self.db.execute(
                 """UPDATE content_calendar SET status='cancelled',updated_at=?
                    WHERE content_id=? AND status='planned'
@@ -820,7 +820,7 @@ class BusinessOperations:
                 (now, content_id),
             ).rowcount
             if cancelled:
-                self._event("content_calendar.invalidated_by_media_change", content_id,
+                self.store._event("content_calendar.invalidated_by_media_change", content_id,
                             f"cancelled_schedules={cancelled}")
             # Commit the asset, audit event and invalidated schedules as one DB unit.
             self.db.commit()
@@ -873,7 +873,7 @@ class BusinessOperations:
                 )
                 stored_path.replace(tombstone)
             self.db.execute("DELETE FROM content_assets WHERE id=?", (asset_id,))
-            self._event("content_asset.deleted", row["content_id"], asset_id)
+            self.store._event("content_asset.deleted", row["content_id"], asset_id)
             cancelled = self.db.execute(
                 """UPDATE content_calendar SET status='cancelled',updated_at=?
                    WHERE content_id=? AND status='planned'
@@ -881,7 +881,7 @@ class BusinessOperations:
                 (utc_now(), row["content_id"]),
             ).rowcount
             if cancelled:
-                self._event("content_calendar.invalidated_by_media_change", row["content_id"],
+                self.store._event("content_calendar.invalidated_by_media_change", row["content_id"],
                             f"cancelled_schedules={cancelled}")
             self.db.commit()
         except sqlite3.Error as exc:
