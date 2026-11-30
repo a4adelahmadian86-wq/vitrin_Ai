@@ -105,14 +105,29 @@ def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
     source = tmp_path / "cover.png"
     source.write_bytes(b"fake-image")
     result = EitaaYarClient(token, opener=opener).send_file(
-        "@my_channel", source, caption="کپشن"
+        "@my_channel", source, caption="کپشن", title="عنوان",
+        date=1790000000, disable_notification=True,
     )
     assert result.message_id == 91
     assert result.chat_username == "my_channel"
     assert b'name="chat_id"' in opener.request.data
+    assert b'name="caption"' in opener.request.data
+    assert b'name="title"' in opener.request.data
+    assert b'name="date"' in opener.request.data
+    assert b'1790000000' in opener.request.data
+    assert b'name="disable_notification"' in opener.request.data
     assert b'name="file"; filename="cover.png"' in opener.request.data
     assert b"fake-image" in opener.request.data
     assert "multipart/form-data" in opener.request.get_header("Content-type")
+
+
+def test_send_file_rejects_invalid_scheduled_timestamp(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    source = tmp_path / "cover.png"
+    source.write_bytes(b"fake-image")
+    client = EitaaYarClient(token, opener=FakeOpener())
+    with pytest.raises(EitaaYarError, match="timestamp مثبت"):
+        client.send_file("my_channel", source, date=0)
 
 
 def test_send_file_rejects_long_caption_and_empty_file(tmp_path):
