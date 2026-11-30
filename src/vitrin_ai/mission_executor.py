@@ -34,6 +34,13 @@ CHANNEL_RESEARCH_STAGE_INDEX = {
     "market_research": 2,
 }
 
+CHANNEL_WRITING_STAGE_INDICES = {
+    "channel_management": frozenset({2, 4}),
+    "channel_content": frozenset({2, 4}),
+    "marketing": frozenset({3}),
+    "market_research": frozenset(),
+}
+
 BUSINESS_STAGE_TASK_TYPES = {
     "S01": "strategy",
     "S02": "research",
@@ -515,6 +522,9 @@ class GroqMissionExecutor:
                 else "research"
                 if mission["scope"] in CHANNEL_RESEARCH_STAGE_INDEX
                 and index == CHANNEL_RESEARCH_STAGE_INDEX[mission["scope"]]
+                else "writing"
+                if mission["scope"] in CHANNEL_WRITING_STAGE_INDICES
+                and index in CHANNEL_WRITING_STAGE_INDICES[mission["scope"]]
                 else TASK_TYPES[mission["scope"]]
             )
             if progress_callback:
