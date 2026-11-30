@@ -88,3 +88,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Manual-handoff attachments are re-hashed before and after extraction and checked against the registered byte count, with a hard 100 MiB cap even if a stored file is replaced or grows.
 
 - Final structured channel-post stages receive a larger dedicated token budget to reduce truncated JSON and incomplete post drafts.
+
+- Publishable draft extraction now reads only the final stage's hash-verified artifact, so an earlier topic/analysis marker cannot silently substitute for the owner's final post.
