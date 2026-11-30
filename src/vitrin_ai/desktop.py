@@ -1789,7 +1789,6 @@ class VitrinApp:
                         command=lambda: self._open_local_file(
                             assets[0]["stored_path"],
                             expected_sha256=assets[0]["sha256"],
-                                    filename=assets[0]["name"],
                             expected_size=assets[0]["size_bytes"], parent=review,
                         ),
                     ).pack(anchor="e", padx=16, pady=4)
