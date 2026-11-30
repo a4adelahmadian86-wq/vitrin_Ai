@@ -98,3 +98,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Schedule invalidation now updates both the calendar status and publication_state to cancelled for media changes, revisions, QA failures and owner cancellation.
 
 - If the app closes after an owner approves an immediate send but before the send-start event is committed, the approved payload can be explicitly resumed after the owner rechecks the channel; once a send-start event exists, retries remain blocked.
+
+- Added regression coverage that the content library imports only the final hash-verified stage and rejects any source URL absent from the mission's captured public evidence.
