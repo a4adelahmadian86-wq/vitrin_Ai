@@ -89,15 +89,6 @@ class VitrinApp:
         self.operations = BusinessOperations(self.store)
         self.operations.reconcile_interrupted_publications()
         self.missions = MissionManager(self.store)
-        self.w02_evidence_path = resource_path("docs/reference/W02_Market_Evidence.csv")
-        self.w02_import_error = ""
-        try:
-            self.w02_imported_count = self.operations.import_market_evidence_csv(
-                self.w02_evidence_path, version="0.3"
-            )
-        except OperationsError as exc:
-            self.w02_imported_count = 0
-            self.w02_import_error = str(exc)
         self.browser = FirefoxProfile(PROFILE_NAME)
         self._notified_pending = set()
         self._active_approval_popup = None
@@ -119,8 +110,6 @@ class VitrinApp:
         self._style()
         self._build()
         self.refresh()
-        if self.w02_import_error and not getattr(self.root, "_vitrin_smoke_test", False):
-            messagebox.showwarning("ورود شواهد W02", self.w02_import_error, parent=self.root)
         self.root.after(1000, self._poll_pending_approvals)
         self.root.after(5000, self._scheduled_backup_tick)
         self.root.after(5000, self._poll_due_content_publications)
@@ -4296,13 +4285,6 @@ def main():
             )
             if not all(widget.winfo_exists() for widget in required_widgets):
                 raise RuntimeError("Windows package startup smoke test: required channel UI widgets are missing.")
-            if not app.w02_evidence_path.is_file():
-                raise RuntimeError("Windows package startup smoke test: bundled W02 evidence file is missing.")
-            if app.w02_import_error:
-                raise RuntimeError(
-                    "Windows package startup smoke test: bundled W02 evidence could not be imported: "
-                    + app.w02_import_error
-                )
         finally:
             app.store.close()
             try:
