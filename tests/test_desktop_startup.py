@@ -187,3 +187,103 @@ def test_open_local_media_verifies_exact_approved_hash_before_launch(tmp_path, m
     assert not app._open_local_file(media, expected_sha256="0" * 64)
     assert len(launched) == 1
     assert errors
+
+
+def test_channel_approval_is_bound_to_exact_qa_reviewed_content_snapshot():
+    from vitrin_ai.desktop import VitrinApp
+    from vitrin_ai.eitaayar import EitaaYarError
+
+    content_id = "draft-123"
+    digest = "a" * 64
+    snapshot = {
+        "sha256": digest,
+        "draft": {"id": content_id, "body": "متن تأییدشده", "qa_status": "passed"},
+        "assets": [],
+    }
+
+    class FakeCursor:
+        def fetchone(self):
+            return {"detail": f"{content_id}:{digest}"}
+
+    class FakeDB:
+        def execute(self, query, params):
+            assert params == ("approval-1",)
+            assert "eitaayar.content_approval_linked" in query
+            return FakeCursor()
+
+    class FakeStore:
+        db = FakeDB()
+
+    class FakeOperations:
+        def content_publication_snapshot(self, selected_id):
+            assert selected_id == content_id
+            return snapshot
+
+    app = object.__new__(VitrinApp)
+    app.store = FakeStore()
+    app.operations = FakeOperations()
+    assert app._approved_content_snapshot_for_publication("approval-1") is snapshot
+
+
+def test_channel_approval_rejects_changed_or_non_qa_content_snapshot():
+    from vitrin_ai.desktop import VitrinApp
+    from vitrin_ai.eitaayar import EitaaYarError
+
+    content_id = "draft-456"
+    digest = "b" * 64
+
+    class FakeCursor:
+        def fetchone(self):
+            return {"detail": f"{content_id}:{digest}"}
+
+    class FakeDB:
+        def execute(self, query, params):
+            return FakeCursor()
+
+    class FakeStore:
+        db = FakeDB()
+
+    class FakeOperations:
+        snapshot = {
+            "sha256": "c" * 64,
+            "draft": {"id": content_id, "body": "متن تغییرکرده", "qa_status": "passed"},
+            "assets": [],
+        }
+
+        def content_publication_snapshot(self, selected_id):
+            return self.snapshot
+
+    app = object.__new__(VitrinApp)
+    app.store = FakeStore()
+    app.operations = FakeOperations()
+    with pytest.raises(EitaaYarError, match="پس از درخواست تأیید تغییر کرده‌اند"):
+        app._approved_content_snapshot_for_publication("approval-2")
+
+    app.operations.snapshot = {
+        "sha256": digest,
+        "draft": {"id": content_id, "body": "متن", "qa_status": "needs_review"},
+        "assets": [],
+    }
+    with pytest.raises(EitaaYarError, match="وضعیت QA"):
+        app._approved_content_snapshot_for_publication("approval-2")
+
+
+def test_channel_approval_without_content_link_fails_closed():
+    from vitrin_ai.desktop import VitrinApp
+    from vitrin_ai.eitaayar import EitaaYarError
+
+    class FakeCursor:
+        def fetchone(self):
+            return None
+
+    class FakeDB:
+        def execute(self, query, params):
+            return FakeCursor()
+
+    class FakeStore:
+        db = FakeDB()
+
+    app = object.__new__(VitrinApp)
+    app.store = FakeStore()
+    with pytest.raises(EitaaYarError, match="به نسخه مشخصی"):
+        app._approved_content_snapshot_for_publication("legacy-approval")
