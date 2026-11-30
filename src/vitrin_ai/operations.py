@@ -1051,13 +1051,46 @@ class BusinessOperations:
             result.append(item)
         return result
 
+    def content_publication_snapshot_sha256(self, content_id: str) -> str:
+        draft = self.get_content_draft(content_id)
+        if draft is None:
+            raise OperationsError("پیش‌نویس محتوا برای بازبینی انتشار پیدا نشد.")
+        assets = self.list_content_assets(content_id)
+        snapshot = {
+            "id": draft["id"],
+            "title": draft["title"],
+            "body": draft["body"],
+            "channel": draft["channel"],
+            "sources": draft["sources"],
+            "updated_at": draft["updated_at"],
+            "qa_status": draft["qa_status"],
+            "qa_score": draft["qa_score"],
+            "assets": [
+                {
+                    "id": item["id"], "name": item["name"],
+                    "mime_type": item["mime_type"], "size_bytes": item["size_bytes"],
+                    "sha256": item["sha256"],
+                }
+                for item in assets
+            ],
+        }
+        encoded = json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
     def plan_content_publication(
         self, content_id: str, scheduled_at: str, *, owner_confirmed: bool = False,
-        destination: str = "",
+        destination: str = "", expected_snapshot_sha256: str | None = None,
     ) -> str:
         draft = self.get_content_draft(content_id)
         if draft is None:
             raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
+        if expected_snapshot_sha256 is not None:
+            current_snapshot = self.content_publication_snapshot_sha256(content_id)
+            if current_snapshot != expected_snapshot_sha256:
+                raise OperationsError(
+                    "نسخه محتوا، QA یا رسانه‌ها پس از بازبینی تغییر کرده‌اند؛ "
+                    "برای جلوگیری از انتشار نسخه تأییدنشده، زمان‌بندی ثبت نشد. بازبینی را دوباره انجام بده."
+                )
         if draft["qa_status"] != "passed":
             raise OperationsError("برنامه‌ریزی انتشار فقط برای محتوای دارای QA کامل و موفق مجاز است.")
         if owner_confirmed is not True:
