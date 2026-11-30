@@ -1252,6 +1252,20 @@ class BusinessOperations:
             self.db.commit()
         return expired
 
+    def reject_ready_scheduled_publication(self, schedule_id: str, error: str) -> bool:
+        """Terminally reject a ready schedule when preflight fails before network I/O."""
+        cursor = self.db.execute(
+            """UPDATE content_calendar SET publication_state='failed',
+               publication_error=?,updated_at=?
+               WHERE id=? AND status='planned' AND publication_state='ready'""",
+            (str(error)[:2000], utc_now(), schedule_id),
+        )
+        if cursor.rowcount != 1:
+            return False
+        self._event("content_calendar.failed_before_send", schedule_id, str(error)[:500])
+        self.db.commit()
+        return True
+
     def begin_scheduled_publication(self, schedule_id: str) -> bool:
         # Acquire SQLite's write reservation before reading the reviewed content.
         # This prevents another Vitrin instance from editing the draft or its QA
