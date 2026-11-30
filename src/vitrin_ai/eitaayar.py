@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from . import __version__
+
 
 API_ORIGIN = "https://eitaayar.ir"
 MAX_RESPONSE_BYTES = 1_000_000
@@ -38,6 +40,12 @@ class EitaaYarSendResult:
     chat_username: str
     text: str
     raw: dict[str, Any]
+
+
+def _safe_multipart_filename(value: str) -> str:
+    """Keep user-controlled filenames from injecting multipart header lines."""
+    cleaned = re.sub(r'[\\\\"\\r\\n]', "_", Path(value).name).strip()
+    return cleaned[:180] or "attachment"
 
 
 def _validated_message_id(result: dict[str, Any]) -> int | str:
@@ -88,7 +96,7 @@ class EitaaYarClient:
             headers={
                 "Content-Type": "application/x-www-form-urlencoded",
                 "Accept": "application/json",
-                "User-Agent": "VitrinAI/0.4 EitaaYar",
+                "User-Agent": f"VitrinAI/{__version__} EitaaYar",
             },
             method="POST",
         )
@@ -182,9 +190,10 @@ class EitaaYarClient:
                     f'Content-Disposition: form-data; name="{name}"\r\n\r\n'.encode(),
                     value.encode("utf-8") + b"\r\n",
                 ])
+        safe_filename = _safe_multipart_filename(path.name)
         parts.extend([
             f"--{boundary}\r\n".encode(),
-            f'Content-Disposition: form-data; name="file"; filename="{path.name}"\r\n'.encode(),
+            f'Content-Disposition: form-data; name="file"; filename="{safe_filename}"\r\n'.encode(),
             f"Content-Type: {mime}\r\n\r\n".encode(),
             content + b"\r\n",
             f"--{boundary}--\r\n".encode(),
@@ -194,7 +203,7 @@ class EitaaYarClient:
         request = urllib.request.Request(
             url, data=body,
             headers={"Content-Type": f"multipart/form-data; boundary={boundary}",
-                     "Accept": "application/json", "User-Agent": "VitrinAI/0.4 EitaaYar"},
+                     "Accept": "application/json", "User-Agent": f"VitrinAI/{__version__} EitaaYar"},
             method="POST",
         )
         try:
