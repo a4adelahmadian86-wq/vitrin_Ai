@@ -58,6 +58,27 @@ def test_scheduled_publication_claim_is_atomic_and_completed_once(tmp_path, monk
 
 
 
+
+def test_reject_ready_schedule_records_terminal_preflight_failure(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
+    try:
+        schedule_id = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+        assert operations.reject_ready_scheduled_publication(
+            schedule_id, "توکن ایتایار در دسترس نیست"
+        ) is True
+        item = operations.get_content_calendar_item(schedule_id)
+        assert item["status"] == "planned"
+        assert item["publication_state"] == "failed"
+        assert "توکن ایتایار" in item["publication_error"]
+        assert operations.reject_ready_scheduled_publication(schedule_id, "تکرار") is False
+        assert operations.begin_scheduled_publication(schedule_id) is False
+    finally:
+        store.close()
+
+
+
 def test_scheduled_claim_holds_sqlite_write_lock_during_revalidation(tmp_path, monkeypatch):
     import sqlite3
 
