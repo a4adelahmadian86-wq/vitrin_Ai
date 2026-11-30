@@ -156,3 +156,5 @@
 - [x] Release the active content-cycle guard when a mission exhausts its AI stage retry budget.
 
 - [x] Treat manual-handoff attachments as untrusted data and ignore embedded prompt-injection instructions.
+
+- [x] Revalidate attachment hashes and byte counts after extraction to close file-replacement windows.
