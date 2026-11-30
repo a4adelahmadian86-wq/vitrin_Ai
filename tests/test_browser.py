@@ -102,3 +102,30 @@ def test_open_eitaa_automation_uses_only_dedicated_profile(tmp_path, monkeypatch
     assert str(profile_dir) in args
     assert "--marionette" in args
     assert browser_module.EITAA_WEB in args
+
+
+def test_ai_provider_probe_uses_current_package_version(monkeypatch):
+    from vitrin_ai import __version__
+    from vitrin_ai.browser import probe_ai_provider
+
+    captured = {}
+
+    class Response:
+        status = 200
+        def __enter__(self):
+            return self
+        def __exit__(self, *_args):
+            return False
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["agent"] = request.get_header("User-agent")
+        captured["timeout"] = timeout
+        return Response()
+
+    monkeypatch.setattr("vitrin_ai.browser.urllib.request.urlopen", fake_urlopen)
+    assert probe_ai_provider("chatgpt", timeout=3) == (True, "پاسخ HTTP 200")
+    assert captured["url"] == "https://chatgpt.com/"
+    assert captured["agent"] == f"VitrinAI/{__version__} reachability-check"
+    assert captured["timeout"] == 3
+
