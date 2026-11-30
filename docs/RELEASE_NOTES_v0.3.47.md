@@ -110,3 +110,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Server-side scheduling now compares a canonical SHA-256 snapshot of the exact reviewed draft title/body/sources, QA state and media manifest before creating the schedule. If another edit or media change occurred while the review was open, scheduling is refused and the owner must review the new version.
 
 - If the isolated Firefox profile cannot launch, the manual ChatGPT prompt remains copied and the UI gives a clear fallback instruction to use another browser; the mission is not incorrectly reported as unprepared.
+
+- Before a scheduled publication enters the sending state, the app now rechecks the exact approved body hash, QA status, attached asset manifest and actual media bytes. Regression tests tamper with body/media after planning and verify that no send-start claim occurs.
