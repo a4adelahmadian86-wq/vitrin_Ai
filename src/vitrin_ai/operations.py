@@ -1100,6 +1100,14 @@ class BusinessOperations:
         draft = self.get_content_draft(content_id)
         if draft is None:
             raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
+        if destination and (
+            not isinstance(expected_snapshot_sha256, str)
+            or len(expected_snapshot_sha256) != 64
+            or any(char not in "0123456789abcdef" for char in expected_snapshot_sha256)
+        ):
+            raise OperationsError(
+                "زمان‌بندی انتشار بیرونی فقط با snapshot دقیق نسخه‌ای که مالک بازبینی کرده مجاز است."
+            )
         if expected_snapshot_sha256 is not None:
             current_snapshot = self.content_publication_snapshot_sha256(content_id)
             if current_snapshot != expected_snapshot_sha256:
