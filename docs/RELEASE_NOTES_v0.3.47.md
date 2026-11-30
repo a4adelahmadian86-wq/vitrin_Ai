@@ -74,3 +74,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Immediate channel sends now run on a background worker so the Persian desktop UI remains responsive; the exact approval is committed before network I/O and all completion/error state updates return to the UI thread.
 
 - Delivery reports now state the actual number of captured search snippets and visible pages, and explicitly say when no public research was recorded instead of implying that browsing succeeded.
+
+- The S02 research quality gate now blocks completion if captured public evidence was supplied but the output does not cite any approved URL. Unapproved or invented URLs remain blocked.
