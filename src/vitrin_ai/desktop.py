@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 import hashlib
+import re
 import threading
 import time
 import tkinter as tk
