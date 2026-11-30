@@ -90,6 +90,19 @@ def test_send_message_form_encodes_channel_and_verifies_response():
     assert b"%D8%B3%D9%84%D8%A7" in opener.request.data
 
 
+
+def test_client_send_rejects_non_public_chat_response_without_retry():
+    opener = FakeOpener(response({"ok": True, "result": {
+        "message_id": 88, "chat": {"id": 123456, "username": "my_channel", "type": "private"},
+        "text": "متن"
+    }}, "sendMessage"))
+    client = EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener)
+    with pytest.raises(EitaaYarError, match="عمومی‌بودن مقصد کانال"):
+        client.send_message("my_channel", "متن")
+    assert opener.request is not None
+
+
+
 def test_send_message_rejects_non_success_and_text_mismatch():
     opener = FakeOpener(response({"ok": False, "description": "denied"}, "sendMessage"))
     client = EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener)
