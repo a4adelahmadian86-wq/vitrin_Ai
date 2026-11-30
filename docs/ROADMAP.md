@@ -160,3 +160,5 @@
 - [x] Revalidate attachment hashes and byte counts after extraction to close file-replacement windows.
 
 - [x] Reserve a larger output-token budget for final structured channel posts.
+
+- [x] Import publishable posts exclusively from the final hash-verified generation stage.
