@@ -3280,10 +3280,75 @@ class VitrinApp:
         item = next((x for x in self.store.list_approvals() if x["id"] == approval_id), None)
         if item is None:
             return
+        if item["status"] == "approved" and str(item["destination"]).startswith("eitaayar:"):
+            attempted = self.store.db.execute(
+                """SELECT 1 FROM events WHERE entity_id=?
+                   AND event_type IN ('eitaayar.send_started','eitaayar.message_sent')
+                   LIMIT 1""",
+                (approval_id,),
+            ).fetchone()
+            if attempted:
+                messagebox.showwarning(
+                    "ارسال قبلاً آغاز شده است",
+                    "برای جلوگیری از انتشار تکراری، درخواست تأییدشده دوباره ارسال نمی‌شود. "
+                    "ابتدا کانال ایتا را دستی بررسی کن.",
+                    parent=self.root,
+                )
+            else:
+                self._show_approved_send_recovery_popup(item)
+            return
         if item["status"] != "pending":
             messagebox.showinfo("درخواست فعال نیست", "فقط درخواست‌های در انتظار قابل تصمیم‌گیری‌اند.", parent=self.root)
             return
         self._show_approval_popup(item)
+
+    def _show_approved_send_recovery_popup(self, item):
+        if self._active_approval_popup is not None and self._active_approval_popup.winfo_exists():
+            return
+        window = tk.Toplevel(self.root)
+        self._active_approval_popup = window
+        window.title("بازیابی تأیید ثبت‌شده؛ ارسال هنوز شروع نشده")
+        window.geometry("760x620")
+        window.minsize(600, 460)
+        window.configure(bg=BG)
+        window.transient(self.root)
+        body = ttk.Frame(window, padding=18)
+        body.pack(fill="both", expand=True)
+        ttk.Label(body, text="تأیید قبلی ثبت شده، اما ارسال آغاز نشده است.",
+                  style="Title.TLabel").pack(anchor="e", pady=(0, 10))
+        ttk.Label(body, text=f"مقصد دقیق: {item['destination']}",
+                  wraplength=700).pack(anchor="e", fill="x", pady=4)
+        ttk.Label(body, text="متن کامل مصوب:", style="Muted.TLabel").pack(anchor="e", pady=(10, 4))
+        message_box = tk.Text(
+            body, height=13, wrap="word", font=("Segoe UI", 10),
+            bg=PANEL, fg=TEXT, relief="flat", padx=10, pady=10,
+        )
+        message_box.pack(fill="both", expand=True)
+        message_box.insert("1.0", item["message"])
+        message_box.configure(state="disabled")
+        ttk.Label(
+            body,
+            text="هیچ درخواست شبکه‌ای با رویداد شروع ارسال ثبت نشده است. اگر کانال را بررسی کرده‌ای "
+                 "و پیام در آن وجود ندارد، می‌توانی ارسال را اکنون آغاز کنی. پس از ثبت رویداد شروع، "
+                 "ارسال دوباره خودکار مسدود خواهد شد.",
+            style="Muted.TLabel", justify="right", wraplength=700,
+        ).pack(anchor="e", fill="x", pady=8)
+
+        def resume():
+            window.destroy()
+            self._active_approval_popup = None
+            self._publish_approved_eitaayar(item["id"])
+
+        controls = ttk.Frame(body)
+        controls.pack(fill="x", pady=(8, 0))
+        ttk.Button(
+            controls, text="تأیید شروع ارسال اکنون", command=resume,
+            style="Accent.TButton",
+        ).pack(side="right", padx=4)
+        ttk.Button(controls, text="بازگشت", command=window.destroy).pack(side="right", padx=4)
+        window.protocol("WM_DELETE_WINDOW", window.destroy)
+        window.lift()
+        window.focus_force()
 
     def _show_approval_popup(self, item):
         if self._active_approval_popup is not None and self._active_approval_popup.winfo_exists():
