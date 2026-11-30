@@ -82,7 +82,9 @@ def test_public_mission_executes_and_persists_audited_delivery(tmp_path, monkeyp
 
     artifact = Path(result["artifact_path"])
     assert artifact.is_file()
-    assert "خروجی AI؛ شواهد مستقل محسوب نمی‌شود" in artifact.read_text(encoding="utf-8")
+    artifact_text = artifact.read_text(encoding="utf-8")
+    assert "خروجی AI؛ شواهد مستقل محسوب نمی‌شود" in artifact_text
+    assert "هیچ منبع یا متن صفحه‌ای ثبت نشد" in artifact_text
     assert result["artifact_sha256"]
     assert len(provider.calls) == len(missions.get(mission_id)["plan"])
     assert provider.calls[0]["task_type"] == "research"
@@ -307,7 +309,7 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
     assert "[[VITRIN_SELECTED_TOPIC_DRAFT]]" in provider.calls[-1]["prompt"]
     assert result["stage_count"] == len(missions.get(mission_id)["plan"])
     delivery = Path(result["artifact_path"]).read_text(encoding="utf-8")
-    assert "تحقیق عمومی:" in delivery
+    assert "1 سرنخ جست‌وجو و 0 متن صفحه قابل‌مشاهده ثبت شده‌اند" in delivery
     assert "به تحقیق عمومی Firefox متصل نبوده است" not in delivery
     store.close()
 
