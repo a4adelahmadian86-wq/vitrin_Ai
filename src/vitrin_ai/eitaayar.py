@@ -172,7 +172,8 @@ class EitaaYarClient:
 
     def send_file(self, chat_id: str, file_path: Path, *, caption: str = "",
                    title: str | None = None, date: int | None = None,
-                   expected_sha256: str | None = None) -> EitaaYarSendResult:
+                   expected_sha256: str | None = None,
+                   filename: str | None = None) -> EitaaYarSendResult:
         destination = self.validate_chat_id(chat_id)
         path = Path(file_path).expanduser().resolve(strict=True)
         if not path.is_file() or path.stat().st_size <= 0 or path.stat().st_size > MAX_UPLOAD_BYTES:
@@ -207,7 +208,7 @@ class EitaaYarClient:
                     f'Content-Disposition: form-data; name="{name}"\r\n\r\n'.encode(),
                     value.encode("utf-8") + b"\r\n",
                 ])
-        safe_filename = _safe_multipart_filename(path.name)
+        safe_filename = _safe_multipart_filename(filename if filename is not None else path.name)
         parts.extend([
             f"--{boundary}\r\n".encode(),
             f'Content-Disposition: form-data; name="file"; filename="{safe_filename}"\r\n'.encode(),
