@@ -162,5 +162,6 @@
 - [x] Reserve a larger output-token budget for final structured channel posts.
 
 - [x] Import publishable posts exclusively from the final hash-verified generation stage.
+- [x] Fail closed when channel-draft import lacks a complete ordered stage manifest, mismatches the approved plan, fails the final static quality gate, or has a changed final-stage artifact; regression tests cover missing manifests, valid final-stage import, and tampering.
 
 - [x] Commit new content drafts, revisions, QA reviews and QA status updates immediately; verify all survive closing and reopening SQLite.
