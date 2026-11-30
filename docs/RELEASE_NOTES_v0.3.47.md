@@ -116,7 +116,7 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - The local due-publication worker now verifies the API-returned chat identity against the approved destination before recording success; a mismatch remains ambiguous and cannot trigger an automatic retry.
 - Structured draft extraction now requires the title to occupy the complete first line, preventing title-prefix collisions from being imported as publishable copy; a regression test covers the case.
 
-- EitaaYar media upload now targets the documented `sendDocument` method with multipart field `file` (official API reference: https://eitaayar.ir/assets/download/API_eitaayar.ir.pdf), replacing the legacy `sendFile` endpoint assumption.
+- EitaaYar media endpoint references conflict: the official trial PDF lists `sendDocument`, while current integration examples use `sendFile`. The runtime currently uses `sendFile`; actual-token live verification remains a release gate, and no successful media delivery is claimed.
 
 - Scheduled publication claims now acquire a SQLite write reservation before re-reading QA, approved text and media metadata; this closes the cross-instance edit window between validation and the durable send-start event. A regression test verifies a second writer cannot acquire the lock during revalidation.
 
@@ -150,6 +150,6 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 
 
 ## اصلاحات تکمیلی بازبینی نهایی
-- مسیر بارگذاری رسانه با مستند رسمی ایتایار هماهنگ شد: endpoint برابر `sendFile` است و فایل در فیلد multipart با نام `file` ارسال می‌شود.
+- مسیر بارگذاری رسانه فعلاً از endpoint رایج `sendFile` و فیلد multipart با نام `file` استفاده می‌کند؛ راهنمای آزمایشی رسمی در دسترس هنوز `sendDocument` را فهرست می‌کند، بنابراین تأیید نهایی با توکن واقعی ایتایار الزامی است.
 - ورود خودکار داده‌های قدیمی W02 بازار از زمان راه‌اندازی حذف شد؛ برنامه محتوای کانال دیگر به فایل شواهد بازار کسب‌وکار وابسته نیست.
 - آزمون راه‌اندازی ویندوز اکنون نبود وابستگی و اثر جانبی W02 را نیز کنترل می‌کند.
