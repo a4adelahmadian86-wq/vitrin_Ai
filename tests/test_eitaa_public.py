@@ -79,6 +79,25 @@ def _post(post_id):
     )
 
 
+
+def test_public_reader_rejects_same_origin_redirect_to_another_channel(monkeypatch):
+    class Response:
+        headers = {"Content-Type": "text/html"}
+        def __enter__(self): return self
+        def __exit__(self, *_args): return False
+        def geturl(self): return "https://eitaa.com/another_channel"
+        def read(self, _size=-1): return b"<html></html>"
+
+    class Opener:
+        def open(self, _request, timeout):
+            return Response()
+
+    monkeypatch.setattr("vitrin_ai.eitaa_public.build_opener", lambda *_args: Opener())
+    with pytest.raises(PublicChannelError, match="مسیر کانال دیگری"):
+        PublicEitaaChannelReader()._fetch_page("sample_channel")
+
+
+
 def test_public_reader_pages_back_with_before_and_deduplicates(monkeypatch):
     reader = PublicEitaaChannelReader()
     calls = []
