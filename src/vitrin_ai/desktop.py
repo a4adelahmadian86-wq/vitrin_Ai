@@ -1513,10 +1513,12 @@ class VitrinApp:
 
             def submit_schedule():
                 try:
+                    # Interpret the requested wall-clock time in the machine's
+                    # local timezone for that date (including its DST offset).
                     local_time = datetime.strptime(
                         date_var.get().strip() + " " + time_var.get().strip(),
                         "%Y-%m-%d %H:%M",
-                    ).replace(tzinfo=datetime.now().astimezone().tzinfo)
+                    ).astimezone()
                     if local_time <= datetime.now().astimezone():
                         raise OperationsError("زمان انتشار باید در آینده باشد.")
                 except (ValueError, OperationsError) as exc:
