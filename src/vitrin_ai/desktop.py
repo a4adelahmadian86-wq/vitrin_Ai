@@ -18,6 +18,7 @@ from .backup import BackupScheduler
 from . import __version__
 from .workflow import WorkflowEngine, WorkflowError
 from .operations import BusinessOperations, OperationsError
+from .quality import extract_urls
 from .web_handoff import WebAIHandoff, WebAIHandoffError
 from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAPISecretStore, PRIMARY_MODEL, EVALUATION_ONLY_MODELS
 from .missions import MissionManager, MissionError, MISSION_SCOPES
@@ -1414,6 +1415,19 @@ class VitrinApp:
                 raise OperationsError(
                     "پیش‌نویس به منبعی ارجاع داده که در شواهد ثبت‌شده این مأموریت وجود ندارد؛ "
                     "برای جلوگیری از ثبت منبع ساختگی، ورود به کتابخانه متوقف شد."
+                )
+            # URLs embedded in the publishable copy must obey the same evidence
+            # boundary as the structured source_urls field; otherwise the model
+            # could bypass source validation by placing an invented link in body.
+            verified_http_sources = set(extract_urls("\n".join(sources)))
+            embedded_urls = extract_urls(draft_title + "\n" + body)
+            unverified_embedded_urls = [
+                url for url in embedded_urls if url not in verified_http_sources
+            ]
+            if unverified_embedded_urls:
+                raise OperationsError(
+                    "متن قابل انتشار شامل نشانی اینترنتی خارج از شواهد ثبت‌شده مأموریت است؛ "
+                    "برای جلوگیری از انتشار پیوند ساختگی، ورود به کتابخانه متوقف شد."
                 )
             sources.extend(selected["source_urls"])
         return self.operations.create_content_draft(
