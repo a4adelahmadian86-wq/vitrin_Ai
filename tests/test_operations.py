@@ -634,3 +634,42 @@ def test_content_asset_filesystem_changes_roll_back_with_sqlite_failures(tmp_pat
     assert ops.verify_content_asset(persisted[0])
     assert not list(stored_path.parent.glob("*.deleting"))
     store.close()
+
+
+def test_asset_and_schedule_invalidation_commit_as_one_transaction(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta
+    from vitrin_ai import operations as operations_module
+
+    monkeypatch.setattr(
+        operations_module, "app_data_dir", lambda: tmp_path / "atomic-assets"
+    )
+    store = Store(tmp_path / "atomic-assets.sqlite3")
+    ops = BusinessOperations(store)
+    draft_id = ops.create_content_draft(title="پست", body="متن")
+    ops.record_content_qa(
+        draft_id, {key: True for key in ops.CONTENT_QA_CHECKS}
+    )
+    scheduled_at = (
+        datetime.now().astimezone() + timedelta(days=2)
+    ).isoformat(timespec="minutes")
+    schedule_id = ops.plan_content_publication(
+        draft_id, scheduled_at, owner_confirmed=True
+    )
+    source = tmp_path / "atomic.png"
+    source.write_bytes(b"atomic-image")
+
+    store.db.execute(
+        """CREATE TRIGGER reject_schedule_invalidation BEFORE UPDATE ON content_calendar
+           WHEN OLD.id = '""" + schedule_id + """'
+           BEGIN SELECT RAISE(ABORT, 'forced invalidation failure'); END"""
+    )
+    with pytest.raises(OperationsError, match="ثبت رسانه"):
+        ops.add_content_asset(draft_id, source)
+    assert ops.list_content_assets(draft_id) == []
+    assert ops.get_content_calendar_item(schedule_id)["status"] == "planned"
+    assert store.db.execute(
+        "SELECT COUNT(*) FROM events WHERE event_type='content_asset.added'"
+    ).fetchone()[0] == 0
+    asset_dir = tmp_path / "atomic-assets" / "content-assets" / draft_id
+    assert not asset_dir.exists() or list(asset_dir.iterdir()) == []
+    store.close()
