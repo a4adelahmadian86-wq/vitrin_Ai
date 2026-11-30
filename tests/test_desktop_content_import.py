@@ -137,3 +137,34 @@ def test_channel_draft_import_rejects_reordered_stage_manifest(tmp_path):
         app._save_delivery_to_content_library("mission-1", result)
 
     assert app.operations.created is None
+
+
+def test_desktop_media_call_sites_use_supported_keyword_arguments():
+    import ast
+    import inspect
+    from vitrin_ai.eitaayar import EitaaYarClient
+
+    source = inspect.getsource(VitrinApp)
+    tree = ast.parse(source)
+
+    checks = {
+        "_open_local_file": inspect.signature(VitrinApp._open_local_file),
+        "send_file": inspect.signature(EitaaYarClient.send_file),
+    }
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+            continue
+        signature = checks.get(node.func.attr)
+        if signature is None:
+            continue
+        allowed = {
+            name for name, parameter in signature.parameters.items()
+            if parameter.kind in {
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                inspect.Parameter.KEYWORD_ONLY,
+            }
+        }
+        unsupported = {keyword.arg for keyword in node.keywords if keyword.arg} - allowed
+        assert not unsupported, f"{node.func.attr} has unsupported keywords: {sorted(unsupported)}"
+
+
