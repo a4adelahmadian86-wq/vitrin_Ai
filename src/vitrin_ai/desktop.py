@@ -1238,10 +1238,10 @@ class VitrinApp:
         except UnicodeError as exc:
             raise OperationsError("فایل تحویل متن UTF-8 معتبر نیست.") from exc
         mission = self.missions.get(mission_id)
-        if not mission or mission["scope"] not in {
-            "channel_management", "channel_content", "marketing", "market_research"
-        }:
-            raise OperationsError("فقط خروجی مأموریت محتوای کانال به کتابخانه وارد می‌شود.")
+        if not mission or mission["scope"] not in {"channel_management", "channel_content"}:
+            raise OperationsError(
+                "فقط پیش‌نویس ساختاریافته مأموریت تولید/مدیریت محتوای کانال به کتابخانه انتشار وارد می‌شود."
+            )
         draft_title = mission["title"]
         if mission["scope"] in {"channel_management", "channel_content"}:
             selected = extract_selected_topic_draft(body)
