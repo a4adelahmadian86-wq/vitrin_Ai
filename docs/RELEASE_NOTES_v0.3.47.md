@@ -62,3 +62,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Legacy private-message/project missions are now blocked from both Groq execution and manual web-AI handoff, including after a prompt has been prepared; automatic continuation selects only channel-content missions.
 - The manual free web-AI route now receives the same strict structured post-delivery contract as the API route, allowing validated final posts to enter the library instead of importing an unstructured report.
 - Mission attachment copying, hashing, and web-handoff document extraction are streamed/bounded to avoid unbounded memory use on large files; DOCX XML extraction is capped.
+
+- Structured post import now rejects every cited URL that is not present in the mission's captured public evidence; research and marketing reports cannot be accidentally filed as publishable posts.
