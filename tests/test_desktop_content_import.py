@@ -98,6 +98,22 @@ def test_channel_draft_import_uses_only_hash_verified_final_stage(tmp_path):
 
 
 
+
+def test_channel_draft_import_fails_closed_when_research_evidence_cannot_be_read(tmp_path):
+    mission = {"scope": "channel_content", "title": "مأموریت", "brief": "", "plan": ["تحقیق", "تولید"]}
+    app = _app(mission)
+
+    def unavailable(_mission_id):
+        raise OSError("database read failed")
+
+    app.missions.list_research_sources = unavailable
+    result = _delivery(tmp_path, mission)
+    with pytest.raises(OperationsError, match="خواندن شواهد تحقیق ثبت‌شده ناموفق بود"):
+        app._save_delivery_to_content_library("mission-1", result)
+    assert app.operations.created is None
+
+
+
 def test_channel_draft_import_rejects_unverified_url_embedded_in_body(tmp_path):
     mission = {"scope": "channel_content", "title": "مأموریت", "brief": "", "plan": ["تحقیق", "تولید"]}
     app = _app(mission)
