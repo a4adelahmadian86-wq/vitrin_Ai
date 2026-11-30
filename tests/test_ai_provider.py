@@ -230,12 +230,15 @@ def test_selected_model_is_saved_and_used_by_default(tmp_path, monkeypatch):
 
     class FakeOpener:
         def open(self, request, timeout):
-            seen["model"] = json.loads(request.data.decode())["model"]
+            payload = json.loads(request.data.decode())
+            seen["model"] = payload["model"]
+            seen["temperature"] = payload["temperature"]
             return Response()
 
     monkeypatch.setattr("urllib.request.build_opener", lambda *args: FakeOpener())
     provider.complete(task_type="writing", prompt="متن عمومی")
     assert seen["model"] == FAST_MODEL
+    assert seen["temperature"] == 0.6
 
 
 def test_invalid_model_id_is_rejected(tmp_path):
