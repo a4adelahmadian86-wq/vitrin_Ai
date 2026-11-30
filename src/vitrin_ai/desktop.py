@@ -3629,7 +3629,12 @@ class VitrinApp:
             raise EitaaYarError("پیوند نسخه تأییدشده محتوا معتبر نیست؛ ارسال مسدود شد.") from None
         if not content_id or not re.fullmatch(r"[0-9a-f]{64}", approved_snapshot_sha256):
             raise EitaaYarError("شناسه یا هش نسخه تأییدشده محتوا معتبر نیست؛ ارسال مسدود شد.")
-        snapshot = self.operations.content_publication_snapshot(content_id)
+        try:
+            snapshot = self.operations.content_publication_snapshot(content_id)
+        except Exception as exc:
+            raise EitaaYarError(
+                "خواندن نسخه تأییدشده محتوا ناموفق بود؛ انتشار متوقف شد."
+            ) from exc
         if snapshot["sha256"] != approved_snapshot_sha256:
             raise EitaaYarError(
                 "عنوان، متن، منابع، QA یا رسانه‌های نسخه پس از درخواست تأیید تغییر کرده‌اند؛ تأیید قبلی دیگر معتبر نیست."
