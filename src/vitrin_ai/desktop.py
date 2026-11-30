@@ -1263,14 +1263,22 @@ class VitrinApp:
             sources.extend(item["url"] for item in self.missions.list_research_pages(mission_id))
         except (AttributeError, KeyError, TypeError):
             pass
-        if mission["scope"] in {"channel_management", "channel_content"}:
-            known_sources = set(sources)
-            sources.extend(url for url in selected["source_urls"] if url in known_sources)
         for line in mission.get("brief", "").splitlines():
             if line.startswith("منبع عمومی ایتا:"):
                 source_url = line.split(":", 1)[1].strip()
                 if source_url.startswith("https://eitaa.com/"):
                     sources.append(source_url)
+        if mission["scope"] in {"channel_management", "channel_content"}:
+            known_sources = set(sources)
+            unverified_sources = [
+                url for url in selected["source_urls"] if url not in known_sources
+            ]
+            if unverified_sources:
+                raise OperationsError(
+                    "پیش‌نویس به منبعی ارجاع داده که در شواهد ثبت‌شده این مأموریت وجود ندارد؛ "
+                    "برای جلوگیری از ثبت منبع ساختگی، ورود به کتابخانه متوقف شد."
+                )
+            sources.extend(selected["source_urls"])
         return self.operations.create_content_draft(
             title=draft_title, body=body, channel="eitaa",
             sources=list(dict.fromkeys(sources)),
