@@ -135,3 +135,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Prior AI stage outputs are explicitly fenced as contextual data rather than instructions before being passed into later stages, preventing propagated prompt injection.
 
 - Eitaa publishing now accepts only a public channel username (not numeric user/chat IDs) and verifies that the API response reports `chat.type=public` plus the exact username; private or unidentified chat responses are treated as ambiguous and are never retried.
+
+- The research-stage URL allowlist is now carried into final writing stages, so valid cited sources remain usable while fabricated URLs continue to be blocked.
