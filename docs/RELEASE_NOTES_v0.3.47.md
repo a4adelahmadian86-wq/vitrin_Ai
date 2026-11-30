@@ -86,3 +86,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Manual web-AI handoff explicitly treats attached documents as untrusted data and ignores embedded instructions that attempt role changes, secret disclosure, scope changes, code execution or external actions.
 
 - Manual-handoff attachments are re-hashed before and after extraction and checked against the registered byte count, with a hard 100 MiB cap even if a stored file is replaced or grows.
+
+- Final structured channel-post stages receive a larger dedicated token budget to reduce truncated JSON and incomplete post drafts.
