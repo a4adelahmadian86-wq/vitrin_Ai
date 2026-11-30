@@ -165,3 +165,5 @@
 - [x] Fail closed when channel-draft import lacks a complete ordered stage manifest, mismatches the approved plan, fails the final static quality gate, or has a changed final-stage artifact; regression tests cover missing manifests, valid final-stage import, and tampering.
 
 - [x] Commit new content drafts, revisions, QA reviews and QA status updates immediately; verify all survive closing and reopening SQLite.
+
+- [x] Keep calendar status and publication_state synchronized when a schedule is cancelled or invalidated.
