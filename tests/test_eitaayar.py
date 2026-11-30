@@ -116,7 +116,7 @@ def test_client_send_rejects_non_public_chat_response_without_retry():
 
 
 
-def test_client_document_send_rejects_private_chat_response_without_retry(tmp_path):
+def test_client_file_send_rejects_private_chat_response_without_retry(tmp_path):
     token = "bot123456:abcdefghijklmnop"
     url = f"https://eitaayar.ir/api/{token}/sendFile"
     opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
