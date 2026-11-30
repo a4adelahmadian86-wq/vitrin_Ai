@@ -143,3 +143,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Public Eitaa channel analysis now rejects same-origin redirects to a different channel, reports repeated/non-advancing pagination as incomplete history, and preserves post text across self-closing HTML line breaks.
 
 - The Groq task router no longer exposes project-execution or customer/private-support task types; only channel-content research, strategy, writing, quality review and classification remain callable.
+
+- Channel analysis now samples both highest-viewed posts and posts with the most recent known timestamps; unknown dates and unknown view counts are not mislabeled as recent or top-performing.
