@@ -19,7 +19,7 @@ API_ORIGIN = "https://eitaayar.ir"
 MAX_RESPONSE_BYTES = 1_000_000
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 _TOKEN_RE = re.compile(r"^[A-Za-z0-9:_-]{12,512}$")
-_CHAT_RE = re.compile(r"^(?:@[A-Za-z0-9_]{3,64}|[A-Za-z0-9_]{3,64}|-?\d{1,24})$")
+_CHAT_RE = re.compile(r"^@?[A-Za-z0-9_]{3,64}$")
 
 
 class EitaaYarError(RuntimeError):
@@ -41,6 +41,7 @@ class EitaaYarSendResult:
     chat_username: str
     text: str
     raw: dict[str, Any]
+    chat_type: str = ""
 
 
 def _safe_multipart_filename(value: str) -> str:
@@ -168,6 +169,7 @@ class EitaaYarClient:
             chat_username=str(chat.get("username") or ""),
             text=str(returned_text if returned_text is not None else text),
             raw=result,
+            chat_type=str(chat.get("type") or "").casefold(),
         )
 
     def send_file(self, chat_id: str, file_path: Path, *, caption: str = "",
@@ -253,18 +255,18 @@ class EitaaYarClient:
             message_id=message_id, chat_id=chat.get("id"),
             chat_username=str(chat.get("username") or ""),
             text=str(returned_caption if returned_caption is not None else caption), raw=result,
+            chat_type=str(chat.get("type") or "").casefold(),
         )
 
 
 def verify_eitaayar_destination(chat_id: str, result: EitaaYarSendResult) -> None:
-    """Require the API response to identify the exact approved destination."""
+    """Require a public-channel response and the exact approved public username."""
     expected = EitaaYarClient.validate_chat_id(chat_id)
-    if re.fullmatch(r"-?\d{1,24}", expected):
-        if str(result.chat_id or "") != expected:
-            raise EitaaYarError(
-                "API پاسخ ارسال داد اما شناسه عددی مقصد با مقصد تأییدشده تطبیق ندارد؛ ارسال تکرار نشود."
-            )
-    elif result.chat_username.lstrip("@").casefold() != expected.casefold():
+    if result.chat_type != "public":
+        raise EitaaYarError(
+            "پاسخ ایتایار عمومی‌بودن مقصد کانال را تأیید نکرد؛ نتیجه مبهم است و ارسال تکرار نمی‌شود."
+        )
+    if result.chat_username.lstrip("@").casefold() != expected.casefold():
         raise EitaaYarError(
             "API پاسخ ارسال داد اما نام کاربری مقصد با مقصد تأییدشده تطبیق ندارد؛ ارسال تکرار نشود."
         )
