@@ -118,7 +118,7 @@ def test_client_send_rejects_non_public_chat_response_without_retry():
 
 def test_client_document_send_rejects_private_chat_response_without_retry(tmp_path):
     token = "bot123456:abcdefghijklmnop"
-    url = f"https://eitaayar.ir/api/{token}/sendDocument"
+    url = f"https://eitaayar.ir/api/{token}/sendFile"
     opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
         "message_id": 92, "chat": {"id": 123456, "username": "my_channel", "type": "private"},
         "caption": "کپشن"
@@ -163,7 +163,7 @@ def test_redirect_is_not_followed():
 
 def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
     token = "bot123456:abcdefghijklmnop"
-    url = f"https://eitaayar.ir/api/{token}/sendDocument"
+    url = f"https://eitaayar.ir/api/{token}/sendFile"
     opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
         "message_id": 91, "chat": {"id": -10, "username": "my_channel", "type": "public"}
     }}).encode(), url))
@@ -184,7 +184,7 @@ def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
 def test_send_file_rejects_long_caption_and_empty_file(tmp_path):
     token = "bot123456:abcdefghijklmnop"
     opener = FakeOpener(FakeResponse(b'{"ok":true,"result":{}}',
-                                     f"https://eitaayar.ir/api/{token}/sendDocument"))
+                                     f"https://eitaayar.ir/api/{token}/sendFile"))
     client = EitaaYarClient(token, opener=opener)
     source = tmp_path / "cover.png"
     source.write_bytes(b"x")
@@ -198,7 +198,7 @@ def test_send_file_rejects_long_caption_and_empty_file(tmp_path):
 
 def test_send_file_supports_native_server_scheduling(tmp_path):
     token = "bot123456:abcdefghijklmnop"
-    url = f"https://eitaayar.ir/api/{token}/sendDocument"
+    url = f"https://eitaayar.ir/api/{token}/sendFile"
     opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
         "message_id": 91, "chat": {"id": -100123456789, "username": "my_channel", "type": "public"},
         "caption": "کپشن زمان‌بندی‌شده"
@@ -252,7 +252,7 @@ def test_send_message_rejects_missing_message_id_and_invalid_title():
 
 def test_send_file_rejects_missing_message_id(tmp_path):
     token = "bot123456:abcdefghijklmnop"
-    url = f"https://eitaayar.ir/api/{token}/sendDocument"
+    url = f"https://eitaayar.ir/api/{token}/sendFile"
     opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
         "chat": {"id": -10, "username": "my_channel", "type": "public"}, "caption": "کپشن"
     }}).encode(), url))
@@ -298,7 +298,7 @@ def test_send_file_checks_approved_sha256_before_upload(tmp_path):
     source = tmp_path / "cover.png"
     source.write_bytes(b"approved-image-bytes")
     digest = hashlib.sha256(b"approved-image-bytes").hexdigest()
-    url = f"https://eitaayar.ir/api/{token}/sendDocument"
+    url = f"https://eitaayar.ir/api/{token}/sendFile"
     opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
         "message_id": 99, "chat": {"id": -10, "username": "my_channel", "type": "public"},
         "caption": "کپشن"
