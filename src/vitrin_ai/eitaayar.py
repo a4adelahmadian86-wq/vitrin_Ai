@@ -87,7 +87,7 @@ class EitaaYarClient:
     @staticmethod
     def validate_chat_id(chat_id: str) -> str:
         if not isinstance(chat_id, str) or not _CHAT_RE.fullmatch(chat_id.strip()):
-            raise EitaaYarError("شناسه مقصد معتبر نیست؛ نام کاربری کانال یا شناسه عددی دریافتی از پنل ایتایار را وارد کن.")
+            raise EitaaYarError("برای جلوگیری از ارسال پیام شخصی، فقط نام کاربری عمومی کانال (بدون @) مجاز است؛ شناسه عددی پذیرفته نمی‌شود.")
         return chat_id.strip().lstrip("@")
 
     def _request(self, method: str, fields: dict[str, Any] | None = None) -> dict[str, Any]:
