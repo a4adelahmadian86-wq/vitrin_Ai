@@ -26,6 +26,7 @@ from .mission_executor import GroqMissionExecutor, MissionExecutionError
 from .research import ResearchError, build_channel_research_queries, collect_market_research, collect_market_pages, persist_research_results
 from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectionError, EitaaPageError)
 from .eitaa_public import (PublicEitaaChannelReader, PublicChannelError, build_public_post_inspiration_brief)
+from .eitaayar import validate_eitaayar_channel_target
 from .channel_analytics import analyze_channel_topics, build_channel_performance_brief, extract_selected_topic_draft, summarize_public_channel
 from .eitaayar import EitaaYarClient, EitaaYarTokenStore, EitaaYarError, verify_eitaayar_destination
 
@@ -1695,7 +1696,9 @@ class VitrinApp:
                 )
                 return
             try:
-                channel = EitaaYarClient.validate_chat_id(channel)
+                channel = validate_eitaayar_channel_target(
+                    channel, self.operations.get_channel_profile().get("public_channel_username", "")
+                )
                 if not draft["body"].strip() or len(draft["body"]) > 4000:
                     raise OperationsError("متن پست باید غیرخالی و حداکثر ۴۰۰۰ نویسه باشد.")
                 token = self.eitaayar_token_store.load()
@@ -3594,7 +3597,9 @@ class VitrinApp:
             return
         configured_channel = self.store.get_setting("eitaayar_channel_id", "").strip()
         try:
-            configured_channel = EitaaYarClient.validate_chat_id(configured_channel)
+            configured_channel = validate_eitaayar_channel_target(
+                configured_channel, self.operations.get_channel_profile().get("public_channel_username", "")
+            )
             if channel != configured_channel:
                 raise EitaaYarError("نام کاربری عمومی مقصد با کانال تنظیم‌شده در اتصال ایتایار یکسان نیست.")
             approved_assets = item.get("attachments", [])
@@ -3722,8 +3727,9 @@ class VitrinApp:
         if not item or item["status"] != "planned" or item["publication_state"] != "ready":
             return
         try:
-            configured_channel = EitaaYarClient.validate_chat_id(
-                self.store.get_setting("eitaayar_channel_id", "").strip()
+            configured_channel = validate_eitaayar_channel_target(
+                self.store.get_setting("eitaayar_channel_id", "").strip(),
+                self.operations.get_channel_profile().get("public_channel_username", ""),
             )
             if configured_channel != item["destination"]:
                 raise EitaaYarError("نام کاربری عمومی کانال با مقصدی که هنگام زمان‌بندی تأیید شده بود یکسان نیست.")
