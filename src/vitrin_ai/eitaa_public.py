@@ -118,6 +118,13 @@ class _ChannelHTMLParser(HTMLParser):
         if tag not in self._VOID_TAGS:
             self.stack.append((tag, classes))
 
+    def handle_startendtag(self, tag: str, attrs):
+        # HTMLParser normally forwards self-closing void tags to handle_endtag,
+        # which would close the surrounding message-text capture at the wrong depth.
+        self.handle_starttag(tag, attrs)
+        if tag not in self._VOID_TAGS:
+            self.handle_endtag(tag)
+
     def handle_data(self, data: str):
         if self.current is not None and self.capture:
             self.capture_parts.append(data)
