@@ -72,3 +72,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Immediate channel publication no longer sends a separate API title that is absent from the exact approved payload; the approved post text remains the complete transmitted content.
 
 - Immediate channel sends now run on a background worker so the Persian desktop UI remains responsive; the exact approval is committed before network I/O and all completion/error state updates return to the UI thread.
+
+- Delivery reports now state the actual number of captured search snippets and visible pages, and explicitly say when no public research was recorded instead of implying that browsing succeeded.
