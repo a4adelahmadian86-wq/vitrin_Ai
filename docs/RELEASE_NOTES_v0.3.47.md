@@ -10,7 +10,7 @@
 
 ## Safety and limitations
 - Public analytics still use only visible public posts and configured page limits.
-- A private channel can be a publishing destination through EitaaYar, but private history is not read by this workflow.
+- Publishing is restricted to a public channel username that exactly matches the saved channel profile; private destinations and private history are not accessed.
 - With Groq configured, generation can run through the API. Without it, the ChatGPT Web path remains a manual handoff: the owner submits the prompt and imports the response.
 - The cycle creates a draft only; QA, owner review, destination confirmation, and publishing approval remain required.
 
@@ -22,7 +22,7 @@
 - شناسه برنامه سروری در تقویم ثبت می‌شود. چون API عمومی لغو برنامه سروری را در اختیار ویترین نمی‌گذارد، لغو/ویرایش باید از پنل ایتایار انجام شود.
 - پس از ثبت در صف سرور، متن و پیوست‌های تأییدشده در ویترین قفل می‌مانند.
 - نتیجه مبهم هرگز خودکار تکرار نمی‌شود و تطبیق مقصد از پاسخ API الزامی است.
-- شناسه عددی مقصد ایتایار نیز پشتیبانی می‌شود.
+- مقصد عددی رد می‌شود؛ انتشار فقط به نام کاربری عمومی کانال ثبت‌شده و تأییدشده مجاز است.
 - مدل اصلی تولید GPT-OSS 120B، گزینه سریع‌تر GPT-OSS 20B و Qwen 3.8 فقط مدل ارزیابی باقی می‌ماند.
 
 - برای نتیجه مبهم ارسال/زمان‌بندی، وضعیت محتوا و رسانه قفل می‌ماند تا مالک صف ایتایار را بررسی کند؛ سپس از داخل تقویم می‌تواند ثبت‌شدن یا ثبت‌نشدن را صریحاً تأیید کند. این مسیر هیچ درخواست ارسال مجدد خودکاری انجام نمی‌دهد.
@@ -147,3 +147,9 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Channel analysis now samples both highest-viewed posts and posts with the most recent known timestamps; unknown dates and unknown view counts are not mislabeled as recent or top-performing.
 
 - External Eitaa schedules require and persist the exact owner-reviewed SHA-256 snapshot covering title, body, channel, sources, QA state and media. The complete snapshot is rechecked under the send lock; internal calendar entries remain separate.
+
+
+## اصلاحات تکمیلی بازبینی نهایی
+- مسیر بارگذاری رسانه با مستند رسمی ایتایار هماهنگ شد: endpoint برابر `sendFile` است و فایل در فیلد multipart با نام `file` ارسال می‌شود.
+- ورود خودکار داده‌های قدیمی W02 بازار از زمان راه‌اندازی حذف شد؛ برنامه محتوای کانال دیگر به فایل شواهد بازار کسب‌وکار وابسته نیست.
+- آزمون راه‌اندازی ویندوز اکنون نبود وابستگی و اثر جانبی W02 را نیز کنترل می‌کند.
