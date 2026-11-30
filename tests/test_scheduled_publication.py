@@ -146,6 +146,9 @@ def test_scheduled_publication_snapshots_one_media_hash(tmp_path, monkeypatch):
         source = tmp_path / "cover.png"
         source.write_bytes(b"approved media bytes")
         operations.add_content_asset(content_id, source)
+        operations.record_content_qa(
+            content_id, {key: True for key in operations.CONTENT_QA_CHECKS}
+        )
         schedule_id = operations.plan_content_publication(
             content_id, future_time(), owner_confirmed=True, destination="my_channel"
         )
@@ -165,6 +168,9 @@ def test_scheduled_publication_rejects_multiple_media_and_long_caption(tmp_path,
         source_a.write_bytes(b"a")
         source_b.write_bytes(b"b")
         operations.add_content_asset(content_id, source_a)
+        operations.record_content_qa(
+            content_id, {key: True for key in operations.CONTENT_QA_CHECKS}
+        )
         with pytest.raises(OperationsError, match="۱۰۰۰ نویسه"):
             operations.plan_content_publication(
                 content_id, future_time(), owner_confirmed=True, destination="my_channel"
@@ -174,6 +180,9 @@ def test_scheduled_publication_rejects_multiple_media_and_long_caption(tmp_path,
             content_id, {key: True for key in operations.CONTENT_QA_CHECKS}
         )
         operations.add_content_asset(content_id, source_b)
+        operations.record_content_qa(
+            content_id, {key: True for key in operations.CONTENT_QA_CHECKS}
+        )
         with pytest.raises(OperationsError, match="یک رسانه"):
             operations.plan_content_publication(
                 content_id, future_time(), owner_confirmed=True, destination="my_channel"
@@ -188,6 +197,9 @@ def test_media_change_invalidates_scheduled_publication(tmp_path, monkeypatch):
         source = tmp_path / "cover.png"
         source.write_bytes(b"image")
         asset_id = operations.add_content_asset(content_id, source)
+        operations.record_content_qa(
+            content_id, {key: True for key in operations.CONTENT_QA_CHECKS}
+        )
         schedule_id = operations.plan_content_publication(
             content_id, future_time(), owner_confirmed=True, destination="my_channel"
         )
@@ -204,6 +216,9 @@ def test_draft_and_media_cannot_change_while_publication_is_sending(tmp_path, mo
         source = tmp_path / "cover.png"
         source.write_bytes(b"approved image")
         asset_id = operations.add_content_asset(content_id, source)
+        operations.record_content_qa(
+            content_id, {key: True for key in operations.CONTENT_QA_CHECKS}
+        )
         schedule_id = operations.plan_content_publication(
             content_id, future_time(), owner_confirmed=True, destination="my_channel"
         )
