@@ -337,3 +337,30 @@ def test_legacy_non_channel_mission_is_blocked_by_executor(tmp_path, monkeypatch
 
     assert provider.calls == []
     store.close()
+
+
+def test_exhausted_stage_attempts_mark_mission_failed_and_release_cycle_lock(tmp_path, monkeypatch):
+    store, missions, mission_id = make_mission(tmp_path, monkeypatch)
+
+    class FailingProvider(FakeProvider):
+        def complete(self, **kwargs):
+            self.calls.append(kwargs)
+            raise RuntimeError("simulated provider failure")
+
+    provider = FailingProvider()
+    executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
+    digest = hashlib.sha256(
+        executor.build_approval_manifest(mission_id).encode("utf-8")
+    ).hexdigest()
+
+    with pytest.raises(MissionExecutionError, match="انجام نشد"):
+        executor.execute(mission_id, approved_scope_sha256=digest)
+    assert missions.get(mission_id)["status"] == "waiting_for_executor"
+
+    with pytest.raises(MissionExecutionError, match="انجام نشد"):
+        executor.execute(mission_id, approved_scope_sha256=digest)
+    assert missions.get(mission_id)["status"] == "failed"
+    assert missions.create(
+        scope="channel_content", title="چرخه جدید", brief="محتوای جدید"
+    )
+    store.close()
