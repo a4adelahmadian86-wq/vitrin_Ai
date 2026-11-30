@@ -167,3 +167,5 @@
 - [x] Commit new content drafts, revisions, QA reviews and QA status updates immediately; verify all survive closing and reopening SQLite.
 
 - [x] Keep calendar status and publication_state synchronized when a schedule is cancelled or invalidated.
+
+- [x] Recover an approved immediate send only when no network-start event exists, with a fresh owner confirmation.
