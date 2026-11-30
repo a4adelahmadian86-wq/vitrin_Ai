@@ -107,3 +107,15 @@ def test_channel_draft_import_rejects_tampered_final_stage(tmp_path):
         app._save_delivery_to_content_library("mission-1", result)
 
     assert app.operations.created is None
+
+
+def test_channel_draft_import_rejects_reordered_stage_manifest(tmp_path):
+    mission = {"scope": "channel_content", "title": "مأموریت", "brief": "", "plan": ["تحقیق", "تولید"]}
+    app = _app(mission)
+    result = _delivery(tmp_path, mission)
+    result["stages"][0]["title"] = "مرحله نامرتبط"
+
+    with pytest.raises(OperationsError, match="فهرست کامل مراحل"):
+        app._save_delivery_to_content_library("mission-1", result)
+
+    assert app.operations.created is None
