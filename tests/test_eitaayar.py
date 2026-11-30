@@ -70,6 +70,7 @@ def test_send_message_form_encodes_channel_and_verifies_response():
     sent = client.send_message("@my_channel", "سلام کانال")
     assert sent.message_id == 88
     assert sent.chat_username == "my_channel"
+    assert sent.chat_type == "public"
     assert b"chat_id=my_channel" in opener.request.data
     assert b"%D8%B3%D9%84%D8%A7" in opener.request.data
 
@@ -116,6 +117,7 @@ def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
     )
     assert result.message_id == 91
     assert result.chat_username == "my_channel"
+    assert result.chat_type == "public"
     assert b'name="chat_id"' in opener.request.data
     assert b'name="file"; filename="cover.png"' in opener.request.data
     assert b"fake-image" in opener.request.data
