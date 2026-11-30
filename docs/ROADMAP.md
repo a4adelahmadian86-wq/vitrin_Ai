@@ -177,3 +177,5 @@
 - [x] Reject nonexistent local schedule times at daylight-saving spring-forward transitions.
 
 - [x] Reset passed QA to needs_review whenever media is added or removed, in the same transaction as media persistence and schedule invalidation.
+
+- [x] Bind server scheduling to the exact owner-reviewed draft, QA state and media hashes; refuse scheduling if any of them changed before confirmation.
