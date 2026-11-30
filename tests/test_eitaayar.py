@@ -162,3 +162,29 @@ def test_destination_verification_requires_exact_username_or_numeric_id():
     verify_eitaayar_destination("-100123456789", numeric_result)
     with pytest.raises(EitaaYarError, match="شناسه عددی مقصد"):
         verify_eitaayar_destination("-100123456788", numeric_result)
+
+
+
+def test_send_message_rejects_missing_message_id_and_invalid_title():
+    token = "bot123456:abcdefghijklmnop"
+    opener = FakeOpener(response({"ok": True, "result": {
+        "chat": {"id": -10, "username": "my_channel"}, "text": "سلام"
+    }}, "sendMessage"))
+    client = EitaaYarClient(token, opener=opener)
+    with pytest.raises(EitaaYarError, match="شناسه پیام معتبر"):
+        client.send_message("my_channel", "سلام")
+    with pytest.raises(EitaaYarError, match="عنوان انتشار"):
+        client.send_message("my_channel", "سلام", title="x" * 256)
+
+
+def test_send_file_rejects_missing_message_id(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    url = f"https://eitaayar.ir/api/{token}/sendFile"
+    opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
+        "chat": {"id": -10, "username": "my_channel"}, "caption": "کپشن"
+    }}).encode(), url))
+    source = tmp_path / "cover.png"
+    source.write_bytes(b"image")
+    client = EitaaYarClient(token, opener=opener)
+    with pytest.raises(EitaaYarError, match="شناسه پیام معتبر"):
+        client.send_file("my_channel", source, caption="کپشن")
