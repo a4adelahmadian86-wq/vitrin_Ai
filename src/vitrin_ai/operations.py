@@ -1189,6 +1189,11 @@ class BusinessOperations:
                 raise OperationsError(
                     "محتوا هنگام ثبت زمان‌بندی تغییر کرد؛ درخواست ذخیره نشد. بازبینی را دوباره انجام بده."
                 )
+            if not all(self.verify_content_asset(asset) for asset in locked_assets):
+                self.db.rollback()
+                raise OperationsError(
+                    "فایل رسانه هنگام ثبت زمان‌بندی تغییر کرد؛ درخواست ذخیره نشد. بازبینی را دوباره انجام بده."
+                )
         self._event(
             "content_calendar.planned", item_id,
             f"{content_id}:{normalized_time}; destination={normalized_destination}; state={publication_state}",
