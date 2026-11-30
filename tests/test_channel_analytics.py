@@ -157,7 +157,7 @@ def test_extract_selected_topic_draft_requires_title_on_its_own_first_line():
     }
     [[/VITRIN_SELECTED_TOPIC_DRAFT]]"""
     result = extract_selected_topic_draft(payload)
-    assert result["body"] == "عنوان\\n\\nعنوان فرعی و ادامه متن"
+    assert result["body"] == "عنوان\n\nعنوان فرعی و ادامه متن"
 
 
 def test_topic_planner_uses_explicit_evidence_weighted_scoring():
