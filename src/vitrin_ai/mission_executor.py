@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .ai_provider import AIProviderError
-from .missions import MISSION_SCOPES, MissionManager
+from .missions import MISSION_SCOPES, SUPPORTED_MISSION_SCOPES, MissionManager
 from .store import utc_now
 from .workflow import STAGES, SPECIALIST_DETAILS
 from .quality import validate_stage_output
@@ -97,6 +97,10 @@ class GroqMissionExecutor:
             raise MissionExecutionError(
                 "این مأموریت پیوست محلی دارد؛ برای جلوگیری از ارسال ناخواسته فایل‌ها، "
                 "اجرای API مسدود است. از مسیر دستی و بازبینی‌شده استفاده کن."
+            )
+        if mission["scope"] not in SUPPORTED_MISSION_SCOPES:
+            raise MissionExecutionError(
+                "این مأموریت خارج از دامنه دستیار محتوای کانال است؛ اجرای آن مسدود شد."
             )
         if mission["scope"] not in TASK_TYPES:
             raise MissionExecutionError("حوزه مأموریت برای اجرای API تعریف نشده است.")
