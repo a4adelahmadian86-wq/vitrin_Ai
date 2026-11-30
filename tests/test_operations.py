@@ -433,7 +433,9 @@ def test_editorial_calendar_requires_complete_qa_owner_confirmation_and_timezone
     assert rows[0]["owner_approved"] == 1
     ops.cancel_content_schedule(schedule_id)
     assert ops.list_content_calendar() == []
-    assert ops.list_content_calendar(include_cancelled=True)[0]["status"] == "cancelled"
+    cancelled_item = ops.list_content_calendar(include_cancelled=True)[0]
+    assert cancelled_item["status"] == "cancelled"
+    assert cancelled_item["publication_state"] == "cancelled"
     store.close()
 
 
@@ -466,7 +468,9 @@ def test_editing_or_blocking_qa_cancels_existing_calendar_entries(tmp_path: Path
     ops.update_content_draft(draft_id, title="نسخه اصلاحی", body="نسخه دوم")
     assert ops.get_content_draft(draft_id)["qa_status"] == "draft"
     assert ops.list_content_calendar() == []
-    assert ops.list_content_calendar(include_cancelled=True)[0]["id"] == schedule_id
+    first_cancelled = ops.list_content_calendar(include_cancelled=True)[0]
+    assert first_cancelled["id"] == schedule_id
+    assert first_cancelled["publication_state"] == "cancelled"
 
     ops.record_content_qa(draft_id, checks)
     second_time = (datetime.now().astimezone() + timedelta(days=4)).isoformat(timespec="minutes")
@@ -477,9 +481,9 @@ def test_editing_or_blocking_qa_cancels_existing_calendar_entries(tmp_path: Path
     blocked["privacy_and_consent_checked"] = False
     ops.record_content_qa(draft_id, blocked)
     assert ops.list_content_calendar() == []
-    assert {item["id"] for item in ops.list_content_calendar(include_cancelled=True)} == {
-        schedule_id, second_id
-    }
+    cancelled_items = ops.list_content_calendar(include_cancelled=True)
+    assert {item["id"] for item in cancelled_items} == {schedule_id, second_id}
+    assert all(item["publication_state"] == "cancelled" for item in cancelled_items)
     store.close()
 
 
