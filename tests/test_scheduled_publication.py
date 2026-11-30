@@ -67,7 +67,7 @@ def test_schedule_rejects_numeric_destination_before_creating_a_record(tmp_path,
             operations.plan_content_publication(
                 content_id, future_time(), owner_confirmed=True, destination="-100123456789"
             )
-        assert operations.list_content_calendar(content_id) == []
+        assert operations.list_content_calendar() == []
     finally:
         store.close()
 
