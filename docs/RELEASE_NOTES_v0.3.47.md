@@ -80,3 +80,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Windows packaging workflow now keeps repository write permission confined to a separate release job that runs only after the tested EXE artifact has been built; PR/build jobs use read-only repository permissions.
 
 - Replaced the previous process-alive-only EXE check with a deterministic hidden startup mode: the packaged binary constructs the real Tk UI, verifies critical channel controls and the bundled W02 evidence file/import, then exits with a meaningful status code.
+
+- AI stage retry exhaustion now marks the mission terminal (including legacy rows already at the retry cap), releasing the one-active-content-cycle guard so a permanently failed run cannot block future work.
