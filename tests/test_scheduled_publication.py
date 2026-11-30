@@ -13,11 +13,37 @@ def make_ready_draft(tmp_path, monkeypatch, *, body="پست زمان‌بندی�
     content_id = operations.create_content_draft(title="پست", body=body)
     checks = {key: True for key in operations.CONTENT_QA_CHECKS}
     operations.record_content_qa(content_id, checks)
+    original_plan = operations.plan_content_publication
+
+    def plan_as_owner_reviewed(content_id, scheduled_at, **kwargs):
+        if kwargs.get("destination"):
+            kwargs.setdefault(
+                "expected_snapshot_sha256",
+                operations.content_publication_snapshot_sha256(content_id),
+            )
+        return original_plan(content_id, scheduled_at, **kwargs)
+
+    operations.plan_content_publication_unreviewed = original_plan
+    operations.plan_content_publication = plan_as_owner_reviewed
     return store, operations, content_id
 
 
 def future_time(minutes=2):
     return (datetime.now().astimezone() + timedelta(minutes=minutes)).isoformat(timespec="minutes")
+
+
+
+def test_external_schedule_requires_owner_reviewed_snapshot(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
+    try:
+        with pytest.raises(OperationsError, match="snapshot دقیق نسخه‌ای"):
+            operations.plan_content_publication_unreviewed(
+                content_id, future_time(), owner_confirmed=True, destination="my_channel"
+            )
+        assert operations.list_content_calendar() == []
+    finally:
+        store.close()
+
 
 
 def test_scheduled_publication_is_exactly_approved_and_due(tmp_path, monkeypatch):
