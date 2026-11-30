@@ -192,3 +192,5 @@
 - [x] Mark scraped public channel posts embedded in mission briefs as untrusted prompt data in both AI execution paths.
 
 - [x] Fence prior AI stage outputs as untrusted context before later-stage model calls.
+
+- [x] Carry the research-approved URL allowlist through final writing stages and include exact public Eitaa post citations from the channel snapshot.
