@@ -105,6 +105,9 @@ def test_successful_request_uses_fixed_endpoint_and_primary_model(monkeypatch, t
     result = provider.complete(task_type="research", prompt="فقط داده عمومی", data_class="public")
     assert seen["url"] == "https://api.groq.com/openai/v1/chat/completions"
     assert seen["body"]["model"] == PRIMARY_MODEL
+    assert seen["body"]["max_completion_tokens"] == 4000
+    assert "max_tokens" not in seen["body"]
+    assert seen["body"]["reasoning_format"] == "hidden"
     assert seen["authorization"].startswith("Bearer gsk_")
     assert result["content"] == "پاسخ فارسی"
     assert result["usage"]["total_tokens"] == 20
