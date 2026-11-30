@@ -295,7 +295,14 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
         collected_at="2026-11-25T06:00:00+00:00",
     )
     missions.save_research_sources(mission_id, [source])
-    provider = FakeProvider()
+    class EvidenceProvider(FakeProvider):
+        def complete(self, **kwargs):
+            result = super().complete(**kwargs)
+            if kwargs["task_type"] == "research":
+                result["content"] += "\\nمنبع: https://example.com/trends"
+            return result
+
+    provider = EvidenceProvider()
     executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
     digest = hashlib.sha256(
         executor.build_approval_manifest(mission_id).encode("utf-8")
