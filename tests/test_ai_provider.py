@@ -94,7 +94,7 @@ def test_successful_request_uses_fixed_endpoint_and_primary_model(monkeypatch, t
         seen["url"] = request.full_url
         seen["body"] = json.loads(request.data.decode())
         seen["authorization"] = request.get_header("Authorization")
-    seen["user_agent"] = request.get_header("User-agent")
+        seen["user_agent"] = request.get_header("User-agent")
         seen["timeout"] = timeout
         return Response()
 
