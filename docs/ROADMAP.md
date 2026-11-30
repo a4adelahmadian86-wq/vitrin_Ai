@@ -181,3 +181,5 @@
 - [x] Bind server scheduling to the exact owner-reviewed draft, QA state and media hashes; refuse scheduling if any of them changed before confirmation.
 
 - [x] Preserve manual ChatGPT handoff when Firefox cannot launch by retaining the copied prompt and displaying an alternate-browser instruction.
+
+- [x] Revalidate the approved body hash, QA status, asset manifest and actual media bytes immediately before claiming a scheduled publication for network I/O.
