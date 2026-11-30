@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from . import __version__
+
 
 GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
 PRIMARY_MODEL = "openai/gpt-oss-120b"
@@ -228,7 +230,7 @@ class GroqAIProvider:
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
-                "User-Agent": "VitrinAI/0.4 privacy-gated",
+                "User-Agent": f"VitrinAI/{__version__} privacy-gated",
             },
             method="POST",
         )
