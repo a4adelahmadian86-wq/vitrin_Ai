@@ -50,12 +50,10 @@ jobs:
         shell: pwsh
         run: |
           pyinstaller --noconfirm --clean --windowed --onefile --name Vitrin --paths src --add-data "docs/reference/W02_Market_Evidence.csv;docs/reference" src/vitrin_launcher.py
-          $app = Start-Process -FilePath (Resolve-Path "dist/Vitrin.exe") -PassThru
-          Start-Sleep -Seconds 15
-          if ($app.HasExited) {
-            throw "Packaged Vitrin.exe exited during startup smoke test (exit code: $($app.ExitCode))."
+          & (Resolve-Path "dist/Vitrin.exe") --smoke-test
+          if ($LASTEXITCODE -ne 0) {
+            throw "Packaged Vitrin.exe failed its deterministic startup/resource smoke test (exit code: $LASTEXITCODE)."
           }
-          Stop-Process -Id $app.Id -Force
       - name: Read package version
         id: version
         shell: pwsh
