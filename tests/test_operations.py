@@ -531,7 +531,8 @@ def test_content_assets_persist_add_and_delete_across_database_reopen(tmp_path, 
     source = tmp_path / "approved-cover.png"
     source.write_bytes(b"test-image-bytes")
 
-    store, ops = setup_ops(tmp_path)
+    store = Store(database)
+    ops = BusinessOperations(store)
     draft_id = ops.create_content_draft(title="پست رسانه‌ای", body="متن")
     asset_id = ops.add_content_asset(draft_id, source)
     stored = ops.list_content_assets(draft_id)
