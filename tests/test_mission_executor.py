@@ -311,6 +311,7 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
     result = executor.execute(mission_id, approved_scope_sha256=digest)
     assert provider.calls[1]["task_type"] == "research"
     assert "https://example.com/trends" in provider.calls[1]["prompt"]
+    assert "متن پست‌های عمومی" in provider.calls[1]["prompt"]
     assert provider.calls[-1]["task_type"] == "writing"
     assert provider.calls[-1]["max_tokens"] == 3600
     assert result["stages"][1]["stage_id"] == "S02"
