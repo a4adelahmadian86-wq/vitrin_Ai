@@ -163,7 +163,7 @@ class EitaaYarClient:
         returned_text = result.get("text")
         if returned_text is not None and returned_text != text:
             raise EitaaYarError("متن بازگشتی با متن تأییدشده یکسان نیست؛ وضعیت انتشار نیازمند بررسی دستی است.")
-        return EitaaYarSendResult(
+        send_result = EitaaYarSendResult(
             message_id=message_id,
             chat_id=chat.get("id"),
             chat_username=str(chat.get("username") or ""),
@@ -171,6 +171,8 @@ class EitaaYarClient:
             raw=result,
             chat_type=str(chat.get("type") or "").casefold(),
         )
+        verify_eitaayar_destination(destination, send_result)
+        return send_result
 
     def send_file(self, chat_id: str, file_path: Path, *, caption: str = "",
                    title: str | None = None, date: int | None = None,
@@ -251,12 +253,14 @@ class EitaaYarClient:
         returned_caption = result.get("caption")
         if returned_caption is not None and returned_caption != caption:
             raise EitaaYarError("زیرنویس بازگشتی با متن تأییدشده یکسان نیست؛ وضعیت ارسال نیازمند بررسی دستی است.")
-        return EitaaYarSendResult(
+        send_result = EitaaYarSendResult(
             message_id=message_id, chat_id=chat.get("id"),
             chat_username=str(chat.get("username") or ""),
             text=str(returned_caption if returned_caption is not None else caption), raw=result,
             chat_type=str(chat.get("type") or "").casefold(),
         )
+        verify_eitaayar_destination(destination, send_result)
+        return send_result
 
 
 def verify_eitaayar_destination(chat_id: str, result: EitaaYarSendResult) -> None:
