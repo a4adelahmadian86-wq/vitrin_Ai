@@ -211,3 +211,36 @@ def test_multipart_filename_handles_windows_paths_and_control_chars():
     assert "\t" not in cleaned
     assert cleaned == "bad_name.png"
 
+
+
+
+def test_send_file_checks_approved_sha256_before_upload(tmp_path):
+    import hashlib
+
+    token = "bot123456:abcdefghijklmnop"
+    source = tmp_path / "cover.png"
+    source.write_bytes(b"approved-image-bytes")
+    digest = hashlib.sha256(b"approved-image-bytes").hexdigest()
+    url = f"https://eitaayar.ir/api/{token}/sendFile"
+    opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
+        "message_id": 99, "chat": {"id": -10, "username": "my_channel"},
+        "caption": "کپشن"
+    }}).encode(), url))
+    result = EitaaYarClient(token, opener=opener).send_file(
+        "my_channel", source, caption="کپشن", expected_sha256=digest
+    )
+    assert result.message_id == 99
+    assert b"approved-image-bytes" in opener.request.data
+
+    source.write_bytes(b"changed-image-bytes")
+    blocked_opener = FakeOpener(FakeResponse(b"", url))
+    with pytest.raises(EitaaYarError, match="هش نسخه تأییدشده"):
+        EitaaYarClient(token, opener=blocked_opener).send_file(
+            "my_channel", source, caption="کپشن", expected_sha256=digest
+        )
+    assert blocked_opener.request is None
+
+    with pytest.raises(EitaaYarError, match="هش تأییدشده"):
+        EitaaYarClient(token, opener=FakeOpener()).send_file(
+            "my_channel", source, expected_sha256="not-a-sha256"
+        )
