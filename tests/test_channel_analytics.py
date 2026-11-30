@@ -174,6 +174,36 @@ def test_extract_selected_topic_draft_requires_title_on_its_own_first_line():
     assert result["body"] == "عنوان\n\nعنوان فرعی و ادامه متن"
 
 
+
+def test_channel_performance_brief_samples_both_top_viewed_and_recent_posts():
+    from datetime import datetime, timedelta, timezone
+    import json
+
+    now = datetime(2026, 11, 30, tzinfo=timezone.utc)
+    posts = [
+        PublicChannelPost(
+            post_id=index,
+            url=f"https://eitaa.com/sample_channel/{index}",
+            text=f"پست {index}",
+            published_at=(now - timedelta(days=30 - index)).isoformat(),
+            views=(100_000 if index == 1 else index * 10),
+            photos=(),
+        )
+        for index in range(1, 16)
+    ]
+    brief = build_channel_performance_brief("پروفایل", posts, channel_profile={})
+    marker = "گزارش ساختاریافته آمار و نمونه پست‌ها (JSON):\n"
+    payload_text = brief.split(marker, 1)[1].split("\n\nخروجی مورد انتظار", 1)[0]
+    payload = json.loads(payload_text)
+    samples = payload["sample_posts"]
+    ids = {item["post_id"] for item in samples}
+    assert 1 in ids  # Highest-viewed post.
+    assert 15 in ids  # Most recent post, despite lower views.
+    assert any(item["selection_reason"] == "top_views" for item in samples)
+    assert any(item["selection_reason"] == "recent" for item in samples)
+
+
+
 def test_topic_planner_uses_explicit_evidence_weighted_scoring():
     brief = build_channel_performance_brief("پروفایل", [], channel_profile={})
     assert "نیاز مخاطب ۳۰٪" in brief
