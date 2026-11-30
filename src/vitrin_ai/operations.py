@@ -260,6 +260,16 @@ class BusinessOperations:
             if len(value) > 2500:
                 raise OperationsError("طول یکی از فیلدهای مشخصات کانال بیش از حد مجاز است.")
             normalized[key] = value
+        if normalized["public_channel_username"]:
+            from .eitaayar import EitaaYarClient, EitaaYarError
+            try:
+                normalized["public_channel_username"] = EitaaYarClient.validate_chat_id(
+                    normalized["public_channel_username"]
+                )
+            except EitaaYarError as exc:
+                raise OperationsError(
+                    "شناسه عمومی کانال باید نام کاربری معتبر ایتا باشد؛ شناسه عددی یا لینک پذیرفته نیست."
+                ) from exc
         if sum(len(value) for value in normalized.values()) > 9000:
             raise OperationsError("حجم کلی مشخصات کانال بیش از حد مجاز است.")
         self.store.set_setting(
