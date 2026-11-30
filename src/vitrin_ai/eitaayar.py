@@ -263,7 +263,7 @@ def verify_eitaayar_destination(chat_id: str, result: EitaaYarSendResult) -> Non
             raise EitaaYarError(
                 "API پاسخ ارسال داد اما شناسه عددی مقصد با مقصد تأییدشده تطبیق ندارد؛ ارسال تکرار نشود."
             )
-    elif result.chat_username.lstrip("@") != expected:
+    elif result.chat_username.lstrip("@").casefold() != expected.casefold():
         raise EitaaYarError(
             "API پاسخ ارسال داد اما نام کاربری مقصد با مقصد تأییدشده تطبیق ندارد؛ ارسال تکرار نشود."
         )
