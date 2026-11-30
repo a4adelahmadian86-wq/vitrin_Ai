@@ -221,7 +221,7 @@ class EitaaYarClient:
             f"--{boundary}--\r\n".encode(),
         ])
         body = b"".join(parts)
-        url = f"{API_ORIGIN}/api/{self._token}/sendDocument"
+        url = f"{API_ORIGIN}/api/{self._token}/sendFile"
         request = urllib.request.Request(
             url, data=body,
             headers={"Content-Type": f"multipart/form-data; boundary={boundary}",
