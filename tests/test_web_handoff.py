@@ -32,6 +32,8 @@ def test_prepare_handoff_contains_brief_and_verified_attachment(tmp_path):
         assert "متن مستندات" in prompt
         assert "هیچ پیام" in prompt
         assert "هیچ اعتبار پولی" in prompt
+        assert "[[VITRIN_SELECTED_TOPIC_DRAFT]]" in prompt
+        assert '"source_urls": []' in prompt
         assert manager.get(mission_id)["status"] == "waiting_for_web_response"
     finally:
         store.close()
