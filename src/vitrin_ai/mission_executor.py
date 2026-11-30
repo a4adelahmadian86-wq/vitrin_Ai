@@ -6,12 +6,13 @@ import hashlib
 import json
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from .ai_provider import AIProviderError
 from .missions import MISSION_SCOPES, SUPPORTED_MISSION_SCOPES, MissionManager
 from .store import utc_now
 from .workflow import STAGES, SPECIALIST_DETAILS
-from .quality import validate_stage_output
+from .quality import extract_urls, validate_stage_output
 
 
 TASK_TYPES = {
@@ -435,6 +436,15 @@ class GroqMissionExecutor:
                         + self.missions.list_research_pages(mission_id)
                     )
                 }
+                # Public Eitaa post URLs embedded in the owner-approved channel
+                # snapshot are legitimate citations; never trust arbitrary brief URLs.
+                for candidate in extract_urls(mission["brief"]):
+                    parsed = urlsplit(candidate)
+                    if (
+                        parsed.scheme == "https" and parsed.hostname == "eitaa.com"
+                        and parsed.username is None and parsed.password is None
+                    ):
+                        approved_urls.add(candidate)
             quality_gate = validate_stage_output(stage_id, content, approved_urls)
             if quality_gate["status"] == "blocked":
                 codes = ", ".join(item["code"] for item in quality_gate["findings"]
