@@ -142,6 +142,20 @@ class WebAIHandoff:
         documents = self._read_attachments(mission)
         label = MISSION_SCOPES.get(mission["scope"], mission["scope"])
         research_context = self._research_context(mission_id, mission["scope"])
+        content_draft_guidance = (
+            "\\n\\n## قرارداد الزامی تحویل پیش‌نویس نهایی کانال\\n"
+            "در انتهای پاسخ دقیقاً یک بلوک ساختاریافته با نشانگرهای زیر تولید کن. "
+            "متن داخل بلوک فقط JSON معتبر باشد و هیچ توضیح یا Markdown دیگری داخل آن نیاور. "
+            "فیلد body متن کامل پست حداکثر ۴۰۰۰ نویسه و خط اول آن باید دقیقاً title باشد. "
+            "CTA و هشتگ‌ها را در فیلدهای جداگانه بده. source_urls فقط URLهای واقعی موجود "
+            "در شواهد تحقیق همین مأموریت باشند؛ اگر منبعی در اختیار نیست آرایه را خالی بگذار. "
+            "موضوع یا منبع ساختگی نساز و پیش‌نویس را منتشر نکن.\\n"
+            "[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+            '{ "selected_topic": "...", "title": "...", "body": "...", '
+            '"cta": "...", "hashtags": [], "source_urls": [] }\\n'
+            "[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+            if mission["scope"] in {"channel_management", "channel_content"} else ""
+        )
         prompt = (
             "تو عامل اجرایی داخلی Vitrin AI هستی. درخواست را واقعاً انجام بده، نه اینکه فقط برنامه کلی بدهی. "
             "از تمام شواهد و فایل‌های پیوست‌شده استفاده کن. اگر دسترسی یا داده کافی نداری، آن بخش را "
@@ -158,6 +172,7 @@ class WebAIHandoff:
             + "\n".join(f"- {step}" for step in mission["plan"])
             + f"\n\n## مستندات مالک\n{documents or 'مستندی پیوست نشده است.'}"
             + research_context
+            + content_draft_guidance
             + "\n\n## شیوه تحویل الزامی\n"
             "کار را تا حد ممکن انجام بده و نتیجه واقعی را ارائه کن. پاسخ را به شکل یک سند Markdown کامل "
             "با این بخش‌ها تحویل بده: خلاصه نتیجه، کارهای واقعاً انجام‌شده، خروجی‌ها و محتوای کامل آن‌ها، "
