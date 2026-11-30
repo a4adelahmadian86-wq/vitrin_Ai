@@ -174,11 +174,45 @@ def build_channel_performance_brief(
         items, str(profile.get("content_pillars", "") or "")
     )
     summary = analysis.summary
-    top_posts = sorted(
+    top_by_views = sorted(
         items,
         key=lambda post: (post.views is not None, post.views or -1, post.post_id),
         reverse=True,
-    )[:10]
+    )[:5]
+
+    def published_timestamp(post: PublicChannelPost) -> float | None:
+        if not post.published_at:
+            return None
+        try:
+            parsed = datetime.fromisoformat(post.published_at.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return None
+        return parsed.timestamp()
+
+    recent_posts = sorted(
+        items,
+        key=lambda post: (
+            published_timestamp(post) is not None,
+            published_timestamp(post) or -1,
+            post.post_id,
+        ),
+        reverse=True,
+    )[:5]
+    sample_posts: list[tuple[PublicChannelPost, str]] = []
+    selected_ids: set[int] = set()
+    for reason, group in (("top_views", top_by_views), ("recent", recent_posts)):
+        for post in group:
+            if post.post_id not in selected_ids and len(sample_posts) < 10:
+                sample_posts.append((post, reason))
+                selected_ids.add(post.post_id)
+    if len(sample_posts) < 10:
+        for post in top_by_views + recent_posts:
+            if post.post_id not in selected_ids and len(sample_posts) < 10:
+                sample_posts.append((post, "additional"))
+                selected_ids.add(post.post_id)
+
     payload = {
         "channel_name": profile.get("channel_name", ""),
         "audience": profile.get("audience", ""),
@@ -213,13 +247,14 @@ def build_channel_performance_brief(
         "sample_posts": [
             {
                 "post_id": post.post_id,
+                "selection_reason": reason,
                 "url": post.url,
                 "published_at": post.published_at,
                 "views": post.views,
                 "has_photo": bool(post.photos),
                 "text": (post.text or "")[:1500],
             }
-            for post in top_posts
+            for post, reason in sample_posts
         ],
     }
     return (
