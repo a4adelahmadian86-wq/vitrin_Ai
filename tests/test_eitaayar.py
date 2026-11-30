@@ -103,6 +103,23 @@ def test_client_send_rejects_non_public_chat_response_without_retry():
 
 
 
+
+def test_client_document_send_rejects_private_chat_response_without_retry(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    url = f"https://eitaayar.ir/api/{token}/sendDocument"
+    opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
+        "message_id": 92, "chat": {"id": 123456, "username": "my_channel", "type": "private"},
+        "caption": "کپشن"
+    }}).encode(), url))
+    source = tmp_path / "cover.png"
+    source.write_bytes(b"image")
+    client = EitaaYarClient(token, opener=opener)
+    with pytest.raises(EitaaYarError, match="عمومی‌بودن مقصد کانال"):
+        client.send_file("my_channel", source, caption="کپشن")
+    assert opener.request is not None
+
+
+
 def test_send_message_rejects_non_success_and_text_mismatch():
     opener = FakeOpener(response({"ok": False, "description": "denied"}, "sendMessage"))
     client = EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener)
