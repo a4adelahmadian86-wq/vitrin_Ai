@@ -90,7 +90,7 @@ class EitaaYarClient:
         return chat_id.strip().lstrip("@")
 
     def _request(self, method: str, fields: dict[str, Any] | None = None) -> dict[str, Any]:
-        if method not in {"getMe", "sendMessage", "sendDocument"}:
+        if method not in {"getMe", "sendMessage"}:
             raise EitaaYarError("متد در این نسخه از اتصال ایتایار مجاز نیست.")
         url = f"{API_ORIGIN}/api/{self._token}/{method}"
         body = urllib.parse.urlencode({
