@@ -179,3 +179,5 @@
 - [x] Reset passed QA to needs_review whenever media is added or removed, in the same transaction as media persistence and schedule invalidation.
 
 - [x] Bind server scheduling to the exact owner-reviewed draft, QA state and media hashes; refuse scheduling if any of them changed before confirmation.
+
+- [x] Preserve manual ChatGPT handoff when Firefox cannot launch by retaining the copied prompt and displaying an alternate-browser instruction.
