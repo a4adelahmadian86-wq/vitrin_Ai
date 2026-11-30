@@ -174,11 +174,12 @@ def build_channel_performance_brief(
         items, str(profile.get("content_pillars", "") or "")
     )
     summary = analysis.summary
-    top_by_views = sorted(
+    all_by_views = sorted(
         items,
         key=lambda post: (post.views is not None, post.views or -1, post.post_id),
         reverse=True,
-    )[:5]
+    )
+    top_by_views = all_by_views[:5]
 
     def published_timestamp(post: PublicChannelPost) -> float | None:
         if not post.published_at:
@@ -191,15 +192,18 @@ def build_channel_performance_brief(
             return None
         return parsed.timestamp()
 
-    recent_posts = sorted(
-        items,
-        key=lambda post: (
-            published_timestamp(post) is not None,
-            published_timestamp(post) or -1,
-            post.post_id,
-        ),
-        reverse=True,
-    )[:5]
+    dated_posts = [
+        (post, timestamp)
+        for post in items
+        if (timestamp := published_timestamp(post)) is not None
+    ]
+    recent_posts = [
+        post for post, _timestamp in sorted(
+            dated_posts,
+            key=lambda item: (item[1], item[0].post_id),
+            reverse=True,
+        )[:5]
+    ]
     sample_posts: list[tuple[PublicChannelPost, str]] = []
     selected_ids: set[int] = set()
     for reason, group in (("top_views", top_by_views), ("recent", recent_posts)):
@@ -208,7 +212,7 @@ def build_channel_performance_brief(
                 sample_posts.append((post, reason))
                 selected_ids.add(post.post_id)
     if len(sample_posts) < 10:
-        for post in top_by_views + recent_posts:
+        for post in all_by_views:
             if post.post_id not in selected_ids and len(sample_posts) < 10:
                 sample_posts.append((post, "additional"))
                 selected_ids.add(post.post_id)
