@@ -127,3 +127,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Media uploads preserve the original owner-supplied filename (after multipart-header sanitization) instead of exposing the app's internal UUID storage name.
 
 - Publishable draft import now checks URLs embedded directly in the title/body against the mission's captured public evidence, not only the structured source list; invented inline links are rejected with regression coverage.
+
+- Groq chat requests now use the current `max_completion_tokens` parameter and explicitly hide raw reasoning output, matching the provider's current API reference.
