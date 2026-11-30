@@ -146,3 +146,5 @@
 - [x] Keep the owner UI responsive during immediate EitaaYar sends while preserving one-shot approval semantics.
 
 - [x] Report actual captured research counts and explicitly disclose when no public sources were recorded.
+
+- [x] Block research-stage completion when supplied public evidence is not explicitly cited by URL; continue to block invented/unapproved URLs.
