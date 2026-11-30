@@ -136,3 +136,5 @@
 - [x] Enforce channel-only execution even for legacy database records; validate the S02 research stage against approved public URLs for every channel mission; require a structured, parseable final post draft and route production stages to the writing capability.
 
 - [x] Apply the same channel-only boundary to manual web-AI handoff and automatic mission continuation; require the structured post block in the free web-AI prompt as well as the API prompt.
+
+- [x] Reject fabricated source URLs when importing structured channel posts; research-only and marketing reports stay outside the publishable post library.
