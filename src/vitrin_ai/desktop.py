@@ -2188,7 +2188,9 @@ class VitrinApp:
             try:
                 token = self.eitaayar_token_store.load()
                 EitaaYarClient(token)  # Validate the stored token format before asking for approval.
-                channel = EitaaYarClient.validate_chat_id(channel)
+                channel = validate_eitaayar_channel_target(
+                    channel, self.operations.get_channel_profile().get("public_channel_username", "")
+                )
                 approval_id = self.store.add_approval(
                     destination=f"eitaayar:{channel}",
                     message=draft["body"],
