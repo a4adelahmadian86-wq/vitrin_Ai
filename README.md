@@ -1,8 +1,10 @@
 # ویترین | دستیار تولید و مدیریت محتوای کانال
 
-## نسخه پیش‌نمایش ۰.۴۴
+## کد منبع ۰٫۳٫۴۴ — فایل اجرایی این نسخه هنوز منتشر نشده است
 
-[دانلود مستقیم Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.44/Vitrin.exe) · [یادداشت انتشار](docs/RELEASE_NOTES_v0.3.44.md) · [وضعیت اتصال ایتا](docs/EITAA_INBOX_IMPLEMENTATION.md)
+[آخرین فایل اجرایی منتشرشده: Vitrin.exe نسخه ۰٫۳٫۴۳](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.43/Vitrin.exe) · [یادداشت نسخه توسعه ۰٫۳٫۴۴](docs/RELEASE_NOTES_v0.3.44.md) · [وضعیت واقعی اتصال ایتا](docs/EITAA_INBOX_IMPLEMENTATION.md)
+
+نسخه ۰٫۳٫۴۴ در شاخه اصلی موجود است، اما تا زمان ایجاد Release و بارگذاری فایل اجرایی، لینک دانلود نسخه ۰٫۳٫۴۴ قابل استفاده نیست. نسخه ۰٫۳٫۴۳ آخرین فایل اجرایی قابل دریافت از مخزن است.
 
 ## وظیفه ویترین
 
