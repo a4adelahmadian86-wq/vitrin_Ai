@@ -1328,6 +1328,17 @@ class BusinessOperations:
                 raise OperationsError("رسانه‌های پست پس از تأیید زمان‌بندی تغییر کرده‌اند؛ انتشار متوقف شد.")
             if not all(self.verify_content_asset(asset) for asset in current_assets):
                 raise OperationsError("تمامیت رسانه پس از تأیید زمان‌بندی تغییر کرده است؛ انتشار متوقف شد.")
+            current_draft = self.get_content_draft(item["content_id"])
+            current_snapshot_sha256 = self._content_publication_snapshot_hash(
+                current_draft, current_assets
+            )
+            if (
+                not item.get("approved_snapshot_sha256")
+                or current_snapshot_sha256 != item["approved_snapshot_sha256"]
+            ):
+                raise OperationsError(
+                    "عنوان، متن، منابع، مشخصات کانال یا رسانه پس از بازبینی مالک تغییر کرده است؛ انتشار متوقف شد."
+                )
             now = utc_now()
             cursor = self.db.execute(
                 """UPDATE content_calendar SET publication_state='sending',
