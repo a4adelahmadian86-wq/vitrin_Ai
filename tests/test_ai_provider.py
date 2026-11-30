@@ -62,7 +62,7 @@ def test_provider_locked_until_all_four_privacy_consents(tmp_path):
 def test_private_or_confidential_data_is_always_rejected(tmp_path, data_class):
     _, provider = configured_provider(tmp_path)
     with pytest.raises(AIProviderError, match="حریم خصوصی"):
-        provider.complete(task_type="customer_support", prompt="محتوای محرمانه", data_class=data_class)
+        provider.complete(task_type="writing", prompt="محتوای محرمانه", data_class=data_class)
 
 
 def test_all_sensitive_tasks_are_routed_to_production_model_until_benchmark():
