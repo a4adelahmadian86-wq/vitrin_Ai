@@ -1283,7 +1283,23 @@ class VitrinApp:
             )
         draft_title = mission["title"]
         if mission["scope"] in {"channel_management", "channel_content"}:
-            selected = extract_selected_topic_draft(body)
+            draft_source = body
+            stage_results = result.get("stages")
+            if isinstance(stage_results, list) and stage_results:
+                final_stage = stage_results[-1]
+                try:
+                    stage_path = Path(final_stage["artifact_path"])
+                    stage_payload = stage_path.read_bytes()
+                    stage_digest = hashlib.sha256(stage_payload).hexdigest()
+                except (KeyError, TypeError, OSError) as exc:
+                    raise OperationsError("خروجی مرحله نهایی برای استخراج پیش‌نویس پیدا نشد.") from exc
+                if not final_stage.get("artifact_sha256") or stage_digest != final_stage["artifact_sha256"]:
+                    raise OperationsError("تمامیت خروجی مرحله نهایی تأیید نشد؛ پیش‌نویس وارد کتابخانه نشد.")
+                try:
+                    draft_source = stage_payload.decode("utf-8")
+                except UnicodeError as exc:
+                    raise OperationsError("خروجی مرحله نهایی متن UTF-8 معتبر نیست.") from exc
+            selected = extract_selected_topic_draft(draft_source)
             draft_title = selected["title"]
             body = selected["body"]
             extras = []
