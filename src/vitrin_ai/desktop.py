@@ -809,7 +809,17 @@ class VitrinApp:
             self.mission_tree.focus(mission_id)
             self.show_mission_detail()
         if not self.open_browser(AI_WEB_PROVIDERS[self.ai_provider_id]["url"]):
-            return False
+            self.mission_status.configure(
+                text="پرامپت آماده و کپی شد؛ Firefox باز نشد. می‌توانی آن را در مرورگر دلخواه خودت اجرا کنی."
+            )
+            messagebox.showwarning(
+                "Firefox در دسترس نیست؛ پرامپت آماده است",
+                "پرامپت کامل مأموریت در حافظه موقت کپی شده است. Firefox باز نشد؛ "
+                "ChatGPT را در مرورگر دلخواه خودت باز کن و Ctrl+V بزن. "
+                "پس از دریافت پاسخ، آن را در ویترین ثبت کن. هیچ ارسال خودکاری انجام نشده است.",
+                parent=self.root,
+            )
+            return True
         messagebox.showinfo(
             "پرامپت آماده است",
             f"پرامپت مأموریت برای {AI_WEB_PROVIDERS[self.ai_provider_id]['label']} در حافظه موقت کپی شد و صفحه در نمایه ثابت Firefox باز شد.\n\n"
