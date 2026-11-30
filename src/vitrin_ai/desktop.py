@@ -3987,12 +3987,35 @@ class VitrinApp:
 
 
 def main():
+    smoke_test = "--smoke-test" in sys.argv[1:]
     root = tk.Tk()
+    if smoke_test:
+        root.withdraw()
     try:
         app = VitrinApp(root)
     except (DatabaseIntegrityError, ValueError) as exc:
         messagebox.showerror("راه‌اندازی ویترین", str(exc), parent=root)
         root.destroy()
+        if smoke_test:
+            raise RuntimeError("Windows package startup smoke test could not construct the desktop application.") from exc
+        return
+    if smoke_test:
+        try:
+            root.update_idletasks()
+            required_widgets = (
+                app.home_canvas, app.home_scrollbar, app.start_button,
+                app.scope_combo, app.home_channel_connection_status,
+            )
+            if not all(widget.winfo_exists() for widget in required_widgets):
+                raise RuntimeError("Windows package startup smoke test: required channel UI widgets are missing.")
+            if not app.w02_evidence_path.is_file():
+                raise RuntimeError("Windows package startup smoke test: bundled W02 evidence file is missing.")
+        finally:
+            app.store.close()
+            try:
+                root.destroy()
+            except tk.TclError:
+                pass
         return
     root.protocol("WM_DELETE_WINDOW", app.close)
     root.mainloop()
