@@ -59,6 +59,20 @@ def test_scheduled_publication_claim_is_atomic_and_completed_once(tmp_path, monk
 
 
 
+
+def test_schedule_rejects_numeric_destination_before_creating_a_record(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
+    try:
+        with pytest.raises(OperationsError, match="ارسال پیام شخصی"):
+            operations.plan_content_publication(
+                content_id, future_time(), owner_confirmed=True, destination="-100123456789"
+            )
+        assert operations.list_content_calendar(content_id) == []
+    finally:
+        store.close()
+
+
+
 def test_reject_ready_schedule_records_terminal_preflight_failure(tmp_path, monkeypatch):
     store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
     try:
