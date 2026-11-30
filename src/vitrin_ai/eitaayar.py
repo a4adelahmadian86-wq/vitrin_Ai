@@ -47,7 +47,7 @@ def _safe_multipart_filename(value: str) -> str:
     """Keep user-controlled filenames from injecting multipart header lines."""
     basename = str(value).replace("\\", "/").rsplit("/", 1)[-1]
     cleaned = "".join(
-        "_" if char in {'\\', '"', "\r", "\n"} or ord(char) < 32 else char
+        "_" if char in {'\\', '"', "\r", "\n"} or ord(char) < 32 or ord(char) == 127 else char
         for char in basename
     ).strip().strip(".")
     return cleaned[:180] or "attachment"
@@ -183,7 +183,12 @@ class EitaaYarClient:
             raise EitaaYarError("عنوان رسانه معتبر نیست یا بیش از ۲۵۵ نویسه است.")
         if date is not None and (type(date) is not int or date <= 0):
             raise EitaaYarError("زمان‌بندی API باید timestamp مثبت باشد.")
-        content = path.read_bytes()
+        # Bound the read itself, not only the earlier stat(), to avoid an oversized
+        # replacement file causing unbounded memory use between validation and upload.
+        with path.open("rb") as handle:
+            content = handle.read(MAX_UPLOAD_BYTES + 1)
+        if not content or len(content) > MAX_UPLOAD_BYTES:
+            raise EitaaYarError("فایل پیوست خالی، نامعتبر یا بزرگ‌تر از سقف ۲۰ مگابایت است.")
         if expected_sha256 is not None:
             if not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
                 raise EitaaYarError("هش تأییدشده رسانه معتبر نیست؛ ارسال مسدود شد.")
