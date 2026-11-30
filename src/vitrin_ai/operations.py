@@ -780,6 +780,7 @@ class BusinessOperations:
         if draft is None:
             raise OperationsError("پیش‌نویس محتوا برای افزودن رسانه پیدا نشد.")
         self._ensure_no_scheduled_send_in_progress(content_id)
+        target: Path | None = None
         try:
             source = Path(source_path).expanduser().resolve(strict=True)
             if not source.is_file():
@@ -803,7 +804,6 @@ class BusinessOperations:
             payload = target.read_bytes()
             digest = hashlib.sha256(payload).hexdigest()
             if len(payload) != size:
-                target.unlink(missing_ok=True)
                 raise OperationsError("اندازه رسانه پس از کپی تغییر کرده است.")
             now = utc_now()
             self.db.execute(
@@ -822,10 +822,17 @@ class BusinessOperations:
             if cancelled:
                 self._event("content_calendar.invalidated_by_media_change", content_id,
                             f"cancelled_schedules={cancelled}")
-            # Persist the asset, audit event, and invalidated schedules together.
+            # Commit the asset, audit event and invalidated schedules as one DB unit.
             self.db.commit()
             return asset_id
+        except sqlite3.Error as exc:
+            self.db.rollback()
+            if target is not None:
+                target.unlink(missing_ok=True)
+            raise OperationsError("ثبت رسانه در کتابخانه انجام نشد؛ تغییرات پایگاه داده بازگردانده شد.") from exc
         except OSError as exc:
+            if target is not None:
+                target.unlink(missing_ok=True)
             raise OperationsError(f"کپی رسانه ناموفق بود: {exc}") from exc
 
     def list_content_assets(self, content_id: str) -> list[dict[str, Any]]:
@@ -842,23 +849,52 @@ class BusinessOperations:
         if row is None:
             raise OperationsError("رسانه انتخاب‌شده پیدا نشد.")
         self._ensure_no_scheduled_send_in_progress(row["content_id"])
+        stored_path = Path(row["stored_path"])
+        tombstone: Path | None = None
         try:
-            Path(row["stored_path"]).unlink(missing_ok=True)
+            # Stage the file deletion on the same volume. If SQLite cannot commit,
+            # restore the file so the existing DB row never points to missing data.
+            if stored_path.exists():
+                tombstone = stored_path.with_name(
+                    f".{stored_path.name}.{uuid.uuid4().hex}.deleting"
+                )
+                stored_path.replace(tombstone)
+            self.db.execute("DELETE FROM content_assets WHERE id=?", (asset_id,))
+            self._event("content_asset.deleted", row["content_id"], asset_id)
+            cancelled = self.db.execute(
+                """UPDATE content_calendar SET status='cancelled',updated_at=?
+                   WHERE content_id=? AND status='planned'
+                     AND publication_state IN ('internal','ready')""",
+                (utc_now(), row["content_id"]),
+            ).rowcount
+            if cancelled:
+                self._event("content_calendar.invalidated_by_media_change", row["content_id"],
+                            f"cancelled_schedules={cancelled}")
+            self.db.commit()
+        except sqlite3.Error as exc:
+            self.db.rollback()
+            if tombstone is not None and tombstone.exists():
+                try:
+                    tombstone.replace(stored_path)
+                except OSError as restore_error:
+                    raise OperationsError(
+                        f"حذف رسانه ثبت نشد و بازیابی فایل نیز ناموفق بود؛ فایل بازیابی در {tombstone} باقی مانده است."
+                    ) from restore_error
+            raise OperationsError("حذف رسانه در پایگاه داده ثبت نشد؛ عملیات بازگردانده شد.") from exc
         except OSError as exc:
-            raise OperationsError("پاک‌کردن فایل رسانه ناموفق بود؛ رکورد برای بازیابی حفظ شد.") from exc
-        self.db.execute("DELETE FROM content_assets WHERE id=?", (asset_id,))
-        self._event("content_asset.deleted", row["content_id"], asset_id)
-        cancelled = self.db.execute(
-            """UPDATE content_calendar SET status='cancelled',updated_at=?
-               WHERE content_id=? AND status='planned'
-                 AND publication_state IN ('internal','ready')""",
-            (utc_now(), row["content_id"]),
-        ).rowcount
-        if cancelled:
-            self._event("content_calendar.invalidated_by_media_change", row["content_id"],
-                        f"cancelled_schedules={cancelled}")
-        # Persist deletion and schedule invalidation before returning to the UI.
-        self.db.commit()
+            if tombstone is not None and tombstone.exists() and not stored_path.exists():
+                try:
+                    tombstone.replace(stored_path)
+                except OSError:
+                    pass
+            raise OperationsError("آماده‌سازی حذف رسانه ناموفق بود؛ رکورد کتابخانه حفظ شد.") from exc
+        if tombstone is not None:
+            try:
+                tombstone.unlink(missing_ok=True)
+            except OSError as exc:
+                raise OperationsError(
+                    "رکورد رسانه حذف شد، اما پاک‌سازی فایل موقت کامل نشد؛ برنامه می‌تواند فایل باقی‌مانده را بعداً پاک کند."
+                ) from exc
 
     def verify_content_asset(self, asset: dict[str, Any]) -> bool:
         try:
