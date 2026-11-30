@@ -185,3 +185,5 @@
 - [x] Revalidate the approved body hash, QA status, asset manifest and actual media bytes immediately before claiming a scheduled publication for network I/O.
 
 - [x] Use the official EitaaYar `sendDocument` media endpoint and its documented multipart `file` field.
+
+- [x] Preserve sanitized original media filenames in EitaaYar uploads rather than internal UUID names.
