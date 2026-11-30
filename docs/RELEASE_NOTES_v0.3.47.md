@@ -50,3 +50,6 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 
 - Fixed a persistence defect: content asset add/delete operations now commit their database changes and schedule invalidations. Added regression coverage that closes/reopens SQLite and verifies the media library remains consistent.
 - Made media file add/delete recoverable across filesystem and SQLite failures: file staging is restored if database writes fail, and library metadata, audit events, and schedule invalidation are committed as one database transaction. Added trigger-based rollback regression tests.
+
+- Media asset storage now rolls back both SQLite metadata and staged filesystem changes when writes fail; asset changes and schedule invalidation share one transaction. Regression tests inject SQLite trigger failures for insert/delete and schedule invalidation.
+- CI runs once per pull request instead of duplicating every feature-branch push, and cancels stale PR validations to reduce runner queue pressure.
