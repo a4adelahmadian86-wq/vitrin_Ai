@@ -494,6 +494,7 @@ def test_channel_profile_persists_and_builds_reusable_content_brief(tmp_path: Pa
     profile = {key: "" for key in ops.CHANNEL_PROFILE_FIELDS}
     profile.update({
         "channel_name": "ویترین آموزشی",
+        "public_channel_username": "@vitrin_channel",
         "audience": "مدیران کسب‌وکارهای کوچک فارسی‌زبان",
         "brand_voice": "حرفه‌ای، روشن و صمیمی؛ بدون اغراق",
         "content_pillars": "آموزش، تجربه عملی، معرفی ابزار",
@@ -503,7 +504,7 @@ def test_channel_profile_persists_and_builds_reusable_content_brief(tmp_path: Pa
     })
     ops.save_channel_profile(profile)
     loaded = ops.get_channel_profile()
-    assert loaded == profile
+    assert loaded == {**profile, "public_channel_username": "vitrin_channel"}
     brief = ops.channel_profile_brief()
     assert "مخاطبان هدف" in brief
     assert "بدون اغراق" in brief
@@ -845,4 +846,16 @@ def test_schedule_snapshot_is_rechecked_after_sqlite_write_lock_acquisition(tmp_
             destination="my_channel", expected_snapshot_sha256=expected,
         )
     assert ops.list_content_calendar() == []
+    store.close()
+
+
+def test_channel_profile_rejects_numeric_or_malformed_public_username(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    profile = {key: "" for key in ops.CHANNEL_PROFILE_FIELDS}
+    profile["public_channel_username"] = "123456789"
+    with pytest.raises(OperationsError, match="شناسه عمومی کانال"):
+        ops.save_channel_profile(profile)
+    profile["public_channel_username"] = "https://eitaa.com/vitrin"
+    with pytest.raises(OperationsError, match="شناسه عمومی کانال"):
+        ops.save_channel_profile(profile)
     store.close()
