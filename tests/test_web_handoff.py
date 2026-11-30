@@ -157,3 +157,16 @@ def test_scope_change_after_web_prompt_blocks_response_import(tmp_path):
         assert not list((tmp_path / "deliveries" / mission_id).glob("delivery-v*.md"))
     finally:
         store.close()
+
+
+def test_text_attachment_extraction_is_bounded_before_prompt_construction(tmp_path):
+    source = tmp_path / "large-notes.txt"
+    source.write_text("الف" * 40000 + "TAIL_SENTINEL", encoding="utf-8")
+    store, manager, mission_id = make_mission(tmp_path, attachment=source)
+    try:
+        prompt = ChatGPTWebHandoff(store, tmp_path / "deliveries").prepare(mission_id)
+        assert "الف" * 100 in prompt
+        assert "TAIL_SENTINEL" not in prompt
+        assert len(prompt) < 100000
+    finally:
+        store.close()
