@@ -144,3 +144,5 @@
 - [x] Bound manual web-AI response import and attachment text extraction/decompression.
 
 - [x] Keep the owner UI responsive during immediate EitaaYar sends while preserving one-shot approval semantics.
+
+- [x] Report actual captured research counts and explicitly disclose when no public sources were recorded.
