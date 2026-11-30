@@ -1160,6 +1160,15 @@ class BusinessOperations:
                 json.dumps(attachment_snapshot, ensure_ascii=False, sort_keys=True),
             ),
         )
+        if expected_snapshot_sha256 is not None:
+            # The INSERT holds SQLite's write lock. Recheck after acquiring it so
+            # another app instance cannot change content between review and commit.
+            locked_snapshot = self.content_publication_snapshot_sha256(content_id)
+            if locked_snapshot != expected_snapshot_sha256:
+                self.db.rollback()
+                raise OperationsError(
+                    "محتوا هنگام ثبت زمان‌بندی تغییر کرد؛ درخواست ذخیره نشد. بازبینی را دوباره انجام بده."
+                )
         self._event(
             "content_calendar.planned", item_id,
             f"{content_id}:{normalized_time}; destination={normalized_destination}; state={publication_state}",
