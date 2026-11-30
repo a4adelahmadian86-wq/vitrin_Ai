@@ -290,6 +290,8 @@ def extract_selected_topic_draft(text: str) -> dict[str, object]:
 
     selected_topic = required_string("selected_topic", 160)
     title = required_string("title", 160)
+    if any(ord(char) < 32 or ord(char) == 127 for char in title):
+        raise ValueError("عنوان پست باید تک‌خطی و بدون نویسه کنترلی باشد.")
     body = required_string("body", 4000)
     # The contract requires the title to occupy the complete first line.
     # A mere string prefix (for example, title="AI", body="AIO ...") is not enough.
