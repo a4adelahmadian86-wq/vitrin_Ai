@@ -70,3 +70,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Manual web-AI response import is capped at 200,000 characters; large attachments are hashed in streaming mode, text extraction is capped at 40,000 characters per file, and DOCX XML decompression is capped at 8 MiB.
 
 - Immediate channel publication no longer sends a separate API title that is absent from the exact approved payload; the approved post text remains the complete transmitted content.
+
+- Immediate channel sends now run on a background worker so the Persian desktop UI remains responsive; the exact approval is committed before network I/O and all completion/error state updates return to the UI thread.
