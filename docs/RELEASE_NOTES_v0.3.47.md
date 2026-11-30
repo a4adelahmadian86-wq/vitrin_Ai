@@ -137,3 +137,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Eitaa publishing now accepts only a public channel username (not numeric user/chat IDs) and verifies that the API response reports `chat.type=public` plus the exact username; private or unidentified chat responses are treated as ambiguous and are never retried.
 
 - The research-stage URL allowlist is now carried into final writing stages, so valid cited sources remain usable while fabricated URLs continue to be blocked.
+
+- Channel draft import now fails closed if the mission's recorded research evidence cannot be read; it no longer silently falls back to an empty source list.
