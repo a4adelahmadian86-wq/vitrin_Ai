@@ -106,3 +106,50 @@ def test_content_library_import_uses_only_the_final_verified_stage(tmp_path):
     assert app.operations.created["body"].startswith("پست نهایی\nمتن نهایی")
     assert "#کانال" in app.operations.created["body"]
     assert app.operations.created["channel"] == "eitaa"
+
+
+def test_content_library_import_rejects_sources_not_in_captured_evidence(tmp_path):
+    import hashlib
+    from vitrin_ai.desktop import VitrinApp
+    from vitrin_ai.operations import OperationsError
+
+    class FakeMissions:
+        def get(self, _mission_id):
+            return {"scope": "channel_content", "title": "چرخه کانال", "brief": ""}
+
+        def list_research_sources(self, _mission_id):
+            return []
+
+        def list_research_pages(self, _mission_id):
+            return []
+
+    class FakeOperations:
+        created = None
+
+        def create_content_draft(self, **kwargs):
+            self.created = kwargs
+            return "draft-unsafe"
+
+    app = object.__new__(VitrinApp)
+    app.missions = FakeMissions()
+    app.operations = FakeOperations()
+    final_stage = tmp_path / "final-stage.md"
+    final_stage.write_text(
+        """[[VITRIN_SELECTED_TOPIC_DRAFT]]
+{"selected_topic":"موضوع","title":"پست","body":"پست","cta":"","hashtags":[],"source_urls":["https://not-captured.example/source"]}
+[[/VITRIN_SELECTED_TOPIC_DRAFT]]""",
+        encoding="utf-8",
+    )
+    report = tmp_path / "delivery.md"
+    report.write_text("گزارش", encoding="utf-8")
+    result = {
+        "artifact_path": str(report),
+        "artifact_sha256": hashlib.sha256(report.read_bytes()).hexdigest(),
+        "stages": [{
+            "artifact_path": str(final_stage),
+            "artifact_sha256": hashlib.sha256(final_stage.read_bytes()).hexdigest(),
+        }],
+    }
+    with pytest.raises(OperationsError, match="منبعی ارجاع داده"):
+        app._save_delivery_to_content_library("mission-1", result)
+    assert app.operations.created is None
