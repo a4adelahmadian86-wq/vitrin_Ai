@@ -139,3 +139,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - The research-stage URL allowlist is now carried into final writing stages, so valid cited sources remain usable while fabricated URLs continue to be blocked.
 
 - Channel draft import now fails closed if the mission's recorded research evidence cannot be read; it no longer silently falls back to an empty source list.
+
+- Public Eitaa channel analysis now rejects same-origin redirects to a different channel, reports repeated/non-advancing pagination as incomplete history, and preserves post text across self-closing HTML line breaks.
