@@ -68,3 +68,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - The Persian channel-content home is now vertically scrollable with a dedicated scrollbar and wheel support; modal dialogs are excluded from background scrolling.
 
 - Manual web-AI response import is capped at 200,000 characters; large attachments are hashed in streaming mode, text extraction is capped at 40,000 characters per file, and DOCX XML decompression is capped at 8 MiB.
+
+- Immediate channel publication no longer sends a separate API title that is absent from the exact approved payload; the approved post text remains the complete transmitted content.
