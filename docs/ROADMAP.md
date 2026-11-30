@@ -1,116 +1,130 @@
-# Roadmap — Vitrin autonomous AI business system
+# نقشه راه فعال ویترین — دستیار محتوای کانال
 
-This roadmap is governed by «سند جامع شناخت مسئله و نیاز». Milestones describe validated progress toward the business outcome, not merely completion of local app features. Do not mark a capability complete until its acceptance tests and evidence exist.
+**این سند، نقشه راه فعال محصول است.** محدوده فعلی با تصمیم صریح مالک محدود به تولید، مدیریت و انتشار محتوای کانال است. اسناد قدیمی درباره اجرای کسب‌وکار، پروژه‌ها، فروش، سفارش‌ها و پیام خصوصی اسناد تاریخی‌اند و نباید مبنای توسعه فعال قرار گیرند.
 
-## M0 — Re-baseline the product and requirements
-- [x] Confirm the problem/needs document as the source of truth.
-- [x] Correct the product direction: the bot/system itself must execute the business workflows; the prompt library is not the runtime engine.
-- [x] Retrieve the approved final `سند ورک‌فلوی متخصص.md` from the project Library (1,469 lines; 15 specialist steps, 15 AI execution steps, prompt specifications and coverage tracker) and mirror it to `docs/reference/سند-ورک‌فلوی-متخصص-و-نقشه-اجرای-هوشمند.md`. Keep the separate architect prompt clearly labelled as its source template.
-- [x] Create first-pass traceable capability map in `docs/REQUIREMENTS_TRACEABILITY.md`; specialist-workflow reconciliation is now documented and traceable; execution gaps remain.
-- [x] Reconcile W-01–W-15 specialist workflow, W01 A-01–A-15 business stages, and S01–S15 native registry; add per-stage IDs, acceptance criteria, decision gates and owner gates to the registry, with tests. Remaining autonomous execution and semantic-QA gaps are explicitly documented; audited revision/reopen is implemented in `docs/reference/WORKFLOW_STAGE_CROSSWALK.md`.
-- [ ] Define measurable acceptance criteria for content, leads, offers, orders, project delivery, quality, owner control, costs, and reliability.
-- [ ] Mark unknowns, conflicts, assumptions, and owner decisions explicitly.
-**Exit:** approved requirements baseline and traceability map.
+## قانون غیرقابل مذاکره دامنه
 
-## M1 — Technical and operational feasibility (critical gate)
-- [x] Research AI execution constraints; owner selected the existing ChatGPT Web session as the only AI path, with no API or paid fallback.
-- [x] Respect the owner's zero-cost-only decision: no API keys, paid providers, billing setup or paid fallback are part of the product path.
-- [ ] Check quotas, rate limits, privacy/data retention, terms, account eligibility, regional accessibility, uptime, and fallback options.
-- [x] Establish visible ChatGPT Web access through the named Firefox profile.
-- [x] Add a human-mediated web handoff: prepare mission-specific prompts locally, copy to clipboard, open ChatGPT Web, import the owner's returned answer, and save a versioned Markdown artifact with SHA-256. No browser automation or output extraction.
-- [ ] Verify Eitaa Web behavior, account eligibility, channel/DM permissions, recipient consent, terms, rate limits, and actual send/receive behavior. EitaaYar is excluded.
-- [ ] Evaluate local persistence, scheduling, backups, owner notifications, and costs.
-- [ ] Record which requirements are feasible, conditionally feasible, or infeasible with evidence.
-**Exit:** visible ChatGPT Web handoff is available; unattended zero-cost AI execution remains unresolved and must not be represented as complete.
+ویترین فقط برای این حوزه‌ها توسعه می‌یابد:
+- مدیریت مشخصات و وضعیت عمومی کانال
+- تحلیل محتوای منتشرشده و مخاطب از داده مجاز و قابل مشاهده
+- تحقیق موضوعی، رقبا و روندهای محتوایی
+- ایده‌پردازی، اولویت‌بندی و تقویم تحریریه
+- تولید متن و رسانه، ویرایش، نسخه‌بندی و آرشیو
+- کنترل منبع، صحت، حقوق محتوا، لحن و کیفیت
+- آماده‌سازی، تأیید و انتشار پست کانال از طریق اتصال مجاز ایتا
 
-## M2 — Local system foundation
-- [x] Select local-first Windows desktop direction from owner decisions.
-- [x] Implement initial Persian desktop shell and double-click launcher.
-- [x] Redesign the desktop with a light theme and mission-first command center; remove manual task creation/status management from the primary owner workflow.
-- [x] Add persistent mission intake for business scopes and custom project briefs, with local document copies, SHA-256 manifests and deterministic initial outlines.\n- [x] Add a zero-cost ChatGPT Web handoff for missions, hash-verified text/DOCX input, local Markdown delivery artifacts, truthful state/audit updates, and owner-feedback revisions linked to the prior delivery. The owner must send and return the response through the visible website. External actions remain disabled.
-- [x] Implement local SQLite task and approval persistence.
-- [x] Add audited task lifecycle controls (queued/active/blocked/done/cancelled), mandatory completion/block/cancel/reopen notes, migration of existing task databases, and Persian desktop controls.
-- [x] Implement exact-message approval records and edit-as-new-request behavior.
-- [x] Add dedicated persistent Firefox profile launcher for Eitaa Web and ChatGPT web.
-- [x] Implement the native 15-stage business workflow registry, SQLite state, deterministic dependency gates, acceptance-evidence checks, audit events, and explicit revision/reopen flow that resets dependent stages while preserving prior evidence.
-- [x] Map each S01–S15 stage to approved W-01–W-15 and A-01–A-15 IDs, specialist acceptance criteria, decision gates and owner gates; display the selected stage's detail in the desktop UI.
-- [x] Add local business records for market evidence, customer segments, service offers, capability tests, leads, orders, proposals, projects/tasks, content drafts, QA reports and KPI snapshots, with validation and audit events.
-- [x] Add desktop workflows for market evidence, customer segments, capability tests, owner-controlled service activation, leads, orders, order assessment, proposal drafts, customer-acceptance records, projects/tasks, task-output evidence, manual QA and KPI snapshots. No external message is sent by these operations.
-- [x] Replace owner-authored task creation as the primary UX with a mission-first home screen: choose whole-business or scoped activity (personal messages, channel management, channel content), or submit a custom project brief with optional local documents. Persist mission intake, attachment hashes and an initial work outline; keep the activity list read-only.
-- [ ] Implement the autonomous orchestrator, capability/tool registry, permission checks, model-driven task decomposition, safe task execution, retries/recovery and evidence-backed completion. Mission prompts are handed to ChatGPT Web; the owner manually sends and imports the response. This is not autonomous execution.
-- [x] Implement persistent pending approval queue and in-app popup while the desktop app is open; exact attachment byte hashes and payload verification are implemented.
-- [ ] Implement external alert delivery while the app is closed and verify its latency/reliability.
-- [x] Implement consistent SQLite backup snapshots, integrity verification, and 20-copy retention.
-- [x] Implement guided restore with pre-restore safety snapshot and validation of SQLite integrity/schema.
-- [x] Implement configurable scheduled SQLite backups while the app is open (default 24 hours, owner toggle, 1–720 hour interval, integrity checks and 20-copy retention); manual and normal-exit backups remain available.
-- [x] Implement startup integrity checks and owner-confirmed recovery from a validated snapshot; preserve the corrupt DB and WAL/SHM sidecars, and record an audit event.
-**Exit:** reliable internal runtime in simulation, with no unauthorized external actions.
+**ممنوع/خارج از دامنه:** اجرای پروژه‌های کسب‌وکار، مدیریت سفارش/مشتری/فروش، خواندن پیام خصوصی، پاسخ یا ارسال پیام شخصی. قابلیت‌های تاریخی این حوزه‌ها نباید در رابط اصلی ظاهر شوند یا از چرخه محتوایی فراخوانی شوند.
 
-## M3 — Business intelligence and planning
-- [x] Draft W03 customer-segment analysis and rank a narrow initial validation hypothesis using W02 evidence; owner selection remains pending.
-- [x] Prepare W04 demand-validation interview plan and criteria; no outreach has been sent.
-- [x] Draft W05 value proposition and W06 service-delivery design; no offer is activated or priced.
-- [x] Expand W02 desk research with 63 dated evidence records (50 buyer-side project records across RGB/Karlancer/ParsCoders, five seller service pages plus one category snapshot from Anjam Midam, and seven context records).
-- [x] Bundle W02 CSV with the Windows app and import all 63 stable evidence IDs into local SQLite on first startup; validate every row before an atomic transaction, reject malformed/partial files, and allow idempotent owner-triggered re-sync.
-- [ ] Complete W02 with full project-identity deduplication and status/date verification, verified project outcomes/payments, normalized unit pricing and owner-approved customer interviews. A first source audit corrected E-001/E-003/E-005/E-007/E-014/E-028 and the CSV now has 63 unique IDs and URL strings; E-002/E-004 and other historical/search-page records still need direct-source verification.
-- [ ] Customer segments, needs, demand validation, and opportunity ranking.
-- [ ] Business model, initial offer candidates, and measurable assumptions.
-- [ ] Owner-facing decision briefs only where a genuine owner decision is required.
-**Exit:** evidence-based initial business plan and candidate offers, with no unsupported market claims.
+## M0 — تثبیت محصول و تحویل‌پذیری
 
-## M4 — Brand and content operations
-- [x] Add manual seven-criterion content QA checklist and review history in the desktop app.
-- [x] Create W07 capability-test plan and synthetic Persian content sample; local AI runtime and video rendering remain blocked, so W07 is not passed.
-- [ ] Finalize brand positioning, voice, visual identity, and character based on source materials and owner decisions.
-- [ ] Build research-to-content workflow with source verification and IP checks.
-- [ ] Create content calendar, drafts, media, and quality checks.
-- [ ] Prepare publication queue with exact previews and owner approval before every publication.
-**Exit:** tested content pipeline; publishing remains disabled until the Eitaa gate is passed.
+- [x] تغییر عنوان و پیام رابط اصلی به دستیار محتوای کانال.
+- [x] محدودکردن مأموریت‌های جدید به مدیریت کانال، محتوای کانال، بازاریابی محتوایی و تحقیق مرتبط.
+- [x] ردکردن مأموریت‌های پروژه، پیام خصوصی و سایر حوزه‌های خارج از دامنه.
+- [x] ثبت محدوده فعال در README.
+- [ ] ممیزی تمام دکمه‌ها، مسیرهای ناوبری، میانبرها و callbackها برای حذف دسترسی قابل‌مشاهده به عملیات خارج از دامنه.
+- [ ] افزودن آزمون سراسری که هیچ چرخه محتوایی نتواند مأموریت خارج از دامنه بسازد یا اجرا کند.
+- [ ] همسان‌سازی اسناد معماری و UI قدیمی با محدوده فعلی.
+**معیار خروج:** کاربر فقط قابلیت‌های محتوایی را ببیند و هیچ مسیر فعالی برای پروژه یا پیام خصوصی وجود نداشته باشد.
 
-## M5 — Audience, leads, offers, and orders
-- [ ] Implement permitted inbound capture and customer-need extraction.
-- [ ] Implement automated lead classification and follow-up drafting.
-- [x] Implement a local candidate service catalog, normal/incomplete/edge capability tests, sensitive-offer independent-review gate, owner-controlled segment selection and offer activation.
-- [x] Implement structured manual order registration and feasibility decisions; an order cannot qualify unless its service passed capability tests and the owner activated it.
-- [x] Implement internal proposal drafts and customer-acceptance evidence records; proposal preparation does not send a message.
-- [ ] Connect permitted inbound customer data and automate classification only after the Eitaa/legal/technical gate.
-- [ ] Add autonomous capacity/risk assessment and verified follow-up drafting.
-**Exit:** end-to-end simulated lead-to-approved-order workflow with evidence and owner control; live inbound and autonomous execution remain gated.
+## M1 — پروفایل و شناخت کانال
 
-## M6 — Project execution and delivery
-- [x] Implement local project records, task creation, task status and output-reference capture.
-- [ ] Implement autonomous task decomposition and execution through a permission-checked tool registry.
-- [ ] Connect only approved tools that pass security and feasibility review.
-- [ ] Generate artifacts, maintain artifact versions and run deterministic tests automatically.
-- [x] Implement a manual structured QA report; QA is blocked until every task is done with an output reference, and pass/fail criteria must be consistent.
-- [ ] Add independent/cross-check QA and automatic defect return loops.
-- [ ] Prepare a delivery package and exact customer communication for approval; external sending remains disabled.
-**Exit:** tested delivery workflow for a narrow set of explicitly validated services; current project/task/QA records are manual, not autonomous.
+- [x] ذخیره مشخصات کانال، مخاطب، لحن، ستون‌های محتوا، محدودیت‌ها و CTA.
+- [x] پشتیبانی از شناسه عمومی کانال برای تحلیل داده قابل مشاهده.
+- [x] ادامه چرخه محتوایی از پروفایل ذخیره‌شده در صورت نبود صفحه عمومی.
+- [ ] اعتبارسنجی فرم پروفایل و راهنمای درون‌برنامه‌ای برای هر فیلد.
+- [ ] آزمون مهاجرت و حفظ داده پروفایل در ارتقاهای متوالی.
+- [ ] پشتیبانی از چند پروفایل کانال با جداسازی کامل تقویم، کتابخانه، تنظیمات و مقصد انتشار.
+**معیار خروج:** هیچ محتوایی با پروفایل یا مقصد اشتباه مخلوط نشود.
 
-## M7 — Controlled Eitaa Web pilot
-- [ ] Complete Eitaa Web legal, technical, account, permission, and privacy review.
-- [ ] Run narrowly scoped owner-approved inbound/outbound tests only where supported.
-- [ ] Measure actual delivery, notification latency, failures, quotas, and operating cost.
-- [ ] Keep exact-payload approval as a hard gate.
-**Exit:** owner reviews evidence and explicitly authorizes any limited live operation.
+## M2 — تحلیل کانال و مخاطب
 
-## M8 — Measurement, optimization, and expansion
-- [ ] Track audience quality, leads, conversion, revenue, cost, delivery quality, and owner effort.
-- [ ] Improve workflows based on evidence and customer feedback.
-- [ ] Add services/products only after capability tests and owner approval.
-- [ ] Evaluate website expansion and eventual Farast integration without mixing current product boundaries.
-**Exit:** stable, measurable business operations and a justified expansion plan.
+- [x] خواندن محدود پست‌های عمومی قابل مشاهده.
+- [x] محاسبه آمار فقط از داده‌های واقعاً موجود؛ مقدار نامعلوم صفر فرض نشود.
+- [x] تحلیل موضوعات، ستون‌های محتوا، فاصله انتشار و پست‌های پربازدید.
+- [ ] افزودن تفکیک بازدید بر اساس سن پست و اعلام دقیق پوشش نمونه.
+- [ ] تشخیص محتوای تکراری و دسته‌بندی موضوعی دقیق‌تر.
+- [ ] گزارش روند هفتگی/ماهانه فقط وقتی داده کافی وجود دارد.
+- [ ] آزمون زنده کانال عمومی مالک و تطبیق تعداد پست‌ها با صفحه مرجع.
+**معیار خروج:** گزارش قابل ردیابی، بدون جعل reach، follower، engagement یا آمار ناموجود.
 
-## Reference documentation mirror (2026-11-21)
-- [x] Mirror the six reference files linked from the Notion reference page into `docs/reference/`.
-- [x] Add `docs/reference/README.md` with source, versioning, and document-role rules.
-- [x] Verify all seven committed files by fetching them back from the private GitHub repository.
-- [x] Add an explicit W-01–W-15 ↔ A-01–A-15 ↔ S01–S15 crosswalk, including dependencies, loops, acceptance criteria, owner gates and implementation gaps.
+## M3 — تحقیق و انتخاب موضوع
 
-## Current status
+- [x] ساخت پرس‌وجو از مشخصات و ستون‌های محتوایی کانال.
+- [x] گردآوری محدود نتایج و صفحات عمومی و ذخیره منبع/زمان مشاهده.
+- [x] برچسب‌گذاری نتایج جست‌وجو و صفحات به‌عنوان شواهد تأییدنشده.
+- [x] رتبه‌بندی موضوعات و انتخاب یک موضوع برای پیش‌نویس.
+- [ ] حذف منابع تکراری، تبلیغاتی و کم‌اعتبار با قواعد روشن.
+- [ ] استخراج ادعاها و اتصال هر ادعا به منبع دقیق.
+- [ ] کنترل تاریخ، تناسب جغرافیایی و اعتبار صفحه پیش از استفاده.
+- [ ] جلوگیری از تولید آمار، نقل‌قول یا خبر فاقد پشتوانه.
+**معیار خروج:** هر ادعای بیرونی قابل پیگیری باشد و نبود مدرک به‌وضوح اعلام شود.
 
-The local desktop foundation includes the final 15-step specialist workflow and 15-step AI-execution blueprint, W/A/S stage mapping, acceptance/decision/owner gates, audited workflow revisions, exact-payload Eitaa approval queue, verified backup/restore and configurable scheduled backups while the app is open, Firefox profile registration, and a local business-operations data layer. The desktop UI now supports an audited generic task lifecycle (start, complete with result, block with reason, cancel with reason, reopen with reason) and a manual, audited lead-to-project flow: evidence, segments, capability tests, owner-controlled service activation, leads, orders, assessments, proposal drafts, customer-acceptance evidence, projects/tasks, output references, QA and KPI snapshots. This is not autonomous AI execution and sends no customer message.
+## M4 — تولید و کتابخانه محتوا
 
-W02 v0.3 contains 63 evidence records: 50 buyer-side project records across RGB, Karlancer and ParsCoders; five seller service pages and one category snapshot from Anjam Midam; seven context records. Project outcomes, payment, deduplication and field-validation work remain.
+- [x] تولید پیش‌نویس ساختاریافته و واردکردن آن به کتابخانه.
+- [x] بازکردن همان پیش‌نویس پس از چرخه یک‌کلیکی.
+- [x] ذخیره نسخه‌ها و پیوست‌های محلی با هش فایل.
+- [ ] قالب‌های حرفه‌ای برای خبر، تحلیل، آموزش، معرفی، نظرسنجی و محتوای تعاملی.
+- [ ] تولید چند نسخه با طول و لحن متفاوت.
+- [ ] ابزارهای ویرایش متن فارسی، نیم‌فاصله، علائم، عدد و چیدمان.
+- [ ] تولید/ویرایش تصویر و مدیریت مجوز، منبع و حق استفاده.
+- [ ] پیش‌نمایش واقعی قالب کانال و رسانه قبل از انتشار.
+**معیار خروج:** پیش‌نویس قابل استفاده مستقیم، قابل ویرایش و قابل بازگشت به نسخه قبلی باشد.
 
-Preview v0.3.5 is published from the explicit release commit only after CI and the Windows portable build complete successfully. Latest verified Linux CI (run 44939459540): 69 passed, 2 skipped. Latest verified Windows tests (run 44939459562): 71 passed; the packaged executable passed the Windows-runner startup smoke test. The release ZIP is 14,994,999 bytes. These checks validate CI and packaging, not the owner's actual Windows GUI behavior, Firefox profile/session, live Eitaa connectivity, AI-provider access, or notifications while the app is closed. Local execution stops when the PC is off or asleep. Vitrin is not yet the completed autonomous business robot.
+## M5 — مدل هوش مصنوعی و کنترل کیفیت
+
+- [x] مسیر دستی ChatGPT Web با ارسال و ورود پاسخ توسط مالک.
+- [x] آداپتر API مدل با محدودیت مدل، کلید DPAPI و گیت‌های رضایت/هزینه.
+- [x] عدم fallback پولی یا retry خودکار در خطای سهمیه.
+- [x] کنترل ساختار خروجی و فهرست منابع مجاز در مرحله تحقیق.
+- [ ] اجرای آزمون زنده فقط با داده مصنوعی و کلید آزمایشی مالک.
+- [ ] مجموعه معیار کیفیت فارسی برای نگارش، تحلیل، پیروی از دستور و خروجی ساختاریافته.
+- [ ] تشخیص محتوای ناقص، تکراری، کلیشه‌ای و ادعاهای بی‌منبع.
+- [ ] بازبینی حقوق محتوا، تصویر، حریم خصوصی و سیاست پلتفرم.
+- [ ] جداسازی QA ماشینی از تأیید انسانی و عدم ادعای حقیقت‌سنجی مستقل.
+**معیار خروج:** پیش‌نویس دارای گزارش QA شفاف باشد و هر نقص مسدودکننده جلوی انتشار را بگیرد.
+
+## M6 — تقویم و انتشار ایتا
+
+- [x] اتصال API ایتایار با نگهداری امن توکن.
+- [x] آزمون getMe بدون ارسال پیام.
+- [x] پشتیبانی کد از ارسال متن و یک رسانه با کپشن.
+- [x] گیت تأیید دقیق متن، مقصد و هش پیوست.
+- [x] عدم تکرار خودکار درخواست در نتیجه مبهم و ثبت شناسه پاسخ.
+- [x] پشتیبانی کد از زمان‌بندی سروری با timestamp.
+- [ ] آزمون زنده getMe با بات آزمایشی مالک.
+- [ ] اثبات دسترسی بات به کانال آزمایشی و تأیید شناسه مقصد.
+- [ ] آزمون انتشار متن، تصویر، کپشن فارسی، فایل نامعتبر و خطای دسترسی.
+- [ ] آزمون زمان‌بندی آینده و تأیید واقعی ثبت در صف ایتایار.
+- [ ] آزمون پاسخ timeout/مبهم، تطبیق مقصد و جلوگیری از ارسال مجدد.
+- [ ] روشن‌کردن رفتار و محدودیت لغو/ویرایش برنامه سروری در UI.
+**معیار خروج:** هیچ انتشار موفقی بدون شناسه معتبر و مقصد تطبیق‌یافته اعلام نشود؛ هیچ پیام بدون تأیید دقیق مالک ارسال نشود.
+
+## M7 — پایداری و تجربه کاربری ویندوز
+
+- [x] پوسته دسکتاپ فارسی و ذخیره محلی.
+- [x] نسخه پشتیبان SQLite و مسیر بازیابی.
+- [x] راه‌انداز دوبارکلیکی و تنظیمات محلی.
+- [ ] نمایش وضعیت واضح اتصال مدل، ایتایار، صف و آخرین عملیات.
+- [ ] خطاهای فارسی قابل اقدام به‌جای traceback خام.
+- [ ] جلوگیری از هنگ‌کردن رابط در تحلیل، تحقیق، تولید و آپلود رسانه.
+- [ ] آزمون توقف برنامه، راه‌اندازی مجدد، بازیابی پایگاه داده و ادامه عملیات.
+- [ ] بررسی امنیت فایل‌ها، DPAPI، لاگ‌ها و عدم افشای توکن.
+- [ ] ساخت EXE و آزمون روی ویندوز تمیز بدون Python نصب‌شده.
+**معیار خروج:** برنامه با دوبارکلیک اجرا شود، داده‌ها حفظ شوند و خطاها قابل فهم و قابل بازیابی باشند.
+
+## M8 — انتشار نسخه
+
+- [ ] عبور کامل CI در Python 3.11، 3.12 و 3.13.
+- [ ] عبور کامل تست‌های ویندوز و ساخت PyInstaller.
+- [ ] آزمون راه‌اندازی EXE و بررسی وابستگی‌ها.
+- [ ] آزمون زنده انتشار در کانال آزمایشی.
+- [ ] تهیه یادداشت انتشار دقیق، checksum فایل و دستورالعمل نصب/ارتقا.
+- [ ] انتشار Release فقط پس از عبور همه معیارهای لازم.
+**معیار خروج:** فایل اجرایی قابل دانلود و قابل اجرا با شواهد آزمون، نه صرفاً کد کامیت‌شده.
+
+## وضعیت فعلی
+
+نسخه کد شاخه توسعه 0.3.47 است. چند کنترل ایتایار و آزمون‌ها تقویت شده‌اند و workflowها برای Python 3.11–3.13 و ساخت ویندوز با Python 3.12 تنظیم شده‌اند. با این حال GitHub Actions در اجراهای اخیر قبل از آغاز اولین step متوقف شده و هیچ log/step قابل بررسی برنگردانده است؛ بنابراین نتیجه تست کد و ساخت EXE هنوز نامعلوم است. انتشار نهایی انجام نشده است.
+
+**قاعده گزارش پیشرفت:** «کد نوشته شد»، «تست خودکار پاس شد»، «روی ویندوز اجرا شد» و «با حساب/کانال واقعی تأیید شد» چهار وضعیت جدا هستند و نباید با هم اشتباه شوند.
