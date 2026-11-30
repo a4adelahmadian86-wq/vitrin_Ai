@@ -1,45 +1,57 @@
-# Eitaa Web channel connection — v0.3.34
+# Eitaa connection and publishing boundaries — current source v0.3.44
 
 ## Product scope
 
-Vitrin is a channel-content assistant. Private inbox reading, customer-message classification, personal replies, and direct messages are not part of the active product workflow. The legacy local inbox tables/code may remain for backward compatibility with older local databases, but the desktop UI no longer exposes or invokes them.
+Vitrin is a channel-content assistant. It does not read private inboxes, classify private customer messages, send personal replies, or manage customer/project workflows. Legacy local tables or compatibility code do not authorize exposing those workflows in the active UI.
 
-## Implemented connection path
+Two independent Eitaa paths exist and must not be conflated:
 
-- Vitrin launches the installed Firefox executable with the dedicated `Vitrin-AI` profile and `--marionette` enabled.
-- The home screen exposes the connection action directly; the user does not need to find a hidden settings page.
-- Vitrin polls the local Marionette endpoint and creates a real WebDriver session before showing the browser bridge as connected.
-- The channel diagnostic checks the exact official Eitaa Web origin, document readiness, login-form presence, application-shell presence, visible chat-header metadata, and presence-only composer state.
-- The diagnostic reads at most the visible channel/chat title and a peer identifier when exposed by the page. It does not read message bubbles, message history, private conversations, composer text, cookies, passwords, tokens, or Firefox profile databases.
-- The UI distinguishes a failed Firefox bridge, an Eitaa login requirement, an open chat without verified channel type, and a possible channel page.
+1. **Eitaa Web in Firefox** — owner-operated browser access and limited diagnostics/public-page context. Vitrin does not automate login or inspect cookies, passwords, tokens, or private browser storage.
+2. **EitaaYar API** — a separate outbound bot/API integration used for owner-approved channel publication. It is not the Eitaa Web browser session and does not prove that the owner has channel-admin permission.
 
-## Not yet verified or implemented
+## Eitaa Web connection
 
-- Eitaa's live authenticated DOM selectors have not been validated against the owner's account. The channel marker is a best-effort compatibility selector and may not match future Eitaa Web releases.
-- The current diagnostic does not enumerate channels, inspect channel posts, read analytics, or verify ownership/admin permissions.
-- Automatic post publishing, scheduled publication, editing/deleting posts, and media upload are not enabled.
-- No authenticated live-account test is claimed by GitHub CI. CI tests protocol behavior, origin guards, DOM diagnostic shape, and application startup only.
-- Opening Firefox is not itself proof of an authenticated Eitaa session. The UI reports each layer separately.
+- Vitrin launches the installed Firefox executable with the dedicated `Vitrin-AI` profile and Marionette bridge.
+- The owner signs in manually on the official Eitaa Web page.
+- Diagnostics distinguish the Firefox bridge, login requirement, open chat, and possible channel page.
+- Diagnostics are presence/metadata-only; they must not read message bubbles, private history, composer contents, cookies, passwords, tokens, or Firefox profile databases.
+- A separate public HTML reader can retrieve public channel posts only. It validates the `eitaa.com` origin, restricts redirects, bounds response size/time and pagination, deduplicates post IDs, and reports coverage limits.
+- Public reader capabilities do not grant access to private channels or authenticated-only analytics.
 
-## Safe next implementation gates
+## EitaaYar outbound API
 
-1. Confirm the exact channel-header and channel-type selectors against a live authorized Eitaa Web session without collecting message content.
-2. Add a read-only channel metadata adapter and channel identity confirmation bound to the exact channel ID/title.
-3. Add read-only post listing and analytics only after selector validation and owner confirmation.
-4. Build local draft/media preparation and an editorial calendar independently of external publishing.
-5. Implement publishing only after an explicit approval record binds exact channel ID, post text, media SHA-256 hashes, and scheduled time; then add a visible final confirmation and an idempotency guard.
+- Client origin: `https://eitaayar.ir`; methods currently allowed by the client: `getMe`, `sendMessage`, and `sendFile`.
+- The token is stored locally using Windows DPAPI; it must never be committed, logged, pasted into chat, or included in a report.
+- Destination is the channel username/ID entered by the owner. The API client strips a leading `@` after validation.
+- Text-only publication is limited to 4,000 characters. One media file per post is supported; media captions are limited to 1,000 characters and uploads to 20 MB.
+- The client rejects redirects, bounds response size/time, and does not automatically retry network failures because the remote outcome may be ambiguous.
+- A successful API response is not independent proof of public visibility. The owner must inspect the intended channel after a real authorized test.
 
-No private messaging, login automation, private API, cookie/token scraping, or unapproved outbound action is permitted.
+## Approval and scheduled publication — v0.3.44
 
+- A draft must pass all seven manual content-QA checks.
+- Before enabling scheduled publication, the owner sees the full text, exact destination, local schedule time, and media name/size/SHA-256 in a separate review window.
+- The schedule stores the approved text hash, destination and media manifest. Before dispatch, Vitrin rechecks QA state, text hash, configured destination, asset list and file hashes.
+- The dispatcher checks due schedules every 30 seconds while the desktop app is running.
+- Vitrin must remain open and online at the scheduled time. A schedule more than 15 minutes late expires.
+- The schedule is marked as sending before network I/O. If the app stops during a send or the response is lost, the outcome is marked ambiguous and is never retried automatically.
+- Existing calendar rows without an explicitly confirmed EitaaYar destination remain internal-only.
+- The app records the API result; the owner should still verify the public post in Eitaa.
 
-## Public channel read-only path — v0.3.37
+## Not verified / not supported
 
-An optional read-only reader now fetches the public page `https://eitaa.com/{username}` for a username saved in the channel profile. It parses only public post cards, visible post text, post ID/date, view counts, and same-origin photo URLs. It does not authenticate, use cookies, read private chats, or make any changes to the channel.
+- Live authenticated EitaaYar delivery using the owner's real token and destination has not been independently verified in this development environment.
+- The owner's channel permissions, provider account status, quotas, and actual public post visibility remain to be checked on the owner's account.
+- Eitaa Web's authenticated channel selectors have not been accepted against the owner's live session.
+- Private-channel reading, full archive retrieval, multi-file albums, editing/deleting published posts, private inbox reading, personal replies, and direct messages are not supported in the active product.
+- GitHub CI tests and Windows startup smoke tests do not replace owner-account/live-network acceptance.
 
-Limitations:
-- Public channels only; private channels cannot be read by this path.
-- Reads up to five public HTML pages by default using the page's `before` cursor, deduplicates post IDs, and stops on an empty/repeated page. The UI reports the page count and warns when the configured page cap is reached; this is still not an unlimited full-history archive.
-- The parser depends on Eitaa's public HTML markup and is unofficial. If the markup changes, it may stop recognizing posts.
-- View counts are whatever the public page exposes; missing counts remain unknown, not zero.
-- This is separate from the Firefox Marionette connection to `web.eitaa.com`; opening the authenticated web app is not required for public-page reading.
-- No publishing, editing, deleting, media upload, or private messaging is enabled.
+## Safe acceptance sequence
+
+1. Confirm the downloaded EXE is the intended version and launch it on the owner's Windows machine.
+2. Enter the EitaaYar token only in Vitrin's local settings; run `getMe` and verify the returned bot identity.
+3. Confirm the exact channel destination in the provider panel and verify that the bot is permitted to publish there.
+4. Use a harmless, owner-approved test draft; pass QA and review the exact destination and complete payload.
+5. Publish one test post only after explicit owner confirmation; inspect the resulting public post and compare its text/media with the approved payload.
+6. Test scheduled dispatch only with a future test time while the app and network remain available.
+7. Never repeat a send whose outcome is ambiguous. Check the channel manually before deciding what to do next.
