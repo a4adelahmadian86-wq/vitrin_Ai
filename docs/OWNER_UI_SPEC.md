@@ -1,3 +1,5 @@
+> **یادداشت محدوده:** این مشخصات UI برای محصول جامع قدیمی نوشته شده و بخش‌های کسب‌وکار، پروژه، مشتری، سفارش و پیام خصوصی آن دیگر هدف محصول نیستند. رابط فعال باید فقط ابزارهای مدیریت کانال، تحقیق و تولید محتوا، کتابخانه، تقویم، QA، تنظیمات مدل و انتشار کانال را ارائه کند. مرجع فعال: `docs/ROADMAP.md` و `README.md`.
+
 # Owner Interface Specification — Vitrin
 
 Status: target UI requirements. The earlier PWA/Cloudflare deployment proposal is superseded by the owner's later explicit decision for a local Windows desktop product using Python and the persistent Firefox profile Vitrin-AI. The requirements below remain product goals where compatible.
