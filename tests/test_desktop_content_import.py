@@ -201,3 +201,52 @@ def test_desktop_media_call_sites_use_supported_keyword_arguments():
         assert not unsupported, f"{node.func.attr} has unsupported keywords: {sorted(unsupported)}"
 
 
+def test_approved_channel_publication_resolves_exact_linked_snapshot():
+    from types import SimpleNamespace
+
+    digest = "a" * 64
+    class Cursor:
+        def fetchone(self):
+            return {"detail": f"draft-1:{digest}"}
+
+    class Database:
+        def execute(self, _sql, params):
+            assert params == ("approval-1",)
+            return Cursor()
+
+    app = object.__new__(VitrinApp)
+    app.store = SimpleNamespace(db=Database())
+    snapshot = {"sha256": digest, "draft": {"qa_status": "passed"}, "assets": []}
+    app.operations = SimpleNamespace(
+        content_publication_snapshot=lambda content_id: snapshot if content_id == "draft-1" else None
+    )
+    assert app._approved_content_snapshot_for_publication("approval-1") is snapshot
+
+
+def test_approved_channel_publication_rejects_changed_snapshot_and_missing_link():
+    from types import SimpleNamespace
+    from vitrin_ai.eitaayar import EitaaYarError
+
+    class Cursor:
+        def __init__(self, detail): self.detail = detail
+        def fetchone(self): return {"detail": self.detail} if self.detail else None
+
+    class Database:
+        def __init__(self, detail): self.detail = detail
+        def execute(self, _sql, _params): return Cursor(self.detail)
+
+    app = object.__new__(VitrinApp)
+    app.store = SimpleNamespace(db=Database(f"draft-1:{'a' * 64}"))
+    app.operations = SimpleNamespace(
+        content_publication_snapshot=lambda _content_id: {
+            "sha256": "b" * 64, "draft": {"qa_status": "passed"}, "assets": []
+        }
+    )
+    with pytest.raises(EitaaYarError, match="پس از درخواست تأیید تغییر کرده‌اند"):
+        app._approved_content_snapshot_for_publication("approval-1")
+
+    app.store.db = Database(None)
+    with pytest.raises(EitaaYarError, match="به نسخه مشخصی"):
+        app._approved_content_snapshot_for_publication("approval-2")
+
+
