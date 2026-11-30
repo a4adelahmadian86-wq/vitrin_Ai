@@ -1661,6 +1661,10 @@ class VitrinApp:
                 return
             try:
                 channel = EitaaYarClient.validate_chat_id(channel)
+                if not draft["body"].strip() or len(draft["body"]) > 4000:
+                    raise OperationsError("متن پست باید غیرخالی و حداکثر ۴۰۰۰ نویسه باشد.")
+                token = self.eitaayar_token_store.load()
+                EitaaYarClient(token)  # Validate the stored token before creating a schedule.
                 assets = self.operations.list_content_assets(selected_id["value"])
                 if len(assets) > 1:
                     raise OperationsError("زمان‌بندی فعلاً فقط یک رسانه برای هر پست پشتیبانی می‌کند.")
@@ -1765,7 +1769,7 @@ class VitrinApp:
 
                 def confirm_schedule():
                     try:
-                        token = self.eitaayar_token_store.load()
+                        EitaaYarClient(token)
                         schedule_id = self.operations.plan_content_publication(
                             selected_id["value"], local_time.isoformat(timespec="minutes"),
                             owner_confirmed=True, destination=channel,
