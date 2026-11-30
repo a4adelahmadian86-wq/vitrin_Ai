@@ -24,6 +24,9 @@ def test_desktop_constructs_and_refreshes_before_showing_window(tmp_path, monkey
         assert app.start_button.winfo_exists()
         assert app.home_shell.winfo_exists()
         assert app.home_shell.winfo_manager() == "pack"
+        # Channel startup must not import or require legacy business-market evidence.
+        assert not hasattr(app, "w02_imported_count")
+        assert not hasattr(app, "w02_import_error")
         # Legacy project, business-operation, workflow and connection workspaces
         # must not be reachable through the owner-facing navigation.
         for hidden_frame in (
