@@ -43,8 +43,11 @@ def test_token_and_chat_id_validation():
     with pytest.raises(EitaaYarError):
         EitaaYarClient.validate_chat_id("@bad channel")
     assert EitaaYarClient.validate_chat_id("@my_channel") == "my_channel"
-    assert EitaaYarClient.validate_chat_id("123456789") == "123456789"
-    assert EitaaYarClient.validate_chat_id("-100123456789") == "-100123456789"
+    assert EitaaYarClient.validate_chat_id("@my_channel") == "my_channel"
+    with pytest.raises(EitaaYarError, match="نام کاربری عمومی کانال"):
+        EitaaYarClient.validate_chat_id("123456789")
+    with pytest.raises(EitaaYarError, match="نام کاربری عمومی کانال"):
+        EitaaYarClient.validate_chat_id("-100123456789")
 
 
 def test_get_me_uses_documented_endpoint_and_parses_bot():
@@ -61,7 +64,7 @@ def test_get_me_uses_documented_endpoint_and_parses_bot():
 
 def test_send_message_form_encodes_channel_and_verifies_response():
     opener = FakeOpener(response({"ok": True, "result": {
-        "message_id": 88, "chat": {"id": -10, "username": "my_channel"},
+        "message_id": 88, "chat": {"id": -10, "username": "my_channel", "type": "public"},
         "text": "سلام کانال"
     }}, "sendMessage"))
     client = EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener)
@@ -78,7 +81,7 @@ def test_send_message_rejects_non_success_and_text_mismatch():
     with pytest.raises(EitaaYarError):
         client.send_message("my_channel", "سلام")
     opener = FakeOpener(response({"ok": True, "result": {
-        "message_id": 88, "chat": {"username": "my_channel"}, "text": "متن دیگر"
+        "message_id": 88, "chat": {"username": "my_channel", "type": "public"}, "text": "متن دیگر"
     }}, "sendMessage"))
     with pytest.raises(EitaaYarError):
         EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener).send_message(
@@ -105,7 +108,7 @@ def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
     token = "bot123456:abcdefghijklmnop"
     url = f"https://eitaayar.ir/api/{token}/sendDocument"
     opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
-        "message_id": 91, "chat": {"id": -10, "username": "my_channel"}
+        "message_id": 91, "chat": {"id": -10, "username": "my_channel", "type": "public"}
     }}).encode(), url))
     source = tmp_path / "cover.png"
     source.write_bytes(b"fake-image")
@@ -139,7 +142,7 @@ def test_send_file_supports_native_server_scheduling(tmp_path):
     token = "bot123456:abcdefghijklmnop"
     url = f"https://eitaayar.ir/api/{token}/sendDocument"
     opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
-        "message_id": 91, "chat": {"id": -100123456789, "username": "my_channel"},
+        "message_id": 91, "chat": {"id": -100123456789, "username": "my_channel", "type": "public"},
         "caption": "کپشن زمان‌بندی‌شده"
     }}).encode(), url))
     source = tmp_path / "cover.png"
@@ -156,24 +159,31 @@ def test_send_file_supports_native_server_scheduling(tmp_path):
     verify_eitaayar_destination("my_channel", result)
 
 
-def test_destination_verification_requires_exact_username_or_numeric_id():
+def test_destination_verification_requires_public_channel_type_and_exact_username():
     from vitrin_ai.eitaayar import EitaaYarSendResult
-    username_result = EitaaYarSendResult(1, -10, "my_channel", "text", {})
-    verify_eitaayar_destination("@my_channel", username_result)
-    verify_eitaayar_destination("@MY_CHANNEL", username_result)
+    public_result = EitaaYarSendResult(
+        1, -10, "my_channel", "text", {}, chat_type="public"
+    )
+    verify_eitaayar_destination("@my_channel", public_result)
+    verify_eitaayar_destination("@MY_CHANNEL", public_result)
     with pytest.raises(EitaaYarError, match="نام کاربری مقصد"):
-        verify_eitaayar_destination("other_channel", username_result)
-    numeric_result = EitaaYarSendResult(1, -100123456789, "", "text", {})
-    verify_eitaayar_destination("-100123456789", numeric_result)
-    with pytest.raises(EitaaYarError, match="شناسه عددی مقصد"):
-        verify_eitaayar_destination("-100123456788", numeric_result)
+        verify_eitaayar_destination("other_channel", public_result)
+
+    private_result = EitaaYarSendResult(
+        1, 123456, "my_channel", "text", {}, chat_type="private"
+    )
+    with pytest.raises(EitaaYarError, match="عمومی‌بودن مقصد کانال"):
+        verify_eitaayar_destination("my_channel", private_result)
+
+    with pytest.raises(EitaaYarError, match="نام کاربری عمومی کانال"):
+        verify_eitaayar_destination("123456789", public_result)
 
 
 
 def test_send_message_rejects_missing_message_id_and_invalid_title():
     token = "bot123456:abcdefghijklmnop"
     opener = FakeOpener(response({"ok": True, "result": {
-        "chat": {"id": -10, "username": "my_channel"}, "text": "سلام"
+        "chat": {"id": -10, "username": "my_channel", "type": "public"}, "text": "سلام"
     }}, "sendMessage"))
     client = EitaaYarClient(token, opener=opener)
     with pytest.raises(EitaaYarError, match="شناسه پیام معتبر"):
@@ -186,7 +196,7 @@ def test_send_file_rejects_missing_message_id(tmp_path):
     token = "bot123456:abcdefghijklmnop"
     url = f"https://eitaayar.ir/api/{token}/sendDocument"
     opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
-        "chat": {"id": -10, "username": "my_channel"}, "caption": "کپشن"
+        "chat": {"id": -10, "username": "my_channel", "type": "public"}, "caption": "کپشن"
     }}).encode(), url))
     source = tmp_path / "cover.png"
     source.write_bytes(b"image")
@@ -232,7 +242,7 @@ def test_send_file_checks_approved_sha256_before_upload(tmp_path):
     digest = hashlib.sha256(b"approved-image-bytes").hexdigest()
     url = f"https://eitaayar.ir/api/{token}/sendDocument"
     opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
-        "message_id": 99, "chat": {"id": -10, "username": "my_channel"},
+        "message_id": 99, "chat": {"id": -10, "username": "my_channel", "type": "public"},
         "caption": "کپشن"
     }}).encode(), url))
     result = EitaaYarClient(token, opener=opener).send_file(
