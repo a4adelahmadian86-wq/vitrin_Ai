@@ -1672,6 +1672,9 @@ class VitrinApp:
                     raise OperationsError("زیرنویس رسانه باید حداکثر ۱۰۰۰ نویسه باشد.")
                 if not all(self.operations.verify_content_asset(asset) for asset in assets):
                     raise OperationsError("هش رسانه تغییر کرده است؛ زمان‌بندی مسدود شد.")
+                expected_snapshot_sha256 = self.operations.content_publication_snapshot_sha256(
+                    selected_id["value"]
+                )
             except (OperationsError, EitaaYarError) as exc:
                 messagebox.showerror("آماده‌سازی زمان‌بندی", str(exc), parent=window)
                 return
@@ -1773,6 +1776,7 @@ class VitrinApp:
                         schedule_id = self.operations.plan_content_publication(
                             selected_id["value"], local_time.isoformat(timespec="minutes"),
                             owner_confirmed=True, destination=channel,
+                            expected_snapshot_sha256=expected_snapshot_sha256,
                         )
                         if not self.operations.begin_scheduled_publication(schedule_id):
                             raise OperationsError("ثبت درخواست زمان‌بندی در وضعیت مورد انتظار ممکن نشد.")
