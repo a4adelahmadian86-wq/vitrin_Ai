@@ -348,7 +348,7 @@ class VitrinApp:
         self.backup_status.pack(side="right")
         ttk.Button(
             footer, text="تنظیم اتصال ایتایار",
-            command=self.show_ai_settings, style="Accent.TButton",
+            command=self.show_eitaayar_settings, style="Accent.TButton",
         ).pack(side="left", padx=(0, 6))
         ttk.Button(
             footer, text="تنظیم هوش مصنوعی", command=self.show_ai_settings,
@@ -357,6 +357,12 @@ class VitrinApp:
     def show_ai_settings(self):
         self.home.pack_forget()
         self.ai_tab.pack(fill="both", expand=True)
+        self.settings_notebook.select(self.ai_services_tab)
+
+    def show_eitaayar_settings(self):
+        self.home.pack_forget()
+        self.ai_tab.pack(fill="both", expand=True)
+        self.settings_notebook.select(self.eitaayar_tab)
 
     def show_home(self):
         self.ai_tab.pack_forget()
@@ -1838,8 +1844,8 @@ class VitrinApp:
             command=lambda: self.open_browser(EITAA_WEB), style="Accent.TButton",
         ).pack(side="right", padx=5)
         ttk.Button(
-            channel_actions, text="تنظیم اتصال هوش مصنوعی",
-            command=self.show_ai_settings,
+            channel_actions, text="تنظیم اتصال ایتایار",
+            command=self.show_eitaayar_settings,
         ).pack(side="right", padx=5)
         self.channel_connection_status = ttk.Label(
             channel_card, text="وضعیت ایتا: اتصال خودکار کانال در این نسخه فعال نیست.",
@@ -3127,8 +3133,16 @@ class VitrinApp:
 
     def _ai_tab(self):
         ttk.Button(self.ai_tab, text="بازگشت به صفحه اصلی", command=self.show_home).pack(anchor="w", pady=(0, 8))
-        ttk.Label(self.ai_tab, text="مسیرهای هوش مصنوعی و وضعیت اتصال",
+        ttk.Label(self.ai_tab, text="تنظیمات و اتصال‌ها",
                   style="Title.TLabel").pack(anchor="e", pady=(4, 12))
+        self.settings_notebook = ttk.Notebook(self.ai_tab)
+        self.settings_notebook.pack(fill="both", expand=True)
+        self.ai_services_tab = ttk.Frame(self.settings_notebook, padding=12)
+        self.eitaayar_tab = ttk.Frame(self.settings_notebook, padding=12)
+        self.settings_notebook.add(self.ai_services_tab, text="هوش مصنوعی")
+        self.settings_notebook.add(self.eitaayar_tab, text="اتصال ایتایار")
+        ttk.Label(self.ai_services_tab, text="مسیرهای هوش مصنوعی و وضعیت اتصال",
+                  style="Section.TLabel").pack(anchor="e", pady=(4, 12))
         warning = (
             "مسیر اصلی هوش مصنوعی: ChatGPT Web با حساب رایگان شما در Firefox و نمایه ثابت Vitrin-AI. "
             "گفت‌وگوی متنی رایگان است؛ دسترسی مدل‌ها و ابزارها، سرعت و محدودیت‌ها ممکن است با ظرفیت و سیاست حساب تغییر کند. "
@@ -3138,9 +3152,9 @@ class VitrinApp:
             "آزمون دسترسی سایت فقط پاسخ صفحه را بررسی می‌کند و ورود حساب یا امکان ارسال پیام را تضمین نمی‌کند.\n"
             "متن و فایل ارسالی به سرویس OpenAI می‌رود. اطلاعات محرمانه، پیام خصوصی مشتری، رمز یا داده مالی را بدون مجوز و بررسی تنظیمات حریم خصوصی وارد نکن."
         )
-        ttk.Label(self.ai_tab, text=warning, justify="right", style="Muted.TLabel",
+        ttk.Label(self.ai_services_tab, text=warning, justify="right", style="Muted.TLabel",
                   wraplength=980).pack(anchor="e", fill="x", pady=(0, 14))
-        selector = ttk.Frame(self.ai_tab)
+        selector = ttk.Frame(self.ai_services_tab)
         selector.pack(anchor="e", fill="x", pady=6)
         ttk.Label(selector, text="سرویس‌دهنده:", style="Section.TLabel").pack(side="right", padx=6)
         labels = {key: value["label"] for key, value in AI_WEB_PROVIDERS.items()}
@@ -3155,16 +3169,16 @@ class VitrinApp:
                    style="Accent.TButton").pack(side="right", padx=5)
         ttk.Button(selector, text="آزمون دسترسی همین اینترنت", command=self.probe_selected_ai_provider).pack(side="right", padx=5)
         self.ai_provider_info = ttk.Label(
-            self.ai_tab, text="", style="Muted.TLabel", justify="right", wraplength=980
+            self.ai_services_tab, text="", style="Muted.TLabel", justify="right", wraplength=980
         )
         self.ai_provider_info.pack(anchor="e", fill="x", pady=8)
         self.ai_status = ttk.Label(
-            self.ai_tab,
+            self.ai_services_tab,
             text="برای بررسی واقعی دسترسی، VPN را خاموش کن و «آزمون دسترسی همین اینترنت» را بزن.",
             style="Muted.TLabel", wraplength=980,
         )
         self.ai_status.pack(anchor="e", fill="x", pady=8)
-        controls = ttk.Frame(self.ai_tab)
+        controls = ttk.Frame(self.ai_services_tab)
         controls.pack(anchor="e", pady=8)
         ttk.Button(controls, text="ثبت پاسخ مأموریت انتخاب‌شده",
                    command=self.import_web_ai_response).pack(side="right", padx=4)
@@ -3173,7 +3187,7 @@ class VitrinApp:
         self._build_eitaayar_controls()
 
     def _build_groq_controls(self):
-        panel = ttk.LabelFrame(self.ai_tab, text="اتصال API با کنترل حریم خصوصی", padding=12)
+        panel = ttk.LabelFrame(self.ai_services_tab, text="اتصال API با کنترل حریم خصوصی", padding=12)
         panel.pack(fill="x", pady=12)
         ttk.Label(panel, text=(
             "Groq استنتاج را پیش‌فرض نگه نمی‌دارد، اما ممکن است برای پایش خطا/سوءاستفاده تا ۳۰ روز ثبت کند. "
@@ -3287,7 +3301,7 @@ class VitrinApp:
         threading.Thread(target=worker, daemon=True).start()
 
     def _build_eitaayar_controls(self):
-        panel = ttk.LabelFrame(self.ai_tab, text="اتصال مستقیم انتشار کانال از طریق ایتایار", padding=12)
+        panel = ttk.LabelFrame(self.eitaayar_tab, text="اتصال مستقیم انتشار کانال از طریق ایتایار", padding=12)
         panel.pack(fill="x", pady=12)
         ttk.Label(
             panel,
