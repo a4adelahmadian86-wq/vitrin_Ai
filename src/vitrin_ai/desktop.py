@@ -3738,6 +3738,10 @@ class VitrinApp:
                     )
                 else:
                     result = client.send_message(configured_channel, item["body"], title=item["title"])
+                # A successful API response is not sufficient: confirm that the
+                # returned chat is the exact destination approved in the calendar.
+                # A mismatch is treated as ambiguous and is never retried.
+                verify_eitaayar_destination(configured_channel, result)
             except Exception as exc:
                 error = str(exc)
 
