@@ -302,4 +302,25 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
     assert provider.calls[1]["task_type"] == "research"
     assert "https://example.com/trends" in provider.calls[1]["prompt"]
     assert result["stage_count"] == len(missions.get(mission_id)["plan"])
+    delivery = Path(result["artifact_path"]).read_text(encoding="utf-8")
+    assert "تحقیق عمومی:" in delivery
+    assert "به تحقیق عمومی Firefox متصل نبوده است" not in delivery
+    store.close()
+
+
+def test_legacy_non_channel_mission_is_blocked_by_executor(tmp_path, monkeypatch):
+    store, missions, mission_id = make_mission(tmp_path, monkeypatch)
+    missions.db.execute(
+        "UPDATE mission_runs SET scope='private_messages' WHERE id=?", (mission_id,)
+    )
+    missions.db.commit()
+    provider = FakeProvider()
+    executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
+
+    with pytest.raises(MissionExecutionError, match="خارج از دامنه"):
+        executor.build_approval_manifest(mission_id)
+    with pytest.raises(MissionExecutionError, match="خارج از دامنه"):
+        executor.execute(mission_id, approved_scope_sha256="0" * 64)
+
+    assert provider.calls == []
     store.close()
