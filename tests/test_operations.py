@@ -593,6 +593,7 @@ def test_adding_media_invalidates_an_already_planned_publication(tmp_path, monke
     ops.add_content_asset(draft_id, second)
     item = ops.get_content_calendar_item(schedule_id)
     assert item["status"] == "cancelled"
+    assert item["publication_state"] == "cancelled"
     assert len(ops.list_content_assets(draft_id)) == 2
     store.close()
 
