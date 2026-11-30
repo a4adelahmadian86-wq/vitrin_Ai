@@ -94,3 +94,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Fixed a durability gap in the content library: draft creation, revision edits, QA reviews and QA status updates now commit at the operation boundary. Added a close/reopen SQLite regression test that verifies the draft, revision history and QA record persist.
 
 - [x] Fail closed when channel-draft import lacks a complete ordered stage manifest, mismatches the approved plan, fails the final static quality gate, or has a changed final-stage artifact; regression tests cover missing manifests, valid final-stage import, and tampering.
+
+- Schedule invalidation now updates both the calendar status and publication_state to cancelled for media changes, revisions, QA failures and owner cancellation.
