@@ -276,6 +276,21 @@ def verify_eitaayar_destination(chat_id: str, result: EitaaYarSendResult) -> Non
         )
 
 
+def validate_eitaayar_channel_target(configured_username: str, profile_username: str) -> str:
+    """Require the publishing destination to match the configured public channel profile."""
+    if not str(profile_username or "").strip():
+        raise EitaaYarError(
+            "ابتدا نام کاربری عمومی کانال را در مشخصات کانال ثبت کن؛ انتشار بدون پروفایل کانال مجاز نیست."
+        )
+    configured = EitaaYarClient.validate_chat_id(configured_username)
+    expected = EitaaYarClient.validate_chat_id(profile_username)
+    if configured.casefold() != expected.casefold():
+        raise EitaaYarError(
+            "مقصد انتشار باید دقیقاً با نام کاربری عمومی ثبت‌شده در مشخصات کانال یکسان باشد."
+        )
+    return configured
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
