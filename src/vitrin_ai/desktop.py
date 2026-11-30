@@ -3725,12 +3725,16 @@ class VitrinApp:
                 raise EitaaYarError("متن انتشار باید حداکثر ۴۰۰۰ نویسه باشد.")
             token = self.eitaayar_token_store.load()
         except (EitaaYarError, OSError, ValueError) as exc:
-            if self.operations.begin_scheduled_publication(schedule_id):
-                self.operations.fail_scheduled_publication(schedule_id, str(exc), ambiguous=False)
-            self.mission_status.configure(text=f"زمان‌بندی {item['title']} متوقف شد: {exc}")
+            self.operations.reject_ready_scheduled_publication(schedule_id, str(exc))
+            self.mission_status.configure(text=f"زمان‌بندی {item['title']} پیش از ارسال متوقف شد: {exc}")
             return
 
-        if not self.operations.begin_scheduled_publication(schedule_id):
+        try:
+            if not self.operations.begin_scheduled_publication(schedule_id):
+                return
+        except OperationsError as exc:
+            self.operations.reject_ready_scheduled_publication(schedule_id, str(exc))
+            self.mission_status.configure(text=f"زمان‌بندی {item['title']} پیش از ارسال متوقف شد: {exc}")
             return
         self._scheduled_publications_running.add(schedule_id)
         self.mission_status.configure(text=f"در حال انتشار زمان‌بندی‌شده: {item['title']}…")
