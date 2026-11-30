@@ -50,6 +50,22 @@ class WebAIHandoff:
                 paragraphs.append(value)
         return "\n".join(paragraphs)
 
+    @staticmethod
+    def _attachment_digest(path: Path, name: str, expected_size: int) -> str:
+        digest = hashlib.sha256()
+        size = 0
+        with path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                size += len(chunk)
+                if size > 100 * 1024 * 1024:
+                    raise WebAIHandoffError(
+                        f"حجم پیوست از سقف امن ۱۰۰ مگابایت عبور کرده است: {name}"
+                    )
+                digest.update(chunk)
+        if size != expected_size:
+            raise WebAIHandoffError(f"اندازه فایل پس از ثبت تغییر کرده است: {name}")
+        return digest.hexdigest()
+
     def _read_attachments(self, mission: dict[str, Any]) -> str:
         chunks: list[str] = []
         total = 0
@@ -57,11 +73,8 @@ class WebAIHandoff:
             path = Path(item["stored_path"])
             if not path.is_file():
                 raise WebAIHandoffError(f"فایل مستندات پیدا نشد: {item['name']}")
-            digest = hashlib.sha256()
-            with path.open("rb") as handle:
-                for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-                    digest.update(chunk)
-            if digest.hexdigest() != item["sha256"]:
+            expected_size = int(item.get("size_bytes", -1))
+            if self._attachment_digest(path, item["name"], expected_size) != item["sha256"]:
                 raise WebAIHandoffError(f"محتوای فایل پس از ثبت تغییر کرده است: {item['name']}")
             suffix = path.suffix.lower()
             if suffix == ".docx":
@@ -80,6 +93,10 @@ class WebAIHandoff:
                     f"قالب فایل «{item['name']}» هنوز استخراج متن آزموده‌شده ندارد؛ "
                     "برای جلوگیری از نادیده‌گرفتن مستندات، آماده‌سازی متوقف شد."
                 )
+            # Re-hash after extraction to detect replacement while the document
+            # was being parsed or read.
+            if self._attachment_digest(path, item["name"], expected_size) != item["sha256"]:
+                raise WebAIHandoffError(f"محتوای فایل هنگام استخراج تغییر کرده است: {item['name']}")
             text = text[:self.MAX_FILE_CHARS]
             total += len(text)
             if total > self.MAX_TOTAL_CONTEXT:
