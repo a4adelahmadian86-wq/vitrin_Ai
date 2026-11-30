@@ -827,7 +827,7 @@ class BusinessOperations:
             )
             self.store._event("content_asset.added", content_id, f"{asset_id}:{digest}")
             cancelled = self.db.execute(
-                """UPDATE content_calendar SET status='cancelled',updated_at=?
+                """UPDATE content_calendar SET status='cancelled',publication_state='cancelled',updated_at=?
                    WHERE content_id=? AND status='planned'
                      AND publication_state IN ('internal','ready')""",
                 (now, content_id),
@@ -888,7 +888,7 @@ class BusinessOperations:
             self.db.execute("DELETE FROM content_assets WHERE id=?", (asset_id,))
             self.store._event("content_asset.deleted", row["content_id"], asset_id)
             cancelled = self.db.execute(
-                """UPDATE content_calendar SET status='cancelled',updated_at=?
+                """UPDATE content_calendar SET status='cancelled',publication_state='cancelled',updated_at=?
                    WHERE content_id=? AND status='planned'
                      AND publication_state IN ('internal','ready')""",
                 (utc_now(), row["content_id"]),
@@ -1009,7 +1009,7 @@ class BusinessOperations:
              json.dumps(normalized_sources, ensure_ascii=False), now, content_id),
         )
         cancelled = self.db.execute(
-            """UPDATE content_calendar SET status='cancelled',updated_at=?
+            """UPDATE content_calendar SET status='cancelled',publication_state='cancelled',updated_at=?
                WHERE content_id=? AND status='planned'
                  AND publication_state IN ('internal','ready')""",
             (now, content_id),
@@ -1320,7 +1320,7 @@ class BusinessOperations:
 
     def cancel_content_schedule(self, schedule_id: str) -> None:
         cursor = self.db.execute(
-            """UPDATE content_calendar SET status='cancelled',updated_at=?
+            """UPDATE content_calendar SET status='cancelled',publication_state='cancelled',updated_at=?
                WHERE id=? AND status='planned'
                  AND publication_state NOT IN ('sending','published','remote_scheduled','ambiguous')""",
             (utc_now(), schedule_id),
@@ -1353,7 +1353,7 @@ class BusinessOperations:
             (status, now, content_id),
         )
         cancelled = self.db.execute(
-            """UPDATE content_calendar SET status='cancelled',updated_at=?
+            """UPDATE content_calendar SET status='cancelled',publication_state='cancelled',updated_at=?
                WHERE content_id=? AND status='planned'
                  AND publication_state IN ('internal','ready')""",
             (now, content_id),
@@ -1399,7 +1399,7 @@ class BusinessOperations:
         cancelled = 0
         if result != "passed":
             cancelled = self.db.execute(
-                """UPDATE content_calendar SET status='cancelled',updated_at=?
+                """UPDATE content_calendar SET status='cancelled',publication_state='cancelled',updated_at=?
                    WHERE content_id=? AND status='planned'
                      AND publication_state IN ('internal','ready')""",
                 (now, content_id),
