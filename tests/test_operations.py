@@ -703,3 +703,42 @@ def test_media_import_stream_enforces_size_limit_even_if_file_grows_after_stat(
     asset_dir = tmp_path / "bounded-assets" / "content-assets" / draft_id
     assert not asset_dir.exists() or list(asset_dir.iterdir()) == []
     store.close()
+
+
+def test_content_draft_revision_and_qa_are_durable_after_database_reopen(tmp_path):
+    database = tmp_path / "durable-content.sqlite3"
+    store = Store(database)
+    ops = BusinessOperations(store)
+    draft_id = ops.create_content_draft(
+        title="عنوان اولیه", body="متن اولیه", sources=["https://example.com/source"]
+    )
+    store.close()
+
+    reopened = Store(database)
+    ops = BusinessOperations(reopened)
+    draft = ops.get_content_draft(draft_id)
+    assert draft["title"] == "عنوان اولیه"
+    assert draft["body"] == "متن اولیه"
+    revision = ops.update_content_draft(
+        draft_id, title="عنوان اصلاح‌شده", body="متن اصلاح‌شده"
+    )
+    assert revision == 1
+    review_id = ops.record_content_qa(
+        draft_id, {key: True for key in ops.CONTENT_QA_CHECKS},
+        notes="بازبینی کامل مالک",
+    )
+    assert review_id
+    reopened.close()
+
+    final_store = Store(database)
+    final_ops = BusinessOperations(final_store)
+    final_draft = final_ops.get_content_draft(draft_id)
+    assert final_draft["title"] == "عنوان اصلاح‌شده"
+    assert final_draft["body"] == "متن اصلاح‌شده"
+    assert final_draft["qa_status"] == "passed"
+    revisions = final_ops.list_content_revisions(draft_id)
+    assert len(revisions) == 1
+    assert revisions[0]["title"] == "عنوان اولیه"
+    assert revisions[0]["body"] == "متن اولیه"
+    assert final_ops.list_content_qa_reviews(draft_id)[0]["id"] == review_id
+    final_store.close()
