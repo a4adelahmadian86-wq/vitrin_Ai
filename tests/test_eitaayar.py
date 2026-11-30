@@ -211,8 +211,8 @@ def test_multipart_filename_handles_windows_paths_and_control_chars():
     assert "\t" not in cleaned
     assert cleaned == "bad_name.png"
 
-    cleaned = _safe_multipart_filename("bad\\x7fname.png")
-    assert "\\x7f" not in cleaned
+    cleaned = _safe_multipart_filename("bad\x7fname.png")
+    assert "\x7f" not in cleaned
     assert cleaned == "bad_name.png"
 
 
