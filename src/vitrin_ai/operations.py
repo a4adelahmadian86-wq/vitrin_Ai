@@ -1253,39 +1253,50 @@ class BusinessOperations:
         return expired
 
     def begin_scheduled_publication(self, schedule_id: str) -> bool:
-        item = self.get_content_calendar_item(schedule_id)
-        if item is None or item["status"] != "planned" or item["publication_state"] != "ready":
-            return False
-        if item["qa_status"] != "passed":
-            raise OperationsError("QA محتوا پس از زمان‌بندی تغییر کرده است؛ انتشار متوقف شد.")
-        current_body_digest = hashlib.sha256(item["body"].encode("utf-8")).hexdigest()
-        if current_body_digest != item["approved_body_sha256"]:
-            raise OperationsError("متن پست پس از تأیید زمان‌بندی تغییر کرده است؛ انتشار متوقف شد.")
-        current_assets = self.list_content_assets(item["content_id"])
-        current_snapshot = [
-            {
-                "id": asset["id"], "name": asset["name"],
-                "stored_path": asset["stored_path"], "mime_type": asset["mime_type"],
-                "size_bytes": asset["size_bytes"], "sha256": asset["sha256"],
-            }
-            for asset in current_assets
-        ]
-        if current_snapshot != item["attachments"]:
-            raise OperationsError("رسانه‌های پست پس از تأیید زمان‌بندی تغییر کرده‌اند؛ انتشار متوقف شد.")
-        if not all(self.verify_content_asset(asset) for asset in current_assets):
-            raise OperationsError("تمامیت رسانه پس از تأیید زمان‌بندی تغییر کرده است؛ انتشار متوقف شد.")
-        now = utc_now()
-        cursor = self.db.execute(
-            """UPDATE content_calendar SET publication_state='sending',
-               attempted_at=?,publication_error='',updated_at=?
-               WHERE id=? AND status='planned' AND publication_state='ready'""",
-            (now, now, schedule_id),
-        )
-        if cursor.rowcount != 1:
-            return False
-        self._event("content_calendar.send_started", schedule_id)
-        self.db.commit()
-        return True
+        # Acquire SQLite's write reservation before reading the reviewed content.
+        # This prevents another Vitrin instance from editing the draft or its QA
+        # between validation and the atomic transition to "sending".
+        try:
+            self.db.execute("BEGIN IMMEDIATE")
+            item = self.get_content_calendar_item(schedule_id)
+            if item is None or item["status"] != "planned" or item["publication_state"] != "ready":
+                self.db.rollback()
+                return False
+            if item["qa_status"] != "passed":
+                raise OperationsError("QA محتوا پس از زمان‌بندی تغییر کرده است؛ انتشار متوقف شد.")
+            current_body_digest = hashlib.sha256(item["body"].encode("utf-8")).hexdigest()
+            if current_body_digest != item["approved_body_sha256"]:
+                raise OperationsError("متن پست پس از تأیید زمان‌بندی تغییر کرده است؛ انتشار متوقف شد.")
+            current_assets = self.list_content_assets(item["content_id"])
+            current_snapshot = [
+                {
+                    "id": asset["id"], "name": asset["name"],
+                    "stored_path": asset["stored_path"], "mime_type": asset["mime_type"],
+                    "size_bytes": asset["size_bytes"], "sha256": asset["sha256"],
+                }
+                for asset in current_assets
+            ]
+            if current_snapshot != item["attachments"]:
+                raise OperationsError("رسانه‌های پست پس از تأیید زمان‌بندی تغییر کرده‌اند؛ انتشار متوقف شد.")
+            if not all(self.verify_content_asset(asset) for asset in current_assets):
+                raise OperationsError("تمامیت رسانه پس از تأیید زمان‌بندی تغییر کرده است؛ انتشار متوقف شد.")
+            now = utc_now()
+            cursor = self.db.execute(
+                """UPDATE content_calendar SET publication_state='sending',
+                   attempted_at=?,publication_error='',updated_at=?
+                   WHERE id=? AND status='planned' AND publication_state='ready'""",
+                (now, now, schedule_id),
+            )
+            if cursor.rowcount != 1:
+                self.db.rollback()
+                return False
+            self._event("content_calendar.send_started", schedule_id)
+            self.db.commit()
+            return True
+        except Exception:
+            if self.db.in_transaction:
+                self.db.rollback()
+            raise
 
     def complete_remote_scheduled_publication(
         self, schedule_id: str, *, message_id: str | int | None,
