@@ -148,6 +148,20 @@ def test_extract_selected_topic_draft_rejects_invalid_or_unsafe_payloads():
 
 
 
+
+def test_extract_selected_topic_draft_rejects_multiline_title():
+    payload = """[[VITRIN_SELECTED_TOPIC_DRAFT]]
+    {
+      "selected_topic": "موضوع",
+      "title": "عنوان\\nدوم",
+      "body": "عنوان\\nدوم\\nمتن"
+    }
+    [[/VITRIN_SELECTED_TOPIC_DRAFT]]"""
+    with pytest.raises(ValueError, match="عنوان پست باید تک‌خطی"):
+        extract_selected_topic_draft(payload)
+
+
+
 def test_extract_selected_topic_draft_requires_title_on_its_own_first_line():
     payload = """[[VITRIN_SELECTED_TOPIC_DRAFT]]
     {
