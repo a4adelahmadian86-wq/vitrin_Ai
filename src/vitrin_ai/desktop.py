@@ -1775,6 +1775,7 @@ class VitrinApp:
                         command=lambda: self._open_local_file(
                             assets[0]["stored_path"],
                             expected_sha256=assets[0]["sha256"],
+                                    filename=assets[0]["name"],
                             expected_size=assets[0]["size_bytes"], parent=review,
                         ),
                     ).pack(anchor="e", padx=16, pady=4)
@@ -3622,6 +3623,8 @@ class VitrinApp:
                         client.send_file(
                             channel, Path(attachment_paths[0]), caption=item["message"],
                             expected_sha256=approved_assets[0]["sha256"],
+                        filename=approved_assets[0]["name"],
+                            filename=approved_assets[0]["name"],
                         )
                         if attachment_paths
                         else client.send_message(channel, item["message"])
