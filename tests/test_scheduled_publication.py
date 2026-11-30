@@ -455,6 +455,28 @@ def test_owner_can_record_remote_schedule_cancelled_in_eitaayar_panel(tmp_path, 
         store.close()
 
 
+
+def test_begin_scheduled_publication_rechecks_title_and_sources_snapshot(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
+    try:
+        schedule_id = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+        item = operations.get_content_calendar_item(schedule_id)
+        assert item["approved_snapshot_sha256"] == operations.content_publication_snapshot_sha256(content_id)
+        store.db.execute(
+            "UPDATE content_drafts SET title=? WHERE id=?",
+            ("عنوان تغییرکرده بدون بازبینی", content_id),
+        )
+        store.db.commit()
+        with pytest.raises(OperationsError, match="عنوان، متن، منابع"):
+            operations.begin_scheduled_publication(schedule_id)
+        assert operations.get_content_calendar_item(schedule_id)["publication_state"] == "ready"
+    finally:
+        store.close()
+
+
+
 def test_begin_scheduled_publication_rechecks_body_hash_before_claim(tmp_path, monkeypatch):
     store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
     try:
