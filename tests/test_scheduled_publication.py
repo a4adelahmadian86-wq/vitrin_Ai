@@ -57,6 +57,33 @@ def test_scheduled_publication_claim_is_atomic_and_completed_once(tmp_path, monk
         store.close()
 
 
+
+def test_scheduled_claim_holds_sqlite_write_lock_during_revalidation(tmp_path, monkeypatch):
+    import sqlite3
+
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
+    contender = sqlite3.connect(store.path, timeout=0.05)
+    try:
+        schedule_id = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+        original_get = operations.get_content_calendar_item
+
+        def inspect_under_lock(item_id):
+            assert store.db.in_transaction
+            with pytest.raises(sqlite3.OperationalError, match="locked"):
+                contender.execute("BEGIN IMMEDIATE")
+            return original_get(item_id)
+
+        monkeypatch.setattr(operations, "get_content_calendar_item", inspect_under_lock)
+        assert operations.begin_scheduled_publication(schedule_id) is True
+        assert operations.get_content_calendar_item(schedule_id)["publication_state"] == "sending"
+    finally:
+        contender.close()
+        store.close()
+
+
+
 def test_ambiguous_and_interrupted_schedules_are_never_retried(tmp_path, monkeypatch):
     store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
     try:
