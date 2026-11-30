@@ -136,7 +136,7 @@ def test_qwen_evaluation_request_uses_supported_hidden_reasoning_format(monkeypa
     class Response:
         def __enter__(self): return self
         def __exit__(self, *args): return False
-        def read(self, size):
+        def read(self, size=-1):
             return json.dumps({"choices": [{"message": {"content": "پاسخ ارزیابی"}}]}).encode()
 
     class FakeOpener:
