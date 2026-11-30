@@ -76,3 +76,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Delivery reports now state the actual number of captured search snippets and visible pages, and explicitly say when no public research was recorded instead of implying that browsing succeeded.
 
 - The S02 research quality gate now blocks completion if captured public evidence was supplied but the output does not cite any approved URL. Unapproved or invented URLs remain blocked.
+
+- Windows packaging workflow now keeps repository write permission confined to a separate release job that runs only after the tested EXE artifact has been built; PR/build jobs use read-only repository permissions.
