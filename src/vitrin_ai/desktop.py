@@ -2114,6 +2114,13 @@ class VitrinApp:
                     parent=window,
                 )
                 return
+            if not draft["body"].strip() or len(draft["body"]) > 4000:
+                messagebox.showwarning(
+                    "متن نامعتبر است",
+                    "متن پست باید غیرخالی و حداکثر ۴۰۰۰ نویسه باشد.",
+                    parent=window,
+                )
+                return
             assets = self.operations.list_content_assets(selected_id["value"])
             if len(assets) > 1:
                 messagebox.showwarning(
@@ -2134,6 +2141,8 @@ class VitrinApp:
                     messagebox.showerror("تمامیت رسانه", "هش رسانه تغییر کرده است؛ ارسال مسدود شد.", parent=window)
                     return
             try:
+                token = self.eitaayar_token_store.load()
+                EitaaYarClient(token)  # Validate the stored token format before asking for approval.
                 channel = EitaaYarClient.validate_chat_id(channel)
                 approval_id = self.store.add_approval(
                     destination=f"eitaayar:{channel}",
