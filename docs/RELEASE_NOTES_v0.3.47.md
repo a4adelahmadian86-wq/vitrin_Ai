@@ -117,3 +117,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - Structured draft extraction now requires the title to occupy the complete first line, preventing title-prefix collisions from being imported as publishable copy; a regression test covers the case.
 
 - EitaaYar media upload now targets the documented `sendDocument` method with multipart field `file` (official API reference: https://eitaayar.ir/assets/download/API_eitaayar.ir.pdf), replacing the legacy `sendFile` endpoint assumption.
+
+- Scheduled publication claims now acquire a SQLite write reservation before re-reading QA, approved text and media metadata; this closes the cross-instance edit window between validation and the durable send-start event. A regression test verifies a second writer cannot acquire the lock during revalidation.
