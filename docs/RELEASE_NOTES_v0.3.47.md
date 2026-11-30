@@ -78,3 +78,5 @@ GitHub Actions برای این شاخه هنوز هیچ مرحله‌ای از j
 - The S02 research quality gate now blocks completion if captured public evidence was supplied but the output does not cite any approved URL. Unapproved or invented URLs remain blocked.
 
 - Windows packaging workflow now keeps repository write permission confined to a separate release job that runs only after the tested EXE artifact has been built; PR/build jobs use read-only repository permissions.
+
+- Replaced the previous process-alive-only EXE check with a deterministic hidden startup mode: the packaged binary constructs the real Tk UI, verifies critical channel controls and the bundled W02 evidence file/import, then exits with a meaningful status code.
