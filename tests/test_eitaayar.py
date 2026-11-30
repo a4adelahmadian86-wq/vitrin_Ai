@@ -195,10 +195,11 @@ def test_send_file_rejects_missing_message_id(tmp_path):
 
 
 
+
 def test_multipart_filename_rejects_header_injection_characters():
-    cleaned = _safe_multipart_filename('cover"\\\\name.png\\r\\nX-Evil: yes')
+    cleaned = _safe_multipart_filename('cover"\\name.png\r\nX-Evil: yes')
     assert '"' not in cleaned
-    assert "\\\\" not in cleaned
-    assert "\\r" not in cleaned
-    assert "\\n" not in cleaned
+    assert "\\" not in cleaned
+    assert "\r" not in cleaned
+    assert "\n" not in cleaned
     assert cleaned.endswith("name.png__X-Evil: yes")
