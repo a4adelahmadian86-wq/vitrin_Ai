@@ -3504,7 +3504,36 @@ class VitrinApp:
         body = ttk.Frame(window, padding=18)
         body.pack(fill="both", expand=True)
         ttk.Label(body, text="درخواست تأیید پیام بیرونی", style="Title.TLabel").pack(anchor="e", pady=(0, 12))
+        eitaa_publication = str(item["destination"]).startswith("eitaayar:")
+        linked_snapshot = None
+        snapshot_error = ""
+        if eitaa_publication:
+            try:
+                linked_snapshot = self._approved_content_snapshot_for_publication(item["id"])
+            except EitaaYarError as exc:
+                snapshot_error = str(exc)
         ttk.Label(body, text=f"مقصد دقیق: {item['destination']}", wraplength=700).pack(anchor="e", fill="x", pady=5)
+        if linked_snapshot:
+            linked_draft = linked_snapshot["draft"]
+            ttk.Label(
+                body, text=f"عنوان پست: {linked_draft['title']}",
+                style="Section.TLabel", wraplength=700, justify="right",
+            ).pack(anchor="e", fill="x", pady=4)
+            linked_sources = linked_draft.get("sources", [])
+            source_text = "\n".join(linked_sources[:5]) if linked_sources else "منبع ثبت‌شده ندارد"
+            ttk.Label(
+                body, text=f"منابع ثبت‌شده:\n{source_text}",
+                style="Muted.TLabel", wraplength=700, justify="right",
+            ).pack(anchor="e", fill="x", pady=4)
+            ttk.Label(
+                body, text=f"QA: موفق | SHA-256 نسخه: {linked_snapshot['sha256'][:16]}…",
+                style="Muted.TLabel",
+            ).pack(anchor="e", pady=3)
+        elif snapshot_error:
+            ttk.Label(
+                body, text=f"تأیید قبلی دیگر معتبر نیست: {snapshot_error}",
+                style="Muted.TLabel", wraplength=700, justify="right",
+            ).pack(anchor="e", fill="x", pady=5)
         ttk.Label(body, text=f"شناسه درخواست: {item['id']}", style="Muted.TLabel").pack(anchor="e", pady=3)
         ttk.Label(body, text="متن کامل پیام:", style="Muted.TLabel").pack(anchor="e", pady=(12, 4))
         message_box = tk.Text(body, height=12, wrap="word", font=("Segoe UI", 10),
@@ -3535,8 +3564,13 @@ class VitrinApp:
                   style="Muted.TLabel", wraplength=700).pack(anchor="e", fill="x", pady=5)
         controls = ttk.Frame(body)
         controls.pack(fill="x", pady=(12, 0))
-        ttk.Button(controls, text="تأیید همین محتوا", style="Accent.TButton",
-                   command=lambda: self._popup_decide(item["id"], "approved", window)).pack(side="right", padx=4)
+        approve_button = ttk.Button(
+            controls, text="تأیید همین محتوا", style="Accent.TButton",
+            command=lambda: self._popup_decide(item["id"], "approved", window),
+        )
+        approve_button.pack(side="right", padx=4)
+        if eitaa_publication and snapshot_error:
+            approve_button.configure(state="disabled")
         ttk.Button(controls, text="رد درخواست",
                    command=lambda: self._popup_decide(item["id"], "rejected", window)).pack(side="right", padx=4)
         ttk.Button(controls, text="ویرایش",
