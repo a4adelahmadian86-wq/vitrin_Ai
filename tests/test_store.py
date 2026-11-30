@@ -73,6 +73,20 @@ def test_approval_is_bound_to_exact_destination_and_message():
     assert first != changed_destination
 
 
+
+def test_approval_record_can_join_an_atomic_owner_snapshot_link_transaction(tmp_path: Path):
+    store = Store(tmp_path / "approval-atomic.sqlite3")
+    approval_id = store.add_approval(
+        "eitaayar:my_channel", "متن تأییدشده", commit=False
+    )
+    assert store.db.in_transaction
+    assert any(item["id"] == approval_id for item in store.list_approvals())
+    store.db.rollback()
+    assert store.list_approvals() == []
+    store.close()
+
+
+
 def test_attachment_bytes_are_hashed_not_just_file_paths(tmp_path: Path):
     attachment = tmp_path / "draft.txt"
     attachment.write_text("نسخه اول", encoding="utf-8")
