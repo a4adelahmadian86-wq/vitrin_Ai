@@ -156,8 +156,16 @@ class EitaaYarClient:
         if date is not None and (type(date) is not int or date <= 0):
             raise EitaaYarError("زمان‌بندی API باید timestamp مثبت باشد.")
         content = path.read_bytes()
+        if not content or len(content) > MAX_UPLOAD_BYTES:
+            raise EitaaYarError("اندازه فایل هنگام خواندن تغییر کرده یا از سقف ۲۰ مگابایت فراتر رفته است.")
         boundary = "----VitrinAI" + uuid.uuid4().hex
         mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        # Never place an owner-controlled filename in a MIME header: CR/LF and
+        # quotes can corrupt multipart headers. Keep only a short safe extension.
+        suffix = path.suffix.lower()
+        if not re.fullmatch(r"\.[a-z0-9]{1,10}", suffix):
+            suffix = ".bin"
+        upload_name = "attachment" + suffix
         parts = []
         for name, value in (
             ("chat_id", destination),
@@ -174,7 +182,7 @@ class EitaaYarClient:
                 ])
         parts.extend([
             f"--{boundary}\r\n".encode(),
-            f'Content-Disposition: form-data; name="file"; filename="{path.name}"\r\n'.encode(),
+            f'Content-Disposition: form-data; name="file"; filename="{upload_name}"\r\n'.encode(),
             f"Content-Type: {mime}\r\n\r\n".encode(),
             content + b"\r\n",
             f"--{boundary}--\r\n".encode(),
