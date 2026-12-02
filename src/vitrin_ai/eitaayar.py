@@ -178,7 +178,7 @@ class EitaaYarClient:
                 parts.extend([
                     f"--{boundary}\r\n".encode(),
                     f'Content-Disposition: form-data; name="{name}"\r\n\r\n'.encode(),
-                    value.encode("utf-8") + b"\r\n",
+                    str(value).encode("utf-8") + b"\r\n",
                 ])
         parts.extend([
             f"--{boundary}\r\n".encode(),
