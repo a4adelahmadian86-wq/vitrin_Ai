@@ -40,6 +40,14 @@ class EitaaYarSendResult:
     raw: dict[str, Any]
 
 
+def _safe_upload_filename(original_name: str) -> str:
+    """Return a MIME-safe upload name without trusting user-controlled path text."""
+    suffix = Path(original_name).suffix.lower()
+    if not re.fullmatch(r"\.[a-z0-9]{1,10}", suffix):
+        suffix = ".bin"
+    return "attachment" + suffix
+
+
 class EitaaYarClient:
     """Small client for the documented EitaaYar Bot API.
 
@@ -160,12 +168,8 @@ class EitaaYarClient:
             raise EitaaYarError("اندازه فایل هنگام خواندن تغییر کرده یا از سقف ۲۰ مگابایت فراتر رفته است.")
         boundary = "----VitrinAI" + uuid.uuid4().hex
         mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-        # Never place an owner-controlled filename in a MIME header: CR/LF and
-        # quotes can corrupt multipart headers. Keep only a short safe extension.
-        suffix = path.suffix.lower()
-        if not re.fullmatch(r"\.[a-z0-9]{1,10}", suffix):
-            suffix = ".bin"
-        upload_name = "attachment" + suffix
+        # Never place an owner-controlled filename in a MIME header.
+        upload_name = _safe_upload_filename(path.name)
         parts = []
         for name, value in (
             ("chat_id", destination),
