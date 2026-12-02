@@ -102,7 +102,7 @@ def test_send_file_never_places_untrusted_filename_in_multipart_header(tmp_path)
     opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
         "message_id": 92, "chat": {"username": "my_channel"}
     }}).encode(), url))
-    source = tmp_path / ('cover"' + "\\r\\n" + 'X-Injected: yes.png')
+    source = tmp_path / ('cover"' + "\r\n" + 'X-Injected: yes.png')
     source.write_bytes(b"image-bytes")
     EitaaYarClient(token, opener=opener).send_file("my_channel", source)
     assert b'filename="attachment.png"' in opener.request.data
