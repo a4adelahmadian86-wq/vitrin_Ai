@@ -129,7 +129,7 @@ def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
     assert b'name="date"' in opener.request.data
     assert b'1790000000' in opener.request.data
     assert b'name="disable_notification"' in opener.request.data
-    assert b'name="file"; filename="cover.png"' in opener.request.data
+    assert b'name="file"; filename="attachment.png"' in opener.request.data
     assert b"fake-image" in opener.request.data
     assert "multipart/form-data" in opener.request.get_header("Content-type")
 
