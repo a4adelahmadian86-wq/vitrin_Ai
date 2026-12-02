@@ -19,7 +19,7 @@
 - Existing calendar rows created before this version remain internal-only and will not be auto-published.
 - One media file per post; media caption maximum 1,000 characters; text-only message maximum 4,000 characters.
 - Live authenticated EitaaYar delivery is not performed in CI and has not been independently verified in this environment.
-- Windows executable publication is conditional on the Windows test suite and the packaged 15-second startup smoke test passing; source presence alone is not a downloadable release.
+- Verified on 2026-12-02: Linux CI passed (197 passed, 3 skipped); Windows CI passed (200 passed); PyInstaller produced a 14.95 MB `Vitrin.exe`; the packaged executable remained running through the 15-second startup smoke test. The successful workflow uploaded the executable artifact. Live authenticated delivery to the owner's Eitaa channel remains unverified.
 - Media requests now pass the documented optional Unix `date`, `title`, and `disable_notification` fields. Server-side media scheduling remains disabled until the provider behavior is verified with its test facility/live account.
-- Windows packaging now targets the currently supported Windows Server 2025 hosted runner; the release remains gated on Windows tests and the packaged startup smoke test.
-- Release candidate rebuilt from the fully reconciled channel-only source baseline; publication of the EXE remains conditional on all Windows checks passing.
+- Windows packaging uses the Windows Server 2025 hosted runner; the Windows test suite and packaged startup smoke test both passed for this build.
+- The settings screen now separates the AI provider settings from the dedicated EitaaYar channel-connection tab. The EitaaYar multipart upload now uses a sanitized filename and rechecks the actual byte count after reading the file.
