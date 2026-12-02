@@ -96,6 +96,19 @@ def test_redirect_is_not_followed():
         client.get_me()
 
 
+def test_send_file_never_places_untrusted_filename_in_multipart_header(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    url = f"https://eitaayar.ir/api/{token}/sendFile"
+    opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
+        "message_id": 92, "chat": {"username": "my_channel"}
+    }}).encode(), url))
+    source = tmp_path / 'cover"\\r\\nX-Injected: yes.png'
+    source.write_bytes(b"image-bytes")
+    EitaaYarClient(token, opener=opener).send_file("my_channel", source)
+    assert b'filename="attachment.png"' in opener.request.data
+    assert b"X-Injected: yes" not in opener.request.data
+
+
 def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
     token = "bot123456:abcdefghijklmnop"
     url = f"https://eitaayar.ir/api/{token}/sendFile"
