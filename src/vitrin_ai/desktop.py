@@ -1826,10 +1826,36 @@ class VitrinApp:
             command=self.show_eitaayar_settings,
         ).pack(side="right", padx=5)
         self.channel_connection_status = ttk.Label(
-            channel_card, text="وضعیت ایتا: اتصال خودکار کانال در این نسخه فعال نیست.",
+            channel_card, text="در حال خواندن وضعیت اتصال ایتایار…",
             style="Muted.TLabel", justify="right", wraplength=900,
         )
         self.channel_connection_status.pack(anchor="e", fill="x", pady=(10, 0))
+        self._refresh_eitaayar_channel_status()
+
+    def _refresh_eitaayar_channel_status(self):
+        label = getattr(self, "channel_connection_status", None)
+        if label is None:
+            return
+        token_path = getattr(getattr(self, "eitaayar_token_store", None), "path", None)
+        token_saved = bool(token_path and token_path.is_file())
+        channel = self.store.get_setting("eitaayar_channel_id", "").strip()
+        verified = self.store.get_setting("eitaayar_verified_channel", "").strip()
+        if not token_saved:
+            detail = "وضعیت انتشار: توکن ایتایار هنوز در این رایانه ثبت نشده است."
+        elif not channel:
+            detail = "توکن ایتایار ذخیره شده؛ نام کاربری عمومی کانال را ثبت کن."
+        elif verified == channel:
+            detail = (
+                f"آزمون بدون ارسال برای @{channel.lstrip('@')} موفق بوده است؛ "
+                "هویت بات و وجود پست عمومی بررسی شده‌اند. این آزمون مجوز مدیریتی بات یا انتشار واقعی را ثابت نمی‌کند؛ "
+                "هر پست همچنان به تأیید دقیق مالک نیاز دارد."
+            )
+        else:
+            detail = (
+                f"توکن و مقصد @{channel.lstrip('@')} ذخیره شده‌اند؛ آزمون بدون ارسال لازم است. "
+                "تا پیش از موفقیت آزمون، انتشار غیرفعال می‌ماند."
+            )
+        label.configure(text=detail)
 
     def start_eitaa_automation(self):
         """Launch the dedicated Firefox profile with Marionette, then verify the bridge."""
@@ -3392,6 +3418,7 @@ class VitrinApp:
             self.eitaayar_status.configure(
                 text="تنظیمات ذخیره شد؛ تا آزمون موفق اتصال و تشخیص صفحه عمومی کانال، هیچ ارسالی فعال نیست."
             )
+            self._refresh_eitaayar_channel_status()
             return True
         except (EitaaYarError, OSError) as exc:
             messagebox.showerror("تنظیم اتصال ایتایار", str(exc), parent=self.root)
@@ -3401,6 +3428,7 @@ class VitrinApp:
         self.eitaayar_token_store.delete()
         self.store.set_setting("eitaayar_verified_channel", "")
         self.eitaayar_status.configure(text="توکن رمزگذاری‌شده و تأیید مقصد کانال از این رایانه حذف شدند.")
+        self._refresh_eitaayar_channel_status()
 
     def test_eitaayar_connection(self):
         try:
@@ -3420,9 +3448,13 @@ class VitrinApp:
                 snapshot = PublicEitaaChannelReader().fetch(channel, max_pages=1)
                 if snapshot.username != channel or not snapshot.posts:
                     raise EitaaYarError("صفحه مقصد به‌عنوان کانال عمومی دارای پست تأیید نشد.")
+                bot_identity = (
+                    f"@{bot.username}" if bot.username
+                    else f"شناسه {bot.bot_id or 'نامشخص'}"
+                )
                 detail = (
-                    f"توکن بات و کانال عمومی @{channel} بررسی شدند؛ "
-                    f"{len(snapshot.posts)} پست عمومی قابل مشاهده است. "
+                    f"هویت بات {bot_identity} با getMe پاسخ داد و کانال عمومی "
+                    f"@{channel.lstrip('@')} بررسی شد؛ {len(snapshot.posts)} پست عمومی قابل مشاهده است. "
                     "این بررسی مجوز مدیریتی بات را ثابت نمی‌کند؛ هیچ پیامی ارسال نشده است."
                 )
                 verified = True
@@ -3435,6 +3467,7 @@ class VitrinApp:
                     "eitaayar_verified_channel", channel if verified else ""
                 )
                 self.eitaayar_status.configure(text=detail)
+                self._refresh_eitaayar_channel_status()
 
             try:
                 self.root.after(0, finish)
