@@ -98,6 +98,10 @@ class GroqMissionExecutor:
                 "این مأموریت پیوست محلی دارد؛ برای جلوگیری از ارسال ناخواسته فایل‌ها، "
                 "اجرای API مسدود است. از مسیر دستی و بازبینی‌شده استفاده کن."
             )
+        if mission["scope"] not in SUPPORTED_MISSION_SCOPES:
+            raise MissionExecutionError(
+                "این مأموریت قدیمی خارج از دامنه محتوای کانال است و اجرای آن مجاز نیست."
+            )
         if mission["scope"] not in TASK_TYPES:
             raise MissionExecutionError("حوزه مأموریت برای اجرای API تعریف نشده است.")
         if not mission["plan"]:
