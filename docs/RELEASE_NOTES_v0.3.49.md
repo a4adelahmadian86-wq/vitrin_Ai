@@ -15,6 +15,9 @@
 
 ## Verification
 
-- This release is published only by the Windows workflow after the Linux CI and Windows test/build/startup-smoke steps succeed.
+- Linux CI: 216 passed, 3 skipped.
+- Windows tests: 219 passed.
+- PyInstaller produced the single-file Windows executable; the packaged app passed the 15-second startup smoke test.
+- Release asset: 15,144,808 bytes; SHA-256 `2bb0e0808a735036a2117e0b248ecc5d93d0638b2fc2cf7f3989c85a2859f3bc`.
 - The Windows workflow builds a single-file `Vitrin.exe` and runs a 15-second packaged-startup smoke test before the release step.
 - Live authenticated EitaaYar delivery to the owner's actual channel remains unverified; this remains a preview release. No live post is sent by CI.
