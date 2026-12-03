@@ -1,8 +1,8 @@
-# Windows setup and owner-machine acceptance — Vitrin v0.3.53
+# Windows setup and owner-machine acceptance — Vitrin v0.3.54
 
 ## Download and launch
 
-1. Download `Vitrin.exe` from the [v0.3.53 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.53).
+1. Download `Vitrin.exe` from the [v0.3.54 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.54).
 2. Save it in a normal writable folder, for example `Desktop\\Vitrin`.
 3. Double-click `Vitrin.exe`.
 
@@ -14,6 +14,10 @@ The portable EXE does not require Python, CMD, PowerShell, dependency installati
 - Firefox remains the owner's installed browser. The dedicated `Vitrin-AI` profile is registered in Firefox's existing `%APPDATA%\\Mozilla\\Firefox\\profiles.ini`; if Vitrin creates it, the profile directory is under Firefox's own `Profiles` directory.
 - Vitrin never copies or reads cookies, passwords, authentication tokens or private browser storage.
 - When the Marionette port is already open, Vitrin reads the reported profile identity and reuses the session only if its path matches `Vitrin-AI`. It opens a new tab. If another profile owns the port, Vitrin refuses to attach.
+
+## Default channel profile
+
+The first-run profile is prefilled only with prior owner-approved choices: channel name `ویترین خلاق`, public username `vitrin_Ai`, paying-customer-first audience, approved brand voice, content pillars and prohibited topics. Default CTA and format preferences remain blank intentionally; the app does not guess them. The owner can edit the profile from «مشخصات کانال».
 
 ## Browser and AI paths
 

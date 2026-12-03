@@ -4,8 +4,8 @@ Last reconciled: 2026-12-03.
 
 ## Important version gate
 
-- Current published preview: `v0.3.53`.
-- Download the Windows executable from the [v0.3.53 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.53).
+- Current published preview: `v0.3.54`.
+- Download the Windows executable from the [v0.3.54 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.54).
 - Repository verification for this release: Linux CI 224 passed / 3 skipped; Windows tests 227 passed; PyInstaller build and 15-second packaged-startup smoke test succeeded.
 - These checks do not prove live account connectivity, EitaaYar authorization, or public post delivery. Those remain owner-machine acceptance steps.
 
@@ -20,10 +20,11 @@ Last reconciled: 2026-12-03.
 ## 2. Channel profile and scope
 
 1. Open «مشخصات کانال».
-2. Enter only non-sensitive channel information: public channel name/username, audience, brand voice, content pillars, prohibited topics, default CTA and format preferences.
-3. Save, reopen and confirm the values persist.
-4. Confirm the mission selector contains only channel management, channel content, content marketing and market research.
-5. Confirm no project intake, lead/order management, private inbox or personal-message workflow is exposed.
+2. Review the prefilled owner-approved defaults: «ویترین خلاق», `vitrin_Ai`, paying-customer-first audience, approved brand voice, content pillars and prohibited topics.
+3. Confirm default CTA and format preferences remain blank; do not invent them. Edit only if the owner has a new explicit preference.
+4. Save, reopen and confirm the values persist.
+5. Confirm the mission selector contains only channel management, channel content, content marketing and market research.
+6. Confirm no project intake, lead/order management, private inbox or personal-message workflow is exposed.
 
 ## 3. Eitaa Web — visible connection and public reading
 
@@ -63,9 +64,9 @@ Last reconciled: 2026-12-03.
 6. Before any test send, inspect the full text/caption and media shown in the final approval window. Confirm the result manually in the intended public channel.
 7. If the network times out or the result is ambiguous, do not retry. Inspect the channel manually first.
 
-## 7. Scheduled publication — v0.3.53
+## 7. Scheduled publication — v0.3.54
 
-This workflow is present in the v0.3.53 preview. It still requires a successful owner-account connection test and an explicit approval of the exact scheduled payload.
+This workflow is present in the v0.3.54 preview. It still requires a successful owner-account connection test and an explicit approval of the exact scheduled payload.
 
 1. Create a harmless test draft and pass all seven QA checks.
 2. Configure and verify the exact EitaaYar destination.
