@@ -233,6 +233,11 @@ class BusinessOperations:
 
     def get_channel_profile(self) -> dict[str, str]:
         defaults = {key: "" for key in self.CHANNEL_PROFILE_FIELDS}
+        # These two identity fields are directly grounded in the repository's
+        # owner-approved channel baseline; audience and editorial preferences
+        # remain blank until the owner supplies them.
+        defaults["channel_name"] = "ویترین خلاق"
+        defaults["public_channel_username"] = "vitrin_Ai"
         raw = self.store.get_setting("channel_profile", "")
         if not raw:
             return defaults
