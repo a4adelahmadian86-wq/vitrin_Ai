@@ -14,6 +14,9 @@
 
 ## Verification
 
-- Pre-release code commit `9f5cc7ce0a06f94bb220cce6c15cc50a41266aab`: Linux CI 230 passed / 3 skipped; Windows tests 233 passed; PyInstaller build and 15-second packaged-startup smoke test succeeded.
-- The versioned v0.3.53 release workflow re-runs CI and the Windows test/build/startup checks before publishing the EXE.
+- Linux CI: 230 passed, 3 skipped.
+- Windows tests: 233 passed.
+- PyInstaller produced the single-file Windows executable; the packaged app passed the 15-second startup smoke test.
+- Release asset: 15,148,197 bytes; SHA-256 `d8aca7690da6d273b68a652c6553c17ee4df9f12d48e3660c4d211e7456cb56b`.
+- Published by [Windows workflow run 47137717695](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47137717695); [Linux CI run 47137717787](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47137717787) also succeeded.
 - Live authenticated EitaaYar delivery to the owner's actual channel remains unverified. CI does not send a live post.
