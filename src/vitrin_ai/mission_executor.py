@@ -374,7 +374,12 @@ class GroqMissionExecutor:
                 mission["scope"] == "business"
                 and mission["plan"] == [stage.title for stage in STAGES]
                 and index < len(STAGES)
-            ) else ("S02" if mission["scope"] == "market_research" and index == 2 else "")
+            ) else (
+                "S02"
+                if mission["scope"] in CHANNEL_RESEARCH_STAGE_INDEX
+                and index == CHANNEL_RESEARCH_STAGE_INDEX[mission["scope"]]
+                else ""
+            )
             approved_urls: set[str] = set()
             if stage_id == "S02":
                 approved_urls = {
@@ -511,7 +516,7 @@ class GroqMissionExecutor:
         target = folder / f"delivery-v{version}.md"
         research_summary = (
             "- تحقیق S02: حداکثر دو صفحه عمومی و چند snippet قابل‌مشاهده از Firefox ثبت شده‌اند؛ این موارد مستقل راستی‌آزمایی نشده‌اند.\n"
-            if mission["scope"] in {"business", "market_research"} else
+            if mission["scope"] in CHANNEL_RESEARCH_STAGE_INDEX else
             "- این مأموریت به تحقیق عمومی Firefox متصل نبوده است.\n"
         )
         sections = [self._read_verified_artifact(result) for result in stage_results]
