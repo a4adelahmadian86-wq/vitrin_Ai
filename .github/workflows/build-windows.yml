@@ -26,7 +26,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: vitrin-windows-${{ github.ref }}
+  group: vitrin-windows-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
