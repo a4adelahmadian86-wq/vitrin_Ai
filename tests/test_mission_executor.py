@@ -301,5 +301,61 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
     result = executor.execute(mission_id, approved_scope_sha256=digest)
     assert provider.calls[1]["task_type"] == "research"
     assert "https://example.com/trends" in provider.calls[1]["prompt"]
+    assert result["stages"][1]["stage_id"] == "S02"
+    assert "- تحقیق S02:" in Path(result["artifact_path"]).read_text(encoding="utf-8")
     assert result["stage_count"] == len(missions.get(mission_id)["plan"])
+    store.close()
+
+
+@pytest.mark.parametrize(
+    "scope",
+    ["channel_management", "channel_content", "marketing", "market_research"],
+)
+def test_every_channel_scope_blocks_unapproved_urls_in_its_s02_stage(
+    tmp_path, monkeypatch, scope
+):
+    from vitrin_ai.mission_executor import CHANNEL_RESEARCH_STAGE_INDEX
+
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / f"{scope}.sqlite3")
+    missions = MissionManager(store)
+    mission_id = missions.create(
+        scope=scope, title="تحقیق محتوای کانال", brief="فقط منابع عمومی"
+    )
+    source = SearchResult(
+        query="منبع مجاز",
+        engine="duckduckgo",
+        title="منبع مجاز",
+        url="https://approved.example/source",
+        snippet="سرنخ عمومی",
+        collected_at="2026-12-03T00:00:00+00:00",
+    )
+    missions.save_research_sources(mission_id, [source])
+
+    class UnapprovedSourceProvider(FakeProvider):
+        def complete(self, **kwargs):
+            self.calls.append(kwargs)
+            return {
+                "model": "openai/gpt-oss-120b",
+                "content": "ادعا با منبع https://unapproved.example/claim",
+                "usage": {"prompt_tokens": 1, "completion_tokens": 2, "total_tokens": 3},
+            }
+
+    provider = UnapprovedSourceProvider()
+    executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
+    digest = hashlib.sha256(
+        executor.build_approval_manifest(mission_id).encode("utf-8")
+    ).hexdigest()
+
+    with pytest.raises(MissionExecutionError, match="کنترل ایستای کیفیت"):
+        executor.execute(mission_id, approved_scope_sha256=digest)
+
+    research_index = CHANNEL_RESEARCH_STAGE_INDEX[scope]
+    assert len(provider.calls) == research_index + 1
+    rows = missions.db.execute(
+        "SELECT sequence,status FROM mission_steps WHERE mission_id=? ORDER BY sequence",
+        (mission_id,),
+    ).fetchall()
+    assert rows[research_index]["status"] == "failed"
+    assert missions.get(mission_id)["status"] == "waiting_for_executor"
     store.close()
