@@ -2,7 +2,7 @@
 
 ## کد منبع و فایل اجرایی نسخه ۰٫۳٫۴۸ (پیش‌نمایش)
 
-[دریافت Vitrin.exe نسخه ۰٫۳٫۴۸](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.48/Vitrin.exe) · [یادداشت نسخه توسعه ۰٫۳٫۴۷](docs/RELEASE_NOTES_v0.3.48.md) · [وضعیت واقعی اتصال ایتا](docs/EITAA_INBOX_IMPLEMENTATION.md)
+[دریافت Vitrin.exe نسخه ۰٫۳٫۴۸](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.48/Vitrin.exe) · [یادداشت نسخه توسعه ۰٫۳٫۴۸](docs/RELEASE_NOTES_v0.3.48.md) · [وضعیت واقعی اتصال ایتا](docs/EITAA_INBOX_IMPLEMENTATION.md)
 
 در ۳ دسامبر ۲۰۲۶، آزمون CI لینوکس (۲۱۴ موفق، ۳ مورد skip)، آزمون ویندوز (۲۱۷ موفق)، ساخت PyInstaller و آزمون اجرای ۱۵ ثانیه‌ای فایل EXE با موفقیت انجام شدند. این نسخه پس از موفقیت ساخت و آزمون ویندوز منتشر شده است. این انتشار فعلاً پیش‌نمایش است؛ اتصال زنده بات به کانال مالک و رفتار انتشار واقعی در حساب ایتایار در CI قابل آزمون نبوده‌اند. جزئیات در یادداشت نسخه آمده است.
 
