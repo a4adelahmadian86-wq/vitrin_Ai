@@ -52,3 +52,23 @@ def test_channel_connection_status_reports_only_verified_state(
 def test_channel_connection_status_is_safe_before_connections_tab_is_built():
     app = VitrinApp.__new__(VitrinApp)
     app._refresh_eitaayar_channel_status()
+
+
+def test_eitaayar_destination_prefills_from_approved_channel_profile():
+    app = VitrinApp.__new__(VitrinApp)
+    app.store = SettingsStore({})
+    app.operations = SimpleNamespace(
+        get_channel_profile=lambda: {"public_channel_username": "vitrin_Ai"}
+    )
+
+    assert app._default_eitaayar_channel_id() == "vitrin_Ai"
+
+
+def test_saved_eitaayar_destination_overrides_channel_profile_default():
+    app = VitrinApp.__new__(VitrinApp)
+    app.store = SettingsStore({"eitaayar_channel_id": "other_channel"})
+    app.operations = SimpleNamespace(
+        get_channel_profile=lambda: {"public_channel_username": "vitrin_Ai"}
+    )
+
+    assert app._default_eitaayar_channel_id() == "other_channel"
