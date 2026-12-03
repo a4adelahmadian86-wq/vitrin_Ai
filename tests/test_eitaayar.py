@@ -177,3 +177,22 @@ def test_send_file_rejects_private_destination(tmp_path):
     source.write_bytes(b"fake-image")
     with pytest.raises(EitaaYarError, match="کانال عمومی"):
         EitaaYarClient(token, opener=opener).send_file("my_channel", source)
+
+
+def test_send_file_rejects_mismatched_returned_caption(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    opener = FakeOpener(response({
+        "ok": True,
+        "result": {
+            "message_id": 93,
+            "chat": {"id": -10, "username": "my_channel", "type": "public"},
+            "caption": "کپشن تغییر یافته",
+        },
+    }, "sendFile"))
+    source = tmp_path / "cover.png"
+    source.write_bytes(b"fake-image")
+
+    with pytest.raises(EitaaYarError, match="کپشن بازگشتی"):
+        EitaaYarClient(token, opener=opener).send_file(
+            "my_channel", source, caption="کپشن تأییدشده"
+        )
