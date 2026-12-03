@@ -151,3 +151,13 @@ def test_public_post_inspiration_brief_rejects_empty_text_and_non_official_url()
         build_public_post_inspiration_brief(
             "", replace(post, url="https://evil.example/post/78")
         )
+
+
+def test_public_channel_parser_ignores_posts_owned_by_another_channel():
+    parser = _ChannelHTMLParser("sample_channel")
+    parser.feed("""
+    <div class="etme_widget_message" data-post="another_channel/123">
+      <div class="etme_widget_message_text">متن کانال دیگر</div>
+    </div>
+    """)
+    assert parser.posts == []

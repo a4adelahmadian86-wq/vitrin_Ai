@@ -77,10 +77,14 @@ class _ChannelHTMLParser(HTMLParser):
             and "etme_widget_message_wrap" not in classes
         ):
             raw_id = values.get("data-post", "")
-            tail = raw_id.rsplit("/", 1)[-1]
-            if tail.isdigit():
+            path_parts = [part for part in raw_id.split("/") if part]
+            if (
+                len(path_parts) >= 2
+                and path_parts[-2].lstrip("@") == self.username
+                and path_parts[-1].isdigit()
+            ):
                 self.current = {
-                    "id": int(tail), "text": [], "views_text": [],
+                    "id": int(path_parts[-1]), "text": [], "views_text": [],
                     "views": None, "date": "", "photos": [],
                 }
                 self.message_depth = depth

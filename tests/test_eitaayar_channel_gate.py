@@ -74,3 +74,30 @@ def test_eitaayar_connection_verifies_public_channel_before_enabling_publication
     expected = "my_channel" if public_channel_found else ""
     assert settings["eitaayar_verified_channel"] == expected
     assert status
+
+
+def test_saving_eitaayar_settings_invalidates_previous_channel_verification():
+    settings = {}
+
+    class Store:
+        def set_setting(self, key, value):
+            settings[key] = value
+
+    class TokenStore:
+        path = SimpleNamespace(is_file=lambda: True)
+
+    class Status:
+        def configure(self, **kwargs):
+            pass
+
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.root = None
+    app.eitaayar_channel_var = SimpleNamespace(get=lambda: "@my_channel")
+    app.eitaayar_token_var = SimpleNamespace(get=lambda: "")
+    app.eitaayar_token_store = TokenStore()
+    app.store = Store()
+    app.eitaayar_status = Status()
+
+    assert app.save_eitaayar_settings() is True
+    assert settings["eitaayar_channel_id"] == "my_channel"
+    assert settings["eitaayar_verified_channel"] == ""
