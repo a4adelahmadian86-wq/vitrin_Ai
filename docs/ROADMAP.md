@@ -12,17 +12,18 @@ The earlier M0–M7 roadmap below is retained as historical planning context. It
 
 ## Verified source state
 
-- Main branch and package version: `0.3.49` at commit `dc93714faa0e16c334c074f57c66b4ddf4916d0e`.
-- Published preview release: [v0.3.49](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.49); the `Vitrin.exe` asset is present (15,144,808 bytes; SHA-256 `2bb0e0808a735036a2117e0b248ecc5d93d0638b2fc2cf7f3989c85a2859f3bc`).
-- Verification for this release: Linux CI 216 passed / 3 skipped; Windows tests 219 passed; PyInstaller single-file build and 15-second startup smoke test succeeded. These are repository CI/build results, not proof of live Eitaa delivery.
+- Published preview source and package version: `0.3.50`, tag `v0.3.50`, release commit `af689ceffd2c017e4dcca2f1aafab7154a41aa97`.
+- Published Windows asset: [Vitrin.exe v0.3.50](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.50/Vitrin.exe), 15,147,721 bytes; SHA-256 `0b4ccd206ef5a24c88322e51a03b4f8540eb4a2e94c910cbdb770487baee37ed`.
+- Verification for the release commit: Linux CI 224 passed / 3 skipped; Windows tests 227 passed; PyInstaller single-file build and 15-second startup smoke test succeeded. See [CI run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47133474742) and [Windows build/release run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47133474430). These are repository CI/build results, not proof of live Eitaa delivery.
 - The active desktop scope is channel content, channel management, content marketing and market research only. Legacy business/project and private-message records are retained for data preservation but excluded from active UI execution and AI dispatch.
 - EitaaYar publication is restricted to a verified public channel username and exact approved text/media payload. Live authenticated delivery and public visibility on the owner's actual channel remain unverified.
 - ChatGPT Web remains a manual owner-mediated workflow. Groq is optional and gated by explicit provider/privacy consent; neither path should be described as unrestricted unattended execution.
+- Eitaa, public research and web-provider navigation reuse Firefox only after the running session reports the exact Vitrin-AI profile path. A different profile is refused.
 - The app and local publication calendar require the owner's Windows machine to remain running and online at the scheduled time. A local timer is not an always-on cloud scheduler.
 
 ## Remaining acceptance gates
 1. [x] Restore a reproducible Windows release for the current source version and verify the actual downloadable EXE asset and digest.
-2. [x] Run the full Linux and Windows test suites and packaged-startup smoke test for the published v0.3.49 source.
+2. [x] Run the full Linux and Windows test suites and packaged-startup smoke test for the published v0.3.50 source.
 3. [ ] On the owner's machine, verify Firefox/Eitaa Web connection diagnostics without reading private content.
 4. [ ] With the owner's token, verify EitaaYar `getMe`; separately authorize one low-risk test publication to the exact intended channel and inspect the resulting public post manually.
 5. [ ] Run the Groq synthetic-only connection/quality test only if the owner has genuinely accepted every privacy, retention and free-tier gate. This is optional; ChatGPT Web remains the no-API path.
