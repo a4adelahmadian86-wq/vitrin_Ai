@@ -233,11 +233,29 @@ class BusinessOperations:
 
     def get_channel_profile(self) -> dict[str, str]:
         defaults = {key: "" for key in self.CHANNEL_PROFILE_FIELDS}
-        # These two identity fields are directly grounded in the repository's
-        # owner-approved channel baseline; audience and editorial preferences
-        # remain blank until the owner supplies them.
+        # Seed only facts and editorial choices explicitly approved by the owner.
+        # Leave CTA and format preferences blank rather than inventing them.
         defaults["channel_name"] = "ویترین خلاق"
         defaults["public_channel_username"] = "vitrin_Ai"
+        defaults["audience"] = (
+            "اولویت جذب مشتریان دارای نیاز و توان پرداخت؛ صاحبان کسب‌وکار و مدیران "
+            "مخاطب اصلی‌اند؛ علاقه‌مندان AI، دانشجویان و کاربران عمومی نیز مخاطبان بالقوه‌اند."
+        )
+        defaults["brand_voice"] = (
+            "صمیمی، محاوره‌ای و آموزشی؛ در عین حال متخصص و قابل اعتماد، خلاق و جذاب، "
+            "با طنز ملایم متناسب با موضوع. نزدیک به سبک اکسلی‌ها از نظر صمیمیت و آموزش، "
+            "اما با هویت مستقل ویترین و بدون نام شخصی."
+        )
+        defaults["content_pillars"] = (
+            "هوش مصنوعی و ابزارهای جدید؛ خدمات قابل سفارش؛ نمونه‌کار واقعی؛ "
+            "نمونه‌های فرضی فقط با برچسب روشن؛ محصولات دیجیتال قابل‌فروش؛ "
+            "آموزش و ترفند کاربردی؛ اخبار مهم AI؛ ایده‌های درآمدزایی و کاربرد AI در کسب‌وکار."
+        )
+        defaults["forbidden_topics"] = (
+            "تبلیغات اغراق‌آمیز و وعده درآمد تضمینی؛ مطالب سیاسی و حاشیه‌ای؛ "
+            "ابزارهای مشکوک یا ناامن؛ کپی بدون رعایت حقوق اثر؛ ادعاهای مهم بدون راستی‌آزمایی؛ "
+            "معرفی قابلیت آزمایش‌نشده به‌عنوان قطعی."
+        )
         raw = self.store.get_setting("channel_profile", "")
         if not raw:
             return defaults
