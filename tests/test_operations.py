@@ -489,8 +489,15 @@ def test_channel_profile_persists_and_builds_reusable_content_brief(tmp_path: Pa
     defaults = ops.get_channel_profile()
     assert defaults["channel_name"] == "ویترین خلاق"
     assert defaults["public_channel_username"] == "vitrin_Ai"
-    assert defaults["audience"] == ""
-    assert "ویترین خلاق" in ops.channel_profile_brief()
+    assert "مشتریان دارای نیاز و توان پرداخت" in defaults["audience"]
+    assert "متخصص و قابل اعتماد" in defaults["brand_voice"]
+    assert "نمونه‌کار واقعی" in defaults["content_pillars"]
+    assert "وعده درآمد تضمینی" in defaults["forbidden_topics"]
+    assert defaults["default_cta"] == ""
+    assert defaults["format_preferences"] == ""
+    brief = ops.channel_profile_brief()
+    assert "ویترین خلاق" in brief
+    assert "بدون اغراق" not in brief
     profile = {key: "" for key in ops.CHANNEL_PROFILE_FIELDS}
     profile.update({
         "channel_name": "ویترین آموزشی",
