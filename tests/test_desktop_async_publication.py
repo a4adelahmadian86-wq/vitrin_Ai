@@ -205,3 +205,84 @@ def test_scheduled_publication_is_blocked_until_public_channel_is_verified():
     assert failures[0][0] == "schedule-unverified"
     assert failures[0][2] is False
     assert "کانال عمومی تأیید نشده" in failures[0][1]
+
+
+def test_scheduled_publication_worker_start_failure_is_marked_ambiguous(monkeypatch):
+    import hashlib
+
+    from types import SimpleNamespace
+
+    body = "پست زمان‌بندی‌شده"
+    item = {
+        "id": "schedule-worker-start-failure",
+        "status": "planned",
+        "publication_state": "ready",
+        "destination": "channel",
+        "title": "پست زمان‌بندی‌شده",
+        "qa_status": "passed",
+        "body": body,
+        "approved_body_sha256": hashlib.sha256(body.encode("utf-8")).hexdigest(),
+        "content_id": "draft-1",
+        "attachments": [],
+    }
+    transitions = []
+    failures = []
+    status_updates = []
+
+    class Store:
+        def get_setting(self, key, default=""):
+            return "channel" if key in {"eitaayar_channel_id", "eitaayar_verified_channel"} else default
+
+    class Operations:
+        def get_content_calendar_item(self, schedule_id):
+            return item
+
+        def list_content_assets(self, content_id):
+            return []
+
+        def verify_content_asset(self, asset):
+            return True
+
+        def begin_scheduled_publication(self, schedule_id):
+            transitions.append(("begin", schedule_id))
+            return True
+
+        def fail_scheduled_publication(self, schedule_id, error, *, ambiguous):
+            failures.append((schedule_id, error, ambiguous))
+
+    class FakeClient:
+        @staticmethod
+        def validate_chat_id(value):
+            return value
+
+    class BrokenThread:
+        def __init__(self, *, target, daemon):
+            self.target = target
+            self.daemon = daemon
+
+        def start(self):
+            raise RuntimeError("thread scheduler unavailable")
+
+    class Status:
+        def configure(self, **kwargs):
+            status_updates.append(kwargs["text"])
+
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.store = Store()
+    app.operations = Operations()
+    app.eitaayar_token_store = SimpleNamespace(load=lambda: "local-token")
+    app._scheduled_publications_running = set()
+    app.mission_status = Status()
+
+    monkeypatch.setattr(desktop, "EitaaYarClient", FakeClient)
+    monkeypatch.setattr(desktop.threading, "Thread", BrokenThread)
+
+    app._dispatch_scheduled_content(item["id"])
+
+    assert transitions == [("begin", item["id"])]
+    assert len(failures) == 1
+    assert failures[0][0] == item["id"]
+    assert failures[0][2] is True
+    assert "thread scheduler unavailable" in failures[0][1]
+    assert app._scheduled_publications_running == set()
+    assert status_updates and "بررسی دستی" in status_updates[-1]
