@@ -1,8 +1,8 @@
-# Windows setup and owner-machine acceptance — Vitrin v0.3.50
+# Windows setup and owner-machine acceptance — Vitrin v0.3.51
 
 ## Download and launch
 
-1. Download `Vitrin.exe` from the [v0.3.50 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.50).
+1. Download `Vitrin.exe` from the [v0.3.51 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.51).
 2. Save it in a normal writable folder, for example `Desktop\\Vitrin`.
 3. Double-click `Vitrin.exe`.
 
