@@ -1,4 +1,4 @@
-# Eitaa connection and publishing boundaries — current source v0.3.45
+# Eitaa connection and publishing boundaries — current source v0.3.46
 
 ## Product scope
 
@@ -27,10 +27,11 @@ Two independent Eitaa paths exist and must not be conflated:
 - The client rejects redirects, bounds response size/time, and does not automatically retry network failures because the remote outcome may be ambiguous.
 - A successful API response is not independent proof of public visibility. The owner must inspect the intended channel after a real authorized test.
 
-## Approval and scheduled publication — v0.3.45
+## Approval and scheduled publication — v0.3.46
 
 - A draft must pass all seven manual content-QA checks.
 - For immediate publication, the review window displays the complete message, exact destination and attachment hashes; the owner's explicit Approve or Reject button is the single final decision, without a second duplicate confirmation.
+- Immediate EitaaYar network delivery runs in a background worker. The durable `eitaayar.send_started` event is committed before network I/O; an ambiguous outcome is never retried, and the UI remains responsive.
 - Before enabling scheduled publication, the owner sees the full text, exact destination, local schedule time, and media name/size/SHA-256 in a separate review window.
 - The schedule stores the approved text hash, destination and media manifest. Before dispatch, Vitrin rechecks QA state, text hash, configured destination, asset list and file hashes.
 - The dispatcher checks due schedules every 30 seconds while the desktop app is running.
