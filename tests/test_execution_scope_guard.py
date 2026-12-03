@@ -40,12 +40,11 @@ def test_groq_executor_rejects_legacy_non_channel_scope(tmp_path):
     store, manager, mission_id = make_legacy_mission(tmp_path)
     provider = NeverCalledProvider()
     executor = GroqMissionExecutor(manager, provider, tmp_path / "deliveries")
-    digest = hashlib.sha256(
-        executor.build_approval_manifest(mission_id).encode("utf-8")
-    ).hexdigest()
+    with pytest.raises(MissionExecutionError, match="خارج از دامنه"):
+        executor.build_approval_manifest(mission_id)
 
     with pytest.raises(MissionExecutionError, match="خارج از دامنه"):
-        executor.execute(mission_id, approved_scope_sha256=digest)
+        executor.execute(mission_id, approved_scope_sha256="not-a-valid-consent-hash")
 
     assert provider.calls == []
     assert manager.get(mission_id)["status"] == "waiting_for_executor"
