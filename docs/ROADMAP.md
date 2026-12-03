@@ -12,10 +12,11 @@ The earlier M0–M7 roadmap below is retained as historical planning context. It
 
 ## Verified source state
 
-- Published preview source and package version: `0.3.53`, tag `v0.3.53`, release commit `f8bfe3cd27ed0236fc1e5007d4f8e09ff31c050c`.
-- Published Windows asset: [Vitrin.exe v0.3.53](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.53/Vitrin.exe), 15,148,197 bytes; SHA-256 `d8aca7690da6d273b68a652c6553c17ee4df9f12d48e3660c4d211e7456cb56b`.
-- Verification for the release commit: Linux CI 230 passed / 3 skipped; Windows tests 233 passed; PyInstaller single-file build and 15-second startup smoke test succeeded. See [CI run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47137717787) and [Windows build/release run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47137717695). These are repository CI/build results, not proof of live Eitaa delivery.
+- Published preview source and package version: `0.3.54`, tag `v0.3.54`, release commit `e6b800297e4364593afa1357fe3a074a01ecc2b5`.
+- Published Windows asset: [Vitrin.exe v0.3.54](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.54/Vitrin.exe), 15,148,461 bytes; SHA-256 `35672bc84798fd9f8a24bc032916348e0f214a908295b0b2e8286ec63ecdcef1`.
+- Verification for the release commit: Linux CI 230 passed / 3 skipped; Windows tests 233 passed; PyInstaller single-file build and 15-second startup smoke test succeeded. See [CI run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47139431490) and [Windows build/release run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47139431256). These are repository CI/build results, not proof of live Eitaa delivery.
 - The active desktop scope is channel content, channel management, content marketing and market research only. Legacy business/project and private-message records are retained for data preservation but excluded from active UI execution and AI dispatch.
+- The default channel profile is seeded only with explicit owner-approved identity, audience, voice, content pillars and prohibited topics. CTA and format preferences remain blank rather than guessed.
 - EitaaYar connection status distinguishes missing token, saved destination, no-send verification, and the still-unverified bot admin permission. Live authenticated delivery and public visibility on the owner's actual channel remain unverified.
 - Media publication checks the returned caption against the approved caption when the API includes it; a mismatch is marked ambiguous and is never automatically retried.
 - ChatGPT Web remains a manual owner-mediated workflow. Groq is optional and gated by explicit provider/privacy consent; neither path should be described as unrestricted unattended execution.
@@ -24,7 +25,7 @@ The earlier M0–M7 roadmap below is retained as historical planning context. It
 
 ## Remaining acceptance gates
 1. [x] Restore a reproducible Windows release for the current source version and verify the actual downloadable EXE asset and digest.
-2. [x] Run the full Linux and Windows test suites and packaged-startup smoke test for the published v0.3.53 source.
+2. [x] Run the full Linux and Windows test suites and packaged-startup smoke test for the published v0.3.54 source.
 3. [ ] On the owner's machine, verify Firefox/Eitaa Web connection diagnostics without reading private content.
 4. [ ] With the owner's token, verify EitaaYar `getMe`; separately authorize one low-risk test publication to the exact intended channel and inspect the resulting public post manually.
 5. [ ] Run the Groq synthetic-only connection/quality test only if the owner has genuinely accepted every privacy, retention and free-tier gate. This is optional; ChatGPT Web remains the no-API path.
