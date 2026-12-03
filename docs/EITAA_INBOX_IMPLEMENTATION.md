@@ -1,4 +1,4 @@
-# Eitaa connection and publishing boundaries — current source v0.3.51
+# Eitaa connection and publishing boundaries — current source v0.3.52
 
 ## Product scope
 
@@ -29,7 +29,7 @@ Two independent Eitaa paths exist and must not be conflated:
 - The client rejects redirects, bounds response size/time, and does not automatically retry network failures because the remote outcome may be ambiguous.
 - A successful API response is not independent proof of public visibility. The owner must inspect the intended channel after a real authorized test.
 
-## Approval and scheduled publication — v0.3.51
+## Approval and scheduled publication — v0.3.52
 
 - A draft must pass all seven manual content-QA checks.
 - For immediate publication, the review window displays the complete message, exact destination and attachment hashes; the owner's explicit Approve or Reject button is the single final decision, without a second duplicate confirmation.
@@ -41,6 +41,7 @@ Two independent Eitaa paths exist and must not be conflated:
 - The schedule is marked as sending before network I/O. If the app stops during a send or the response is lost, the outcome is marked ambiguous and is never retried automatically.
 - Existing calendar rows without an explicitly confirmed EitaaYar destination remain internal-only.
 - The app records the API result; the owner should still verify the public post in Eitaa. Direct messages to personal user accounts are not an allowed destination.
+- The channel-connection card distinguishes an absent token, saved destination, successful no-send identity/public-page check, and the remaining unverified admin permission. The settings view displays the bot identity returned by `getMe`.
 
 ## Active-scope isolation
 
