@@ -1,0 +1,76 @@
+from types import SimpleNamespace
+
+import pytest
+
+from vitrin_ai import desktop
+
+
+@pytest.mark.parametrize("public_channel_found", [True, False])
+def test_eitaayar_connection_verifies_public_channel_before_enabling_publication(
+    monkeypatch, public_channel_found
+):
+    settings = {}
+    status = []
+
+    class Store:
+        def set_setting(self, key, value):
+            settings[key] = value
+
+    class TokenStore:
+        path = SimpleNamespace(is_file=lambda: True)
+
+        def load(self):
+            return "local-token"
+
+    class FakeClient:
+        @staticmethod
+        def validate_chat_id(value):
+            return value.strip().lstrip("@")
+
+        def __init__(self, token):
+            assert token == "local-token"
+
+        def get_me(self):
+            return SimpleNamespace(first_name="Vitrin Bot", username="vitrin_bot", bot_id=10)
+
+    class FakeReader:
+        def fetch(self, username, *, max_pages):
+            assert username == "my_channel"
+            assert max_pages == 1
+            if not public_channel_found:
+                raise desktop.PublicChannelError("صفحه عمومی کانال پیدا نشد.")
+            return SimpleNamespace(username=username, posts=[object()])
+
+    class ImmediateThread:
+        def __init__(self, *, target, daemon):
+            self.target = target
+            self.daemon = daemon
+
+        def start(self):
+            self.target()
+
+    class Root:
+        def after(self, delay, callback):
+            callback()
+
+    class Status:
+        def configure(self, **kwargs):
+            status.append(kwargs["text"])
+
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.save_eitaayar_settings = lambda: True
+    app.eitaayar_token_store = TokenStore()
+    app.eitaayar_channel_var = SimpleNamespace(get=lambda: "@my_channel")
+    app.store = Store()
+    app.root = Root()
+    app.eitaayar_status = Status()
+
+    monkeypatch.setattr(desktop, "EitaaYarClient", FakeClient)
+    monkeypatch.setattr(desktop, "PublicEitaaChannelReader", FakeReader)
+    monkeypatch.setattr(desktop.threading, "Thread", ImmediateThread)
+
+    app.test_eitaayar_connection()
+
+    expected = "my_channel" if public_channel_found else ""
+    assert settings["eitaayar_verified_channel"] == expected
+    assert status

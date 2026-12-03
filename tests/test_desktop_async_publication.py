@@ -36,7 +36,7 @@ def test_approved_eitaayar_send_runs_in_background_and_is_one_shot(monkeypatch):
             return [item]
 
         def get_setting(self, key, default=""):
-            assert key == "eitaayar_channel_id"
+            assert key in {"eitaayar_channel_id", "eitaayar_verified_channel"}
             return "channel"
 
         def verify_approval_payload(self, *args, **kwargs):
@@ -65,7 +65,7 @@ def test_approved_eitaayar_send_runs_in_background_and_is_one_shot(monkeypatch):
 
         def send_message(self, chat_id, text):
             sends.append((chat_id, text))
-            return SimpleNamespace(message_id=7, chat_id=9, chat_username=chat_id)
+            return SimpleNamespace(message_id=7, chat_id=9, chat_username=chat_id, chat_type="public")
 
     class DeferredThread:
         def __init__(self, *, target, daemon):
@@ -122,3 +122,86 @@ def test_approved_eitaayar_send_runs_in_background_and_is_one_shot(monkeypatch):
     ]
     assert app._publishing_approvals == set()
     assert notices == [("info", "پاسخ API ایتایار موفق بود")]
+
+
+def test_immediate_publication_is_blocked_until_public_channel_is_verified(monkeypatch):
+    item = {
+        "id": "approval-unverified",
+        "status": "approved",
+        "destination": "eitaayar:channel",
+        "message": "متن تأییدشده",
+        "attachments": [],
+        "payload_sha256": "hash",
+    }
+    notices = []
+
+    class Cursor:
+        def fetchone(self):
+            return None
+
+    class Database:
+        def execute(self, *args, **kwargs):
+            return Cursor()
+
+    class Store:
+        db = Database()
+
+        def list_approvals(self):
+            return [item]
+
+        def get_setting(self, key, default=""):
+            return "channel" if key == "eitaayar_channel_id" else ""
+
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.root = None
+    app.store = Store()
+    app._publishing_approvals = set()
+    monkeypatch.setattr(
+        desktop.messagebox, "showerror",
+        lambda *args, **kwargs: notices.append(args[0]),
+    )
+
+    app._publish_approved_eitaayar(item["id"])
+
+    assert notices == ["انتشار متوقف شد"]
+    assert app._publishing_approvals == set()
+
+
+def test_scheduled_publication_is_blocked_until_public_channel_is_verified():
+    failures = []
+
+    class Store:
+        def get_setting(self, key, default=""):
+            return "channel" if key == "eitaayar_channel_id" else ""
+
+    class Operations:
+        def get_content_calendar_item(self, schedule_id):
+            return {
+                "id": schedule_id,
+                "status": "planned",
+                "publication_state": "ready",
+                "destination": "channel",
+                "title": "پست زمان‌بندی",
+            }
+
+        def begin_scheduled_publication(self, schedule_id):
+            return True
+
+        def fail_scheduled_publication(self, schedule_id, error, *, ambiguous):
+            failures.append((schedule_id, error, ambiguous))
+
+    class Status:
+        def configure(self, **kwargs):
+            pass
+
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.store = Store()
+    app.operations = Operations()
+    app.mission_status = Status()
+
+    app._dispatch_scheduled_content("schedule-unverified")
+
+    assert len(failures) == 1
+    assert failures[0][0] == "schedule-unverified"
+    assert failures[0][2] is False
+    assert "کانال عمومی تأیید نشده" in failures[0][1]

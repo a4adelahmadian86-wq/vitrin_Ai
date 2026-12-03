@@ -40,6 +40,8 @@ def test_token_and_chat_id_validation():
     with pytest.raises(EitaaYarError):
         EitaaYarClient.validate_chat_id("@bad channel")
     assert EitaaYarClient.validate_chat_id("@my_channel") == "my_channel"
+    with pytest.raises(EitaaYarError, match="شناسه عددی"):
+        EitaaYarClient.validate_chat_id("123456789")
 
 
 def test_get_me_uses_documented_endpoint_and_parses_bot():
@@ -56,7 +58,7 @@ def test_get_me_uses_documented_endpoint_and_parses_bot():
 
 def test_send_message_form_encodes_channel_and_verifies_response():
     opener = FakeOpener(response({"ok": True, "result": {
-        "message_id": 88, "chat": {"id": -10, "username": "my_channel"},
+        "message_id": 88, "chat": {"id": -10, "username": "my_channel", "type": "public"},
         "text": "سلام کانال"
     }}, "sendMessage"))
     client = EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener)
@@ -73,7 +75,7 @@ def test_send_message_rejects_non_success_and_text_mismatch():
     with pytest.raises(EitaaYarError):
         client.send_message("my_channel", "سلام")
     opener = FakeOpener(response({"ok": True, "result": {
-        "message_id": 88, "chat": {"username": "my_channel"}, "text": "متن دیگر"
+        "message_id": 88, "chat": {"username": "my_channel", "type": "public"}, "text": "متن دیگر"
     }}, "sendMessage"))
     with pytest.raises(EitaaYarError):
         EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener).send_message(
@@ -105,7 +107,7 @@ def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
     token = "bot123456:abcdefghijklmnop"
     url = f"https://eitaayar.ir/api/{token}/sendFile"
     opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
-        "message_id": 91, "chat": {"id": -10, "username": "my_channel"}
+        "message_id": 91, "chat": {"id": -10, "username": "my_channel", "type": "public"}
     }}).encode(), url))
     source = tmp_path / "cover.png"
     source.write_bytes(b"fake-image")
@@ -147,3 +149,31 @@ def test_send_file_rejects_long_caption_and_empty_file(tmp_path):
     source.write_bytes(b"")
     with pytest.raises(EitaaYarError, match="۲۰ مگابایت"):
         client.send_file("my_channel", source)
+
+
+def test_send_message_rejects_private_or_mismatched_destination():
+    token = "bot123456:abcdefghijklmnop"
+    for chat in (
+        {"id": 10, "username": "my_channel", "type": "private"},
+        {"id": 10, "username": "someone_else", "type": "public"},
+        {"id": 10, "username": "my_channel"},
+    ):
+        opener = FakeOpener(response({
+            "ok": True,
+            "result": {"message_id": 90, "chat": chat, "text": "سلام"},
+        }, "sendMessage"))
+        with pytest.raises(EitaaYarError, match="کانال عمومی"):
+            EitaaYarClient(token, opener=opener).send_message("my_channel", "سلام")
+
+
+def test_send_file_rejects_private_destination(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    url = f"https://eitaayar.ir/api/{token}/sendFile"
+    opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
+        "message_id": 92,
+        "chat": {"id": 10, "username": "my_channel", "type": "private"},
+    }}).encode(), url))
+    source = tmp_path / "cover.png"
+    source.write_bytes(b"fake-image")
+    with pytest.raises(EitaaYarError, match="کانال عمومی"):
+        EitaaYarClient(token, opener=opener).send_file("my_channel", source)
