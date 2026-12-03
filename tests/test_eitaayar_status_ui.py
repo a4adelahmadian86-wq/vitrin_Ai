@@ -1,0 +1,54 @@
+from types import SimpleNamespace
+
+import pytest
+
+from vitrin_ai.desktop import VitrinApp
+
+
+class StatusLabel:
+    def __init__(self):
+        self.text = ""
+
+    def configure(self, *, text):
+        self.text = text
+
+
+class SettingsStore:
+    def __init__(self, values):
+        self.values = values
+
+    def get_setting(self, key, default=""):
+        return self.values.get(key, default)
+
+
+@pytest.mark.parametrize(
+    ("token_saved", "channel", "verified", "expected"),
+    [
+        (False, "@vitrin_Ai", "@vitrin_Ai", "توکن ایتایار هنوز"),
+        (True, "", "", "نام کاربری عمومی کانال"),
+        (True, "@vitrin_Ai", "", "آزمون بدون ارسال لازم است"),
+        (True, "@vitrin_Ai", "@vitrin_Ai", "مجوز مدیریتی بات"),
+    ],
+)
+def test_channel_connection_status_reports_only_verified_state(
+    token_saved, channel, verified, expected
+):
+    app = VitrinApp.__new__(VitrinApp)
+    app.store = SettingsStore({
+        "eitaayar_channel_id": channel,
+        "eitaayar_verified_channel": verified,
+    })
+    app.eitaayar_token_store = SimpleNamespace(
+        path=SimpleNamespace(is_file=lambda: token_saved)
+    )
+    app.channel_connection_status = StatusLabel()
+
+    app._refresh_eitaayar_channel_status()
+
+    assert expected in app.channel_connection_status.text
+    assert "secret-token" not in app.channel_connection_status.text
+
+
+def test_channel_connection_status_is_safe_before_connections_tab_is_built():
+    app = VitrinApp.__new__(VitrinApp)
+    app._refresh_eitaayar_channel_status()
