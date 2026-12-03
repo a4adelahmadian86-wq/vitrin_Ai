@@ -11,21 +11,23 @@ The earlier M0–M7 roadmap below is retained as historical planning context. It
 - Keep all private inbox, personal messaging, project intake, lead/order management and customer follow-up workflows out of the owner-facing product.
 
 ## Verified source state
-- Main branch source and package version: `0.3.44`.
-- The latest published Windows executable currently discoverable in GitHub Releases is `v0.3.43`; the `v0.3.44` release/tag and downloadable EXE were not present when this baseline was checked.
-- v0.3.44 adds exact-payload, owner-approved scheduled publishing. The app must be open and online at the scheduled time; schedules more than 15 minutes late expire. Ambiguous outcomes are never retried.
-- EitaaYar live authenticated delivery and public visibility on the owner's channel remain unverified. Unit tests and Windows packaging do not prove live account access.
-- Groq is optional and gated; ChatGPT Web remains a manual owner-mediated path. Neither should be described as unattended autonomous execution.
+
+- Main branch and package version: `0.3.48` at commit `edea5c1b0f7d203a007241573bc05b583189ffa5`.
+- Published preview release: [v0.3.48](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.48); the `Vitrin.exe` asset is present (15,145,642 bytes; SHA-256 `3212367b85373b175b719ab68e4855ba876dfe0208206dfbe709aea595a2b86d`).
+- Verification recorded for this release: Linux CI 214 passed / 3 skipped; Windows tests 217 passed; PyInstaller single-file build and 15-second startup smoke test succeeded. These are repository CI/build results, not proof of live Eitaa delivery.
+- The active desktop scope is channel content, channel management, content marketing and market research only. Legacy business/project and private-message records are retained for data preservation but excluded from active UI execution and AI dispatch.
+- EitaaYar publication is restricted to a verified public channel username and exact approved text/media payload. Live authenticated delivery and public visibility on the owner's actual channel remain unverified.
+- ChatGPT Web remains a manual owner-mediated workflow. Groq is optional and gated by explicit provider/privacy consent; neither path should be described as unrestricted unattended execution.
+- The app and local publication calendar require the owner's Windows machine to remain running and online at the scheduled time. A local timer is not an always-on cloud scheduler.
 
 ## Remaining acceptance gates
-1. Restore a reproducible Windows release for the current source version and verify the actual downloadable EXE.
-2. Run the full test suite and Windows packaged-startup smoke test for that exact commit.
-3. On the owner's machine, verify Firefox/Eitaa Web connection diagnostics without reading private content.
-4. Verify EitaaYar `getMe` with the owner's token, then separately verify one owner-approved test publication to the exact intended channel; inspect the resulting public post manually.
-5. Verify the Groq synthetic-only connection and quality test only if the owner has genuinely confirmed every privacy and Free-tier gate.
-6. Verify the end-to-end channel workflow: research → topic choice → draft → revision/media → QA → exact approval → publication → local record and analytics.
-7. Keep all unverified capabilities visibly marked as unverified; do not treat a mock test, code path, or successful package build as live acceptance.
-
+1. [x] Restore a reproducible Windows release for the current source version and verify the actual downloadable EXE asset and digest.
+2. [x] Run the full Linux and Windows test suites and packaged-startup smoke test for the published v0.3.48 source.
+3. [ ] On the owner's machine, verify Firefox/Eitaa Web connection diagnostics without reading private content.
+4. [ ] With the owner's token, verify EitaaYar `getMe`; separately authorize one low-risk test publication to the exact intended channel and inspect the resulting public post manually.
+5. [ ] Run the Groq synthetic-only connection/quality test only if the owner has genuinely accepted every privacy, retention and free-tier gate. This is optional; ChatGPT Web remains the no-API path.
+6. [ ] Verify the end-to-end channel workflow on the owner's machine: public research → topic selection → draft → revision/media → QA → exact owner approval → publication → local record and analytics.
+7. [x] Keep unverified capabilities visibly marked as unverified; do not treat mocks, unit tests or successful package builds as live acceptance.
 ---
 
 # Historical roadmap — superseded whole-business automation plan
