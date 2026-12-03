@@ -12,9 +12,9 @@ The earlier M0–M7 roadmap below is retained as historical planning context. It
 
 ## Verified source state
 
-- Main branch and package version: `0.3.48` at commit `edea5c1b0f7d203a007241573bc05b583189ffa5`.
-- Published preview release: [v0.3.48](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.48); the `Vitrin.exe` asset is present (15,145,642 bytes; SHA-256 `3212367b85373b175b719ab68e4855ba876dfe0208206dfbe709aea595a2b86d`).
-- Verification recorded for this release: Linux CI 214 passed / 3 skipped; Windows tests 217 passed; PyInstaller single-file build and 15-second startup smoke test succeeded. These are repository CI/build results, not proof of live Eitaa delivery.
+- Main branch and package version: `0.3.49` at commit `dc93714faa0e16c334c074f57c66b4ddf4916d0e`.
+- Published preview release: [v0.3.49](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.49); the `Vitrin.exe` asset is present (15,144,808 bytes; SHA-256 `2bb0e0808a735036a2117e0b248ecc5d93d0638b2fc2cf7f3989c85a2859f3bc`).
+- Verification for this release: Linux CI 216 passed / 3 skipped; Windows tests 219 passed; PyInstaller single-file build and 15-second startup smoke test succeeded. These are repository CI/build results, not proof of live Eitaa delivery.
 - The active desktop scope is channel content, channel management, content marketing and market research only. Legacy business/project and private-message records are retained for data preservation but excluded from active UI execution and AI dispatch.
 - EitaaYar publication is restricted to a verified public channel username and exact approved text/media payload. Live authenticated delivery and public visibility on the owner's actual channel remain unverified.
 - ChatGPT Web remains a manual owner-mediated workflow. Groq is optional and gated by explicit provider/privacy consent; neither path should be described as unrestricted unattended execution.
@@ -22,7 +22,7 @@ The earlier M0–M7 roadmap below is retained as historical planning context. It
 
 ## Remaining acceptance gates
 1. [x] Restore a reproducible Windows release for the current source version and verify the actual downloadable EXE asset and digest.
-2. [x] Run the full Linux and Windows test suites and packaged-startup smoke test for the published v0.3.48 source.
+2. [x] Run the full Linux and Windows test suites and packaged-startup smoke test for the published v0.3.49 source.
 3. [ ] On the owner's machine, verify Firefox/Eitaa Web connection diagnostics without reading private content.
 4. [ ] With the owner's token, verify EitaaYar `getMe`; separately authorize one low-risk test publication to the exact intended channel and inspect the resulting public post manually.
 5. [ ] Run the Groq synthetic-only connection/quality test only if the owner has genuinely accepted every privacy, retention and free-tier gate. This is optional; ChatGPT Web remains the no-API path.
