@@ -2940,7 +2940,9 @@ class VitrinApp:
         try:
             configured_channel = EitaaYarClient.validate_chat_id(configured_channel)
             if channel != configured_channel:
-                raise EitaaYarError("شناسه مقصد با کانال تنظیم‌شده در اتصال ایتایار یکسان نیست.")
+                raise EitaaYarError("نام کاربری مقصد با کانال تنظیم‌شده در اتصال ایتایار یکسان نیست.")
+            if self.store.get_setting("eitaayar_verified_channel", "").strip() != channel:
+                raise EitaaYarError("کانال عمومی هنوز تأیید نشده است؛ ابتدا آزمون امن اتصال و کانال را اجرا کن.")
             approved_assets = item.get("attachments", [])
             attachment_paths = [asset["path"] for asset in approved_assets]
             if len(attachment_paths) > 1:
@@ -2990,9 +2992,9 @@ class VitrinApp:
                     if attachment_paths
                     else client.send_message(channel, item["message"])
                 )
-                if result.chat_username and result.chat_username.lstrip("@") != channel:
+                if result.chat_type != "public" or result.chat_username.lstrip("@") != channel:
                     raise EitaaYarError(
-                        "API پیام را پذیرفت اما نام کاربری کانال بازگشتی با مقصد تأییدشده فرق دارد؛ "
+                        "API پیام را پذیرفت اما پاسخ، همان کانال عمومی تأییدشده را مشخص نکرد؛ "
                         "ارسال تکرار نشود و کانال را دستی بررسی کن."
                     )
             except Exception as exc:
@@ -3070,7 +3072,9 @@ class VitrinApp:
                 self.store.get_setting("eitaayar_channel_id", "").strip()
             )
             if configured_channel != item["destination"]:
-                raise EitaaYarError("شناسه کانال با مقصدی که هنگام زمان‌بندی تأیید شده بود یکسان نیست.")
+                raise EitaaYarError("نام کاربری کانال با مقصدی که هنگام زمان‌بندی تأیید شده بود یکسان نیست.")
+            if self.store.get_setting("eitaayar_verified_channel", "").strip() != configured_channel:
+                raise EitaaYarError("کانال عمومی تأیید نشده است؛ پیش از زمان‌بندی، آزمون امن اتصال و کانال را اجرا کن.")
             if item["qa_status"] != "passed":
                 raise EitaaYarError("وضعیت QA دیگر موفق نیست.")
             body_digest = hashlib.sha256(item["body"].encode("utf-8")).hexdigest()
@@ -3125,10 +3129,10 @@ class VitrinApp:
                         text=f"نتیجه انتشار «{item['title']}» نامشخص است؛ برای جلوگیری از تکرار، ارسال مجدد انجام نمی‌شود."
                     )
                     return
-                if result.chat_username and result.chat_username.lstrip("@") != configured_channel:
+                if result.chat_type != "public" or result.chat_username.lstrip("@") != configured_channel:
                     self.operations.fail_scheduled_publication(
                         schedule_id,
-                        "نام کاربری مقصد بازگشتی با کانال تأییدشده تطبیق ندارد.",
+                        "پاسخ API همان کانال عمومی تأییدشده را مشخص نکرد.",
                         ambiguous=True,
                     )
                     self.mission_status.configure(
@@ -3328,10 +3332,9 @@ class VitrinApp:
         panel.pack(fill="x", pady=12)
         ttk.Label(
             panel,
-            text="توکن را از پنل ایتایار دریافت کن و شناسه دقیق کانال را از بخش کانال‌ها وارد کن. "
-                 "توکن فقط با DPAPI ویندوز برای همین کاربر رمزگذاری می‌شود. آزمون اتصال فقط getMe را اجرا می‌کند "
-                 "و هیچ پیامی نمی‌فرستد. API عمومی ایتایار متد مستقلی برای تأیید کانال پیش از ارسال مستند نکرده است؛ "
-                 "بنابراین مقصدی که وارد می‌کنی باید دقیقاً شناسه پنل ایتایار یا نام کاربری عمومی کانال باشد.",
+            text="توکن را از پنل ایتایار دریافت کن و فقط نام کاربری عمومی کانال را وارد کن؛ شناسه عددی و نام کاربری شخصی پذیرفته نیست. "
+                 "توکن فقط با DPAPI ویندوز برای همین کاربر رمزگذاری می‌شود. آزمون امن، getMe و وجود پست عمومی کانال را بررسی می‌کند "
+                 "و هیچ پیامی نمی‌فرستد. انتشار تا موفقیت این بررسی و تأیید پاسخ API به‌عنوان همان کانال عمومی مسدود می‌ماند.",
             style="Muted.TLabel", justify="right", wraplength=950,
         ).pack(anchor="e", fill="x", pady=(0, 8))
         token_row = ttk.Frame(panel)
@@ -3341,13 +3344,13 @@ class VitrinApp:
         ttk.Entry(token_row, textvariable=self.eitaayar_token_var, show="•", width=54).pack(side="right", padx=5)
         channel_row = ttk.Frame(panel)
         channel_row.pack(fill="x", pady=4)
-        ttk.Label(channel_row, text="شناسه کانال / username:").pack(side="right", padx=5)
+        ttk.Label(channel_row, text="نام کاربری عمومی کانال:").pack(side="right", padx=5)
         self.eitaayar_channel_var = tk.StringVar(value=self.store.get_setting("eitaayar_channel_id", ""))
         ttk.Entry(channel_row, textvariable=self.eitaayar_channel_var, width=40, justify="left").pack(side="right", padx=5)
         actions = ttk.Frame(panel)
         actions.pack(anchor="e", pady=5)
         ttk.Button(actions, text="ذخیره اتصال", command=self.save_eitaayar_settings).pack(side="right", padx=4)
-        ttk.Button(actions, text="آزمون امن اتصال (بدون ارسال پیام)",
+        ttk.Button(actions, text="آزمون امن اتصال و کانال (بدون ارسال پیام)",
                    command=self.test_eitaayar_connection, style="Accent.TButton").pack(side="right", padx=4)
         ttk.Button(actions, text="حذف توکن", command=self.delete_eitaayar_token).pack(side="right", padx=4)
         self.eitaayar_status = ttk.Label(
@@ -3361,16 +3364,19 @@ class VitrinApp:
     def save_eitaayar_settings(self):
         channel = self.eitaayar_channel_var.get().strip()
         try:
-            EitaaYarClient.validate_chat_id(channel)
+            normalized_channel = EitaaYarClient.validate_chat_id(channel)
             token = self.eitaayar_token_var.get().strip()
             if token:
                 self.eitaayar_token_store.save(token)
                 self.eitaayar_token_var.set("")
             elif not self.eitaayar_token_store.path.is_file():
                 raise EitaaYarError("ابتدا توکن ایتایار را وارد کن.")
-            self.store.set_setting("eitaayar_channel_id", channel.lstrip("@"))
+            self.store.set_setting("eitaayar_channel_id", normalized_channel)
+            # Saving settings invalidates prior verification. The owner must
+            # re-run getMe + public-channel validation before any send.
+            self.store.set_setting("eitaayar_verified_channel", "")
             self.eitaayar_status.configure(
-                text="تنظیمات ذخیره شد. مقصد فقط همان شناسه ثبت‌شده است؛ برای بررسی توکن، آزمون اتصال را اجرا کن."
+                text="تنظیمات ذخیره شد؛ تا آزمون موفق اتصال و تشخیص صفحه عمومی کانال، هیچ ارسالی فعال نیست."
             )
             return True
         except (EitaaYarError, OSError) as exc:
@@ -3379,7 +3385,8 @@ class VitrinApp:
 
     def delete_eitaayar_token(self):
         self.eitaayar_token_store.delete()
-        self.eitaayar_status.configure(text="توکن رمزگذاری‌شده از این رایانه حذف شد.")
+        self.store.set_setting("eitaayar_verified_channel", "")
+        self.eitaayar_status.configure(text="توکن رمزگذاری‌شده و تأیید مقصد کانال از این رایانه حذف شدند.")
 
     def test_eitaayar_connection(self):
         try:
@@ -3388,19 +3395,38 @@ class VitrinApp:
             if not self.eitaayar_token_store.path.is_file():
                 return
             token = self.eitaayar_token_store.load()
+            channel = EitaaYarClient.validate_chat_id(self.eitaayar_channel_var.get().strip())
         except (EitaaYarError, OSError):
             return
-        self.eitaayar_status.configure(text="در حال اجرای getMe؛ هیچ پیامی ارسال نمی‌شود…")
+        self.eitaayar_status.configure(text="در حال بررسی توکن بات و وجود پست عمومی در کانال؛ هیچ پیامی ارسال نمی‌شود…")
+
         def worker():
             try:
                 bot = EitaaYarClient(token).get_me()
-                detail = f"اتصال API موفق است؛ بات: {bot.first_name or bot.username or bot.bot_id}. این آزمون مقصد کانال را تأیید نمی‌کند."
+                snapshot = PublicEitaaChannelReader().fetch(channel, max_pages=1)
+                if snapshot.username != channel or not snapshot.posts:
+                    raise EitaaYarError("صفحه مقصد به‌عنوان کانال عمومی دارای پست تأیید نشد.")
+                detail = (
+                    f"توکن بات و کانال عمومی @{channel} بررسی شدند؛ "
+                    f"{len(snapshot.posts)} پست عمومی قابل مشاهده است. "
+                    "این بررسی مجوز مدیریتی بات را ثابت نمی‌کند؛ هیچ پیامی ارسال نشده است."
+                )
+                verified = True
             except Exception as exc:
-                detail = f"اتصال API ناموفق بود: {exc}"
+                detail = f"اتصال یا تشخیص کانال عمومی ناموفق بود: {exc}"
+                verified = False
+
+            def finish():
+                self.store.set_setting(
+                    "eitaayar_verified_channel", channel if verified else ""
+                )
+                self.eitaayar_status.configure(text=detail)
+
             try:
-                self.root.after(0, lambda: self.eitaayar_status.configure(text=detail))
+                self.root.after(0, finish)
             except tk.TclError:
                 pass
+
         threading.Thread(target=worker, daemon=True).start()
 
     def _save_ai_provider(self, _event=None):

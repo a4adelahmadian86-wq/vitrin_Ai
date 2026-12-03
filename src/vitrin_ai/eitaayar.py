@@ -36,6 +36,7 @@ class EitaaYarSendResult:
     message_id: int | str | None
     chat_id: int | str | None
     chat_username: str
+    chat_type: str
     text: str
     raw: dict[str, Any]
 
@@ -71,8 +72,11 @@ class EitaaYarClient:
     @staticmethod
     def validate_chat_id(chat_id: str) -> str:
         if not isinstance(chat_id, str) or not _CHAT_RE.fullmatch(chat_id.strip()):
-            raise EitaaYarError("شناسه کانال نامعتبر است؛ شناسه پنل یا نام کاربری عمومی بدون @ را وارد کن.")
-        return chat_id.strip().lstrip("@")
+            raise EitaaYarError("برای جلوگیری از پیام خصوصی، فقط نام کاربری عمومی کانال را وارد کن.")
+        normalized = chat_id.strip().lstrip("@")
+        if normalized.isdigit():
+            raise EitaaYarError("شناسه عددی پذیرفته نیست؛ فقط نام کاربری عمومی کانال قابل استفاده است.")
+        return normalized
 
     def _request(self, method: str, fields: dict[str, Any] | None = None) -> dict[str, Any]:
         if method not in {"getMe", "sendMessage", "sendFile"}:
@@ -141,13 +145,21 @@ class EitaaYarClient:
         if not isinstance(result, dict):
             raise EitaaYarError("پاسخ ارسال ایتایار شناسه پیام را برنگرداند.")
         chat = result.get("chat") if isinstance(result.get("chat"), dict) else {}
+        returned_username = str(chat.get("username") or "").lstrip("@")
+        chat_type = str(chat.get("type") or "").strip().lower()
+        if chat_type != "public" or returned_username != destination:
+            raise EitaaYarError(
+                "پاسخ API مقصد را به‌عنوان همان کانال عمومی تأییدشده مشخص نکرد؛ "
+                "نتیجه ارسال باید دستی بررسی شود و درخواست تکرار نمی‌شود."
+            )
         returned_text = result.get("text")
         if returned_text is not None and returned_text != text:
             raise EitaaYarError("متن بازگشتی با متن تأییدشده یکسان نیست؛ وضعیت انتشار نیازمند بررسی دستی است.")
         return EitaaYarSendResult(
             message_id=result.get("message_id"),
             chat_id=chat.get("id"),
-            chat_username=str(chat.get("username") or ""),
+            chat_username=returned_username,
+            chat_type=chat_type,
             text=str(returned_text if returned_text is not None else text),
             raw=result,
         )
@@ -220,9 +232,17 @@ class EitaaYarClient:
             raise EitaaYarError("ایتایار ارسال فایل را تأیید نکرد.")
         result = data["result"]
         chat = result.get("chat") if isinstance(result.get("chat"), dict) else {}
+        returned_username = str(chat.get("username") or "").lstrip("@")
+        chat_type = str(chat.get("type") or "").strip().lower()
+        if chat_type != "public" or returned_username != destination:
+            raise EitaaYarError(
+                "پاسخ API مقصد فایل را به‌عنوان همان کانال عمومی تأییدشده مشخص نکرد؛ "
+                "نتیجه ارسال باید دستی بررسی شود و درخواست تکرار نمی‌شود."
+            )
         return EitaaYarSendResult(
             message_id=result.get("message_id"), chat_id=chat.get("id"),
-            chat_username=str(chat.get("username") or ""), text=caption, raw=result,
+            chat_username=returned_username, chat_type=chat_type,
+            text=caption, raw=result,
         )
 
 
