@@ -120,6 +120,7 @@ class MarionetteClient:
         self.sock: socket.socket | None = None
         self._next_id = 1
         self.session_id: str | None = None
+        self.profile_path: str | None = None
 
     def connect(self) -> dict[str, Any]:
         if self.sock is not None:
@@ -193,8 +194,23 @@ class MarionetteClient:
     def start_session(self) -> None:
         result = self.command("WebDriver:NewSession", {})
         self.session_id = result.get("sessionId") if isinstance(result, dict) else None
+        capabilities = result.get("capabilities", {}) if isinstance(result, dict) else {}
+        self.profile_path = (
+            str(capabilities.get("moz:profile") or "").strip() or None
+            if isinstance(capabilities, dict) else None
+        )
         if not self.session_id:
             raise EitaaConnectionError("Firefox نشست کنترل معتبری ایجاد نکرد.")
+
+    def open_new_tab(self) -> str:
+        if not self.session_id:
+            raise EitaaConnectionError("نشست Firefox آغاز نشده است.")
+        result = self.command("WebDriver:NewWindow", {"type": "tab"})
+        handle = result.get("handle") if isinstance(result, dict) else None
+        if not handle:
+            raise EitaaConnectionError("Firefox نتوانست زبانه جدیدی برای ویترین باز کند.")
+        self.command("WebDriver:SwitchToWindow", {"handle": handle})
+        return str(handle)
 
     def navigate(self, url: str) -> None:
         if not _is_official_eitaa_url(url):
@@ -227,6 +243,14 @@ class MarionetteClient:
         )
         return result.get("value") if isinstance(result, dict) else result
 
+    def end_session(self) -> None:
+        if self.session_id:
+            try:
+                self.command("WebDriver:DeleteSession", {})
+            except Exception:
+                pass
+        self.close()
+
     def close(self) -> None:
         if self.sock is not None:
             try:
@@ -235,6 +259,7 @@ class MarionetteClient:
                 pass
             self.sock = None
         self.session_id = None
+        self.profile_path = None
 
     def end_session(self) -> None:
         if self.sock is None:

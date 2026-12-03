@@ -102,3 +102,125 @@ def test_open_eitaa_automation_uses_only_dedicated_profile(tmp_path, monkeypatch
     assert str(profile_dir) in args
     assert "--marionette" in args
     assert browser_module.EITAA_WEB in args
+
+
+def test_open_reuses_only_the_matching_marionette_profile(tmp_path, monkeypatch):
+    from vitrin_ai import browser as browser_module
+    from vitrin_ai import eitaa as eitaa_module
+    from vitrin_ai.browser import FirefoxProfile
+
+    profile_dir = tmp_path / "Vitrin-AI"
+    profile_dir.mkdir()
+    calls = []
+
+    class Probe:
+        def close(self):
+            pass
+
+    class FakeMarionette:
+        def __init__(self, timeout):
+            self.profile_path = str(profile_dir)
+
+        def connect(self):
+            calls.append("connect")
+
+        def start_session(self):
+            calls.append("start_session")
+
+        def open_new_tab(self):
+            calls.append("new_tab")
+
+        def navigate_public_page(self, url):
+            calls.append(("navigate", url))
+
+        def end_session(self):
+            calls.append("end_session")
+
+    monkeypatch.setattr(browser_module.socket, "create_connection", lambda *a, **k: Probe())
+    monkeypatch.setattr(eitaa_module, "MarionetteClient", FakeMarionette)
+    monkeypatch.setattr(
+        browser_module.subprocess, "Popen",
+        lambda *a, **k: (_ for _ in ()).throw(AssertionError("must reuse existing profile")),
+    )
+    browser = FirefoxProfile()
+    browser.executable = tmp_path / "firefox.exe"
+    browser.profile_dir = profile_dir
+    browser.ensure_profile = lambda: True
+
+    assert browser.open("https://chatgpt.com/")
+    assert calls == [
+        "connect", "start_session", "new_tab",
+        ("navigate", "https://chatgpt.com/"), "end_session",
+    ]
+
+
+def test_open_refuses_marionette_owned_by_another_firefox_profile(tmp_path, monkeypatch):
+    from vitrin_ai import browser as browser_module
+    from vitrin_ai import eitaa as eitaa_module
+    from vitrin_ai.browser import FirefoxProfile
+
+    profile_dir = tmp_path / "Vitrin-AI"
+    other_profile = tmp_path / "personal.default"
+    profile_dir.mkdir()
+    other_profile.mkdir()
+
+    class Probe:
+        def close(self):
+            pass
+
+    class FakeMarionette:
+        def __init__(self, timeout):
+            self.profile_path = str(other_profile)
+
+        def connect(self):
+            pass
+
+        def start_session(self):
+            pass
+
+        def end_session(self):
+            pass
+
+    monkeypatch.setattr(browser_module.socket, "create_connection", lambda *a, **k: Probe())
+    monkeypatch.setattr(eitaa_module, "MarionetteClient", FakeMarionette)
+    browser = FirefoxProfile()
+    browser.executable = tmp_path / "firefox.exe"
+    browser.profile_dir = profile_dir
+    browser.ensure_profile = lambda: True
+
+    assert not browser.open("https://chatgpt.com/")
+    assert "نمایه دیگری" in browser.last_error
+
+
+def test_open_launches_new_profile_with_marionette_enabled(tmp_path, monkeypatch):
+    from vitrin_ai import browser as browser_module
+    from vitrin_ai.browser import FirefoxProfile
+
+    profile_dir = tmp_path / "Vitrin-AI"
+    profile_dir.mkdir()
+    calls = []
+
+    class ProbeProcess:
+        def wait(self, timeout):
+            raise browser_module.subprocess.TimeoutExpired("firefox", timeout)
+
+    monkeypatch.setattr(
+        browser_module.socket, "create_connection",
+        lambda *a, **k: (_ for _ in ()).throw(OSError("port closed")),
+    )
+    monkeypatch.setattr(
+        browser_module.subprocess, "Popen",
+        lambda args, **kwargs: (calls.append(args) or ProbeProcess()),
+    )
+    browser = FirefoxProfile()
+    browser.executable = tmp_path / "firefox.exe"
+    browser.profile_dir = profile_dir
+    browser.ensure_profile = lambda: True
+
+    assert browser.open("https://chatgpt.com/")
+    args = calls[0]
+    assert "-no-remote" in args
+    assert "-profile" in args
+    assert str(profile_dir) in args
+    assert "--marionette" in args
+    assert "--marionette-port" in args

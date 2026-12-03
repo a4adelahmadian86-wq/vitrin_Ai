@@ -379,3 +379,29 @@ def test_channel_inspector_never_exposes_private_conversation_header_or_peer_id(
     assert result["channel_title"] == ""
     assert result["channel_id"] == ""
     assert "channelVerified && header" in CHANNEL_PAGE_STATUS_SCRIPT
+
+
+def test_marionette_session_records_profile_and_can_open_new_tab():
+    from vitrin_ai.eitaa import MarionetteClient
+
+    client = MarionetteClient()
+    calls = []
+
+    def fake_command(name, params=None):
+        calls.append((name, params or {}))
+        if name == "WebDriver:NewSession":
+            return {
+                "sessionId": "session-1",
+                "capabilities": {"moz:profile": "/tmp/vitrin-profile"},
+            }
+        if name == "WebDriver:NewWindow":
+            return {"handle": "tab-2", "type": "tab"}
+        return {}
+
+    client.command = fake_command
+    client.start_session()
+    assert client.profile_path == "/tmp/vitrin-profile"
+    assert client.open_new_tab() == "tab-2"
+    assert calls[1] == ("WebDriver:NewWindow", {"type": "tab"})
+    assert calls[2] == ("WebDriver:SwitchToWindow", {"handle": "tab-2"})
+    client.end_session()

@@ -198,28 +198,58 @@ class FirefoxProfile:
         self.last_error = ""
         return True
 
-    def open_eitaa_automation(self) -> bool:
-        """Launch the installed Firefox with Marionette on the isolated Vitrin profile."""
-        if self.executable is None:
-            self.last_error = "Firefox نصب‌شده پیدا نشد."
-            return False
-        if not self.ensure_profile():
-            return False
+    def _port_is_open(self) -> bool:
         try:
             probe = socket.create_connection(("127.0.0.1", 2828), timeout=0.2)
             probe.close()
+            return True
         except OSError:
-            pass
-        else:
-            self.last_error = (
-                "درگاه کنترل Firefox از قبل اشغال است. برای جلوگیری از اتصال اشتباه به مرورگر دیگر، "
-                "پنجره‌های Firefox کنترل‌شده را ببند و دوباره تلاش کن."
-            )
             return False
+
+    def _open_in_existing_profile(self, url: str, *, navigation: str) -> bool:
+        """Reuse only a Marionette session whose moz:profile matches Vitrin-AI."""
+        from .eitaa import MarionetteClient, _validate_public_page_url
+
+        client = MarionetteClient(timeout=3.0)
+        try:
+            client.connect()
+            client.start_session()
+            reported = client.profile_path
+            if not reported:
+                raise RuntimeError(
+                    "Firefox نشست خود را بدون شناسه moz:profile گزارش کرد؛ "
+                    "برای جلوگیری از اتصال به نمایه اشتباه، استفاده مجدد مسدود شد."
+                )
+            expected_path = os.path.normcase(str(self.profile_dir.resolve()))
+            actual_path = os.path.normcase(str(Path(reported).resolve()))
+            if actual_path != expected_path:
+                raise RuntimeError(
+                    "درگاه Marionette متعلق به نمایه دیگری از Firefox است؛ "
+                    "ویترین به آن متصل نشد."
+                )
+            client.open_new_tab()
+            if navigation == "eitaa":
+                client.navigate(EITAA_WEB)
+            elif navigation == "research":
+                client.navigate_public_research(url)
+            else:
+                _validate_public_page_url(url)
+                client.navigate_public_page(url)
+            self.last_error = ""
+            return True
+        except Exception as exc:
+            self.last_error = f"استفاده از نشست کنترل‌شده Firefox ناموفق بود: {exc}"
+            return False
+        finally:
+            client.end_session()
+
+    def _launch_controlled_profile(self, url: str, *, failure_message: str) -> bool:
         try:
             process = subprocess.Popen(
-                [str(self.executable), "-no-remote", "-profile", str(self.profile_dir),
-                 "--marionette", "-new-window", EITAA_WEB],
+                [
+                    str(self.executable), "-no-remote", "-profile", str(self.profile_dir),
+                    "--marionette", "--marionette-port", "2828", "-new-window", url,
+                ],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
@@ -229,82 +259,70 @@ class FirefoxProfile:
                 self.last_error = ""
                 return True
             if return_code not in (0, None):
-                self.last_error = (
-                    "Firefox نتوانست نمایه اختصاصی را برای اتصال کنترل‌شده باز کند. "
-                    "همه پنجره‌های Firefox با نمایه Vitrin-AI را ببندید و دوباره تلاش کنید."
-                )
+                self.last_error = failure_message
                 return False
             self.last_error = (
-                "فرآیند Firefox سریع بسته شد. بررسی کنید نمایه Vitrin-AI در پنجره دیگری باز نباشد."
+                "فرآیند Firefox سریع بسته شد. اگر نمایه Vitrin-AI در پنجره دیگری باز است، "
+                "آن پنجره را ببند و دوباره تلاش کن."
             )
             return False
         except OSError as exc:
             self.last_error = f"اجرای Firefox در حالت کنترل‌شده ناموفق بود: {exc}"
             return False
 
-    def open_public_research(self, query: str | None = None) -> bool:
-        """Launch isolated Vitrin-AI Firefox with Marionette on a public search page."""
-        from .research import build_search_url
+    def open_eitaa_automation(self) -> bool:
+        """Open Eitaa in the dedicated profile, reusing it only after profile identity verification."""
         if self.executable is None:
             self.last_error = "Firefox نصب‌شده پیدا نشد."
             return False
         if not self.ensure_profile():
             return False
-        try:
-            probe = socket.create_connection(("127.0.0.1", 2828), timeout=0.2)
-            probe.close()
-        except OSError:
-            pass
-        else:
-            self.last_error = (
-                "درگاه کنترل Firefox از قبل اشغال است؛ برای جلوگیری از اتصال به مرورگر دیگر، "
-                "Firefox کنترل‌شده را ببند و دوباره تلاش کن."
-            )
-            return False
-        url = build_search_url(query or "بازار کسب و کارهای کوچک ایران")
-        try:
-            process = subprocess.Popen(
-                [str(self.executable), "-no-remote", "-profile", str(self.profile_dir),
-                 "--marionette", "-new-window", url],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
-            try:
-                code = process.wait(timeout=1.0)
-            except subprocess.TimeoutExpired:
-                self.last_error = ""
-                return True
-            self.last_error = (
-                "Firefox نتوانست نمایه اختصاصی را باز نگه دارد."
-                if code not in (0, None) else "فرآیند Firefox سریع بسته شد."
-            )
-            return False
-        except OSError as exc:
-            self.last_error = f"اجرای Firefox برای تحقیق عمومی ناموفق بود: {exc}"
-            return False
+        if self._port_is_open():
+            return self._open_in_existing_profile(EITAA_WEB, navigation="eitaa")
+        return self._launch_controlled_profile(
+            EITAA_WEB,
+            failure_message=(
+                "Firefox نتوانست نمایه اختصاصی را برای اتصال کنترل‌شده باز کند. "
+                "همه پنجره‌های Firefox با نمایه Vitrin-AI را ببندید و دوباره تلاش کنید."
+            ),
+        )
 
-    def open(self, url: str) -> bool:
-        if not url.startswith(("https://", "http://")):
-            self.last_error = "نشانی صفحه معتبر نیست."
+    def open_public_research(self, query: str | None = None) -> bool:
+        """Open public research in a new tab of the dedicated controlled profile."""
+        from .research import build_search_url
+
+        if self.executable is None:
+            self.last_error = "Firefox نصب‌شده پیدا نشد."
             return False
         if not self.ensure_profile():
             return False
+        url = build_search_url(query or "بازار کسب و کارهای کوچک ایران")
+        if self._port_is_open():
+            return self._open_in_existing_profile(url, navigation="research")
+        return self._launch_controlled_profile(
+            url,
+            failure_message="Firefox نتوانست نمایه اختصاصی را برای تحقیق عمومی باز نگه دارد.",
+        )
+
+    def open(self, url: str) -> bool:
+        from .eitaa import _validate_public_page_url
+
         try:
-            process = subprocess.Popen(
-                [str(self.executable), "-P", self.profile_name, "-new-tab", url],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            try:
-                return_code = process.wait(timeout=1.2)
-            except subprocess.TimeoutExpired:
-                return True
-            if return_code not in (0, None):
-                self.last_error = (
-                    f"Firefox فرمان بازکردن صفحه را با کد {return_code} متوقف کرد. "
-                    "اگر Firefox باز است، بررسی کنید نمایه Vitrin-AI هم‌زمان در پنجره دیگری اجرا نشده باشد."
-                )
-                return False
-            return True
-        except OSError as exc:
-            self.last_error = f"بازکردن Firefox ناموفق بود: {exc}"
+            _validate_public_page_url(url)
+        except (TypeError, ValueError) as exc:
+            self.last_error = f"نشانی صفحه معتبر نیست: {exc}"
             return False
+        if self.executable is None:
+            self.last_error = "Firefox نصب‌شده پیدا نشد."
+            return False
+        if not self.ensure_profile():
+            return False
+        if self._port_is_open():
+            return self._open_in_existing_profile(url, navigation="public")
+        return self._launch_controlled_profile(
+            url,
+            failure_message=(
+                "Firefox نتوانست نمایه اختصاصی را برای بازکردن صفحه آماده کند. "
+                "همه پنجره‌های Firefox با نمایه Vitrin-AI را ببندید و دوباره تلاش کنید."
+            ),
+        )
