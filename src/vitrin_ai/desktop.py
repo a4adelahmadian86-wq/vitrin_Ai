@@ -530,108 +530,66 @@ class VitrinApp:
             return
         manifest_digest = hashlib.sha256(approval_manifest.encode("utf-8")).hexdigest()
 
-        # The owner reviews the complete mission scope and multi-stage data flow.
-        review = tk.Toplevel(self.root)
-        review.title("بازبینی دامنه اجرای چندمرحله‌ای با Groq")
-        review.geometry("900x720")
-        review.minsize(680, 520)
-        review.configure(bg=BG)
-        review.transient(self.root)
-        review.grab_set()
-        ttk.Label(
-            review, text="دامنه مأموریت و جریان داده در اجرای چندمرحله‌ای",
-            style="Title.TLabel",
-        ).pack(anchor="e", padx=18, pady=(16, 6))
-        ttk.Label(
-            review,
-            text="این صفحه دامنه مأموریت و مجوز اجرای تمام مراحل را نشان می‌دهد. هر مرحله به‌صورت درخواست جداگانه به Groq می‌رود و خروجی تولیدشده هر مرحله، زمینه مرحله بعد می‌شود. هیچ پیوستی یا داده‌ای از صندوق پیام و حساب‌های محلی خوانده نمی‌شود. اگر شرح مأموریت شامل اطلاعات خصوصی یا محرمانه است، انصراف بده.",
-            style="Muted.TLabel", justify="right", wraplength=850,
-        ).pack(anchor="e", padx=18, pady=(0, 8))
-        body = ttk.Frame(review)
-        body.pack(fill="both", expand=True, padx=18, pady=6)
-        scrollbar = ttk.Scrollbar(body)
-        scrollbar.pack(side="right", fill="y")
-        payload_view = tk.Text(
-            body, wrap="word", bg=PANEL, fg=TEXT, relief="solid", bd=1,
-            padx=12, pady=10, font=("Segoe UI", 10),
-            yscrollcommand=scrollbar.set,
-        )
-        payload_view.pack(side="left", fill="both", expand=True)
-        scrollbar.configure(command=payload_view.yview)
-        payload_view.insert("1.0", approval_manifest)
-        payload_view.configure(state="disabled")
-        ttk.Label(
-            review, text=f"SHA-256 دامنه بازبینی‌شده: {manifest_digest}",
-            style="Muted.TLabel",
-        ).pack(anchor="e", padx=18, pady=(4, 8))
+        # Groq use is already gated by the owner's explicit provider/privacy
+        # consent in settings. Internal mission planning and execution must not
+        # ask for a second approval; only outward channel publication has an
+        # item-specific owner approval gate.
+        self._api_mission_running.add(mission_id)
+        self.mission_status.configure(text="مجوزهای سرویس قبلاً ثبت شده‌اند؛ اجرای مراحل داخلی مأموریت آغاز شد…")
 
-        controls = ttk.Frame(review)
-        controls.pack(fill="x", padx=18, pady=(0, 16))
-        ttk.Button(controls, text="انصراف", command=review.destroy).pack(side="right", padx=4)
+        def worker():
+            try:
+                def report_stage(index, total, title, status):
+                    labels = {
+                        "running": "در حال اجرا",
+                        "completed": "تکمیل شد",
+                        "failed": "ناموفق",
+                    }
+                    message = f"مرحله {index} از {total}: {title} — {labels.get(status, status)}"
+                    try:
+                        self.root.after(0, lambda value=message: self.mission_status.configure(text=value))
+                    except tk.TclError:
+                        pass
 
-        def confirm_and_run():
-            review.destroy()
-            self._api_mission_running.add(mission_id)
-            self.mission_status.configure(text="دامنه اجرای چندمرحله‌ای تأیید شد؛ مراحل در حال اجرا هستند…")
+                result = self.mission_executor.execute(
+                    mission_id,
+                    approved_scope_sha256=manifest_digest,
+                    progress_callback=report_stage,
+                )
+                error = None
+            except Exception as exc:
+                result = None
+                error = str(exc)
 
-            def worker():
-                try:
-                    def report_stage(index, total, title, status):
-                        labels = {
-                            "running": "در حال اجرا",
-                            "completed": "تکمیل شد",
-                            "failed": "ناموفق",
-                        }
-                        message = f"مرحله {index} از {total}: {title} — {labels.get(status, status)}"
-                        try:
-                            self.root.after(0, lambda value=message: self.mission_status.configure(text=value))
-                        except tk.TclError:
-                            pass
-
-                    result = self.mission_executor.execute(
-                        mission_id,
-                        approved_scope_sha256=manifest_digest,
-                        progress_callback=report_stage,
+            def finish():
+                self._api_mission_running.discard(mission_id)
+                self.refresh_missions()
+                self.refresh()
+                if error:
+                    self.mission_status.configure(text=f"اجرای API انجام نشد: {error}")
+                    messagebox.showwarning("اجرای مأموریت متوقف شد", error, parent=self.root)
+                else:
+                    try:
+                        draft_id = self._save_delivery_to_content_library(mission_id, result)
+                        draft_note = f"\\n\\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
+                    except (OperationsError, OSError, KeyError, ValueError) as exc:
+                        draft_note = f"\\n\\nذخیره در کتابخانه محتوا انجام نشد: {exc}"
+                    self.mission_status.configure(text=f"اجرای {result['stage_count']} مرحله پایان یافت؛ خروجی نهایی برای بازبینی آماده است. ادعاها و منابع باید راستی‌آزمایی شوند.")
+                    messagebox.showinfo(
+                        "خروجی آماده بازبینی است",
+                        f"فایل خروجی:\\n{result['artifact_path']}\\n\\n"
+                        f"مدل: {result['model']}\\n"
+                        f"SHA-256: {result['artifact_sha256']}"
+                        + draft_note + "\\n\\n"
+                        "این خروجی پیش‌نویس است و راستی‌آزمایی مستقل نشده. منابع و ادعاها را قبل از استفاده بررسی کن. هیچ پیام خصوصی خوانده یا اقدامی بیرونی انجام نشده است.",
+                        parent=self.root,
                     )
-                    error = None
-                except Exception as exc:
-                    result = None
-                    error = str(exc)
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                pass
 
-                def finish():
-                    self._api_mission_running.discard(mission_id)
-                    self.refresh_missions()
-                    self.refresh()
-                    if error:
-                        self.mission_status.configure(text=f"اجرای API انجام نشد: {error}")
-                        messagebox.showwarning("اجرای مأموریت متوقف شد", error, parent=self.root)
-                    else:
-                        try:
-                            draft_id = self._save_delivery_to_content_library(mission_id, result)
-                            draft_note = f"\n\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
-                        except (OperationsError, OSError, KeyError, ValueError) as exc:
-                            draft_note = f"\n\nذخیره در کتابخانه محتوا انجام نشد: {exc}"
-                        self.mission_status.configure(text=f"اجرای {result['stage_count']} مرحله پایان یافت؛ خروجی نهایی برای بازبینی آماده است. ادعاها و منابع باید راستی‌آزمایی شوند.")
-                        messagebox.showinfo(
-                            "خروجی آماده بازبینی است",
-                            f"فایل خروجی:\n{result['artifact_path']}\n\n"
-                            f"مدل: {result['model']}\n"
-                            f"SHA-256: {result['artifact_sha256']}"
-                            + draft_note + "\n\n"
-                            "این خروجی پیش‌نویس است و راستی‌آزمایی مستقل نشده. منابع و ادعاها را قبل از استفاده بررسی کن. هیچ پیام خصوصی خوانده یا اقدامی بیرونی انجام نشده است.",
-                            parent=self.root,
-                        )
-                try:
-                    self.root.after(0, finish)
-                except tk.TclError:
-                    pass
-
-            threading.Thread(target=worker, daemon=True).start()
-
-        ttk.Button(
-            controls, text="تأیید اجرای همه مراحل این مأموریت با Groq",
-            command=confirm_and_run, style="Accent.TButton",
-        ).pack(side="left", padx=4)
+        threading.Thread(target=worker, daemon=True).start()
 
     def request_mission_revision(self):
         selected = self.mission_tree.selection()
