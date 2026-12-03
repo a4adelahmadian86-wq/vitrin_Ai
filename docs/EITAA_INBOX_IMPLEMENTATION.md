@@ -1,4 +1,4 @@
-# Eitaa connection and publishing boundaries — current source v0.3.47
+# Eitaa connection and publishing boundaries — current source v0.3.48
 
 ## Product scope
 
@@ -15,7 +15,7 @@ Two independent Eitaa paths exist and must not be conflated:
 - The owner signs in manually on the official Eitaa Web page.
 - Diagnostics distinguish the Firefox bridge, login requirement, open chat, and possible channel page.
 - Diagnostics are presence/metadata-only; they must not read message bubbles, private history, composer contents, cookies, passwords, tokens, or Firefox profile databases.
-- A separate public HTML reader can retrieve public channel posts only. It validates the `eitaa.com` origin, restricts redirects, bounds response size/time and pagination, deduplicates post IDs, and reports coverage limits.
+- A separate public HTML reader can retrieve public channel posts only. It validates the `eitaa.com` origin, restricts redirects, bounds response size/time and pagination, verifies each post card belongs to the requested channel username, deduplicates post IDs, and reports coverage limits.
 - Public reader capabilities do not grant access to private channels or authenticated-only analytics.
 
 ## EitaaYar outbound API
@@ -29,7 +29,7 @@ Two independent Eitaa paths exist and must not be conflated:
 - The client rejects redirects, bounds response size/time, and does not automatically retry network failures because the remote outcome may be ambiguous.
 - A successful API response is not independent proof of public visibility. The owner must inspect the intended channel after a real authorized test.
 
-## Approval and scheduled publication — v0.3.47
+## Approval and scheduled publication — v0.3.48
 
 - A draft must pass all seven manual content-QA checks.
 - For immediate publication, the review window displays the complete message, exact destination and attachment hashes; the owner's explicit Approve or Reject button is the single final decision, without a second duplicate confirmation.
