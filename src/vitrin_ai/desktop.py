@@ -1832,6 +1832,12 @@ class VitrinApp:
         self.channel_connection_status.pack(anchor="e", fill="x", pady=(10, 0))
         self._refresh_eitaayar_channel_status()
 
+    def _default_eitaayar_channel_id(self) -> str:
+        configured = self.store.get_setting("eitaayar_channel_id", "")
+        if configured:
+            return configured
+        return self.operations.get_channel_profile().get("public_channel_username", "")
+
     def _refresh_eitaayar_channel_status(self):
         label = getattr(self, "channel_connection_status", None)
         if label is None:
@@ -3385,7 +3391,7 @@ class VitrinApp:
         channel_row = ttk.Frame(panel)
         channel_row.pack(fill="x", pady=4)
         ttk.Label(channel_row, text="نام کاربری عمومی کانال:").pack(side="right", padx=5)
-        self.eitaayar_channel_var = tk.StringVar(value=self.store.get_setting("eitaayar_channel_id", ""))
+        self.eitaayar_channel_var = tk.StringVar(value=self._default_eitaayar_channel_id())
         ttk.Entry(channel_row, textvariable=self.eitaayar_channel_var, width=40, justify="left").pack(side="right", padx=5)
         actions = ttk.Frame(panel)
         actions.pack(anchor="e", pady=5)
