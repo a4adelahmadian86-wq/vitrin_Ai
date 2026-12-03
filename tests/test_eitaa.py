@@ -354,3 +354,28 @@ def test_channel_inspector_distinguishes_login_and_unselected_channel():
         "chat_header_visible": False, "channel_marker_visible": False,
     }))
     assert unselected["channel_verified"] is False
+
+
+def test_channel_inspector_never_exposes_private_conversation_header_or_peer_id():
+    from vitrin_ai.eitaa import inspect_eitaa_channel_page, CHANNEL_PAGE_STATUS_SCRIPT
+
+    class Client:
+        def execute_script(self, script):
+            return {
+                "url": "https://web.eitaa.com/",
+                "title": "Eitaa",
+                "ready": "complete",
+                "login_required": False,
+                "app_shell_visible": True,
+                "chat_header_visible": True,
+                "channel_marker_visible": False,
+                "channel_title": "نام مخاطب خصوصی",
+                "channel_id": "private-peer-123",
+                "composer_visible": True,
+            }
+
+    result = inspect_eitaa_channel_page(Client())
+    assert result["channel_verified"] is False
+    assert result["channel_title"] == ""
+    assert result["channel_id"] == ""
+    assert "channelVerified && header" in CHANNEL_PAGE_STATUS_SCRIPT

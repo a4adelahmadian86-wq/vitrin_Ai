@@ -403,8 +403,11 @@ return (() => {
     '.chat-info.is-channel', '.peer-title.is-channel'
   ]);
   const appShell = firstVisible(['#main', '.app-main', '.page-wrap', '.layout']);
-  const title = header ? (header.innerText || header.getAttribute('title') || '').trim().slice(0, 180) : '';
-  const channelId = header
+  const channelVerified = !!header && !!channelMarker && visible(channelMarker);
+  // Do not read or expose a private conversation's header or peer identifier.
+  const title = channelVerified && header
+    ? (header.innerText || header.getAttribute('title') || '').trim().slice(0, 180) : '';
+  const channelId = channelVerified && header
     ? (header.closest('[data-peer-id]')?.getAttribute('data-peer-id') ||
        header.closest('[data-chat-id]')?.getAttribute('data-chat-id') || '')
     : '';
@@ -415,7 +418,7 @@ return (() => {
     login_required: !!login && visible(login),
     app_shell_visible: !!appShell,
     chat_header_visible: !!header,
-    channel_marker_visible: !!channelMarker && visible(channelMarker),
+    channel_marker_visible: channelVerified,
     channel_title: title,
     channel_id: channelId,
     // Presence only; no text or value is read from the composer.
@@ -435,19 +438,21 @@ def inspect_eitaa_channel_page(client: MarionetteClient) -> dict[str, Any]:
         raise EitaaPageError("صفحه فعال Firefox وب ایتا نیست؛ هیچ داده‌ای خوانده نشد.")
     if state.get("ready") not in {"interactive", "complete"}:
         raise EitaaPageError("صفحه ایتا هنوز آماده نیست؛ چند لحظه بعد دوباره بررسی کنید.")
+    channel_verified = bool(
+        state.get("chat_header_visible") and state.get("channel_marker_visible")
+        and state.get("channel_title")
+    )
     return {
         "page_title": str(state.get("title") or "")[:180],
         "login_required": bool(state.get("login_required")),
         "app_shell_visible": bool(state.get("app_shell_visible")),
         "chat_header_visible": bool(state.get("chat_header_visible")),
         "channel_marker_visible": bool(state.get("channel_marker_visible")),
-        "channel_title": str(state.get("channel_title") or "")[:180],
-        "channel_id": str(state.get("channel_id") or "")[:120],
+        # Never surface private conversation titles or peer IDs in diagnostics.
+        "channel_title": str(state.get("channel_title") or "")[:180] if channel_verified else "",
+        "channel_id": str(state.get("channel_id") or "")[:120] if channel_verified else "",
         "composer_visible": bool(state.get("composer_visible")),
-        "channel_verified": bool(
-            state.get("chat_header_visible") and state.get("channel_marker_visible")
-            and state.get("channel_title")
-        ),
+        "channel_verified": channel_verified,
     }
 
 
