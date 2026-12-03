@@ -1,4 +1,4 @@
-# Eitaa connection and publishing boundaries — current source v0.3.46
+# Eitaa connection and publishing boundaries — current source v0.3.47
 
 ## Product scope
 
@@ -22,12 +22,14 @@ Two independent Eitaa paths exist and must not be conflated:
 
 - Client origin: `https://eitaayar.ir`; methods currently allowed by the client: `getMe`, `sendMessage`, and `sendFile`.
 - The token is stored locally using Windows DPAPI; it must never be committed, logged, pasted into chat, or included in a report.
-- Destination is the channel username/ID entered by the owner. The API client strips a leading `@` after validation.
+- Saving connection settings clears the previous channel-verification marker. The no-send connection test calls `getMe` and reads one page from the public Eitaa channel reader; only a successful result stores `eitaayar_verified_channel`.
+- Both immediate and scheduled publication require the verified channel marker to match the configured username. The API response must identify the same username and `chat.type=public`; otherwise the result is treated as ambiguous and is never retried.
+- Destination must be a public channel username (with or without `@`); numeric chat IDs are rejected to prevent routing a post to a personal user ID.
 - Text-only publication is limited to 4,000 characters. One media file per post is supported; media captions are limited to 1,000 characters and uploads to 20 MB. The client now also passes the documented optional `date` Unix timestamp, `title`, and `disable_notification` fields for media requests; server-side scheduled media delivery is not enabled until confirmed with the provider.
 - The client rejects redirects, bounds response size/time, and does not automatically retry network failures because the remote outcome may be ambiguous.
 - A successful API response is not independent proof of public visibility. The owner must inspect the intended channel after a real authorized test.
 
-## Approval and scheduled publication — v0.3.46
+## Approval and scheduled publication — v0.3.47
 
 - A draft must pass all seven manual content-QA checks.
 - For immediate publication, the review window displays the complete message, exact destination and attachment hashes; the owner's explicit Approve or Reject button is the single final decision, without a second duplicate confirmation.
@@ -38,7 +40,7 @@ Two independent Eitaa paths exist and must not be conflated:
 - Vitrin must remain open and online at the scheduled time. A schedule more than 15 minutes late expires.
 - The schedule is marked as sending before network I/O. If the app stops during a send or the response is lost, the outcome is marked ambiguous and is never retried automatically.
 - Existing calendar rows without an explicitly confirmed EitaaYar destination remain internal-only.
-- The app records the API result; the owner should still verify the public post in Eitaa.
+- The app records the API result; the owner should still verify the public post in Eitaa. Direct messages to personal user accounts are not an allowed destination.
 
 ## Active-scope isolation
 
@@ -57,7 +59,7 @@ Two independent Eitaa paths exist and must not be conflated:
 ## Safe acceptance sequence
 
 1. Confirm the downloaded EXE is the intended version and launch it on the owner's Windows machine.
-2. Enter the EitaaYar token only in Vitrin's local settings; run `getMe` and verify the returned bot identity.
+2. Enter the EitaaYar token and the public channel username only in Vitrin's local settings; run the no-send connection test and confirm both `getMe` and the public-channel page check succeed.
 3. Confirm the exact channel destination in the provider panel and verify that the bot is permitted to publish there.
 4. Use a harmless, owner-approved test draft; pass QA and review the exact destination and complete payload.
 5. Publish one test post only after explicit owner confirmation; inspect the resulting public post and compare its text/media with the approved payload.
