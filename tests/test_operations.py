@@ -486,7 +486,11 @@ def test_editing_or_blocking_qa_cancels_existing_calendar_entries(tmp_path: Path
 
 def test_channel_profile_persists_and_builds_reusable_content_brief(tmp_path: Path):
     store, ops = setup_ops(tmp_path)
-    assert ops.channel_profile_brief() == ""
+    defaults = ops.get_channel_profile()
+    assert defaults["channel_name"] == "ویترین خلاق"
+    assert defaults["public_channel_username"] == "vitrin_Ai"
+    assert defaults["audience"] == ""
+    assert "ویترین خلاق" in ops.channel_profile_brief()
     profile = {key: "" for key in ops.CHANNEL_PROFILE_FIELDS}
     profile.update({
         "channel_name": "ویترین آموزشی",
