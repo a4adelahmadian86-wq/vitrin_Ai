@@ -25,4 +25,4 @@
 
 ## GitHub Release publication status
 
-The CI and Windows build/test stages succeeded, but the final GitHub Release creation step returned HTTP 403 (Resource not accessible by integration). The workflow already requests `contents: write`; the repository-level Actions `GITHUB_TOKEN` default is currently restrictive. The validated Windows executable remains available in the Actions artifact for run [47131259004](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47131259004). After changing Settings → Actions → General → Workflow permissions to **Read and write permissions**, rerun the Windows build job to publish the release.
+The preview release was subsequently published successfully by Windows workflow run [47131695864](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47131695864). The `v0.3.49` tag points to source commit `dc93714faa0e16c334c074f57c66b4ddf4916d0e`; its `Vitrin.exe` asset and SHA-256 digest are recorded above. The earlier HTTP 403 was from a superseded run and did not prevent the final release.
