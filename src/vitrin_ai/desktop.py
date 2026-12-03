@@ -2874,10 +2874,9 @@ class VitrinApp:
             window.destroy()
             self.refresh()
             return
-        label = "تأیید" if decision == "approved" else "رد"
-        if not messagebox.askyesno(label, f"مقصد:\n{item['destination']}\n\nمتن کامل:\n{item['message']}\n\n{label} شود؟",
-                                   parent=window):
-            return
+        # The approval window already displays the exact destination, full
+        # message, and attachment hashes. Its explicit Approve/Reject button is
+        # the owner's single final decision; do not add a second confirmation.
         self.store.decide_approval(approval_id, decision)
         window.destroy()
         if decision == "approved" and str(item["destination"]).startswith("eitaayar:"):
