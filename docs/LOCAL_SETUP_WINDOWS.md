@@ -1,48 +1,39 @@
-# Windows local startup and first smoke test
+# Windows setup and owner-machine acceptance — Vitrin v0.3.50
 
-## Portable app
+## Download and launch
 
-1. Download the Vitrin Windows portable ZIP supplied with this project handoff.
-2. Extract the ZIP to a normal folder, for example `Desktop\Vitrin`.
-3. Open the extracted `Vitrin` folder and double-click `Vitrin.exe`.
+1. Download `Vitrin.exe` from the [v0.3.50 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.50).
+2. Save it in a normal writable folder, for example `Desktop\\Vitrin`.
+3. Double-click `Vitrin.exe`.
 
-No Python installation, CMD, PowerShell, or dependency installation is needed for the portable package.
+The portable EXE does not require Python, CMD, PowerShell, dependency installation or extraction of a ZIP package.
 
-## Local data
+## Local data and Firefox profile
 
-The first launch creates:
-- `%LOCALAPPDATA%\VitrinAI\data\vitrin.sqlite3` — tasks, workflow stages, settings and approval records;
-- `%LOCALAPPDATA%\VitrinAI\FirefoxProfiles\Vitrin-AI` — dedicated Firefox profile if no registered profile with that name already exists;
-- `%LOCALAPPDATA%\VitrinAI\secrets` — encrypted provider credentials, only if the owner later configures one;
-- `%LOCALAPPDATA%\VitrinAI\backups` — verified SQLite snapshots.
+- Vitrin's local database, settings, content library, approval records and backups are stored below `%LOCALAPPDATA%\\VitrinAI`.
+- Firefox remains the owner's installed browser. The dedicated `Vitrin-AI` profile is registered in Firefox's existing `%APPDATA%\\Mozilla\\Firefox\\profiles.ini`; if Vitrin creates it, the profile directory is under Firefox's own `Profiles` directory.
+- Vitrin never copies or reads cookies, passwords, authentication tokens or private browser storage.
+- When the Marionette port is already open, Vitrin reads the reported profile identity and reuses the session only if its path matches `Vitrin-AI`. It opens a new tab. If another profile owns the port, Vitrin refuses to attach.
 
-The application creates normal-exit and manual backups, retaining the latest 20 snapshots. A guided restore screen is not implemented yet.
+## Browser and AI paths
 
-## Firefox profile and accounts
+- Sign in manually to Eitaa Web or ChatGPT Web inside the dedicated Firefox profile.
+- ChatGPT Web is a manual handoff: Vitrin prepares the prompt and opens the site; the owner submits it and imports the response. Vitrin does not scrape the provider website.
+- Groq is optional. Do not activate it unless the owner has explicitly accepted the provider, Free-tier, Zero Data Retention and U.S.-processing gates. Never add billing or use a paid fallback.
+- Eitaa Web diagnostics are presence/metadata-only. The separate public reader can read bounded public-channel posts; it does not read private inboxes or authenticated-only analytics.
 
-1. In Vitrin, open the **اتصال‌ها** tab.
-2. Select **باز کردن ایتا وب** and **باز کردن ChatGPT**.
-3. Firefox opens the dedicated profile named **Vitrin-AI**. If the profile did not previously exist, Firefox creates and registers it on first use.
-4. Sign in directly inside Firefox if needed. Do not send passwords or verification codes in ChatGPT.
+## EitaaYar connection and publication
 
-The app does not read cookies, passwords, tokens, or private browser storage. ChatGPT Web remains a manual browser surface; its output is not scraped or automatically extracted.
-
-## AI provider
-
-The **هوش مصنوعی** tab contains a disabled Groq Free Plan candidate. Do not activate it unless the owner has explicitly decided to accept the provider terms, U.S. processing, Free-tier limitations, and Zero Data Retention setup. If later approved, enter the API key only in Vitrin's masked local dialog; it is encrypted with Windows DPAPI and must never be pasted into chat. Never upgrade to a paid plan or add a payment method under the zero-budget constraint.
-
-No API request is sent until all consent flags, the encrypted key, and a direct test action are present.
-
-## Approval and Eitaa
-
-- Pending outbound-message requests create an in-app popup while Vitrin is open.
-- Closing the popup is not approval; the request remains pending.
-- The exact destination, complete text and attachment hashes are shown.
-- Approving records permission only. Actual Eitaa sending is not implemented or enabled.
-- There is no guaranteed notification while Vitrin is closed or the PC is off/asleep.
+- EitaaYar is a separate API integration, not the Firefox session. Enter the token only in Vitrin's local settings; it is protected with Windows DPAPI.
+- Run the no-send connection check (`getMe` plus the public-channel page check) and verify the exact public channel username.
+- Immediate and scheduled channel publication are supported only after the destination is verified and the owner approves the exact text, destination and media hashes.
+- A timeout or ambiguous result is never automatically retried. Inspect the public channel manually before taking further action.
+- Scheduled publication is dispatched locally. Vitrin must remain open and the PC must remain online at the scheduled time.
 
 ## Current limitations
 
-This is a tested local desktop foundation, not the completed autonomous business robot. AI task execution, business research execution, browser task automation, Eitaa reading/sending, customer/order/project workflows, restore UI, crash recovery, scheduled backups and external alerts remain incomplete.
-
-The local runtime cannot work while the PC is off or asleep. No 24/7 guarantee is made.
+- Live authenticated EitaaYar delivery to the owner's actual channel has not yet been verified from the owner's machine.
+- ChatGPT Web execution remains manual; no automatic website scraping or unattended submission.
+- No private inbox reading, personal direct messages, customer/project execution, order management or payment actions are part of the active product.
+- CI and packaged-startup tests do not replace the owner's account-authorization and one-post acceptance test.
+- The app cannot dispatch local schedules while Windows is off or asleep.

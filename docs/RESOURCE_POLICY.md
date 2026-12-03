@@ -4,8 +4,8 @@
 - Windows 10, 64-bit.
 - Python 3.14.10 and pip are already installed.
 - Use the Python standard library for the core wherever possible.
-- Zero budget: no local LLM, Ollama, Docker, WSL, database server, API key, paid API, paid AI provider, subscription, billing setup, or paid fallback.
-- ChatGPT Web remains a manual handoff only. A privacy-gated Groq API pilot is being prepared, not yet activated. The API is locked until the owner has explicitly authorized Groq, confirmed Free-only status, personally enabled ZDR, accepted U.S. processing, and stored a key locally. No mission or customer data is sent before these conditions and live quality tests pass.
+- Zero budget: no local LLM, Ollama, Docker, WSL, database server, paid API, paid AI provider, subscription, billing setup, or paid fallback. Groq is an optional Free-tier API candidate only after explicit owner consent; it is not required for the ChatGPT Web path.
+- ChatGPT Web remains the primary manual handoff. Groq is optional and remains locked until the owner explicitly authorizes Groq, confirms Free-only status, personally enables ZDR, accepts U.S. processing, and stores a key locally. No private, customer-confidential or personal data is sent through the API.
 - GPT-OSS 120B is the primary model candidate for quality-sensitive tasks. Qwen 3.8 27B is Preview and evaluation-only; it is not a production fallback. Model routing remains provisional until a Persian benchmark is completed.
 - No paid provider, paid model, billing setup, paid fallback, or automatic upgrade is permitted. A 429 or provider failure must stop the request; do not switch to another provider or tier.
 - Only public or anonymized data may be sent through the current API adapter. Customer-private and confidential data are rejected even after the consent gates are enabled.
@@ -15,7 +15,7 @@
 - The persistent Firefox profile, session, cache, database and runtime files stay outside Git under %LOCALAPPDATA%\\VitrinAI.
 
 ## Browser profile
-Use the installed Firefox with a dedicated persistent profile named Vitrin-AI. Eitaa Web and ChatGPT Web are opened in that profile. The owner signs in directly in Firefox. For AI missions, Vitrin copies a prepared prompt to the clipboard and opens ChatGPT Web; the owner manually submits it and imports the returned answer. The application must not automate provider websites or copy/inspect cookies, passwords, tokens or private browser storage.
+Use the installed Firefox with a dedicated persistent profile named Vitrin-AI. Eitaa Web, public research and ChatGPT Web are opened in that profile. An existing Marionette session is reused only after its reported profile path exactly matches Vitrin-AI; otherwise Vitrin refuses to attach. The owner signs in directly in Firefox. For AI missions, Vitrin prepares the prompt and opens ChatGPT Web; the owner manually submits it and imports the returned answer. The application must not automate provider websites or copy/inspect cookies, passwords, tokens or private browser storage.
 
 ## Access verification
 The owner has reported that ChatGPT Web works on their Iranian internet connection without a VPN. Vitrin therefore treats ChatGPT Web as the selected primary path. Its local reachability probe checks only whether the landing page responds from the current PC; it does not inspect VPN state, verify sign-in, send a prompt, or guarantee service availability. Run the probe on the actual connection. Do not infer network availability from country lists or third-party claims.

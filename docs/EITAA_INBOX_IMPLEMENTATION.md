@@ -1,4 +1,4 @@
-# Eitaa connection and publishing boundaries — current source v0.3.48
+# Eitaa connection and publishing boundaries — current source v0.3.50
 
 ## Product scope
 
@@ -29,7 +29,7 @@ Two independent Eitaa paths exist and must not be conflated:
 - The client rejects redirects, bounds response size/time, and does not automatically retry network failures because the remote outcome may be ambiguous.
 - A successful API response is not independent proof of public visibility. The owner must inspect the intended channel after a real authorized test.
 
-## Approval and scheduled publication — v0.3.48
+## Approval and scheduled publication — v0.3.50
 
 - A draft must pass all seven manual content-QA checks.
 - For immediate publication, the review window displays the complete message, exact destination and attachment hashes; the owner's explicit Approve or Reject button is the single final decision, without a second duplicate confirmation.

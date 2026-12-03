@@ -1,13 +1,13 @@
 # Owner-machine acceptance test — current channel-content product
 
-Last reconciled: 2026-11-30.
+Last reconciled: 2026-12-03.
 
 ## Important version gate
 
-- Main-branch source is `0.3.44`.
-- The last published Windows executable verified in GitHub Releases is `v0.3.43`.
-- Do not claim that v0.3.44 has passed this checklist until its Windows EXE is actually published and its exact version is confirmed in the app.
-- A successful CI test or package build does not prove live account connectivity or delivery.
+- Current published preview: `v0.3.50`.
+- Download the Windows executable from the [v0.3.50 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.50).
+- Repository verification for this release: Linux CI 224 passed / 3 skipped; Windows tests 227 passed; PyInstaller build and 15-second packaged-startup smoke test succeeded.
+- These checks do not prove live account connectivity, EitaaYar authorization, or public post delivery. Those remain owner-machine acceptance steps.
 
 ## 1. Launch and local persistence
 
@@ -27,7 +27,7 @@ Last reconciled: 2026-11-30.
 
 ## 3. Eitaa Web — visible connection and public reading
 
-1. Launch the dedicated `Vitrin-AI` Firefox profile from Vitrin.
+1. Launch the dedicated `Vitrin-AI` Firefox profile from Vitrin. If Firefox is already running on the Marionette port, confirm Vitrin reuses it only when the reported profile path matches; a different profile must be refused.
 2. Sign in manually on the official Eitaa Web page if required. Do not give Vitrin a password, cookie or verification code.
 3. Run «بررسی اتصال و کانال». Confirm the UI distinguishes Firefox bridge status, login requirement and possible channel-page detection.
 4. Confirm diagnostics do not display private message text or composer contents.
@@ -63,9 +63,9 @@ Last reconciled: 2026-11-30.
 6. Before any test send, inspect the full text/caption and media shown in the final approval window. Confirm the result manually in the intended public channel.
 7. If the network times out or the result is ambiguous, do not retry. Inspect the channel manually first.
 
-## 7. Scheduled publication — v0.3.44 only
+## 7. Scheduled publication — v0.3.50
 
-This section applies only after the v0.3.44 Windows executable is published and its version is confirmed.
+This workflow is present in the v0.3.50 preview. It still requires a successful owner-account connection test and an explicit approval of the exact scheduled payload.
 
 1. Create a harmless test draft and pass all seven QA checks.
 2. Configure and verify the exact EitaaYar destination.

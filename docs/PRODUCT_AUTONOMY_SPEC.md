@@ -17,17 +17,16 @@ Supported owner-facing work:
 
 The only selectable mission scopes are `channel_management`, `channel_content`, `marketing`, and `market_research`. A new mission in any other scope must be rejected by the core domain layer, not merely hidden in the interface. Existing historical records are preserved locally but hidden from the channel-content activity view.
 
-## Connection truthfulness
+## Connection truthfulness — reconciled with v0.3.50
 - ChatGPT Web is a manual handoff, not an application connection: Vitrin may open the site and prepare a prompt, but the owner submits it and imports the response.
-- Groq API is an optional direct AI connection only after its existing explicit privacy/free-tier/ZDR gates and a successful live API benchmark.
-- Eitaa Web may be opened in Firefox, but automatic channel reading, analytics sync, and publication are not available until a channel-specific adapter is implemented and tested against an owner-authorized account.
+- Groq API is optional and remains locked behind explicit privacy, Free-tier, Zero Data Retention and U.S.-processing consent. A successful landing-page probe is not an API quality benchmark.
+- Firefox Eitaa Web diagnostics are presence/metadata-only; the separate public reader retrieves bounded public-channel posts only. No private inbox or authenticated-only analytics are read.
+- Firefox Eitaa, research and web-provider navigation reuse an existing session only after Marionette reports the exact dedicated Vitrin-AI profile path. A different profile is refused.
+- The EitaaYar adapter supports exact-payload owner-approved immediate and scheduled channel publication. Live authenticated delivery and public visibility on the owner's channel remain unverified until the owner-machine smoke test.
 - The interface must never label a browser launch, profile selection, or HTTP landing-page probe as a successful authenticated integration.
-- No private messages, user-to-user replies, project execution, payments, or automatic external actions.
+- No private messages, user-to-user replies, project execution, payments, or customer/order workflows are in the active product.
 
-
-**Status:** Approved product direction from owner feedback, 2026-11-22  
-**Applies to:** Next implementation milestones after v0.3.6  
-**Priority:** Product-level requirements; this document does not claim the runtime is implemented.
+**Status:** Current implementation boundary for v0.3.50. The remaining sections below are historical design context and are not active scope or runtime claims; the current roadmap and Eitaa boundary document take precedence.
 
 ## 1. Product principle
 
