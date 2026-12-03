@@ -3152,7 +3152,21 @@ class VitrinApp:
             except tk.TclError:
                 pass
 
-        threading.Thread(target=worker, daemon=True).start()
+        try:
+            threading.Thread(target=worker, daemon=True).start()
+        except Exception as exc:
+            # The durable sending marker is already committed. Treat failure to
+            # launch the worker as ambiguous and never put this schedule back
+            # into the ready queue: a thread may have started before raising.
+            self._scheduled_publications_running.discard(schedule_id)
+            self.operations.fail_scheduled_publication(
+                schedule_id,
+                f"شروع فرایند انتشار زمان‌بندی‌شده ناموفق بود: {exc}",
+                ambiguous=True,
+            )
+            self.mission_status.configure(
+                text=f"شروع انتشار «{item['title']}» قطعی نیست؛ برای جلوگیری از ارسال تکراری، برنامه به بررسی دستی نیاز دارد."
+            )
 
     def _popup_edit(self, approval_id, window):
         window.destroy()
