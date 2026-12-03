@@ -239,6 +239,11 @@ class EitaaYarClient:
                 "پاسخ API مقصد فایل را به‌عنوان همان کانال عمومی تأییدشده مشخص نکرد؛ "
                 "نتیجه ارسال باید دستی بررسی شود و درخواست تکرار نمی‌شود."
             )
+        returned_caption = result.get("caption")
+        if returned_caption is not None and returned_caption != caption:
+            raise EitaaYarError(
+                "کپشن بازگشتی با کپشن تأییدشده یکسان نیست؛ نتیجه انتشار باید دستی بررسی شود و درخواست تکرار نمی‌شود."
+            )
         return EitaaYarSendResult(
             message_id=result.get("message_id"), chat_id=chat.get("id"),
             chat_username=returned_username, chat_type=chat_type,
