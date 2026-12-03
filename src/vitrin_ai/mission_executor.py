@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .ai_provider import AIProviderError
-from .missions import MISSION_SCOPES, MissionManager
+from .missions import MISSION_SCOPES, MissionManager, SUPPORTED_MISSION_SCOPES
 from .store import utc_now
 from .workflow import STAGES, SPECIALIST_DETAILS
 from .quality import validate_stage_output
@@ -468,6 +468,10 @@ class GroqMissionExecutor:
                 "اجرای مأموریت بدون تأیید هشِ دامنه کاملِ بازبینی‌شده مجاز نیست."
             )
         mission = self._mission(mission_id)
+        if mission["scope"] not in SUPPORTED_MISSION_SCOPES:
+            raise MissionExecutionError(
+                "این مأموریت قدیمی خارج از دامنه محتوای کانال است و اجرای آن مجاز نیست."
+            )
         manifest = self.build_approval_manifest(mission_id)
         actual_digest = hashlib.sha256(manifest.encode("utf-8")).hexdigest()
         if actual_digest != approved_scope_sha256:
