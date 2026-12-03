@@ -17,7 +17,7 @@ from .workflow import WorkflowEngine, WorkflowError
 from .operations import BusinessOperations, OperationsError
 from .web_handoff import WebAIHandoff, WebAIHandoffError
 from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAPISecretStore, PRIMARY_MODEL, EVALUATION_ONLY_MODELS
-from .missions import MissionManager, MissionError, MISSION_SCOPES
+from .missions import MissionManager, MissionError, MISSION_SCOPES, SUPPORTED_MISSION_SCOPES
 from .mission_executor import GroqMissionExecutor, MissionExecutionError
 from .research import ResearchError, build_channel_research_queries, collect_market_research, collect_market_pages, persist_research_results
 from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectionError, EitaaPageError)
@@ -371,7 +371,7 @@ class VitrinApp:
     def start_selected_mission(self):
         if self._start_running:
             return
-        scope = self._scope_by_label.get(self.scope_choice.get(), "business")
+        scope = self._scope_by_label.get(self.scope_choice.get(), "channel_management")
         self._start_running = True
         self.start_button.configure(state="disabled")
         try:
@@ -512,7 +512,17 @@ class VitrinApp:
             return
         mission_id = mission_id or selected[0]
         mission = self.missions.get(mission_id)
-        if not mission or mission["status"] != "waiting_for_executor":
+        if not mission:
+            messagebox.showwarning("وضعیت مأموریت", "مأموریت انتخاب‌شده پیدا نشد.", parent=self.root)
+            return
+        if mission["scope"] not in SUPPORTED_MISSION_SCOPES:
+            messagebox.showwarning(
+                "خارج از دامنه ویترین",
+                "این مأموریت قدیمی خارج از دامنه فعلی محتوای کانال است و اجرا نخواهد شد.",
+                parent=self.root,
+            )
+            return
+        if mission["status"] != "waiting_for_executor":
             messagebox.showwarning("وضعیت مأموریت", "فقط مأموریت‌های در صف اجرا از این مسیر قابل اجرا هستند.", parent=self.root)
             return
         if mission_id in self._api_mission_running:
@@ -643,7 +653,15 @@ class VitrinApp:
                    style="Accent.TButton").pack(pady=14)
 
     def _dispatch_mission(self, mission_id: str) -> bool:
-        """Prepare one mission for manual execution in the selected free web AI."""
+        """Prepare one supported channel mission for manual execution in the selected free web AI."""
+        mission = self.missions.get(mission_id)
+        if not mission or mission["scope"] not in SUPPORTED_MISSION_SCOPES:
+            messagebox.showwarning(
+                "خارج از دامنه ویترین",
+                "فقط مأموریت‌های مرتبط با محتوای کانال در این نسخه به سرویس هوش مصنوعی فرستاده می‌شوند.",
+                parent=self.root,
+            )
+            return False
         try:
             prompt = self.web_handoff.prepare(mission_id, self.ai_provider_id)
             self.root.clipboard_clear()
@@ -729,7 +747,8 @@ class VitrinApp:
             )
             next_mission = next(
                 (item for item in reversed(self.missions.list_runs())
-                 if item["status"] == "waiting_for_executor"),
+                 if item["scope"] in SUPPORTED_MISSION_SCOPES
+                 and item["status"] == "waiting_for_executor"),
                 None,
             )
             if next_mission:
@@ -1699,7 +1718,7 @@ class VitrinApp:
             "running": "در حال اجرا", "blocked": "متوقف / نیازمند رفع مانع",
             "completed": "تحویل‌شده", "failed": "نیازمند بررسی",
         }
-        self._mission_cache = [item for item in self.missions.list_runs() if item["scope"] in {"channel_management", "channel_content", "marketing", "market_research"}]
+        self._mission_cache = [item for item in self.missions.list_runs() if item["scope"] in SUPPORTED_MISSION_SCOPES]
         for mission in self._mission_cache:
             scope_label = MISSION_SCOPES.get(mission["scope"], mission["scope"])
             self.mission_tree.insert(
