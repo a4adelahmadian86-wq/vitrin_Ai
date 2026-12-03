@@ -1,8 +1,8 @@
-# Windows setup and owner-machine acceptance — Vitrin v0.3.54
+# Windows setup and owner-machine acceptance — Vitrin v0.3.55
 
 ## Download and launch
 
-1. Download `Vitrin.exe` from the [v0.3.54 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.54).
+1. Download `Vitrin.exe` from the [v0.3.55 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.55).
 2. Save it in a normal writable folder, for example `Desktop\\Vitrin`.
 3. Double-click `Vitrin.exe`.
 
@@ -27,6 +27,8 @@ The first-run profile is prefilled only with prior owner-approved choices: chann
 - Eitaa Web diagnostics are presence/metadata-only. The separate public reader can read bounded public-channel posts; it does not read private inboxes or authenticated-only analytics.
 
 ## EitaaYar connection and publication
+
+If no EitaaYar destination is saved, the destination field is prefilled from the approved channel profile (`vitrin_Ai`). A previously saved destination takes precedence. The prefill does not mark the destination verified and does not enable sending.
 
 - EitaaYar is a separate API integration, not the Firefox session. Enter the token only in Vitrin's local settings; it is protected with Windows DPAPI.
 - Run the no-send connection check (`getMe` plus the public-channel page check) and verify the exact public channel username.

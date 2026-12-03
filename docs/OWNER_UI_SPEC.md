@@ -2,7 +2,7 @@
 
 Status: target UI requirements. The earlier PWA/Cloudflare deployment proposal is superseded by the owner's later explicit decision for a local Windows desktop product using Python and the persistent Firefox profile Vitrin-AI. The requirements below remain product goals where compatible.
 
-## Current scope override — v0.3.54
+## Current scope override — v0.3.55
 
 This document originally described a broader business-operator product. The active owner-approved product is now the channel-content assistant only. Only channel management, channel content, content marketing and market research are selectable. Customer/order management, project execution, private inboxes and personal messages are not active navigation or execution features. Internal research, topic selection, drafting, QA and file preparation do not require approval; only the exact outbound channel publication requires explicit owner approval.
 
