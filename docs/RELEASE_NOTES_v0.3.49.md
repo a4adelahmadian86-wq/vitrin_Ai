@@ -21,3 +21,8 @@
 - Release asset: 15,144,808 bytes; SHA-256 `2bb0e0808a735036a2117e0b248ecc5d93d0638b2fc2cf7f3989c85a2859f3bc`.
 - The Windows workflow builds a single-file `Vitrin.exe` and runs a 15-second packaged-startup smoke test before the release step.
 - Live authenticated EitaaYar delivery to the owner's actual channel remains unverified; this remains a preview release. No live post is sent by CI.
+
+
+## GitHub Release publication status
+
+The CI and Windows build/test stages succeeded, but the final GitHub Release creation step returned HTTP 403 (Resource not accessible by integration). The workflow already requests `contents: write`; the repository-level Actions `GITHUB_TOKEN` default is currently restrictive. The validated Windows executable remains available in the Actions artifact for run [47131259004](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47131259004). After changing Settings → Actions → General → Workflow permissions to **Read and write permissions**, rerun the Windows build job to publish the release.
