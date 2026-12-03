@@ -243,14 +243,6 @@ class MarionetteClient:
         )
         return result.get("value") if isinstance(result, dict) else result
 
-    def end_session(self) -> None:
-        if self.session_id:
-            try:
-                self.command("WebDriver:DeleteSession", {})
-            except Exception:
-                pass
-        self.close()
-
     def close(self) -> None:
         if self.sock is not None:
             try:
