@@ -571,16 +571,16 @@ class VitrinApp:
                 else:
                     try:
                         draft_id = self._save_delivery_to_content_library(mission_id, result)
-                        draft_note = f"\\n\\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
+                        draft_note = f"\n\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
                     except (OperationsError, OSError, KeyError, ValueError) as exc:
-                        draft_note = f"\\n\\nذخیره در کتابخانه محتوا انجام نشد: {exc}"
+                        draft_note = f"\n\nذخیره در کتابخانه محتوا انجام نشد: {exc}"
                     self.mission_status.configure(text=f"اجرای {result['stage_count']} مرحله پایان یافت؛ خروجی نهایی برای بازبینی آماده است. ادعاها و منابع باید راستی‌آزمایی شوند.")
                     messagebox.showinfo(
                         "خروجی آماده بازبینی است",
-                        f"فایل خروجی:\\n{result['artifact_path']}\\n\\n"
-                        f"مدل: {result['model']}\\n"
+                        f"فایل خروجی:\n{result['artifact_path']}\n\n"
+                        f"مدل: {result['model']}\n"
                         f"SHA-256: {result['artifact_sha256']}"
-                        + draft_note + "\\n\\n"
+                        + draft_note + "\n\n"
                         "این خروجی پیش‌نویس است و راستی‌آزمایی مستقل نشده. منابع و ادعاها را قبل از استفاده بررسی کن. هیچ پیام خصوصی خوانده یا اقدامی بیرونی انجام نشده است.",
                         parent=self.root,
                     )
