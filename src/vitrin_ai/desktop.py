@@ -101,6 +101,7 @@ class VitrinApp:
         self._api_mission_running = set()
         self._research_running = set()
         self._scheduled_publications_running = set()
+        self._publishing_approvals = set()
         self._start_running = False
         self.ai_provider_id = self.store.get_setting("ai_web_provider", DEFAULT_AI_PROVIDER)
         # Migrate the previous application-selected defaults to ChatGPT Web.
@@ -2909,11 +2910,15 @@ class VitrinApp:
         self.refresh()
 
     def _publish_approved_eitaayar(self, approval_id: str):
+        if approval_id in self._publishing_approvals:
+            return
+        self._publishing_approvals.add(approval_id)
         item = next(
             (record for record in self.store.list_approvals() if record["id"] == approval_id),
             None,
         )
         if not item or item["status"] != "approved" or not item["destination"].startswith("eitaayar:"):
+            self._publishing_approvals.discard(approval_id)
             messagebox.showerror("انتشار متوقف شد", "درخواست تأیید معتبر و فعال پیدا نشد.", parent=self.root)
             return
         channel = item["destination"].split(":", 1)[1]
@@ -2923,6 +2928,7 @@ class VitrinApp:
             (approval_id,),
         ).fetchone()
         if prior_attempt:
+            self._publishing_approvals.discard(approval_id)
             messagebox.showwarning(
                 "جلوگیری از ارسال تکراری",
                 "برای این تأیید قبلاً درخواست ارسال آغاز شده است. حتی اگر نتیجه مبهم بوده باشد، "
@@ -2962,39 +2968,80 @@ class VitrinApp:
                     "نسخه دقیق متن و رسانه دیگر در کتابخانه با وضعیت QA موفق وجود ندارد؛ ارسال مسدود شد."
                 )
             token = self.eitaayar_token_store.load()
+            # Persist the one-shot marker before starting network I/O. If the
+            # process stops or the result becomes ambiguous, this approval can
+            # never trigger an automatic duplicate send.
             self.store._event("eitaayar.send_started", approval_id, item["payload_sha256"])
             self.store.db.commit()
-            client = EitaaYarClient(token)
-            result = (
-                client.send_file(channel, Path(attachment_paths[0]), caption=item["message"])
-                if attachment_paths
-                else client.send_message(channel, item["message"])
-            )
-            if result.chat_username and result.chat_username.lstrip("@") != channel:
-                raise EitaaYarError(
-                    "API پیام را پذیرفت اما نام کاربری کانال بازگشتی با مقصد تأییدشده فرق دارد؛ "
-                    "ارسال تکرار نشود و کانال را دستی بررسی کن."
+        except (EitaaYarError, OSError, ValueError, KeyError) as exc:
+            self._publishing_approvals.discard(approval_id)
+            messagebox.showerror("انتشار متوقف شد", str(exc), parent=self.root)
+            return
+
+        self.mission_status.configure(text="تأیید ثبت شد؛ درخواست انتشار در پس‌زمینه ارسال می‌شود…")
+
+        def worker():
+            result = None
+            error = None
+            try:
+                client = EitaaYarClient(token)
+                result = (
+                    client.send_file(channel, Path(attachment_paths[0]), caption=item["message"])
+                    if attachment_paths
+                    else client.send_message(channel, item["message"])
                 )
-            self.store._event(
-                "eitaayar.message_sent", approval_id,
-                f"message_id={result.message_id}; chat_id={result.chat_id}; username={result.chat_username}",
-            )
-            self.store.db.commit()
-            messagebox.showinfo(
-                "پاسخ API ایتایار موفق بود",
-                f"درخواست ارسال با موفقیت پذیرفته شد.\nشناسه پیام: {result.message_id or 'در پاسخ نبود'}\n"
-                f"شناسه مقصد بازگشتی: {result.chat_id or 'در پاسخ نبود'}\n"
-                f"نام کاربری مقصد: {result.chat_username or 'در پاسخ نبود'}\n\n"
-                "برای تأیید نمایش عمومی، کانال را بازبینی کن. در صورت ابهام، ویترین پیام را خودکار تکرار نمی‌کند.",
-                parent=self.root,
-            )
-        except (EitaaYarError, OSError, ValueError) as exc:
+                if result.chat_username and result.chat_username.lstrip("@") != channel:
+                    raise EitaaYarError(
+                        "API پیام را پذیرفت اما نام کاربری کانال بازگشتی با مقصد تأییدشده فرق دارد؛ "
+                        "ارسال تکرار نشود و کانال را دستی بررسی کن."
+                    )
+            except Exception as exc:
+                error = str(exc)
+
+            def finish():
+                self._publishing_approvals.discard(approval_id)
+                if error:
+                    self.store._event("eitaayar.message_send_failed_or_ambiguous", approval_id, error)
+                    self.store.db.commit()
+                    messagebox.showerror(
+                        "نتیجه انتشار قطعی نیست",
+                        f"{error}\n\nبرای جلوگیری از ارسال تکراری، درخواست دوباره فرستاده نشد. "
+                        "ابتدا کانال را دستی بررسی کن.",
+                        parent=self.root,
+                    )
+                    self.mission_status.configure(text="نتیجه انتشار مبهم یا ناموفق است؛ پیش از هر اقدام، کانال را دستی بررسی کن.")
+                    return
+                self.store._event(
+                    "eitaayar.message_sent", approval_id,
+                    f"message_id={result.message_id}; chat_id={result.chat_id}; username={result.chat_username}",
+                )
+                self.store.db.commit()
+                messagebox.showinfo(
+                    "پاسخ API ایتایار موفق بود",
+                    f"درخواست ارسال با موفقیت پذیرفته شد.\nشناسه پیام: {result.message_id or 'در پاسخ نبود'}\n"
+                    f"شناسه مقصد بازگشتی: {result.chat_id or 'در پاسخ نبود'}\n"
+                    f"نام کاربری مقصد: {result.chat_username or 'در پاسخ نبود'}\n\n"
+                    "برای تأیید نمایش عمومی، کانال را بازبینی کن. در صورت ابهام، ویترین پیام را خودکار تکرار نمی‌کند.",
+                    parent=self.root,
+                )
+                self.mission_status.configure(text="API انتشار را پذیرفت؛ نمایش عمومی پست را در کانال بررسی کن.")
+                self.refresh()
+
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                self._publishing_approvals.discard(approval_id)
+
+        try:
+            threading.Thread(target=worker, daemon=True).start()
+        except Exception as exc:
+            # The durable send_started marker remains; do not retry an uncertain start.
+            self._publishing_approvals.discard(approval_id)
             self.store._event("eitaayar.message_send_failed_or_ambiguous", approval_id, str(exc))
             self.store.db.commit()
             messagebox.showerror(
-                "نتیجه انتشار قطعی نیست",
-                f"{exc}\n\nبرای جلوگیری از ارسال تکراری، درخواست دوباره فرستاده نشد. "
-                "ابتدا کانال را دستی بررسی کن.",
+                "شروع ارسال ناموفق بود",
+                "فرایند پس‌زمینه آغاز نشد. برای جلوگیری از ارسال تکراری، این تأیید دوباره استفاده نمی‌شود.",
                 parent=self.root,
             )
 
