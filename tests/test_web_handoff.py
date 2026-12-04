@@ -1,4 +1,5 @@
 import hashlib
+import json
 from pathlib import Path
 
 import pytest
@@ -6,6 +7,23 @@ import pytest
 from vitrin_ai.missions import MissionManager
 from vitrin_ai.store import Store
 from vitrin_ai.web_handoff import ChatGPTWebHandoff, ChatGPTWebHandoffError
+
+
+def structured_post_response(source_urls=None, heading="# نتیجه"):
+    payload = {
+        "selected_topic": "آموزش کاربردی هوش مصنوعی",
+        "title": "۵ کاربرد هوش مصنوعی",
+        "body": "۵ کاربرد هوش مصنوعی\\n\\nمتن کامل پست با توضیح، CTA و هشتگ",
+        "cta": "نظر خود را بنویسید",
+        "hashtags": ["هوش_مصنوعی"],
+        "source_urls": list(source_urls or []),
+    }
+    return (
+        heading + "\\n" + ("گزارش تحلیلی و محدودیت‌های داده عمومی. " * 20)
+        + "\\n[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+        + json.dumps(payload, ensure_ascii=False)
+        + "\\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+    )
 
 
 def make_mission(tmp_path, *, attachment=None):
@@ -139,6 +157,32 @@ def test_channel_content_handoff_includes_structured_draft_contract(tmp_path):
         assert '"source_urls": []' in prompt
         assert "عنوان را دوباره تکرار نکن" in prompt
         assert "هیچ پستی را منتشر نکن" in prompt
+        assert manager.get(mission_id)["status"] == "waiting_for_web_response"
+    finally:
+        store.close()
+
+
+def test_deliver_keeps_channel_mission_waiting_when_structured_draft_is_invalid(tmp_path):
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        handoff.prepare(mission_id)
+        response = "# گزارش\\n" + ("پاسخ کامل اما بدون بلوک نهایی. " * 20)
+        with pytest.raises(ChatGPTWebHandoffError, match="پیش‌نویس ساختاریافته"):
+            handoff.deliver(mission_id, response)
+        assert manager.get(mission_id)["status"] == "waiting_for_web_response"
+    finally:
+        store.close()
+
+
+def test_deliver_rejects_source_urls_not_recorded_for_the_mission(tmp_path):
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        handoff.prepare(mission_id)
+        response = structured_post_response(["https://example.com/not-recorded"])
+        with pytest.raises(ChatGPTWebHandoffError, match="منبعی ارجاع داده"):
+            handoff.deliver(mission_id, response)
         assert manager.get(mission_id)["status"] == "waiting_for_web_response"
     finally:
         store.close()
