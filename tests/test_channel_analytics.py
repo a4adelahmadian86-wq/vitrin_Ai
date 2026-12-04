@@ -154,7 +154,7 @@ def test_extract_selected_topic_draft_rejects_multiline_title():
     {
       "selected_topic": "موضوع",
       "title": "عنوان\\nدوم",
-      "body": "عنوان\\nدوم\nمتن"
+      "body": "عنوان\\nدوم\\nمتن"
     }
     [[/VITRIN_SELECTED_TOPIC_DRAFT]]"""
     with pytest.raises(ValueError, match="عنوان پست باید تک‌خطی"):
