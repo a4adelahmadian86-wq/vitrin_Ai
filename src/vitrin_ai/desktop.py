@@ -22,7 +22,12 @@ from .mission_executor import GroqMissionExecutor, MissionExecutionError
 from .research import ResearchError, build_channel_research_queries, collect_market_research, collect_market_pages, persist_research_results
 from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectionError, EitaaPageError)
 from .eitaa_public import (PublicEitaaChannelReader, PublicChannelError, build_public_post_inspiration_brief)
-from .channel_analytics import summarize_public_channel
+from .channel_analytics import (
+    analyze_channel_topics,
+    build_channel_performance_brief,
+    extract_selected_topic_draft,
+    summarize_public_channel,
+)
 from .eitaayar import EitaaYarClient, EitaaYarTokenStore, EitaaYarError
 from .local_time import local_wall_time_to_aware
 
@@ -104,6 +109,7 @@ class VitrinApp:
         self._scheduled_publications_running = set()
         self._publishing_approvals = set()
         self._start_running = False
+        self._public_channel_read_running = False
         self.ai_provider_id = self.store.get_setting("ai_web_provider", DEFAULT_AI_PROVIDER)
         # Migrate the previous application-selected defaults to ChatGPT Web.
         # This catalogue intentionally contains only the quality-first free path.
@@ -234,6 +240,10 @@ class VitrinApp:
             command=self.start_selected_mission,
         )
         self.start_button.pack(side="right")
+        ttk.Button(
+            scope_row, text="شروع چرخه کامل محتوا",
+            command=self.start_content_cycle, style="Accent.TButton",
+        ).pack(side="right", padx=6)
         ttk.Button(
             scope_row, text="مشخصات کانال",
             command=self.open_channel_profile,
