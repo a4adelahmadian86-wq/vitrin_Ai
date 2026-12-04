@@ -34,6 +34,13 @@ CHANNEL_RESEARCH_STAGE_INDEX = {
     "market_research": 2,
 }
 
+CHANNEL_WRITING_STAGE_INDICES = {
+    "channel_management": frozenset({2, 4}),
+    "channel_content": frozenset({2, 4}),
+    "marketing": frozenset({3}),
+    "market_research": frozenset(),
+}
+
 BUSINESS_STAGE_TASK_TYPES = {
     "S01": "strategy",
     "S02": "research",
@@ -54,6 +61,7 @@ BUSINESS_STAGE_TASK_TYPES = {
 
 MAX_STAGE_CONTEXT_CHARS = 10000
 MAX_STAGE_OUTPUT_TOKENS = 1800
+MAX_FINAL_DRAFT_OUTPUT_TOKENS = 3600
 MAX_STAGE_ATTEMPTS = 2
 
 
@@ -192,6 +200,24 @@ class GroqMissionExecutor:
             )
         business_stage = STAGES[index] if (mission["scope"] == "business" and mission["plan"] == [stage.title for stage in STAGES] and index < len(STAGES)) else None
         stage_guidance = ""
+        content_draft_guidance = ""
+        if (
+            mission["scope"] in {"channel_management", "channel_content"}
+            and index == len(mission["plan"]) - 1
+        ):
+            content_draft_guidance = (
+                "\\n## قرارداد الزامی تحویل پیش‌نویس نهایی کانال\\n"
+                "در انتهای همین پاسخ دقیقاً یک بلوک ساختاریافته با نشانگرهای زیر تولید کن. "
+                "متن داخل بلوک فقط JSON معتبر باشد و هیچ توضیح یا Markdown دیگری داخل آن نیاور. "
+                "فیلد body متن کامل پست حداکثر ۴۰۰۰ نویسه و خط اول آن باید دقیقاً title باشد. "
+                "CTA و هشتگ‌ها را در فیلدهای جداگانه بده. source_urls فقط URLهای واقعی موجود "
+                "در شواهد تحقیق همین مأموریت باشند؛ اگر منبعی در اختیار نیست آرایه را خالی بگذار. "
+                "موضوع یا منبع ساختگی نساز و پیش‌نویس را منتشر نکن.\\n"
+                "[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+                '{ "selected_topic": "...", "title": "...", "body": "...", '
+                '"cta": "...", "hashtags": [], "source_urls": [] }\\n'
+                "[[/VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+            )
         if business_stage:
             detail = SPECIALIST_DETAILS[business_stage.id]
             dependencies = "، ".join(business_stage.dependencies) if business_stage.dependencies else "ندارد"
@@ -230,6 +256,7 @@ class GroqMissionExecutor:
                     ) else ""
                 ),
             )
+            + content_draft_guidance
             + "## خروجی مراحل قبلی (متن تولیدشده توسط همین اجرای AI، نه مدرک مستقل)\n"
             f"{context or 'مرحله اول است؛ خروجی قبلی وجود ندارد.'}\n\n"
             "## الزام خروجی\n"
@@ -366,8 +393,15 @@ class GroqMissionExecutor:
             prompt = self._stage_prompt(
                 mission, index, title, self._prior_artifacts(mission_id)
             )
+            is_final_draft = (
+                mission["scope"] in {"channel_management", "channel_content"}
+                and index == len(mission["plan"]) - 1
+            )
             response = self.provider.complete(
-                task_type=task_type, prompt=prompt, data_class="public", max_tokens=MAX_STAGE_OUTPUT_TOKENS,
+                task_type=task_type,
+                prompt=prompt,
+                data_class="public",
+                max_tokens=MAX_FINAL_DRAFT_OUTPUT_TOKENS if is_final_draft else MAX_STAGE_OUTPUT_TOKENS,
             )
             content = response.get("content")
             model = response.get("model")
@@ -500,6 +534,9 @@ class GroqMissionExecutor:
                 else "research"
                 if mission["scope"] in CHANNEL_RESEARCH_STAGE_INDEX
                 and index == CHANNEL_RESEARCH_STAGE_INDEX[mission["scope"]]
+                else "writing"
+                if mission["scope"] in CHANNEL_WRITING_STAGE_INDICES
+                and index in CHANNEL_WRITING_STAGE_INDICES[mission["scope"]]
                 else TASK_TYPES[mission["scope"]]
             )
             if progress_callback:
