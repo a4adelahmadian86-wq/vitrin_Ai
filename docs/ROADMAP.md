@@ -12,9 +12,9 @@ The earlier M0–M7 roadmap below is retained as historical planning context. It
 
 ## Verified source state
 
-- Published preview source and package version: `0.3.60`, tag `v0.3.60`, release commit `da48338d36cb39ecd53ce512cf8020230b1228df`.
-- Published Windows asset: [Vitrin.exe v0.3.60](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.60/Vitrin.exe), 15,148,295 bytes; SHA-256 `bde3d769af66f0a8ef621d2bcacd40a3daa1e6d4a196186596ab74252302d55d`.
-- Verification for the release commit: Linux CI 246 passed / 3 skipped; Windows tests 249 passed; PyInstaller single-file build and 15-second startup smoke test succeeded. See [CI run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47324207768) and [Windows build/release run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47324207683). These are repository CI/build results, not proof of live Eitaa delivery.
+- Published preview source and package version: `0.3.61`, tag `v0.3.61`, release commit `94f7b278418867eb4b6d36145fb75b7890eaccfe`.
+- Published Windows asset: [Vitrin.exe v0.3.61](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.61/Vitrin.exe), 15,150,811 bytes; SHA-256 `3d46d6fba151bc5629b2189195e87849361b63dc875e16c7e70fb6a1082c9a40`.
+- Verification for the release commit: Linux CI 249 passed / 3 skipped; Windows tests 251 passed / 1 skipped; PyInstaller single-file build and 15-second startup smoke test succeeded. See [CI run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47325327834) and [Windows build/release run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47325327773). These are repository CI/build results, not proof of live Eitaa delivery.
 - The active desktop scope is channel content, channel management, content marketing and market research only. Legacy business/project and private-message records are retained for data preservation but excluded from active UI execution and AI dispatch.
 - The default channel profile is seeded only with explicit owner-approved identity, audience, voice, content pillars and prohibited topics. CTA and format preferences remain blank rather than guessed.
 - Groq production model selection is restricted to GPT-OSS 120B and GPT-OSS 20B. Retired Llama 3.1/3.3 models and Preview models are excluded; unknown or legacy model IDs fall back to GPT-OSS 120B.
@@ -24,6 +24,7 @@ The earlier M0–M7 roadmap below is retained as historical planning context. It
 - ChatGPT Web remains a manual owner-mediated workflow. Groq is optional and gated by explicit provider/privacy consent; neither path should be described as unrestricted unattended execution.
 - Eitaa, public research and web-provider navigation reuse Firefox only after the running session reports the exact Vitrin-AI profile path. A different profile is refused.
 - The app and local publication calendar require the owner's Windows machine to remain running and online at the scheduled time. A local timer is not an always-on cloud scheduler.
+- Local scheduled wall-clock times are resolved with the operating system's target-date timezone rules; nonexistent spring-forward times and ambiguous fall-back times are rejected.
 
 ## Remaining acceptance gates
 1. [x] Restore a reproducible Windows release for the current source version and verify the actual downloadable EXE asset and digest (v0.3.56).
