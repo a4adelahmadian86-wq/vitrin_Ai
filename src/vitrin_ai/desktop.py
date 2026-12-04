@@ -924,7 +924,7 @@ class VitrinApp:
             self._collect_public_research_before_approval(mission_id, for_groq=False)
         return mission_id
 
-    def _show_public_channel_snapshot(self, snapshot):
+    def _show_public_channel_snapshot(self, snapshot, *, auto_start: bool = False):
         window = tk.Toplevel(self.root)
         window.title(f"پست‌های عمومی ایتا — @{snapshot.username}")
         window.geometry("1080x700")
@@ -977,6 +977,21 @@ class VitrinApp:
             window, text=f"پربازدیدترین پست‌های این نمونه: {top_text}",
             style="Muted.TLabel", justify="right", wraplength=1020,
         ).pack(anchor="e", padx=18, pady=(0, 12))
+        channel_profile = self.operations.get_channel_profile()
+        topic_analysis = analyze_channel_topics(
+            snapshot.posts, channel_profile.get("content_pillars", "")
+        )
+        topic_summary = "  |  ".join(
+            f"{topic.pillar}: میانگین {topic.average_views:,.0f} بازدید در {topic.known_views} پست"
+            for topic in topic_analysis.topics
+            if topic.average_views is not None
+        ) or "برای ستون‌های محتوایی داده بازدید کافی نیست"
+        uncovered = "، ".join(topic_analysis.uncovered_pillars) or "—"
+        ttk.Label(
+            window,
+            text=f"عملکرد موضوعی: {topic_summary}    |    ستون‌های کم‌پوشش: {uncovered}",
+            style="Muted.TLabel", justify="right", wraplength=1020,
+        ).pack(anchor="e", padx=18, pady=(0, 8))
         split = ttk.Frame(window)
         split.pack(fill="both", expand=True, padx=16, pady=8)
         tree = ttk.Treeview(
@@ -1037,10 +1052,11 @@ class VitrinApp:
             active = next(
                 (
                     item for item in self.missions.list_runs()
-                    if item["scope"] == "channel_content"
+                    if item["scope"] in SUPPORTED_MISSION_SCOPES
                     and (
                         item["status"] not in {"completed", "failed", "cancelled"}
                         or item["id"] in self._api_mission_running
+                        or item["id"] in self._research_running
                     )
                 ),
                 None,
@@ -1058,13 +1074,6 @@ class VitrinApp:
                 )
             except PublicChannelError as exc:
                 messagebox.showerror("ساخت شرح محتوا ناموفق بود", str(exc), parent=window)
-                return
-            if not messagebox.askyesno(
-                "تولید محتوای تازه",
-                f"از پست عمومی شماره {post.post_id} ایده بگیریم و یک محتوای تازه برای کانال بسازیم؟\n\n"
-                "متن اصلی فقط منبع الهام خواهد بود؛ هیچ پستی منتشر نمی‌شود.",
-                parent=window,
-            ):
                 return
             try:
                 mission_id = self.missions.create(
@@ -1094,10 +1103,22 @@ class VitrinApp:
             else:
                 self._dispatch_mission(mission_id)
 
+        def create_performance_topic_mission():
+            window.destroy()
+            self._create_channel_topic_mission_from_snapshot(snapshot)
+
+        actions = ttk.Frame(window)
+        actions.pack(fill="x", padx=18, pady=(0, 14))
         ttk.Button(
-            window, text="ایده‌گیری و تولید محتوای تازه از پست انتخاب‌شده",
-            command=create_inspired_content, style="Accent.TButton",
-        ).pack(anchor="e", padx=18, pady=(0, 14))
+            actions, text="تحلیل عملکرد و انتخاب موضوعات بعدی",
+            command=create_performance_topic_mission, style="Accent.TButton",
+        ).pack(side="right", padx=4)
+        ttk.Button(
+            actions, text="ایده‌گیری و تولید محتوای تازه از پست انتخاب‌شده",
+            command=create_inspired_content,
+        ).pack(side="right", padx=4)
+        if auto_start:
+            window.after(250, create_performance_topic_mission)
 
     def open_channel_profile(self):
         window = tk.Toplevel(self.root)
