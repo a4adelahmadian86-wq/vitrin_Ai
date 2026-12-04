@@ -110,7 +110,7 @@ def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
         "message_id": 91, "chat": {"id": -10, "username": "my_channel", "type": "public"}
     }}).encode(), url))
     source = tmp_path / "cover.png"
-    source.write_bytes(b"fake-image")
+    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"test image payload")
     result = EitaaYarClient(token, opener=opener).send_file(
         "@my_channel", source, caption="کپشن", title="عنوان",
         date=1790000000, disable_notification=True,
@@ -124,14 +124,25 @@ def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
     assert b'1790000000' in opener.request.data
     assert b'name="disable_notification"' in opener.request.data
     assert b'name="file"; filename="attachment.png"' in opener.request.data
-    assert b"fake-image" in opener.request.data
+    assert b"\x89PNG\r\n\x1a\n" in opener.request.data
     assert "multipart/form-data" in opener.request.get_header("Content-type")
+
+
+
+def test_send_file_rejects_mislabeled_media_before_network_request(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    opener = FakeOpener()
+    source = tmp_path / "not-really.png"
+    source.write_bytes(b"this is not a PNG")
+    with pytest.raises(EitaaYarError, match="محتوای واقعی"):
+        EitaaYarClient(token, opener=opener).send_file("my_channel", source)
+    assert opener.request is None
 
 
 def test_send_file_rejects_invalid_scheduled_timestamp(tmp_path):
     token = "bot123456:abcdefghijklmnop"
     source = tmp_path / "cover.png"
-    source.write_bytes(b"fake-image")
+    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"test image payload")
     client = EitaaYarClient(token, opener=FakeOpener())
     with pytest.raises(EitaaYarError, match="timestamp مثبت"):
         client.send_file("my_channel", source, date=0)
@@ -174,7 +185,7 @@ def test_send_file_rejects_private_destination(tmp_path):
         "chat": {"id": 10, "username": "my_channel", "type": "private"},
     }}).encode(), url))
     source = tmp_path / "cover.png"
-    source.write_bytes(b"fake-image")
+    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"test image payload")
     with pytest.raises(EitaaYarError, match="کانال عمومی"):
         EitaaYarClient(token, opener=opener).send_file("my_channel", source)
 
@@ -190,7 +201,7 @@ def test_send_file_rejects_mismatched_returned_caption(tmp_path):
         },
     }, "sendDocument"))
     source = tmp_path / "cover.png"
-    source.write_bytes(b"fake-image")
+    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"test image payload")
 
     with pytest.raises(EitaaYarError, match="کپشن بازگشتی"):
         EitaaYarClient(token, opener=opener).send_file(
