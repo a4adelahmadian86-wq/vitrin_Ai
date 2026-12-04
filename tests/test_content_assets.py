@@ -52,6 +52,20 @@ def test_content_asset_rejects_unsupported_mime_and_missing_draft(tmp_path, monk
         store.close()
 
 
+def test_content_asset_verification_rejects_mismatched_mime_metadata(tmp_path, monkeypatch):
+    store, operations, draft_id = make_operations(tmp_path, monkeypatch)
+    try:
+        source = tmp_path / "cover.png"
+        source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"test image payload")
+        operations.add_content_asset(draft_id, source)
+        asset = operations.list_content_assets(draft_id)[0]
+        assert operations.verify_content_asset(asset)
+        asset["mime_type"] = "image/jpeg"
+        assert not operations.verify_content_asset(asset)
+    finally:
+        store.close()
+
+
 def test_content_asset_rejects_oversize_file(tmp_path, monkeypatch):
     store, operations, draft_id = make_operations(tmp_path, monkeypatch)
     try:
