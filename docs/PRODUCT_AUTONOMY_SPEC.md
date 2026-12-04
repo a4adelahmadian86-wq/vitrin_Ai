@@ -1,5 +1,5 @@
 # Vitrin AI — Channel Content Assistant
-## Current owner-approved product scope (2026-12-04; v0.3.61)
+## Current owner-approved product scope (2026-12-04; v0.3.63)
 
 This section supersedes every conflicting earlier requirement in this document, including whole-business execution, project delivery, private-message review, and customer messaging.
 
@@ -17,7 +17,7 @@ Supported owner-facing work:
 
 The only selectable mission scopes are `channel_management`, `channel_content`, `marketing`, and `market_research`. A new mission in any other scope must be rejected by the core domain layer, not merely hidden in the interface. Existing historical records are preserved locally but hidden from the channel-content activity view.
 
-## Connection truthfulness — reconciled with v0.3.61
+## Connection truthfulness — reconciled with v0.3.63
 - ChatGPT Web is a manual handoff, not an application connection: Vitrin may open the site and prepare a prompt, but the owner submits it and imports the response.
 - Groq API is optional and remains locked behind explicit privacy, Free-tier, Zero Data Retention and U.S.-processing consent. A successful landing-page probe is not an API quality benchmark.
 - Firefox Eitaa Web diagnostics are presence/metadata-only; the separate public reader retrieves bounded public-channel posts only. No private inbox or authenticated-only analytics are read.
@@ -26,7 +26,7 @@ The only selectable mission scopes are `channel_management`, `channel_content`, 
 - The interface must never label a browser launch, profile selection, or HTTP landing-page probe as a successful authenticated integration.
 - No private messages, user-to-user replies, project execution, payments, or customer/order workflows are in the active product.
 
-**Status:** Current implementation boundary for v0.3.61. The remaining sections below are historical design context and are not active scope or runtime claims; the current roadmap and Eitaa boundary document take precedence. The active implementation has a no-send channel-verification gate before scheduling and resolves local schedule times using the operating system's target-date timezone rules, rejecting nonexistent or ambiguous daylight-saving times.
+**Status:** Current implementation boundary for v0.3.63. The remaining sections below are historical design context and are not active scope or runtime claims; the current roadmap and Eitaa boundary document take precedence. The active implementation has a no-send channel-verification gate before scheduling and resolves local schedule times using the operating system's target-date timezone rules, rejecting nonexistent or ambiguous daylight-saving times.
 
 ## 1. Product principle
 
