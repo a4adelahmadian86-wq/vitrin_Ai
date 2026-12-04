@@ -3012,13 +3012,10 @@ class VitrinApp:
                 parent=self.root,
             )
             return
-        configured_channel = self.store.get_setting("eitaayar_channel_id", "").strip()
         try:
-            configured_channel = EitaaYarClient.validate_chat_id(configured_channel)
-            if channel != configured_channel:
-                raise EitaaYarError("نام کاربری مقصد با کانال تنظیم‌شده در اتصال ایتایار یکسان نیست.")
-            if self.store.get_setting("eitaayar_verified_channel", "").strip() != channel:
-                raise EitaaYarError("کانال عمومی هنوز تأیید نشده است؛ ابتدا آزمون امن اتصال و کانال را اجرا کن.")
+            # Immediate sends must enforce the same token-bound verification as
+            # schedule creation and scheduled dispatch.
+            channel = self._require_verified_eitaayar_channel(channel)
             approved_assets = item.get("attachments", [])
             attachment_paths = [asset["path"] for asset in approved_assets]
             if len(attachment_paths) > 1:
@@ -3144,13 +3141,9 @@ class VitrinApp:
         if not item or item["status"] != "planned" or item["publication_state"] != "ready":
             return
         try:
-            configured_channel = EitaaYarClient.validate_chat_id(
-                self.store.get_setting("eitaayar_channel_id", "").strip()
-            )
-            if configured_channel != item["destination"]:
-                raise EitaaYarError("نام کاربری کانال با مقصدی که هنگام زمان‌بندی تأیید شده بود یکسان نیست.")
-            if self.store.get_setting("eitaayar_verified_channel", "").strip() != configured_channel:
-                raise EitaaYarError("کانال عمومی تأیید نشده است؛ پیش از زمان‌بندی، آزمون امن اتصال و کانال را اجرا کن.")
+            # Re-check the exact current token fingerprint and settings
+            # generation immediately before the scheduled network dispatch.
+            configured_channel = self._require_verified_eitaayar_channel(item["destination"])
             if item["qa_status"] != "passed":
                 raise EitaaYarError("وضعیت QA دیگر موفق نیست.")
             body_digest = hashlib.sha256(item["body"].encode("utf-8")).hexdigest()
