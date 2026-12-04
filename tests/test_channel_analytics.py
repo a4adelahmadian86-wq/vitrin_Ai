@@ -1,4 +1,5 @@
 from dataclasses import replace
+import json
 
 import pytest
 
@@ -222,3 +223,45 @@ def test_topic_planner_uses_explicit_evidence_weighted_scoring():
     assert "نیاز مخاطب ۳۰٪" in brief
     assert "قدرت شواهد ۲۵٪" in brief
     assert "تناسب با هویت کانال ۲۰٪" in brief
+
+
+def test_extract_selected_topic_draft_rejects_multiple_structured_blocks():
+    payload = json.dumps({
+        "selected_topic": "موضوع",
+        "title": "عنوان",
+        "body": "عنوان\\n\\nمتن کامل",
+        "cta": "",
+        "hashtags": [],
+        "source_urls": [],
+    }, ensure_ascii=False)
+    response = (
+        "[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n" + payload
+        + "\\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+        + "تحلیل تکمیلی\\n"
+        + "[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n" + payload
+        + "\\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+    )
+    with pytest.raises(ValueError, match="دقیقاً یک بلوک"):
+        extract_selected_topic_draft(response)
+
+
+def test_extract_selected_topic_draft_rejects_unpaired_or_reversed_markers():
+    payload = json.dumps({
+        "selected_topic": "موضوع",
+        "title": "عنوان",
+        "body": "عنوان\\n\\nمتن کامل",
+        "cta": "",
+        "hashtags": [],
+        "source_urls": [],
+    }, ensure_ascii=False)
+    with pytest.raises(ValueError, match="دقیقاً یک بلوک"):
+        extract_selected_topic_draft(
+            "[[VITRIN_SELECTED_TOPIC_DRAFT]]" + payload
+            + "[[VITRIN_SELECTED_TOPIC_DRAFT]]"
+            + "[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+        )
+    with pytest.raises(ValueError, match="پیدا نشد"):
+        extract_selected_topic_draft(
+            "[[/VITRIN_SELECTED_TOPIC_DRAFT]]" + payload
+            + "[[VITRIN_SELECTED_TOPIC_DRAFT]]"
+        )
