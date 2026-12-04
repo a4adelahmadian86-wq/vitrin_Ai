@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+import hashlib
 
 from vitrin_ai import desktop
 
@@ -41,7 +42,7 @@ def test_approved_eitaayar_send_runs_in_background_and_is_one_shot(monkeypatch):
                 "eitaayar_verified_channel": "channel",
                 "eitaayar_verification_revision": "1",
                 "eitaayar_verified_revision": "1",
-                "eitaayar_verified_token_sha256": __import__("hashlib").sha256(b"local-token").hexdigest(),
+                "eitaayar_verified_token_sha256": hashlib.sha256(b"local-token").hexdigest(),
             }
             return values.get(key, default)
 
@@ -164,7 +165,7 @@ def test_immediate_publication_is_blocked_until_public_channel_is_verified(monke
                 "eitaayar_verified_channel": "channel",
                 "eitaayar_verification_revision": "1",
                 "eitaayar_verified_revision": "1",
-                "eitaayar_verified_token_sha256": __import__("hashlib").sha256(b"old-token").hexdigest(),
+                "eitaayar_verified_token_sha256": hashlib.sha256(b"old-token").hexdigest(),
             }
             return values.get(key, default)
 
@@ -197,7 +198,7 @@ def test_scheduled_publication_is_blocked_until_public_channel_is_verified():
                 "eitaayar_verified_channel": "channel",
                 "eitaayar_verification_revision": "1",
                 "eitaayar_verified_revision": "1",
-                "eitaayar_verified_token_sha256": __import__("hashlib").sha256(b"old-token").hexdigest(),
+                "eitaayar_verified_token_sha256": hashlib.sha256(b"old-token").hexdigest(),
             }
             return values.get(key, default)
 
@@ -267,7 +268,7 @@ def test_scheduled_publication_worker_start_failure_is_marked_ambiguous(monkeypa
                 "eitaayar_verified_channel": "channel",
                 "eitaayar_verification_revision": "1",
                 "eitaayar_verified_revision": "1",
-                "eitaayar_verified_token_sha256": __import__("hashlib").sha256(b"local-token").hexdigest(),
+                "eitaayar_verified_token_sha256": hashlib.sha256(b"local-token").hexdigest(),
             }
             return values.get(key, default)
 
