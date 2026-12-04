@@ -30,8 +30,8 @@ The API key is encrypted for the current Windows user using Windows DPAPI and st
 
 The adapter:
 - Uses only the fixed HTTPS Groq API endpoint.
-- Uses a hard-coded production model allowlist; the UI is read-only and unknown/legacy model IDs fail closed to GPT-OSS 120B.
-- Keeps Qwen Preview outside production routing; it can only be selected through the explicit synthetic evaluation path.
+- Uses a hard-coded production model allowlist containing only openai/gpt-oss-120b and openai/gpt-oss-20b; the UI is read-only and unknown/legacy model IDs fail closed to GPT-OSS 120B.
+- Excludes retired Llama 3.1 8B Instant and Llama 3.3 70B Versatile (shut down by Groq on 2026-08-16) and keeps Qwen 3.8 27B Preview outside production routing; Preview evaluation is a separate synthetic-only path.
 - Rejects private/customer-private and confidential data classes even after consent.
 - Sends only explicitly classified public or anonymized content.
 - Does not log prompt or response bodies.

@@ -23,3 +23,8 @@
 - Passing CI does not verify the owner's Groq account tier, ZDR setting, live network reachability or Persian output quality.
 - Groq remains optional; ChatGPT Web remains the primary manual handoff.
 - Live authenticated EitaaYar delivery to the owner's actual channel remains unverified.
+
+
+## Follow-up correction in v0.3.57
+
+The v0.3.56 allowlist included two Llama IDs that Groq had retired on 2026-08-16. v0.3.57 removes them and restricts production selection to openai/gpt-oss-120b and openai/gpt-oss-20b, which are listed as active production models in the current Groq model catalogue. See the official [deprecation history](https://console.groq.com/docs/deprecations) and [supported models](https://console.groq.com/docs/models).

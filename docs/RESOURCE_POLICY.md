@@ -9,7 +9,7 @@
 - GPT-OSS 120B is the primary model candidate for quality-sensitive tasks. Qwen 3.8 27B is Preview and evaluation-only; it is not a production fallback. Model routing remains provisional until a Persian benchmark is completed.
 - No paid provider, paid model, billing setup, paid fallback, or automatic upgrade is permitted. A 429 or provider failure must stop the request; do not switch to another provider or tier.
 - Only public or anonymized data may be sent through the current API adapter.
-- Production model selection is restricted to the code-reviewed allowlist. Unknown model IDs and Preview-only models are rejected for normal execution; a legacy/tampered saved ID falls back to the primary production model. Customer-private and confidential data are rejected even after the consent gates are enabled.
+- Production model selection is restricted to openai/gpt-oss-120b and openai/gpt-oss-20b. Retired Llama 3.1 8B Instant and Llama 3.3 70B Versatile and Preview-only models are rejected; a legacy/tampered saved ID falls back to the primary production model. Verify the live official model catalogue before changing this allowlist. Customer-private and confidential data are rejected even after the consent gates are enabled.
 - SQLite is included with Python.
 - Keep the coordinator lightweight and idle when not in use.
 - Launch browser work only when requested.
