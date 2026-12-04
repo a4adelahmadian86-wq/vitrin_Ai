@@ -346,3 +346,11 @@ def test_immediate_media_preflight_failures_are_reported_as_not_sent():
     assert "except EitaaYarPreflightError as exc" in source
     assert "eitaayar.message_send_failed_before_network" in source
     assert "هیچ درخواست شبکه‌ای ارسال نشد" in source
+
+
+
+def test_immediate_approval_rechecks_hypothetical_disclosure_before_send():
+    import inspect
+
+    source = inspect.getsource(desktop.VitrinApp._publish_approved_eitaayar)
+    assert "validate_content_disclosure(draft[\"id\"])" in source

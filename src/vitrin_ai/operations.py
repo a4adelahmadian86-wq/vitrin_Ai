@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import json
 import sqlite3
+import unicodedata
 import uuid
 import hashlib
 from datetime import datetime
@@ -16,6 +17,52 @@ from .media import detect_media_mime
 
 class OperationsError(ValueError):
     """Raised when a business record violates a workflow or safety gate."""
+
+
+_HYPOTHETICAL_SAMPLE_MARKERS = (
+    "نمونه کار فرضی",
+    "نمونه فرضی",
+    "مثال فرضی",
+    "سناریوی فرضی",
+    "سناریو فرضی",
+    "پروژه فرضی",
+    "کیس فرضی",
+    "دموی فرضی",
+    "نمونه کار ساختگی",
+    "نمونه ساختگی",
+    "مثال ساختگی",
+    "سناریوی ساختگی",
+    "سناریو ساختگی",
+    "پروژه ساختگی",
+    "کیس ساختگی",
+    "دموی ساختگی",
+)
+_HYPOTHETICAL_SAMPLE_DISCLOSURE = "این فعلا توسط کارفرما نبوده و خودمون فرضی ساختیم"
+
+
+def _normalize_fa_disclosure_text(value: str) -> str:
+    normalized = unicodedata.normalize("NFKC", value)
+    normalized = normalized.replace("ي", "ی").replace("ك", "ک").replace("\u200c", " ")
+    normalized = "".join(
+        character for character in normalized
+        if unicodedata.category(character) != "Mn"
+    )
+    return " ".join(normalized.split())
+
+
+def validate_hypothetical_sample_disclosure(body: str, visual_brief: str = "") -> None:
+    if not isinstance(body, str) or not isinstance(visual_brief, str):
+        raise OperationsError("متن و بریف رسانه برای بررسی افشای نمونه فرضی باید معتبر باشند.")
+    normalized_body = _normalize_fa_disclosure_text(body)
+    combined_text = _normalize_fa_disclosure_text(f"{body} {visual_brief}")
+    markers = tuple(_normalize_fa_disclosure_text(marker) for marker in _HYPOTHETICAL_SAMPLE_MARKERS)
+    if any(marker in combined_text for marker in markers):
+        disclosure = _normalize_fa_disclosure_text(_HYPOTHETICAL_SAMPLE_DISCLOSURE)
+        if disclosure not in normalized_body:
+            raise OperationsError(
+                "نمونه‌کار یا سناریوی فرضی در متن یا بریف رسانه تشخیص داده شد؛ "
+                "متن پست باید عیناً شامل عبارت «این فعلا توسط کارفرما نبوده و خودمون فرضی ساختیم» باشد."
+            )
 
 
 class BusinessOperations:
@@ -998,6 +1045,14 @@ class BusinessOperations:
         item["sources"] = json.loads(item.pop("sources_json"))
         return item
 
+    def validate_content_disclosure(self, content_id: str) -> None:
+        draft = self.get_content_draft(content_id)
+        if draft is None:
+            raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
+        validate_hypothetical_sample_disclosure(
+            draft["body"], draft.get("visual_brief", "")
+        )
+
     def update_content_draft(
         self, content_id: str, *, title: str, body: str,
         sources: list[str] | None = None, visual_brief: str | None = None,
@@ -1078,6 +1133,7 @@ class BusinessOperations:
         draft = self.get_content_draft(content_id)
         if draft is None:
             raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
+        self.validate_content_disclosure(content_id)
         if draft["qa_status"] != "passed":
             raise OperationsError("برنامه‌ریزی انتشار فقط برای محتوای دارای QA کامل و موفق مجاز است.")
         if owner_confirmed is not True:
@@ -1337,6 +1393,7 @@ class BusinessOperations:
         ).fetchone()
         if not row:
             raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
+        self.validate_content_disclosure(content_id)
         result = "passed" if all(checks.values()) else "blocked"
         review_id = str(uuid.uuid4())
         now = utc_now()
