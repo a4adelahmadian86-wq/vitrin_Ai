@@ -304,7 +304,12 @@ def extract_selected_topic_draft(text: str) -> dict[str, object]:
     """Extract and validate the owner-reviewable draft from a topic-planning report."""
     if not isinstance(text, str):
         raise ValueError("خروجی تحلیل کانال متنی نیست.")
-    start = text.rfind(SELECTED_TOPIC_DRAFT_START)
+    # Accept exactly one unambiguous machine-readable payload. Selecting the
+    # last of several blocks could silently import a different draft than the
+    # one described in the surrounding analysis.
+    if text.count(SELECTED_TOPIC_DRAFT_START) != 1 or text.count(SELECTED_TOPIC_DRAFT_END) != 1:
+        raise ValueError("خروجی باید دقیقاً یک بلوک ساختاریافته پیش‌نویس داشته باشد.")
+    start = text.index(SELECTED_TOPIC_DRAFT_START)
     end = text.find(SELECTED_TOPIC_DRAFT_END, start + len(SELECTED_TOPIC_DRAFT_START))
     if start < 0 or end < 0:
         raise ValueError("بلوک ساختاریافته پیش‌نویس موضوع منتخب در خروجی پیدا نشد.")
