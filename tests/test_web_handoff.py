@@ -220,16 +220,16 @@ def test_deliver_rejects_post_that_exceeds_limit_after_cta_and_hashtags(tmp_path
         payload = {
             "selected_topic": "موضوع",
             "title": title,
-            "body": title + "\\n\\n" + ("x" * 3983),
+            "body": title + "\n\n" + ("x" * 3983),
             "cta": "فراخوان اقدام که هنوز در متن قرار نگرفته است",
             "hashtags": ["#هوش_مصنوعی"],
             "source_urls": [],
         }
         response = (
-            "# گزارش\\n" + ("گزارش کامل و محدودیت‌ها. " * 20)
-            + "\\n[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+            "# گزارش\n" + ("گزارش کامل و محدودیت‌ها. " * 20)
+            + "\n[[VITRIN_SELECTED_TOPIC_DRAFT]]\n"
             + json.dumps(payload, ensure_ascii=False)
-            + "\\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+            + "\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
         )
         with pytest.raises(ChatGPTWebHandoffError, match="سقف ۴۰۰۰ نویسه"):
             handoff.deliver(mission_id, response)
