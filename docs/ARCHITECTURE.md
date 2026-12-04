@@ -1,6 +1,6 @@
 # Vitrin — current product and architecture baseline
 
-Last reconciled: 2026-12-04; source release: v0.3.62. This document describes the current channel-content product, not the earlier whole-business automation concept.
+Last reconciled: 2026-12-04; source release: v0.3.63. This document describes the current channel-content product, not the earlier whole-business automation concept.
 
 ## Product boundary
 
@@ -23,7 +23,7 @@ Private inbox reading, private-message classification, personal replies, direct 
 - Browser: installed Firefox with a dedicated `Vitrin-AI` profile. The owner signs in manually. Browser cookies, passwords, tokens and private profile storage must never be read or exported.
 - The app and local scheduler stop when the PC is off or asleep. No always-on host or 24/7 operation is claimed.
 - The cloud Worker/PWA scaffold is legacy exploration, not the selected runtime.
-- Current source/package version: `0.3.62` (preview). The published Windows asset is [Vitrin.exe v0.3.62](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.62/Vitrin.exe), 15,152,606 bytes; SHA-256 `8cbe1b5d6cb5c389bfeae4b0fb28c1d1dc670d5b5a2d0da56dc99a7c9b5d4f1b`. Linux CI: 251 passed / 3 skipped; Windows tests: 253 passed / 1 skipped; packaged-startup smoke test passed. These checks do not prove live account permissions or public post delivery.
+- Current source/package version: `0.3.62` (preview). The published Windows asset is [Vitrin.exe v0.3.63](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.63/Vitrin.exe), 15,152,941 bytes; SHA-256 `e173987c9e23b878ae891b06571b455eb6b28e77e7de5208b0ff1ca6caac6ca4`. Linux CI: 251 passed / 3 skipped; Windows tests: 253 passed / 1 skipped; packaged-startup smoke test passed. These checks do not prove live account permissions or public post delivery.
 
 ## AI provider paths
 
@@ -60,11 +60,11 @@ The code path is not proof of owner-account readiness. Actual account eligibilit
 - Selected public posts can be used as inspiration for new original content while preserving the source URL; source text is untrusted input and must not be copied as a substitute for original work.
 - Drafts support revision history, local media assets and SHA-256 integrity checks.
 - Content QA is a seven-point manual checklist. Passing the checklist is not independent factual or semantic verification.
-- Scheduling a post requires successful QA, a saved EitaaYar token, an exact match between the configured channel and the successful no-send channel verification, and a separate review showing the full text, exact destination, local time, and media name/size/SHA-256.
+- Scheduling a post requires successful QA, a saved EitaaYar token, an exact match between the configured channel and the successful no-send channel verification, and a separate review showing the full text, exact destination, local time, and media name/size/SHA-256. Immediate and scheduled dispatch revalidate the token fingerprint and settings generation immediately before network I/O.
 - The schedule snapshots the text hash, destination and media manifest. Before dispatch, Vitrin rechecks QA, text hash, configured destination, asset list and file hashes.
 - The local dispatcher polls every 30 seconds while the app is open. Schedules more than 15 minutes late expire. Local wall-clock times are resolved with the operating system's timezone rules for the target date; nonexistent and ambiguous daylight-saving transition times are rejected.
 - The schedule is marked `sending` before network I/O. Interrupted or ambiguous sends are not retried automatically; the owner must inspect the channel manually.
-- Since v0.3.62, a no-send EitaaYar verification is bound to the exact token SHA-256 fingerprint and settings revision. Saving settings invalidates it; delayed results from older checks are ignored. Legacy channel-only verification records require a fresh no-send check.
+- Since v0.3.63, a no-send EitaaYar verification is bound to the exact token SHA-256 fingerprint and settings revision. Saving settings invalidates it; delayed results from older checks are ignored. Immediate sends, schedule creation and scheduled dispatch all revalidate this exact token-bound state. Legacy channel-only verification records require a fresh no-send check.
 - Existing internal calendar rows without an explicitly approved destination remain internal-only.
 
 ## Security and reliability invariants
