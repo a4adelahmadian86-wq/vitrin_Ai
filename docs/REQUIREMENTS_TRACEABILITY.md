@@ -1,12 +1,13 @@
 # Requirements traceability — Vitrin
 
-## Current owner-approved scope override — v0.3.65
+## Current owner-approved scope override — v0.3.66
 
 The table and business requirements below preserve the original, broader whole-business brief for historical traceability. They do not define the active product scope. The current Vitrin product is limited to creating, managing and publishing content for the owner's Eitaa channel.
 
 **Included in the active product:**
 - Public market/topic research and public channel-context analysis.
 - One-click channel cycle: bounded public snapshot, observed-view analytics, lexical content-pillar coverage, public research, topic prioritization and a validated structured draft handoff.
+- Strict draft import: exactly one structured marker pair is required; ambiguous/multiple blocks and incomplete marker pairs are rejected.
 - Independent topic selection, editorial planning and internal task decomposition.
 - Persian channel-content drafting, revision, QA checklist, local media/file preparation and content-library management.
 - Channel calendar and publication queue.
@@ -17,9 +18,9 @@ The table and business requirements below preserve the original, broader whole-b
 
 **Excluded from active UI and execution:** customer/lead/order management, customer project execution, private inbox reading, private-message classification/replies and direct messaging. Existing legacy tables, adapters and historical workflow documents are retained for compatibility/traceability but do not authorize those features to be exposed or run.
 
-**Current published preview:** v0.3.65. The verified EXE and acceptance state are maintained in `docs/ROADMAP.md`. CI/build results are not proof of live EitaaYar admin permission or public post delivery.
+**Current published preview:** v0.3.66. The verified EXE and acceptance state are maintained in `docs/ROADMAP.md`. CI/build results are not proof of live EitaaYar admin permission or public post delivery.
 
-The R06–R10 customer/order/project requirements and any broader business-operator rows below are historical source requirements, not active v0.3.65 acceptance requirements.
+The R06–R10 customer/order/project requirements and any broader business-operator rows below are historical source requirements, not active v0.3.66 acceptance requirements.
 
 **Source of truth:** «سند جامع مسئله و نیاز» (project reference document in Notion)  
 **Market:** Iran  
@@ -61,7 +62,7 @@ This document maps business outcomes to native system capabilities and verificat
 
 ## Current implementation evidence
 
-- v0.3.65 one-click content cycle: bounded public-channel snapshot, explicit unknown-view handling, lexical topic-pillar analysis, bounded research context, structured selected-topic JSON contract, and source-URL membership checks before content-library import. ChatGPT Web remains manual; no post is published by this cycle.
+- v0.3.66 structured-draft importer: exactly one marker pair is accepted; duplicate/multiple blocks are rejected with regression tests. One-click content cycle: bounded public-channel snapshot, explicit unknown-view handling, lexical topic-pillar analysis, bounded research context, structured selected-topic JSON contract, and source-URL membership checks before content-library import. ChatGPT Web remains manual; no post is published by this cycle.
 
 - Desktop shell, task/approval persistence and local database: committed. Generic tasks now support audited queued/active/blocked/done/cancelled transitions; completion, blocking, cancellation and reopening require a result/reason, with migration tests for existing databases.
 - Local business operations repository: market evidence, customer segments, candidate offers, capability scenarios, leads, order qualification, proposal drafts, customer-acceptance evidence, projects/tasks, QA reports, content drafts and KPI snapshots; writes are validated and audited.
@@ -72,7 +73,7 @@ This document maps business outcomes to native system capabilities and verificat
 - Native 15-stage registry, prerequisite checks, evidence-required completion and stage audit events: committed. Stage rows expose W/A identifiers, specialist acceptance criteria, decision and owner gates; selected-stage details appear in the desktop UI. Versioned reopening resets dependent stages and preserves prior evidence in the audit history.
 - Attachment byte hashing and payload re-verification: committed.
 - Groq Free Plan client with fixed endpoint/model allowlist, fail-closed rate-limit handling, explicit owner-consent gates, Windows DPAPI secret storage and local setup UI: committed; no API key or provider account is connected.
-- Latest verified source/release: Preview v0.3.65. Linux CI (run 47329222568): 251 passed, 3 skipped; Windows build (run 47329222953): 253 passed, 1 skipped. The packaged Windows executable passed its 15-second startup smoke test. Exact EXE size, SHA-256 and release commit are recorded in `docs/ROADMAP.md`.
+- Latest verified source/release: Preview v0.3.66. Linux CI (run 47329222568): 251 passed, 3 skipped; Windows build (run 47329222953): 253 passed, 1 skipped. The packaged Windows executable passed its 15-second startup smoke test. Exact EXE size, SHA-256 and release commit are recorded in `docs/ROADMAP.md`.
 - EitaaYar no-send verification is bound to the exact token fingerprint and persistent settings revision; stale background results are ignored, legacy channel-only verification is not trusted after upgrade, and immediate/scheduled dispatch all enforce the token-bound check.
 - Dedicated Firefox profile registration and visible-site launcher: committed; actual Windows profile launch still requires owner-machine test.
 - The workflow registry now exposes W/A/S identifiers, specialist acceptance criteria, decision gates and owner gates; regression coverage verifies all 15 mappings and the nonlinear dependencies.
