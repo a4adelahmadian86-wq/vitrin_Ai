@@ -40,6 +40,29 @@ def resource_path(relative: str) -> Path:
     return base / relative
 
 
+def _eitaayar_media_conversion_note(assets) -> str:
+    """Explain documented server-side GIF/WebP conversions before owner approval."""
+    extensions = {
+        Path(str(
+            asset.get("name") or asset.get("path") or asset.get("stored_path") or ""
+        )).suffix.lower()
+        for asset in (assets or [])
+        if isinstance(asset, dict)
+    }
+    conversions = []
+    if ".gif" in extensions:
+        conversions.append("GIF به MP4")
+    if ".webp" in extensions:
+        conversions.append("WEBP به PNG")
+    if not conversions:
+        return ""
+    return (
+        "توجه: طبق راهنمای ایتایار، "
+        + " و ".join(conversions)
+        + " تبدیل می‌شود. پیش‌نمایش، فایل اصلی است و قالب رسانه نهایی ممکن است متفاوت باشد."
+    )
+
+
 def _refresh_content_tree_status(tree, operations, content_id: str) -> bool:
     """Refresh only the selected draft's QA metadata without reloading editor fields."""
     if not content_id or not tree.exists(content_id):
@@ -1677,6 +1700,12 @@ class VitrinApp:
                     review, text=f"رسانه: {asset_note}",
                     style="Muted.TLabel", wraplength=850, justify="right",
                 ).pack(anchor="e", padx=16, pady=5)
+                conversion_note = _eitaayar_media_conversion_note(assets)
+                if conversion_note:
+                    ttk.Label(
+                        review, text=conversion_note,
+                        style="Muted.TLabel", wraplength=850, justify="right",
+                    ).pack(anchor="e", padx=16, pady=3)
                 for asset in assets:
                     asset_name = str(asset.get("name") or "رسانه پیوست‌شده")
                     ttk.Button(
@@ -3291,14 +3320,21 @@ class VitrinApp:
                     selected_asset, window
                 ),
             ).pack(anchor="e", pady=3)
-        approval_note = (
-            "با تأیید، همین متنِ نمایش‌داده‌شده به شناسه کانال ثبت‌شده در ایتایار ارسال می‌شود. "
-            "API ایتایار پیش از ارسال متد رسمی getChat برای راستی‌آزمایی کانال ندارد؛ شناسه مقصد را با پنل ایتایار تطبیق بده. "
-            + ("پیوست نیز دقیقاً با هش نمایش‌داده‌شده ارسال می‌شود؛ هر پست فقط یک رسانه و زیرنویس حداکثر ۱۰۰۰ نویسه دارد."
-               if item.get("attachments") else "")
-            if str(item["destination"]).startswith("eitaayar:")
-            else "تأیید فقط برای همین مقصد، متن و هش پیوست‌ها ثبت می‌شود."
-        )
+        if str(item["destination"]).startswith("eitaayar:"):
+            approval_note = (
+                "با تأیید، همین متنِ نمایش‌داده‌شده به شناسه کانال ثبت‌شده در ایتایار ارسال می‌شود. "
+                "API ایتایار پیش از ارسال متد رسمی getChat برای راستی‌آزمایی کانال ندارد؛ شناسه مقصد را با پنل ایتایار تطبیق بده."
+            )
+            if item.get("attachments"):
+                approval_note += (
+                    " بایت‌های فایل اصلی پیش از بارگذاری با هش نمایش‌داده‌شده تطبیق داده می‌شود؛ "
+                    "هر پست فقط یک رسانه و زیرنویس حداکثر ۱۰۰۰ نویسه دارد."
+                )
+                conversion_note = _eitaayar_media_conversion_note(item["attachments"])
+                if conversion_note:
+                    approval_note += " " + conversion_note
+        else:
+            approval_note = "تأیید فقط برای همین مقصد، متن و هش پیوست‌ها ثبت می‌شود."
         ttk.Label(body, text=approval_note,
                   style="Muted.TLabel", wraplength=700).pack(anchor="e", fill="x", pady=5)
         controls = ttk.Frame(body)

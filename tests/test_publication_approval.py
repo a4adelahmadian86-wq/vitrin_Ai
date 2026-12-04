@@ -213,3 +213,18 @@ def test_verified_media_preview_rejects_non_media_attachment(tmp_path, monkeypat
     assert opened == []
     assert len(errors) == 1
     assert "رسانه‌های مجاز" in errors[0][1]
+
+
+def test_eitaayar_media_conversion_note_discloses_gif_and_webp_changes():
+    note = desktop._eitaayar_media_conversion_note(
+        [{"name": "animation.gif"}, {"name": "cover.webp"}]
+    )
+    assert "GIF به MP4" in note
+    assert "WEBP به PNG" in note
+    assert "فایل اصلی" in note
+
+
+def test_eitaayar_media_conversion_note_is_empty_for_unconverted_media():
+    assert desktop._eitaayar_media_conversion_note(
+        [{"name": "cover.jpg"}, {"name": "clip.mp4"}, {"name": "guide.pdf"}]
+    ) == ""
