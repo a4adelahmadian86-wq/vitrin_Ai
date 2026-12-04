@@ -24,6 +24,7 @@ from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectio
 from .eitaa_public import (PublicEitaaChannelReader, PublicChannelError, build_public_post_inspiration_brief)
 from .channel_analytics import summarize_public_channel
 from .eitaayar import EitaaYarClient, EitaaYarTokenStore, EitaaYarError
+from .local_time import local_wall_time_to_aware
 
 
 def resource_path(relative: str) -> Path:
@@ -1338,10 +1339,11 @@ class VitrinApp:
 
             def submit_schedule():
                 try:
-                    local_time = datetime.strptime(
+                    local_wall_time = datetime.strptime(
                         date_var.get().strip() + " " + time_var.get().strip(),
                         "%Y-%m-%d %H:%M",
-                    ).replace(tzinfo=datetime.now().astimezone().tzinfo)
+                    )
+                    local_time = local_wall_time_to_aware(local_wall_time)
                     if local_time <= datetime.now().astimezone():
                         raise OperationsError("زمان انتشار باید در آینده باشد.")
                 except (ValueError, OperationsError) as exc:
