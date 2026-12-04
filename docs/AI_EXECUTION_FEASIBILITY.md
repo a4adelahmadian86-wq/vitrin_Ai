@@ -1,7 +1,19 @@
 # AI execution feasibility and privacy decision
 
+## Current product-scope override — v0.3.61
+
+This feasibility record was written for the earlier whole-business S01–S15 product. The active Vitrin product is now channel-content-only. The whole-business mission examples, customer-support drafting, project execution, lead/order work and broad owner mission-consent gates below are historical compatibility notes, not active UI workflows.
+
+For active channel-content missions:
+- The assistant may research public topics, select topics, plan editorial work, draft/revise content, run its QA checklist and prepare local files without asking the owner to approve each internal step.
+- Only the exact outbound Eitaa channel post (destination, full text and attachment hashes) requires explicit owner approval.
+- ChatGPT Web is a visible, owner-mediated handoff; the app does not automate submission, scrape the page or extract output programmatically.
+- Groq remains an optional API execution path behind the four privacy/cost confirmations described below. No paid fallback or automatic billing is allowed.
+- EitaaYar is the separate outbound channel-publication API. It is not used for private messages or inbox access.
+- The local scheduler works only while the Windows app is open. Current published preview is v0.3.61; owner-machine account and live-channel acceptance remains pending.
+
 **Reviewed:** 2026-11-24  
-**Status (2026-11-24):** Groq adapter, guarded sequential multi-stage executor, fixed 15-stage whole-business workflow, mission-scoped public search snippets, and bounded visible public-page text capture for S02, and deterministic source-citation/output-quality gates and SHA-256 verification of completed mission artifacts and public-page DNS/redirect destination checks are merged into `main` for v0.3.31. Live Firefox owner-machine acceptance is still pending. No Groq account has been connected, no API key has been received, ZDR is not verified, and no live request or Persian quality benchmark has run.
+**Historical implementation status (2026-11-24):** Groq adapter, guarded sequential multi-stage executor, fixed 15-stage whole-business workflow, mission-scoped public search snippets, bounded visible public-page text capture, deterministic source-citation/output-quality gates and artifact SHA-256 checks were merged into `main` by v0.3.31. The 15-stage whole-business flow is not the active v0.3.61 product scope. Live Firefox owner-machine acceptance is still pending. The Groq account/ZDR/live Persian benchmark status described here is historical and must be reconfirmed on the owner's machine before use.
 
 ## Current architecture and constraints
 
@@ -91,7 +103,7 @@ No customer messages, owner-confidential documents, credentials, financial data,
 - Groq Trust Center FAQ: https://trust.groq.com/faq
 - Groq Services Agreement: https://console.groq.com/docs/legal/services-agreement
 
-## Current mission-execution boundary
+## Historical whole-business mission-execution boundary (not active v0.3.61 scope)
 
 - The Groq button executes the mission's existing plan sequentially, one model request per stage. It is resumable, persists each stage, and limits retries. Whole-business scope now runs the complete 15-stage S01–S15 specialist registry. Each stage carries its specialist purpose, deliverable, dependencies, acceptance criteria and owner-decision gate. This is a fixed, predefined workflow, not dynamic specialist-agent discovery or delegation.
 - The owner reviews and approves the mission title/brief/plan and the full multi-stage data flow. Only that text and generated outputs from earlier stages are sent to Groq; attachments and local account data are not read.
