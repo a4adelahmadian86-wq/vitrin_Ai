@@ -26,6 +26,10 @@ class EitaaYarError(RuntimeError):
     """Safe, user-readable EitaaYar API failure."""
 
 
+class EitaaYarPreflightError(EitaaYarError):
+    """Local validation failed before an upload request was sent."""
+
+
 @dataclass(frozen=True)
 class EitaaYarBot:
     bot_id: int | str | None
@@ -170,28 +174,42 @@ class EitaaYarClient:
     def send_file(self, chat_id: str, file_path: Path, *, caption: str = "",
                   title: str | None = None, disable_notification: bool = False,
                   date: int | None = None, expected_sha256: str | None = None) -> EitaaYarSendResult:
-        destination = self.validate_chat_id(chat_id)
-        path = Path(file_path).expanduser().resolve(strict=True)
-        if not path.is_file() or path.stat().st_size <= 0 or path.stat().st_size > MAX_UPLOAD_BYTES:
-            raise EitaaYarError("فایل پیوست خالی، نامعتبر یا بزرگ‌تر از سقف ۲۰ مگابایت است.")
-        if len(caption) > 1000:
-            raise EitaaYarError("توضیح پیوست بیش از ۱۰۰۰ نویسه است.")
+        try:
+            destination = self.validate_chat_id(chat_id)
+        except EitaaYarError as exc:
+            raise EitaaYarPreflightError(str(exc)) from exc
+        try:
+            path = Path(file_path).expanduser().resolve(strict=True)
+            if not path.is_file():
+                raise EitaaYarPreflightError("فایل پیوست در مسیر ثبت‌شده پیدا نشد؛ هیچ درخواستی ارسال نشد.")
+            file_size = path.stat().st_size
+        except EitaaYarPreflightError:
+            raise
+        except (OSError, RuntimeError, TypeError, ValueError) as exc:
+            raise EitaaYarPreflightError("دسترسی به فایل پیوست پیش از ارسال ناموفق بود؛ هیچ درخواستی ارسال نشد.") from exc
+        if file_size <= 0 or file_size > MAX_UPLOAD_BYTES:
+            raise EitaaYarPreflightError("فایل پیوست خالی، نامعتبر یا بزرگ‌تر از سقف ۲۰ مگابایت است.")
+        if not isinstance(caption, str) or len(caption) > 1000:
+            raise EitaaYarPreflightError("توضیح پیوست باید متن و حداکثر ۱۰۰۰ نویسه باشد.")
         if date is not None and (type(date) is not int or date <= 0):
-            raise EitaaYarError("زمان‌بندی API باید timestamp مثبت باشد.")
-        content = path.read_bytes()
+            raise EitaaYarPreflightError("زمان‌بندی API باید timestamp مثبت باشد.")
+        try:
+            content = path.read_bytes()
+        except OSError as exc:
+            raise EitaaYarPreflightError("خواندن فایل پیوست پیش از ارسال ناموفق بود؛ هیچ درخواستی ارسال نشد.") from exc
         if not content or len(content) > MAX_UPLOAD_BYTES:
-            raise EitaaYarError("اندازه فایل هنگام خواندن تغییر کرده یا از سقف ۲۰ مگابایت فراتر رفته است.")
+            raise EitaaYarPreflightError("اندازه فایل هنگام خواندن تغییر کرده یا از سقف ۲۰ مگابایت فراتر رفته است.")
         if expected_sha256 is not None:
             if not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
-                raise EitaaYarError("هش مرجع رسانه معتبر نیست؛ ارسال برای جلوگیری از انتشار فایل تأییدنشده متوقف شد.")
+                raise EitaaYarPreflightError("هش مرجع رسانه معتبر نیست؛ ارسال برای جلوگیری از انتشار فایل تأییدنشده متوقف شد.")
             actual_sha256 = hashlib.sha256(content).hexdigest()
             if not hmac.compare_digest(actual_sha256, expected_sha256):
-                raise EitaaYarError(
+                raise EitaaYarPreflightError(
                     "بایت‌های فایل با رسانه تأییدشده یکسان نیست؛ فایل پس از تأیید تغییر کرده و ارسال مسدود شد."
                 )
         mime = detect_media_mime(path.name, content)
         if mime is None:
-            raise EitaaYarError(
+            raise EitaaYarPreflightError(
                 "محتوای واقعی فایل با پسوند آن سازگار نیست یا قالب رسانه پشتیبانی نمی‌شود؛ "
                 "فایل معتبر JPG/PNG/WEBP/GIF، MP4 یا PDF انتخاب کن."
             )

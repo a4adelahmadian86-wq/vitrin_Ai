@@ -2,6 +2,7 @@ import pytest
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from vitrin_ai import desktop
 from vitrin_ai.operations import BusinessOperations, OperationsError
 from vitrin_ai.store import Store
 
@@ -225,3 +226,13 @@ def test_visual_brief_only_edit_preserves_qa_and_approved_schedule(tmp_path, mon
         assert scheduled["approved_body_sha256"]
     finally:
         store.close()
+
+
+
+def test_scheduled_media_preflight_failures_are_definite_not_ambiguous():
+    import inspect
+
+    source = inspect.getsource(desktop.VitrinApp._dispatch_scheduled_content)
+    assert "except EitaaYarPreflightError as exc" in source
+    assert "fail_scheduled_publication(" in source
+    assert "preflight_error, ambiguous=False" in source
