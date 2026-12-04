@@ -27,7 +27,7 @@ The earlier M0–M7 roadmap below is retained as historical planning context. It
 - Local scheduled wall-clock times are resolved with the operating system's target-date timezone rules; nonexistent spring-forward times and ambiguous fall-back times are rejected.
 
 ## Remaining acceptance gates
-1. [x] Publish the v0.3.62 Windows EXE from the versioned release commit and verify its downloadable asset size and SHA-256 digest.
+1. [x] Publish the v0.3.63 Windows EXE from the versioned release commit and verify its downloadable asset size and SHA-256 digest.
 2. [x] Run the full Linux and Windows test suites and packaged-startup smoke test for the published v0.3.63 source.
 3. [ ] On the owner's machine, verify Firefox/Eitaa Web connection diagnostics without reading private content.
 4. [ ] With the owner's token, verify EitaaYar `getMe`; separately authorize one low-risk test publication to the exact intended channel and inspect the resulting public post manually.
