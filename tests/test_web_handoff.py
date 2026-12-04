@@ -209,3 +209,30 @@ def test_deliver_accepts_source_url_recorded_for_the_mission(tmp_path):
         assert manager.get(mission_id)["status"] == "completed"
     finally:
         store.close()
+
+
+def test_deliver_rejects_post_that_exceeds_limit_after_cta_and_hashtags(tmp_path):
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        handoff.prepare(mission_id)
+        title = "عنوان"
+        payload = {
+            "selected_topic": "موضوع",
+            "title": title,
+            "body": title + "\\n\\n" + ("x" * 3983),
+            "cta": "فراخوان اقدام که هنوز در متن قرار نگرفته است",
+            "hashtags": ["#هوش_مصنوعی"],
+            "source_urls": [],
+        }
+        response = (
+            "# گزارش\\n" + ("گزارش کامل و محدودیت‌ها. " * 20)
+            + "\\n[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+            + json.dumps(payload, ensure_ascii=False)
+            + "\\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+        )
+        with pytest.raises(ChatGPTWebHandoffError, match="سقف ۴۰۰۰ نویسه"):
+            handoff.deliver(mission_id, response)
+        assert manager.get(mission_id)["status"] == "waiting_for_web_response"
+    finally:
+        store.close()
