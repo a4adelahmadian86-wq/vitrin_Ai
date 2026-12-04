@@ -10,6 +10,7 @@ from xml.etree import ElementTree
 from .missions import MISSION_SCOPES, MissionError, SUPPORTED_MISSION_SCOPES
 from .browser import AI_WEB_PROVIDERS, DEFAULT_AI_PROVIDER
 from .store import utc_now
+from .channel_analytics import extract_selected_topic_draft
 
 
 class WebAIHandoffError(RuntimeError):
@@ -212,6 +213,39 @@ class WebAIHandoff:
             raise WebAIHandoffError(
                 f"پاسخ برای ثبت تحویل کوتاه است؛ حداقل {self.MIN_RESPONSE_CHARS} نویسه لازم است."
             )
+        if mission["scope"] in {"channel_management", "channel_content"}:
+            try:
+                selected_draft = extract_selected_topic_draft(response_text)
+            except ValueError as exc:
+                raise WebAIHandoffError(
+                    "پیش‌نویس ساختاریافته کانال معتبر نیست؛ مأموریت در انتظار پاسخ می‌ماند. "
+                    f"جزئیات: {exc}"
+                ) from exc
+            known_sources = {
+                row["url"] for row in self.db.execute(
+                    "SELECT url FROM mission_research_sources WHERE mission_id=?",
+                    (mission_id,),
+                ).fetchall()
+            }
+            known_sources.update(
+                row["url"] for row in self.db.execute(
+                    "SELECT url FROM mission_research_pages WHERE mission_id=?",
+                    (mission_id,),
+                ).fetchall()
+            )
+            for line in mission.get("brief", "").splitlines():
+                if line.startswith("منبع عمومی ایتا:"):
+                    source_url = line.split(":", 1)[1].strip()
+                    if source_url.startswith("https://eitaa.com/"):
+                        known_sources.add(source_url)
+            unknown_sources = [
+                url for url in selected_draft["source_urls"] if url not in known_sources
+            ]
+            if unknown_sources:
+                raise WebAIHandoffError(
+                    "پیش‌نویس به منبعی ارجاع داده که در شواهد ثبت‌شده این مأموریت وجود ندارد؛ "
+                    "منبع تأییدنشده وارد کتابخانه نمی‌شود و مأموریت در انتظار پاسخ می‌ماند."
+                )
         folder = self.output_root / mission_id
         folder.mkdir(parents=True, exist_ok=True)
         version = 1 + len(list(folder.glob("delivery-v*.md")))
