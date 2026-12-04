@@ -92,3 +92,33 @@ def test_content_asset_tampering_is_detected_and_delete_removes_it(tmp_path, mon
         assert not Path(asset["stored_path"]).exists()
     finally:
         store.close()
+
+
+def test_adding_or_removing_media_invalidates_previous_content_qa(tmp_path, monkeypatch):
+    store, operations, draft_id = make_operations(tmp_path, monkeypatch)
+    try:
+        all_checks = {key: True for key in operations.CONTENT_QA_CHECKS}
+        operations.record_content_qa(draft_id, all_checks)
+        assert operations.get_content_draft(draft_id)["qa_status"] == "passed"
+
+        source = tmp_path / "cover.png"
+        source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"test image payload")
+        asset_id = operations.add_content_asset(draft_id, source)
+        assert operations.get_content_draft(draft_id)["qa_status"] == "draft"
+
+        operations.record_content_qa(draft_id, all_checks)
+        assert operations.get_content_draft(draft_id)["qa_status"] == "passed"
+
+        operations.delete_content_asset(asset_id)
+        assert operations.get_content_draft(draft_id)["qa_status"] == "draft"
+
+        events = [
+            row["event_type"]
+            for row in store.db.execute(
+                "SELECT event_type FROM events WHERE entity_id=? ORDER BY created_at",
+                (draft_id,),
+            ).fetchall()
+        ]
+        assert events.count("content_draft.qa_invalidated_by_media_change") == 2
+    finally:
+        store.close()

@@ -44,3 +44,38 @@ def test_explicit_approval_button_is_the_only_final_confirmation(monkeypatch):
     assert decisions == [("approval-1", "approved")]
     assert publications == ["approval-1"]
     assert window.destroyed
+
+
+def test_content_library_actions_stop_when_draft_save_fails():
+    import ast
+    import inspect
+    import textwrap
+
+    source = textwrap.dedent(inspect.getsource(desktop.VitrinApp.open_content_library))
+    tree = ast.parse(source)
+    nested = {
+        node.name: node
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+
+    save = nested["save_draft"]
+    save_returns = {
+        node.value.value
+        for node in ast.walk(save)
+        if isinstance(node, ast.Return)
+        and isinstance(node.value, ast.Constant)
+        and isinstance(node.value.value, bool)
+    }
+    assert save_returns == {True, False}
+
+    for action_name in ("run_qa", "plan_schedule", "request_channel_publication"):
+        action = nested[action_name]
+        first = action.body[0]
+        assert isinstance(first, ast.If)
+        assert isinstance(first.test, ast.UnaryOp)
+        assert isinstance(first.test.op, ast.Not)
+        assert isinstance(first.test.operand, ast.Call)
+        assert isinstance(first.test.operand.func, ast.Name)
+        assert first.test.operand.func.id == "save_draft"
+        assert isinstance(first.body[0], ast.Return)

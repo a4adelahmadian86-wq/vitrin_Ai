@@ -796,6 +796,15 @@ class BusinessOperations:
         self._event("content_draft.created", content_id, channel.strip())
         return content_id
 
+    def _invalidate_content_qa_for_media_change(self, content_id: str, detail: str) -> None:
+        now = utc_now()
+        cursor = self.db.execute(
+            "UPDATE content_drafts SET qa_status='draft',updated_at=? WHERE id=? AND qa_status<>'draft'",
+            (now, content_id),
+        )
+        if cursor.rowcount:
+            self._event("content_draft.qa_invalidated_by_media_change", content_id, detail)
+
     def add_content_asset(self, content_id: str, source_path: str | Path) -> str:
         draft = self.get_content_draft(content_id)
         if draft is None:
@@ -831,6 +840,7 @@ class BusinessOperations:
                 (asset_id, content_id, source.name, str(target), mime, size, digest, now),
             )
             self._event("content_asset.added", content_id, f"{asset_id}:{digest}")
+            self._invalidate_content_qa_for_media_change(content_id, f"added:{asset_id}:{digest}")
             cancelled = self.db.execute(
                 """UPDATE content_calendar SET status='cancelled',updated_at=?
                    WHERE content_id=? AND status='planned'
@@ -863,6 +873,9 @@ class BusinessOperations:
             raise OperationsError("پاک‌کردن فایل رسانه ناموفق بود؛ رکورد برای بازیابی حفظ شد.") from exc
         self.db.execute("DELETE FROM content_assets WHERE id=?", (asset_id,))
         self._event("content_asset.deleted", row["content_id"], asset_id)
+        self._invalidate_content_qa_for_media_change(
+            row["content_id"], f"deleted:{asset_id}:{row['sha256']}"
+        )
         cancelled = self.db.execute(
             """UPDATE content_calendar SET status='cancelled',updated_at=?
                WHERE content_id=? AND status='planned'

@@ -1468,11 +1468,14 @@ class VitrinApp:
                     selected_id["value"] = draft_id
                 refresh_tree(draft_id)
                 messagebox.showinfo("ذخیره شد", "پیش‌نویس در کتابخانه محلی ذخیره شد.", parent=window)
+                return True
             except (OperationsError, OSError) as exc:
                 messagebox.showerror("ذخیره پیش‌نویس", str(exc), parent=window)
+                return False
 
         def run_qa():
-            save_draft()
+            if not save_draft():
+                return
             if not selected_id["value"]:
                 return
             dialog = tk.Toplevel(window)
@@ -1514,7 +1517,8 @@ class VitrinApp:
                        style="Accent.TButton").pack(pady=12)
 
         def plan_schedule():
-            save_draft()
+            if not save_draft():
+                return
             if not selected_id["value"]:
                 return
             draft = self.operations.get_content_draft(selected_id["value"])
@@ -1785,7 +1789,8 @@ class VitrinApp:
         ttk.Button(controls, text="حذف رسانه", command=remove_media).pack(side="right", padx=4)
 
         def request_channel_publication():
-            save_draft()
+            if not save_draft():
+                return
             if not selected_id["value"]:
                 return
             draft = self.operations.get_content_draft(selected_id["value"])
