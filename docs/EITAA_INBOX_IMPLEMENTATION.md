@@ -20,7 +20,7 @@ Two independent Eitaa paths exist and must not be conflated:
 
 ## EitaaYar outbound API
 
-- Client origin: `https://eitaayar.ir`; methods currently allowed by the client: `getMe`, `sendMessage`, and `sendFile`.
+- Client origin: `https://eitaayar.ir`; methods currently allowed by the client: `getMe`, `sendMessage`, and `sendDocument`.
 - The token is stored locally using Windows DPAPI; it must never be committed, logged, pasted into chat, or included in a report.
 - Saving connection settings clears the previous channel-verification marker. The no-send connection test calls `getMe` and reads one page from the public Eitaa channel reader; only a successful result stores `eitaayar_verified_channel`.
 - Both immediate and scheduled publication require the verified channel marker to match the configured username. The API response must identify the same username and `chat.type=public`; otherwise the result is treated as ambiguous and is never retried.

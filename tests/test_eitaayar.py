@@ -105,7 +105,7 @@ def test_upload_filename_sanitizer_rejects_header_injection():
 
 def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
     token = "bot123456:abcdefghijklmnop"
-    url = f"https://eitaayar.ir/api/{token}/sendFile"
+    url = f"https://eitaayar.ir/api/{token}/sendDocument"
     opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
         "message_id": 91, "chat": {"id": -10, "username": "my_channel", "type": "public"}
     }}).encode(), url))
@@ -140,7 +140,7 @@ def test_send_file_rejects_invalid_scheduled_timestamp(tmp_path):
 def test_send_file_rejects_long_caption_and_empty_file(tmp_path):
     token = "bot123456:abcdefghijklmnop"
     opener = FakeOpener(FakeResponse(b'{"ok":true,"result":{}}',
-                                     f"https://eitaayar.ir/api/{token}/sendFile"))
+                                     f"https://eitaayar.ir/api/{token}/sendDocument"))
     client = EitaaYarClient(token, opener=opener)
     source = tmp_path / "cover.png"
     source.write_bytes(b"x")
@@ -168,7 +168,7 @@ def test_send_message_rejects_private_or_mismatched_destination():
 
 def test_send_file_rejects_private_destination(tmp_path):
     token = "bot123456:abcdefghijklmnop"
-    url = f"https://eitaayar.ir/api/{token}/sendFile"
+    url = f"https://eitaayar.ir/api/{token}/sendDocument"
     opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
         "message_id": 92,
         "chat": {"id": 10, "username": "my_channel", "type": "private"},
@@ -188,7 +188,7 @@ def test_send_file_rejects_mismatched_returned_caption(tmp_path):
             "chat": {"id": -10, "username": "my_channel", "type": "public"},
             "caption": "کپشن تغییر یافته",
         },
-    }, "sendFile"))
+    }, "sendDocument"))
     source = tmp_path / "cover.png"
     source.write_bytes(b"fake-image")
 
