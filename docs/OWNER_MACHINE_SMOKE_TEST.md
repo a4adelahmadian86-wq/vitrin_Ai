@@ -4,11 +4,11 @@ Last reconciled: 2026-12-04.
 
 ## Important version gate
 
-- Current published preview: `v0.3.63`.
-- Download the Windows executable from the [v0.3.63 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.63).
-- Published EXE: 15,152,941 bytes; SHA-256 `e173987c9e23b878ae891b06571b455eb6b28e77e7de5208b0ff1ca6caac6ca4`.
-- Repository verification for this release: Linux CI 251 passed / 3 skipped; Windows tests 253 passed / 1 skipped; PyInstaller build and 15-second packaged-startup smoke test succeeded.
-- CI run: https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47329222568. Windows build/release run: https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47329222953. These checks do not prove live Firefox/Eitaa Web session state, EitaaYar bot authorization, or public post delivery. Those remain owner-machine acceptance steps.
+- Current published preview: `v0.3.65`.
+- Download the Windows executable from the [v0.3.65 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.65).
+- Published EXE: 15,171,573 bytes; SHA-256 `84b5e8d63be40a6a133cd53b7c53865dead1dd86da9dac5f08528761fd6d4822`.
+- Exact release-commit verification: Linux CI 266 passed / 3 skipped ([run 47334005306](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47334005306)); Windows tests 268 passed / 1 skipped, PyInstaller one-file build and 15-second startup smoke test succeeded ([run 47334005531](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47334005531)).
+- These checks validate source tests and package startup only. They do not prove the owner's actual GUI behavior, Firefox profile/session state, EitaaYar bot admin permission, or public post delivery.
 
 ## 1. Launch and local persistence
 
@@ -38,12 +38,17 @@ Last reconciled: 2026-12-04.
 
 ## 4. Content creation and AI paths
 
-1. Create a harmless public-topic content mission using the saved channel profile.
-2. For ChatGPT Web, confirm Vitrin prepares the prompt and opens the visible website. Submit and return the answer manually; do not expect browser automation or scraping.
-3. Treat Groq as optional. Use it only after personally verifying all four gates: provider authorization, Free tier/no billing, ZDR actually enabled, and acceptance of U.S. processing.
-4. Use only synthetic/public information in the first API test. Never send private customer data, credentials or confidential documents.
-5. Confirm a failed quota/network request does not silently switch to a paid provider.
-6. Confirm the generated output is a draft and that facts/sources are not represented as independently verified.
+1. Run «شروع چرخه کامل محتوا» once. If a public channel username is saved, confirm Vitrin reads only the bounded public snapshot; if reading fails or no username is saved, confirm the UI states that channel evidence is missing and continues without inventing analytics.
+2. Confirm the performance summary distinguishes known and unknown view counts and labels topic-pillar grouping as lexical/keyword matching, not semantic classification.
+3. Confirm public research results and source URLs are attached to the same mission; snippets/pages remain unverified evidence until checked.
+4. Confirm the AI ranks topics, chooses one and returns the required `[[VITRIN_SELECTED_TOPIC_DRAFT]]` JSON block. A malformed block or URL not recorded in this mission must be rejected without completing the mission.
+5. Confirm the valid draft enters the content library as a draft only; no channel post is sent during the analysis/content cycle.
+6. Create a separate harmless public-topic content mission using the saved channel profile.
+7. For ChatGPT Web, confirm Vitrin prepares the prompt and opens the visible website. Submit and return the answer manually; do not expect browser automation or scraping.
+8. Treat Groq as optional. Use it only after personally verifying all four gates: provider authorization, Free tier/no billing, ZDR actually enabled, and acceptance of U.S. processing.
+9. Use only synthetic/public information in the first API test. Never send private customer data, credentials or confidential documents.
+10. Confirm a failed quota/network request does not silently switch to a paid provider.
+11. Confirm the generated output is a draft and that facts/sources are not represented as independently verified.
 
 ## 5. Drafts, revisions, media and QA
 
@@ -65,9 +70,9 @@ Last reconciled: 2026-12-04.
 6. Before any test send, inspect the full text/caption and media shown in the final approval window. Confirm the result manually in the intended public channel.
 7. If the network times out or the result is ambiguous, do not retry. Inspect the channel manually first.
 
-## 7. Scheduled publication — v0.3.63
+## 7. Scheduled publication — v0.3.65
 
-This workflow is present in the v0.3.63 preview. The no-send verification is bound to the exact saved token fingerprint and settings revision; after upgrading from an earlier version, run the no-send check again before scheduling. It still requires a successful owner-account connection test and an explicit approval of the exact scheduled payload.
+This workflow is present in the v0.3.65 preview. The no-send verification is bound to the exact saved token fingerprint and settings revision; after upgrading from an earlier version, run the no-send check again before scheduling. It still requires a successful owner-account connection test and an explicit approval of the exact scheduled payload.
 
 1. Create a harmless test draft and pass all seven QA checks.
 2. Configure the exact EitaaYar destination and run the no-send connection/channel test. Confirm `getMe` and the public-channel check succeed for that exact saved username; a token alone is not sufficient. The verification is bound to the exact token fingerprint and settings generation; saving/replacing the token or channel invalidates it. v0.3.63 binds this verification to the token fingerprint and settings revision, so any later token/destination change requires a fresh check.
