@@ -877,12 +877,13 @@ class BusinessOperations:
         try:
             path = Path(asset["stored_path"])
             payload = path.read_bytes()
-        except (KeyError, OSError, TypeError):
+            return (
+                len(payload) == int(asset["size_bytes"])
+                and hashlib.sha256(payload).hexdigest() == asset["sha256"]
+                and detect_media_mime(asset["name"], payload) == asset["mime_type"]
+            )
+        except (KeyError, OSError, TypeError, ValueError):
             return False
-        return (
-            len(payload) == int(asset["size_bytes"])
-            and hashlib.sha256(payload).hexdigest() == asset["sha256"]
-        )
 
     @staticmethod
     def _normalize_content_sources(sources: list[str] | None) -> list[str]:
