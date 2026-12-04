@@ -188,7 +188,7 @@ def test_send_file_rejects_mismatched_returned_caption(tmp_path):
             "chat": {"id": -10, "username": "my_channel", "type": "public"},
             "caption": "کپشن تغییر یافته",
         },
-    }, "sendFile"))
+    }, "sendDocument"))
     source = tmp_path / "cover.png"
     source.write_bytes(b"fake-image")
 
