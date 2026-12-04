@@ -161,7 +161,7 @@ def test_immediate_publication_is_blocked_until_public_channel_is_verified(monke
             return [item]
 
         def get_setting(self, key, default=""):
-            return "channel" if key == "eitaayar_channel_id" else ""
+            return "channel" if key in {"eitaayar_channel_id", "eitaayar_verified_channel"} else ""
 
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app.root = None
