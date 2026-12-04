@@ -193,7 +193,7 @@ def test_channel_performance_brief_samples_both_top_viewed_and_recent_posts():
     ]
     brief = build_channel_performance_brief("پروفایل", posts, channel_profile={})
     marker = "گزارش ساختاریافته آمار و نمونه پست‌ها (JSON):\n"
-    payload_text = brief.split(marker, 1)[1].split("\n\nخروجی مورد انتظار", 1)[0]
+    payload_text = brief.split(marker, 1)[1].split("\n\nمنابع پست‌های عمومی مشاهده‌شده", 1)[0]
     payload = json.loads(payload_text)
     samples = payload["sample_posts"]
     ids = {item["post_id"] for item in samples}
@@ -211,7 +211,7 @@ def test_channel_performance_brief_does_not_infer_recency_without_timestamps():
     posts = [post(index, index * 10) for index in range(1, 8)]
     brief = build_channel_performance_brief("پروفایل", posts, channel_profile={})
     marker = "گزارش ساختاریافته آمار و نمونه پست‌ها (JSON):\n"
-    payload_text = brief.split(marker, 1)[1].split("\n\nخروجی مورد انتظار", 1)[0]
+    payload_text = brief.split(marker, 1)[1].split("\n\nمنابع پست‌های عمومی مشاهده‌شده", 1)[0]
     payload = json.loads(payload_text)
     assert all(item["selection_reason"] != "recent" for item in payload["sample_posts"])
 
