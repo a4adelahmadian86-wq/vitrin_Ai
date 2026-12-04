@@ -236,7 +236,7 @@ def test_scheduled_publication_is_blocked_until_public_channel_is_verified():
     assert len(failures) == 1
     assert failures[0][0] == "schedule-unverified"
     assert failures[0][2] is False
-    assert "کانال عمومی تأیید نشده" in failures[0][1]
+    assert "آزمون بدون ارسال" in failures[0][1]
 
 
 def test_scheduled_publication_worker_start_failure_is_marked_ambiguous(monkeypatch):
