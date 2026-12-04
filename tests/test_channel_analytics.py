@@ -133,7 +133,7 @@ def test_extract_selected_topic_draft_validates_and_returns_only_post_content():
     assert result["title"] == "۵ کاربرد هوش مصنوعی"
     assert result["body"] == "۵ کاربرد هوش مصنوعی\n\nمتن کامل پست با CTA و هشتگ"
     assert result["source_urls"] == ["https://example.com/source"]
-    assert result["visual_brief"] == ""
+    assert result["visual_brief"].startswith("تصویر آموزشی مینیمال")
     assert result["visual_brief"].startswith("تصویر آموزشی مینیمال")
 
 
@@ -294,3 +294,18 @@ def test_extract_selected_topic_draft_rejects_invalid_visual_brief():
     )
     with pytest.raises(ValueError, match="۲۵۰۰ نویسه"):
         extract_selected_topic_draft(text)
+
+
+def test_extract_selected_topic_draft_defaults_missing_visual_brief_to_empty():
+    payload = {
+        "selected_topic": "موضوع",
+        "title": "عنوان",
+        "body": "عنوان\n\nمتن",
+        "source_urls": [],
+    }
+    text = (
+        "[[VITRIN_SELECTED_TOPIC_DRAFT]]"
+        + json.dumps(payload, ensure_ascii=False)
+        + "[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+    )
+    assert extract_selected_topic_draft(text)["visual_brief"] == ""
