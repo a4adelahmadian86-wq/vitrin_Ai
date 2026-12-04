@@ -101,3 +101,36 @@ def test_saving_eitaayar_settings_invalidates_previous_channel_verification():
     assert app.save_eitaayar_settings() is True
     assert settings["eitaayar_channel_id"] == "my_channel"
     assert settings["eitaayar_verified_channel"] == ""
+
+
+@pytest.mark.parametrize(
+    ("token_saved", "configured", "verified", "requested", "should_pass"),
+    [
+        (True, "my_channel", "my_channel", "@my_channel", True),
+        (True, "my_channel", "", "@my_channel", False),
+        (True, "other_channel", "my_channel", "@my_channel", False),
+        (False, "my_channel", "my_channel", "@my_channel", False),
+    ],
+)
+def test_scheduled_publication_requires_matching_no_send_channel_verification(
+    token_saved, configured, verified, requested, should_pass
+):
+    from vitrin_ai.eitaayar import EitaaYarError
+
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    settings = {
+        "eitaayar_channel_id": configured,
+        "eitaayar_verified_channel": verified,
+    }
+    app.store = SimpleNamespace(
+        get_setting=lambda key, default="": settings.get(key, default)
+    )
+    app.eitaayar_token_store = SimpleNamespace(
+        path=SimpleNamespace(is_file=lambda: token_saved)
+    )
+
+    if should_pass:
+        assert app._require_verified_eitaayar_channel(requested) == "my_channel"
+    else:
+        with pytest.raises(EitaaYarError):
+            app._require_verified_eitaayar_channel(requested)
