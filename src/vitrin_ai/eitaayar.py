@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import mimetypes
 import re
 import urllib.error
 import urllib.parse
@@ -10,6 +9,8 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from .media import detect_media_mime
 
 
 API_ORIGIN = "https://eitaayar.ir"
@@ -178,8 +179,13 @@ class EitaaYarClient:
         content = path.read_bytes()
         if not content or len(content) > MAX_UPLOAD_BYTES:
             raise EitaaYarError("اندازه فایل هنگام خواندن تغییر کرده یا از سقف ۲۰ مگابایت فراتر رفته است.")
+        mime = detect_media_mime(path.name, content)
+        if mime is None:
+            raise EitaaYarError(
+                "محتوای واقعی فایل با پسوند آن سازگار نیست یا قالب رسانه پشتیبانی نمی‌شود؛ "
+                "فایل معتبر JPG/PNG/WEBP/GIF، MP4 یا PDF انتخاب کن."
+            )
         boundary = "----VitrinAI" + uuid.uuid4().hex
-        mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         # Never place an owner-controlled filename in a MIME header.
         upload_name = _safe_upload_filename(path.name)
         parts = []
