@@ -3292,7 +3292,7 @@ class VitrinApp:
             width=42, justify="left", state="readonly",
         ).pack(side="right", padx=5)
         ttk.Label(
-            model_row, text="فقط مدل‌های مجاز و ازپیش‌تعریف‌شده ویترین قابل انتخاب‌اند؛ مدل‌های Preview در اجرای تولیدی فعال نیستند.",
+            model_row, text="فقط GPT-OSS 120B و GPT-OSS 20B در اجرای تولیدی مجازند؛ مدل‌های بازنشسته و Preview فعال نیستند.",
             style="Muted.TLabel",
         ).pack(side="right", padx=8)
         row = ttk.Frame(panel)

@@ -9,6 +9,8 @@ from vitrin_ai.ai_provider import (
     AIProviderError,
     GroqAIProvider,
     PRIMARY_MODEL,
+    FAST_MODEL,
+    PRODUCTION_MODELS,
     TASK_MODEL_ROUTING,
 )
 
@@ -181,8 +183,8 @@ def test_windows_dpapi_secret_roundtrip(tmp_path):
 
 def test_selected_model_is_saved_and_used_by_default(tmp_path, monkeypatch):
     store, provider = configured_provider(tmp_path)
-    provider.set_model("llama-3.3-70b-versatile")
-    assert provider.selected_model() == "llama-3.3-70b-versatile"
+    provider.set_model(FAST_MODEL)
+    assert provider.selected_model() == FAST_MODEL
     seen = {}
 
     class Response:
@@ -198,7 +200,7 @@ def test_selected_model_is_saved_and_used_by_default(tmp_path, monkeypatch):
 
     monkeypatch.setattr("urllib.request.build_opener", lambda *args: FakeOpener())
     provider.complete(task_type="writing", prompt="متن عمومی")
-    assert seen["model"] == "llama-3.3-70b-versatile"
+    assert seen["model"] == FAST_MODEL
 
 
 def test_invalid_model_id_is_rejected(tmp_path):
@@ -213,6 +215,8 @@ def test_invalid_model_id_is_rejected(tmp_path):
         "qwen/qwen3.8-27b",
         "vendor/unknown-model",
         "meta-llama/llama-4-scout",
+        "llama-3.3-70b-versatile",
+        "llama-3.1-8b-instant",
     ],
 )
 def test_unreviewed_or_preview_model_cannot_be_selected_for_production(tmp_path, model):
@@ -233,3 +237,17 @@ def test_preview_model_is_available_only_for_explicit_evaluation(tmp_path):
     assert "qwen/qwen3.8-27b" in EVALUATION_ONLY_MODELS
     with pytest.raises(AIProviderError, match="فهرست مجاز"):
         provider.set_model("qwen/qwen3.8-27b")
+
+
+def test_production_allowlist_contains_only_current_gpt_oss_models():
+    assert set(PRODUCTION_MODELS) == {PRIMARY_MODEL, FAST_MODEL}
+
+
+@pytest.mark.parametrize(
+    "retired_model",
+    ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+)
+def test_retired_llama_setting_fails_closed_to_primary(tmp_path, retired_model):
+    store, provider = configured_provider(tmp_path)
+    store.values["groq_model"] = retired_model
+    assert provider.selected_model() == PRIMARY_MODEL

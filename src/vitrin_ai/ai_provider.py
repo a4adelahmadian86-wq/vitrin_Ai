@@ -21,8 +21,6 @@ MODEL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{2,99}$")
 PRODUCTION_MODELS = (
     PRIMARY_MODEL,
     FAST_MODEL,
-    "llama-3.3-70b-versatile",
-    "llama-3.1-8b-instant",
 )
 SUGGESTED_MODELS = PRODUCTION_MODELS
 MAX_PROMPT_CHARS = 60_000
