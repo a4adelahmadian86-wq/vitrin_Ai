@@ -205,3 +205,31 @@ def test_invalid_model_id_is_rejected(tmp_path):
     _, provider = configured_provider(tmp_path)
     with pytest.raises(AIProviderError, match="شناسه مدل"):
         provider.set_model("not a model")
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        "qwen/qwen3.8-27b",
+        "vendor/unknown-model",
+        "meta-llama/llama-4-scout",
+    ],
+)
+def test_unreviewed_or_preview_model_cannot_be_selected_for_production(tmp_path, model):
+    _, provider = configured_provider(tmp_path)
+    with pytest.raises(AIProviderError, match="فهرست مجاز"):
+        provider.set_model(model)
+
+
+def test_tampered_legacy_model_setting_fails_closed_to_primary(tmp_path):
+    store, provider = configured_provider(tmp_path)
+    store.values["groq_model"] = "vendor/unknown-model"
+    assert provider.selected_model() == PRIMARY_MODEL
+
+
+def test_preview_model_is_available_only_for_explicit_evaluation(tmp_path):
+    _, provider = configured_provider(tmp_path)
+    from vitrin_ai.ai_provider import EVALUATION_ONLY_MODELS
+    assert "qwen/qwen3.8-27b" in EVALUATION_ONLY_MODELS
+    with pytest.raises(AIProviderError, match="فهرست مجاز"):
+        provider.set_model("qwen/qwen3.8-27b")

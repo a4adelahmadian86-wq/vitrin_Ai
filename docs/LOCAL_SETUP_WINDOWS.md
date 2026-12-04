@@ -1,8 +1,8 @@
-# Windows setup and owner-machine acceptance — Vitrin v0.3.55
+# Windows setup and owner-machine acceptance — Vitrin v0.3.56
 
 ## Download and launch
 
-1. Download `Vitrin.exe` from the [v0.3.55 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.55).
+1. Download `Vitrin.exe` from the [v0.3.56 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.56).
 2. Save it in a normal writable folder, for example `Desktop\\Vitrin`.
 3. Double-click `Vitrin.exe`.
 
@@ -23,7 +23,7 @@ The first-run profile is prefilled only with prior owner-approved choices: chann
 
 - Sign in manually to Eitaa Web or ChatGPT Web inside the dedicated Firefox profile.
 - ChatGPT Web is a manual handoff: Vitrin prepares the prompt and opens the site; the owner submits it and imports the response. Vitrin does not scrape the provider website.
-- Groq is optional. Do not activate it unless the owner has explicitly accepted the provider, Free-tier, Zero Data Retention and U.S.-processing gates. Never add billing or use a paid fallback.
+- Groq is optional. Do not activate it unless the owner has explicitly accepted the provider, Free-tier, Zero Data Retention and U.S.-processing gates. Production model selection is restricted to the reviewed allowlist; Preview models are evaluation-only. Never add billing or use a paid fallback.
 - Eitaa Web diagnostics are presence/metadata-only. The separate public reader can read bounded public-channel posts; it does not read private inboxes or authenticated-only analytics.
 
 ## EitaaYar connection and publication

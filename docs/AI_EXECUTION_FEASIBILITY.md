@@ -30,7 +30,8 @@ The API key is encrypted for the current Windows user using Windows DPAPI and st
 
 The adapter:
 - Uses only the fixed HTTPS Groq API endpoint.
-- Uses a hard-coded model allowlist.
+- Uses a hard-coded production model allowlist; the UI is read-only and unknown/legacy model IDs fail closed to GPT-OSS 120B.
+- Keeps Qwen Preview outside production routing; it can only be selected through the explicit synthetic evaluation path.
 - Rejects private/customer-private and confidential data classes even after consent.
 - Sends only explicitly classified public or anonymized content.
 - Does not log prompt or response bodies.

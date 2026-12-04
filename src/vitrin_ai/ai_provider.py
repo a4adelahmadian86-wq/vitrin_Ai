@@ -16,7 +16,15 @@ PRIMARY_MODEL = "openai/gpt-oss-120b"
 FAST_MODEL = "openai/gpt-oss-20b"
 EVALUATION_ONLY_MODELS = ("qwen/qwen3.8-27b",)
 MODEL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{2,99}$")
-SUGGESTED_MODELS = (PRIMARY_MODEL, FAST_MODEL, "llama-3.3-70b-versatile", "llama-3.1-8b-instant")
+# Production requests may use only these reviewed model IDs. Preview/evaluation
+# models are intentionally excluded from the runtime selector.
+PRODUCTION_MODELS = (
+    PRIMARY_MODEL,
+    FAST_MODEL,
+    "llama-3.3-70b-versatile",
+    "llama-3.1-8b-instant",
+)
+SUGGESTED_MODELS = PRODUCTION_MODELS
 MAX_PROMPT_CHARS = 60_000
 MAX_OUTPUT_TOKENS = 8_000
 
@@ -164,15 +172,20 @@ class GroqAIProvider:
             self.store.set_setting(key, "1" if value else "0")
 
     def selected_model(self) -> str:
-        model = self.store.get_setting("groq_model", PRIMARY_MODEL).strip()
-        if not MODEL_ID_RE.fullmatch(model):
-            return PRIMARY_MODEL
-        return model
+        model = self.store.get_setting("groq_model", PRIMARY_MODEL)
+        model = model.strip() if isinstance(model, str) else ""
+        # Fail closed for legacy or manually edited settings.
+        return model if model in PRODUCTION_MODELS else PRIMARY_MODEL
 
     def set_model(self, model: str) -> None:
         if not isinstance(model, str) or not MODEL_ID_RE.fullmatch(model.strip()):
             raise AIProviderError("شناسه مدل معتبر نیست.")
-        self.store.set_setting("groq_model", model.strip())
+        normalized = model.strip()
+        if normalized not in PRODUCTION_MODELS:
+            raise AIProviderError(
+                "این مدل در فهرست مجاز تولید ویترین نیست؛ فقط مدل‌های تأییدشده قابل انتخاب‌اند."
+            )
+        self.store.set_setting("groq_model", normalized)
 
     def save_api_key(self, key: str) -> None:
         self.secret_store.save(key)

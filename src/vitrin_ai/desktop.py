@@ -3289,10 +3289,10 @@ class VitrinApp:
         self.groq_model_var = tk.StringVar(value=self.groq_ai.selected_model())
         ttk.Combobox(
             model_row, textvariable=self.groq_model_var, values=SUGGESTED_MODELS,
-            width=42, justify="left",
+            width=42, justify="left", state="readonly",
         ).pack(side="right", padx=5)
         ttk.Label(
-            model_row, text="می‌توانی شناسه مدل دیگری را که در حساب Groq فعال است وارد کنی.",
+            model_row, text="فقط مدل‌های مجاز و ازپیش‌تعریف‌شده ویترین قابل انتخاب‌اند؛ مدل‌های Preview در اجرای تولیدی فعال نیستند.",
             style="Muted.TLabel",
         ).pack(side="right", padx=8)
         row = ttk.Frame(panel)

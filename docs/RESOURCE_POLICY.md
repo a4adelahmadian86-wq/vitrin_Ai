@@ -8,7 +8,8 @@
 - ChatGPT Web remains the primary manual handoff. Groq is optional and remains locked until the owner explicitly authorizes Groq, confirms Free-only status, personally enables ZDR, accepts U.S. processing, and stores a key locally. No private, customer-confidential or personal data is sent through the API.
 - GPT-OSS 120B is the primary model candidate for quality-sensitive tasks. Qwen 3.8 27B is Preview and evaluation-only; it is not a production fallback. Model routing remains provisional until a Persian benchmark is completed.
 - No paid provider, paid model, billing setup, paid fallback, or automatic upgrade is permitted. A 429 or provider failure must stop the request; do not switch to another provider or tier.
-- Only public or anonymized data may be sent through the current API adapter. Customer-private and confidential data are rejected even after the consent gates are enabled.
+- Only public or anonymized data may be sent through the current API adapter.
+- Production model selection is restricted to the code-reviewed allowlist. Unknown model IDs and Preview-only models are rejected for normal execution; a legacy/tampered saved ID falls back to the primary production model. Customer-private and confidential data are rejected even after the consent gates are enabled.
 - SQLite is included with Python.
 - Keep the coordinator lightweight and idle when not in use.
 - Launch browser work only when requested.
