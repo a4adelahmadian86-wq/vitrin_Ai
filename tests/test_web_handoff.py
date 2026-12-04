@@ -186,3 +186,26 @@ def test_deliver_rejects_source_urls_not_recorded_for_the_mission(tmp_path):
         assert manager.get(mission_id)["status"] == "waiting_for_web_response"
     finally:
         store.close()
+
+
+def test_deliver_accepts_source_url_recorded_for_the_mission(tmp_path):
+    from vitrin_ai.research import SearchResult
+
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        source = SearchResult(
+            query="آموزش هوش مصنوعی",
+            engine="duckduckgo",
+            title="راهنمای عمومی",
+            url="https://example.com/guide",
+            snippet="محتوای عمومی ثبت‌شده",
+            collected_at="2026-12-04T10:00:00+00:00",
+        )
+        manager.save_research_sources(mission_id, [source])
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        handoff.prepare(mission_id)
+        result = handoff.deliver(mission_id, structured_post_response([source.url]))
+        assert Path(result["artifact_path"]).is_file()
+        assert manager.get(mission_id)["status"] == "completed"
+    finally:
+        store.close()
