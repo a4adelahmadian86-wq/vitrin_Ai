@@ -4,10 +4,10 @@ Last reconciled: 2026-12-04.
 
 ## Important version gate
 
-- Current published preview: `v0.3.65`.
-- Download the Windows executable from the [v0.3.65 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.65).
-- Published EXE: 15,171,573 bytes; SHA-256 `84b5e8d63be40a6a133cd53b7c53865dead1dd86da9dac5f08528761fd6d4822`.
-- Exact release-commit verification: Linux CI 266 passed / 3 skipped ([run 47334005306](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47334005306)); Windows tests 268 passed / 1 skipped, PyInstaller one-file build and 15-second startup smoke test succeeded ([run 47334005531](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47334005531)).
+- Current published preview: `v0.3.66`.
+- Download the Windows executable from the [v0.3.66 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.66).
+- Published EXE: 15,171,536 bytes; SHA-256 `eacaf842bccc8de4736c5d5ba392e173a59a354e679730b4041abd39d6fe0d0a`.
+- Exact release-commit verification: Linux CI 271 passed / 3 skipped ([run 47337200769](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47337200769)); Windows tests 273 passed / 1 skipped, PyInstaller one-file build and 15-second startup smoke test succeeded ([run 47337200702](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47337200702)).
 - These checks validate source tests and package startup only. They do not prove the owner's actual GUI behavior, Firefox profile/session state, EitaaYar bot admin permission, or public post delivery.
 
 ## 1. Launch and local persistence
@@ -41,7 +41,7 @@ Last reconciled: 2026-12-04.
 1. Run «شروع چرخه کامل محتوا» once. If a public channel username is saved, confirm Vitrin reads only the bounded public snapshot; if reading fails or no username is saved, confirm the UI states that channel evidence is missing and continues without inventing analytics.
 2. Confirm the performance summary distinguishes known and unknown view counts and labels topic-pillar grouping as lexical/keyword matching, not semantic classification.
 3. Confirm public research results and source URLs are attached to the same mission; snippets/pages remain unverified evidence until checked.
-4. Confirm the AI ranks topics, chooses one and returns the required `[[VITRIN_SELECTED_TOPIC_DRAFT]]` JSON block. A malformed block or URL not recorded in this mission must be rejected without completing the mission.
+4. Confirm the AI ranks topics, chooses one and returns the required `[[VITRIN_SELECTED_TOPIC_DRAFT]]` JSON block. A malformed block, multiple blocks, duplicate markers or URL not recorded in this mission must be rejected without completing the mission.
 5. Confirm the valid draft enters the content library as a draft only; no channel post is sent during the analysis/content cycle.
 6. Create a separate harmless public-topic content mission using the saved channel profile.
 7. For ChatGPT Web, confirm Vitrin prepares the prompt and opens the visible website. Submit and return the answer manually; do not expect browser automation or scraping.
@@ -70,12 +70,12 @@ Last reconciled: 2026-12-04.
 6. Before any test send, inspect the full text/caption and media shown in the final approval window. Confirm the result manually in the intended public channel.
 7. If the network times out or the result is ambiguous, do not retry. Inspect the channel manually first.
 
-## 7. Scheduled publication — v0.3.65
+## 7. Scheduled publication — v0.3.66
 
-This workflow is present in the v0.3.65 preview. The no-send verification is bound to the exact saved token fingerprint and settings revision; after upgrading from an earlier version, run the no-send check again before scheduling. It still requires a successful owner-account connection test and an explicit approval of the exact scheduled payload.
+This workflow is present in the v0.3.66 preview. The no-send verification is bound to the exact saved token fingerprint and settings revision; after upgrading from an earlier version, run the no-send check again before scheduling. It still requires a successful owner-account connection test and an explicit approval of the exact scheduled payload.
 
 1. Create a harmless test draft and pass all seven QA checks.
-2. Configure the exact EitaaYar destination and run the no-send connection/channel test. Confirm `getMe` and the public-channel check succeed for that exact saved username; a token alone is not sufficient. The verification is bound to the exact token fingerprint and settings generation; saving/replacing the token or channel invalidates it. v0.3.65 binds this verification to the token fingerprint and settings revision, so any later token/destination change requires a fresh check.
+2. Configure the exact EitaaYar destination and run the no-send connection/channel test. Confirm `getMe` and the public-channel check succeed for that exact saved username; a token alone is not sufficient. The verification is bound to the exact token fingerprint and settings generation; saving/replacing the token or channel invalidates it. v0.3.63 binds this verification to the token fingerprint and settings revision, so any later token/destination change requires a fresh check.
 3. Choose a future time only after that verification succeeds. Confirm both immediate and scheduled sends revalidate the same token-bound verification at send time. Confirm the selected wall-clock time is valid for the computer's timezone on that target date; Vitrin must reject nonexistent or ambiguous daylight-saving transition times. Then inspect the separate review window: full text, exact destination, local time, and each media name/size/SHA-256.
 4. Decline once and confirm no schedule is created.
 5. Repeat and explicitly approve only the harmless test payload.

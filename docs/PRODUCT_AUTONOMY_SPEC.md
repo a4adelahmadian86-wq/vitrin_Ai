@@ -1,5 +1,5 @@
 # Vitrin AI — Channel Content Assistant
-## Current owner-approved product scope (2026-12-04; v0.3.65)
+## Current owner-approved product scope (2026-12-04; v0.3.66)
 
 This section supersedes every conflicting earlier requirement in this document, including whole-business execution, project delivery, private-message review, and customer messaging.
 
@@ -12,13 +12,14 @@ Supported owner-facing work:
 - Rewriting, tone adaptation, proofreading, and content quality review;
 - Public-source topic and competitor research relevant to channel content;
 - One-click channel content cycle: bounded public snapshot, observed-view analytics, lexical content-pillar coverage, public research, topic prioritization and structured draft preparation with provenance-membership validation;
+- Structured draft import accepts exactly one marker pair and rejects multiple/duplicate blocks;
 - Content campaign planning and organic audience-growth recommendations;
 - Draft library, revision history, publication queue, and channel performance reporting when a verified read-only channel integration exists;
 - Preparing a publication package and requesting exact owner approval before any external publication.
 
 The only selectable mission scopes are `channel_management`, `channel_content`, `marketing`, and `market_research`. A new mission in any other scope must be rejected by the core domain layer, not merely hidden in the interface. Existing historical records are preserved locally but hidden from the channel-content activity view.
 
-## Connection truthfulness — reconciled with v0.3.65
+## Connection truthfulness — reconciled with v0.3.66
 - ChatGPT Web is a manual handoff, not an application connection: Vitrin may open the site and prepare a prompt, but the owner submits it and imports the response.
 - Groq API is optional and remains locked behind explicit privacy, Free-tier, Zero Data Retention and U.S.-processing consent. A successful landing-page probe is not an API quality benchmark.
 - Firefox Eitaa Web diagnostics are presence/metadata-only; the separate public reader retrieves bounded public-channel posts only. No private inbox or authenticated-only analytics are read.
