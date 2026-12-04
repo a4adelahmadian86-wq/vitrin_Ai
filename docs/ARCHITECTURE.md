@@ -1,6 +1,6 @@
 # Vitrin — current product and architecture baseline
 
-Last reconciled: 2026-11-30. This document describes the current channel-content product, not the earlier whole-business automation concept.
+Last reconciled: 2026-12-04; source release: v0.3.61. This document describes the current channel-content product, not the earlier whole-business automation concept.
 
 ## Product boundary
 
@@ -23,7 +23,7 @@ Private inbox reading, private-message classification, personal replies, direct 
 - Browser: installed Firefox with a dedicated `Vitrin-AI` profile. The owner signs in manually. Browser cookies, passwords, tokens and private profile storage must never be read or exported.
 - The app and local scheduler stop when the PC is off or asleep. No always-on host or 24/7 operation is claimed.
 - The cloud Worker/PWA scaffold is legacy exploration, not the selected runtime.
-- The current source package version is `0.3.44`. At the last release check, `v0.3.43` was the latest published Windows executable; the `v0.3.44` tag/release asset was absent. See README for the current download pointer.
+- Current source/package version: `0.3.61` (preview). The published Windows asset is [Vitrin.exe v0.3.61](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.61/Vitrin.exe), 15,150,811 bytes; SHA-256 `3d46d6fba151bc5629b2189195e87849361b63dc875e16c7e70fb6a1082c9a40`. Linux CI: 249 passed / 3 skipped; Windows tests: 251 passed / 1 skipped; packaged-startup smoke test passed. These checks do not prove live account permissions or public post delivery.
 
 ## AI provider paths
 
@@ -46,7 +46,7 @@ The code path is not proof of owner-account readiness. Actual account eligibilit
 - Live authenticated selectors have not been accepted on the owner's account.
 
 ### EitaaYar API
-- Separate outbound API client at `https://eitaayar.ir`; currently allowed methods are `getMe`, `sendMessage` and `sendFile`.
+- Separate outbound channel-publication API client at `https://eitaayar.ir`; currently allowed methods are `getMe`, `sendMessage` and `sendDocument`. `sendDocument` uses the documented multipart field `file`.
 - The token is stored locally with Windows DPAPI and must never enter Git, logs, chat or shared documents.
 - The owner configures the destination channel ID/username. The API path is independent of the Eitaa Web Firefox session.
 - Text-only posts are limited to 4,000 characters. One media file per post is supported; captions are limited to 1,000 characters and uploads to 20 MB.
@@ -60,9 +60,9 @@ The code path is not proof of owner-account readiness. Actual account eligibilit
 - Selected public posts can be used as inspiration for new original content while preserving the source URL; source text is untrusted input and must not be copied as a substitute for original work.
 - Drafts support revision history, local media assets and SHA-256 integrity checks.
 - Content QA is a seven-point manual checklist. Passing the checklist is not independent factual or semantic verification.
-- Scheduling a post requires successful QA and a separate review showing the full text, exact destination, local time, and media name/size/SHA-256.
+- Scheduling a post requires successful QA, a saved EitaaYar token, an exact match between the configured channel and the successful no-send channel verification, and a separate review showing the full text, exact destination, local time, and media name/size/SHA-256.
 - The schedule snapshots the text hash, destination and media manifest. Before dispatch, Vitrin rechecks QA, text hash, configured destination, asset list and file hashes.
-- The local dispatcher polls every 30 seconds while the app is open. Schedules more than 15 minutes late expire.
+- The local dispatcher polls every 30 seconds while the app is open. Schedules more than 15 minutes late expire. Local wall-clock times are resolved with the operating system's timezone rules for the target date; nonexistent and ambiguous daylight-saving transition times are rejected.
 - The schedule is marked `sending` before network I/O. Interrupted or ambiguous sends are not retried automatically; the owner must inspect the channel manually.
 - Existing internal calendar rows without an explicitly approved destination remain internal-only.
 

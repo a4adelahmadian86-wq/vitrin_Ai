@@ -2,11 +2,13 @@
 
 Status: target UI requirements. The earlier PWA/Cloudflare deployment proposal is superseded by the owner's later explicit decision for a local Windows desktop product using Python and the persistent Firefox profile Vitrin-AI. The requirements below remain product goals where compatible.
 
-## Current scope override — v0.3.55
+## Current scope override — v0.3.61
 
 This document originally described a broader business-operator product. The active owner-approved product is now the channel-content assistant only. Only channel management, channel content, content marketing and market research are selectable. Customer/order management, project execution, private inboxes and personal messages are not active navigation or execution features. Internal research, topic selection, drafting, QA and file preparation do not require approval; only the exact outbound channel publication requires explicit owner approval.
 
 The current implementation and release acceptance state are maintained in `docs/ROADMAP.md`, `docs/PRODUCT_AUTONOMY_SPEC.md` and `docs/EITAA_INBOX_IMPLEMENTATION.md`. The legacy navigation and workflows below are historical and must not be treated as active scope.
+
+For v0.3.61, Eitaa Web remains an owner-operated Firefox surface for login and limited public-page diagnostics. EitaaYar is the separate outbound channel-publication adapter only; it is not used for private messages or inbox access. Scheduling is blocked until a no-send check verifies the same configured public channel, and the local wall-clock time must be valid under the target date's system timezone rules. The latest preview EXE and exact verification evidence are recorded in `docs/ROADMAP.md`.
 
 ## Non-negotiable product rule
 
@@ -69,17 +71,21 @@ The interface should explain issues in plain Persian and propose the best safe n
 - Keep audit history for approvals and external actions.
 - Offer export and backup controls without requiring technical knowledge.
 
-## Release acceptance criteria
+## Historical release acceptance criteria — superseded
+
+The following broader customer/order requirements are retained only for traceability and are not active product acceptance criteria.
+
+## Active channel-content release acceptance criteria
 
 The UI is not accepted until the owner can, without a terminal or developer dashboard:
 - sign in securely;
 - see system health and current work;
 - instruct the assistant in Persian;
 - inspect tasks, artifacts and QA;
-- review and approve/reject/edit an exact outbound message, with edits creating a new approval request;
-- manage content drafts and customer/order records;
+- review and approve/reject/edit an exact public channel post, with edits creating a new approval request;
+- manage channel profile, content drafts, editorial calendar, media files and publication queue;
 - configure and test an AI provider through a guided screen;
-- connect Eitaa through a guided screen, where the provider permits it;
+- configure EitaaYar for the exact public channel, perform a no-send verification, and review the permission state before any publication;
 - see errors, usage limits, backups and recovery status;
 - use the local Windows desktop app without opening a terminal or developer dashboard.
 

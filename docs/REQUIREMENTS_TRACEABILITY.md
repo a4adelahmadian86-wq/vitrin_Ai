@@ -1,9 +1,29 @@
 # Requirements traceability — Vitrin
 
+## Current owner-approved scope override — v0.3.61
+
+The table and business requirements below preserve the original, broader whole-business brief for historical traceability. They do not define the active product scope. The current Vitrin product is limited to creating, managing and publishing content for the owner's Eitaa channel.
+
+**Included in the active product:**
+- Public market/topic research and public channel-context analysis.
+- Independent topic selection, editorial planning and internal task decomposition.
+- Persian channel-content drafting, revision, QA checklist, local media/file preparation and content-library management.
+- Channel calendar and publication queue.
+- Eitaa Web through the owner's dedicated Firefox profile for manual login and limited public-page diagnostics.
+- EitaaYar as a separate outbound channel-publication API only. Its supported active methods are `getMe`, `sendMessage` and `sendDocument`; it is not used for private messages or inbox access.
+- Optional Groq Free API execution behind explicit privacy/cost consent. ChatGPT Web remains a visible, owner-mediated handoff; Vitrin does not automate submission or scrape/extract its output.
+- Internal research, topic selection, drafting, QA and file preparation do not require approval. Only the exact outbound channel payload requires explicit owner approval.
+
+**Excluded from active UI and execution:** customer/lead/order management, customer project execution, private inbox reading, private-message classification/replies and direct messaging. Existing legacy tables, adapters and historical workflow documents are retained for compatibility/traceability but do not authorize those features to be exposed or run.
+
+**Current published preview:** v0.3.61. The verified EXE and acceptance state are maintained in `docs/ROADMAP.md`. CI/build results are not proof of live EitaaYar admin permission or public post delivery.
+
+The R06–R10 customer/order/project requirements and any broader business-operator rows below are historical source requirements, not active v0.3.61 acceptance requirements.
+
 **Source of truth:** «سند جامع مسئله و نیاز» (project reference document in Notion)  
 **Market:** Iran  
 **Current channel:** Eitaa  
-**Status:** updated traceability pass; W02 contains 63 evidence records (50 buyer-side project records, five seller service pages, one seller category snapshot and seven context records). A direct-source audit corrected several misattributed/duplicate project records and the CSV now has 63 unique IDs and URL strings; complete direct-page verification, field validation, payment outcomes and customer interviews remain open.
+**Status:** historical traceability of the original broader brief. W02 contains 63 evidence records (50 buyer-side project records, five seller service pages, one seller category snapshot and seven context records). A direct-source audit corrected several misattributed/duplicate project records and the CSV now has 63 unique IDs and URL strings; complete direct-page verification, field validation, payment outcomes and customer interviews remain open. These market-evidence records do not expand the active product beyond channel content.
 
 This document maps business outcomes to native system capabilities and verification. It does not treat the execution prompt library as a runtime engine. The S01–S15 identifiers refer to the W01 business-stage baseline.
 
@@ -33,9 +53,9 @@ This document maps business outcomes to native system capabilities and verificat
 ## Explicit constraints and conflicts
 
 1. The original business brief prefers persistent/24-hour operation and low dependence on the owner's PC. The later explicit architecture decision selects a local Windows/Python/Firefox runtime. These cannot both be guaranteed: local work and browser sessions stop when the PC is off or asleep. The first release must state this limitation and may use Windows startup/keep-awake guidance only with owner consent. A future always-on host requires a separate decision and likely a cost/privacy trade-off.
-2. The original brief wants broad AI autonomy but also zero budget and no external specialist. ChatGPT Web can be opened in Firefox, but current OpenAI Terms do not permit automated programmatic extraction of Output. Without an authorized AI API or a permitted local model (Ollama is excluded), unattended AI execution is not yet established.
+2. The original brief wants broad AI autonomy but also zero budget and no external specialist. In the active product, ChatGPT Web is a visible owner-mediated handoff and is not automated or scraped. Groq is an optional Free-tier API path behind explicit authorization, no-billing, ZDR and U.S.-processing confirmations; it has quotas and is not a guarantee of unattended dynamic-agent execution. Ollama remains excluded for the owner's hardware.
 3. Free model APIs may use submitted content to improve provider services and have quotas/availability constraints. Customer personal data and confidential information must not be sent to such a provider without explicit owner authorization and an approved data-handling plan.
-4. Eitaa's published message API currently points to EitaaYar, which is excluded. Eitaa Web interaction remains untested. No message sending or immediate-notification guarantee is currently available.
+4. EitaaYar is now the selected outbound channel-publication adapter, separate from the owner's Eitaa Web/Firefox session. The implementation uses the documented `sendDocument` method for media. No-send token/channel verification is required before scheduling, and every outbound post still requires exact owner approval. Live bot admin permission and public post delivery to the owner's channel remain unverified. Private inbox and direct messaging remain excluded.
 5. The approved final specialist workflow is now mirrored at `docs/reference/سند-ورک‌فلوی-متخصص-و-نقشه-اجرای-هوشمند.md` and mapped to the native registry in `docs/reference/WORKFLOW_STAGE_CROSSWALK.md`. The separate architect prompt is a template, not the final workflow.
 
 ## Current implementation evidence
@@ -43,14 +63,14 @@ This document maps business outcomes to native system capabilities and verificat
 - Desktop shell, task/approval persistence and local database: committed. Generic tasks now support audited queued/active/blocked/done/cancelled transitions; completion, blocking, cancellation and reopening require a result/reason, with migration tests for existing databases.
 - Local business operations repository: market evidence, customer segments, candidate offers, capability scenarios, leads, order qualification, proposal drafts, customer-acceptance evidence, projects/tasks, QA reports, content drafts and KPI snapshots; writes are validated and audited.
 - Capability readiness requires passing normal, incomplete and edge scenarios; sensitive offers additionally require independent review. A service remains a candidate until the owner explicitly selects its target segment and activates the tested offer. Orders cannot be qualified unless the linked offer has passed capability tests and is owner-activated. Projects require recorded customer-acceptance evidence; QA is blocked until every project task is done with an output reference.
-- Desktop operations UI supports manual market evidence, segments, capability tests, owner-controlled offer activation, leads, orders, assessments, proposal drafts, customer-acceptance evidence, projects/tasks, output references, manual QA and KPI snapshots. The W02 v0.3 CSV is bundled and its 63 evidence IDs are imported idempotently into the local evidence store on first startup; the operations tab can re-sync it. It does not send or publish messages.
+- Desktop operations UI supports manual market evidence, segments, capability tests, owner-controlled offer activation, leads, orders, assessments, proposal drafts, customer-acceptance evidence, projects/tasks, output references, manual QA and KPI snapshots. The W02 v0.3 CSV is bundled and its 63 evidence IDs are imported idempotently into the local evidence store on first startup; the legacy operations tab can re-sync it. That historical operations surface is not part of the active channel-content workflow and does not send or publish messages.
 - Verified manual, normal-exit and scheduled-while-open SQLite backup snapshots with 20-copy retention: committed; guided restore flow implemented and tested. Startup integrity checking and owner-confirmed restore from a validated snapshot are implemented; the corrupt database and WAL/SHM sidecars are preserved and a recovery audit event is recorded.
 - In-app pending approval popup with exact destination/text/attachment hashes and reject/edit/approve controls: committed; external alert while app is closed remains unavailable.
 - Native 15-stage registry, prerequisite checks, evidence-required completion and stage audit events: committed. Stage rows expose W/A identifiers, specialist acceptance criteria, decision and owner gates; selected-stage details appear in the desktop UI. Versioned reopening resets dependent stages and preserves prior evidence in the audit history.
 - Attachment byte hashing and payload re-verification: committed.
 - Groq Free Plan client with fixed endpoint/model allowlist, fail-closed rate-limit handling, explicit owner-consent gates, Windows DPAPI secret storage and local setup UI: committed; no API key or provider account is connected.
-- Latest verified CI for Preview v0.3.5 (run 44939459540): Linux 69 passed, 2 skipped; Windows (run 44939459562): 65 passed. The packaged Windows executable passed its startup smoke test; Preview v0.3.5 is published from the explicit release commit.
+- Latest verified source/release: Preview v0.3.61. Linux CI (run 47325327834): 249 passed, 3 skipped; Windows build (run 47325327773): 251 passed, 1 skipped. The packaged Windows executable passed its 15-second startup smoke test. Exact EXE size, SHA-256 and release commit are recorded in `docs/ROADMAP.md`.
 - Dedicated Firefox profile registration and visible-site launcher: committed; actual Windows profile launch still requires owner-machine test.
 - The workflow registry now exposes W/A/S identifiers, specialist acceptance criteria, decision gates and owner gates; regression coverage verifies all 15 mappings and the nonlinear dependencies.
 - Windows portable build: latest build and packaged-executable startup smoke test succeeded (run 44939459562).
-- Not implemented: autonomous AI task execution, automated market research, browser task automation, inbound/outbound Eitaa, guaranteed external notifications, full autonomous customer/order/project execution (manual records and gates only), independent automated QA, unattended execution while the app is closed, and 24/7 runtime.
+- Not implemented or not accepted on the owner's machine: unattended ChatGPT Web operation, dynamic autonomous-agent discovery, live authenticated Firefox owner-session behavior, EitaaYar bot admin permission and real public post visibility, notifications while the local app is closed, independent automated factual QA, and 24/7 runtime. Customer/order/project workflows and private messaging are outside active scope even where legacy data structures remain.
