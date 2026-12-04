@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+import hashlib
 
 from vitrin_ai import desktop
 
@@ -32,12 +33,19 @@ def test_approved_eitaayar_send_runs_in_background_and_is_one_shot(monkeypatch):
     class Store:
         db = Database()
 
+        settings = {
+            "eitaayar_channel_id": "channel",
+            "eitaayar_verified_channel": "channel",
+            "eitaayar_verification_revision": "1",
+            "eitaayar_verified_revision": "1",
+            "eitaayar_verified_token_sha256": hashlib.sha256(b"local-token").hexdigest(),
+        }
+
         def list_approvals(self):
             return [item]
 
         def get_setting(self, key, default=""):
-            assert key in {"eitaayar_channel_id", "eitaayar_verified_channel"}
-            return "channel"
+            return self.settings.get(key, default)
 
         def verify_approval_payload(self, *args, **kwargs):
             return True
@@ -87,7 +95,10 @@ def test_approved_eitaayar_send_runs_in_background_and_is_one_shot(monkeypatch):
     app.root = Root()
     app.store = Store()
     app.operations = Operations()
-    app.eitaayar_token_store = SimpleNamespace(load=lambda: "local-token")
+    app.eitaayar_token_store = SimpleNamespace(
+        path=SimpleNamespace(is_file=lambda: True),
+        load=lambda: "local-token",
+    )
     app._publishing_approvals = set()
     app.mission_status = Status()
     app.refresh = lambda: None
@@ -204,7 +215,7 @@ def test_scheduled_publication_is_blocked_until_public_channel_is_verified():
     assert len(failures) == 1
     assert failures[0][0] == "schedule-unverified"
     assert failures[0][2] is False
-    assert "کانال عمومی تأیید نشده" in failures[0][1]
+    assert "آزمون بدون ارسال برای توکن و مقصد فعلی معتبر نیست" in failures[0][1]
 
 
 def test_scheduled_publication_worker_start_failure_is_marked_ambiguous(monkeypatch):
@@ -230,8 +241,16 @@ def test_scheduled_publication_worker_start_failure_is_marked_ambiguous(monkeypa
     status_updates = []
 
     class Store:
+        settings = {
+            "eitaayar_channel_id": "channel",
+            "eitaayar_verified_channel": "channel",
+            "eitaayar_verification_revision": "1",
+            "eitaayar_verified_revision": "1",
+            "eitaayar_verified_token_sha256": hashlib.sha256(b"local-token").hexdigest(),
+        }
+
         def get_setting(self, key, default=""):
-            return "channel" if key in {"eitaayar_channel_id", "eitaayar_verified_channel"} else default
+            return self.settings.get(key, default)
 
     class Operations:
         def get_content_calendar_item(self, schedule_id):
@@ -270,7 +289,10 @@ def test_scheduled_publication_worker_start_failure_is_marked_ambiguous(monkeypa
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app.store = Store()
     app.operations = Operations()
-    app.eitaayar_token_store = SimpleNamespace(load=lambda: "local-token")
+    app.eitaayar_token_store = SimpleNamespace(
+        path=SimpleNamespace(is_file=lambda: True),
+        load=lambda: "local-token",
+    )
     app._scheduled_publications_running = set()
     app.mission_status = Status()
 
