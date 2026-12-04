@@ -2,11 +2,13 @@
 
 Status: target UI requirements. The earlier PWA/Cloudflare deployment proposal is superseded by the owner's later explicit decision for a local Windows desktop product using Python and the persistent Firefox profile Vitrin-AI. The requirements below remain product goals where compatible.
 
-## Current scope override — v0.3.55
+## Current scope override — v0.3.61
 
 This document originally described a broader business-operator product. The active owner-approved product is now the channel-content assistant only. Only channel management, channel content, content marketing and market research are selectable. Customer/order management, project execution, private inboxes and personal messages are not active navigation or execution features. Internal research, topic selection, drafting, QA and file preparation do not require approval; only the exact outbound channel publication requires explicit owner approval.
 
 The current implementation and release acceptance state are maintained in `docs/ROADMAP.md`, `docs/PRODUCT_AUTONOMY_SPEC.md` and `docs/EITAA_INBOX_IMPLEMENTATION.md`. The legacy navigation and workflows below are historical and must not be treated as active scope.
+
+For v0.3.61, Eitaa Web remains an owner-operated Firefox surface for login and limited public-page diagnostics. EitaaYar is the separate outbound channel-publication adapter only; it is not used for private messages or inbox access. Scheduling is blocked until a no-send check verifies the same configured public channel, and the local wall-clock time must be valid under the target date's system timezone rules. The latest preview EXE and exact verification evidence are recorded in `docs/ROADMAP.md`.
 
 ## Non-negotiable product rule
 
