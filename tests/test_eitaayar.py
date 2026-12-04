@@ -129,6 +129,34 @@ def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
 
 
 
+def test_send_file_rejects_bytes_changed_after_approval_before_network_request(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    opener = FakeOpener()
+    source = tmp_path / "cover.png"
+    approved_bytes = b"\\x89PNG\\r\\n\\x1a\\n" + b"approved image bytes"
+    source.write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + b"replacement image bytes")
+    import hashlib
+
+    approved_hash = hashlib.sha256(approved_bytes).hexdigest()
+    with pytest.raises(EitaaYarError, match="رسانه تأییدشده"):
+        EitaaYarClient(token, opener=opener).send_file(
+            "my_channel", source, caption="کپشن", expected_sha256=approved_hash
+        )
+    assert opener.request is None
+
+
+def test_send_file_rejects_malformed_expected_hash_before_network_request(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    opener = FakeOpener()
+    source = tmp_path / "cover.png"
+    source.write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + b"valid image bytes")
+    with pytest.raises(EitaaYarError, match="هش مرجع رسانه معتبر نیست"):
+        EitaaYarClient(token, opener=opener).send_file(
+            "my_channel", source, expected_sha256="not-a-sha256"
+        )
+    assert opener.request is None
+
+
 def test_send_file_rejects_mislabeled_media_before_network_request(tmp_path):
     token = "bot123456:abcdefghijklmnop"
     opener = FakeOpener()
