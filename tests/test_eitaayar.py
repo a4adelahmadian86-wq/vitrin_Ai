@@ -298,3 +298,23 @@ def test_send_file_missing_file_and_non_text_caption_are_preflight_failures(tmp_
     with pytest.raises(EitaaYarPreflightError, match="باید متن"):
         client.send_file("my_channel", source, caption=None)
     assert opener.request is None
+
+
+
+def test_token_destination_and_message_argument_errors_are_preflight_failures(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    opener = FakeOpener()
+
+    with pytest.raises(EitaaYarPreflightError, match="توکن ایتایار معتبر نیست"):
+        EitaaYarClient("invalid", opener=opener)
+    with pytest.raises(EitaaYarPreflightError, match="نام کاربری عمومی کانال"):
+        EitaaYarClient.validate_chat_id("123456")
+    with pytest.raises(EitaaYarPreflightError, match="شناسه عددی پذیرفته نیست"):
+        EitaaYarClient.validate_chat_id("1234567")
+
+    client = EitaaYarClient(token, opener=opener)
+    with pytest.raises(EitaaYarPreflightError, match="بین ۱ تا ۴۰۰۰"):
+        client.send_message("my_channel", "")
+    with pytest.raises(EitaaYarPreflightError, match="timestamp مثبت"):
+        client.send_message("my_channel", "متن معتبر", date=0)
+    assert opener.request is None
