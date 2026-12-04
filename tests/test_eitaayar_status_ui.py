@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+import hashlib
 
 import pytest
 
@@ -36,10 +37,17 @@ def test_channel_connection_status_reports_only_verified_state(
     app = VitrinApp.__new__(VitrinApp)
     app.store = SettingsStore({
         "eitaayar_channel_id": channel,
-        "eitaayar_verified_channel": verified,
+        "eitaayar_verified_channel": verified.lstrip("@") if verified else "",
+        "eitaayar_verification_revision": "1",
+        "eitaayar_verified_revision": "1" if verified == channel and channel else "",
+        "eitaayar_verified_token_sha256": (
+            hashlib.sha256(b"local-token").hexdigest()
+            if verified == channel and channel else ""
+        ),
     })
     app.eitaayar_token_store = SimpleNamespace(
-        path=SimpleNamespace(is_file=lambda: token_saved)
+        path=SimpleNamespace(is_file=lambda: token_saved),
+        load=lambda: "local-token",
     )
     app.channel_connection_status = StatusLabel()
 
