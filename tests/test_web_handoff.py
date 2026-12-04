@@ -13,16 +13,16 @@ def structured_post_response(source_urls=None, heading="# نتیجه"):
     payload = {
         "selected_topic": "آموزش کاربردی هوش مصنوعی",
         "title": "۵ کاربرد هوش مصنوعی",
-        "body": "۵ کاربرد هوش مصنوعی\\n\\nمتن کامل پست با توضیح، CTA و هشتگ",
+        "body": "۵ کاربرد هوش مصنوعی\n\nمتن کامل پست با توضیح، CTA و هشتگ",
         "cta": "نظر خود را بنویسید",
         "hashtags": ["هوش_مصنوعی"],
         "source_urls": list(source_urls or []),
     }
     return (
-        heading + "\\n" + ("گزارش تحلیلی و محدودیت‌های داده عمومی. " * 20)
-        + "\\n[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+        heading + "\n" + ("گزارش تحلیلی و محدودیت‌های داده عمومی. " * 20)
+        + "\n[[VITRIN_SELECTED_TOPIC_DRAFT]]\n"
         + json.dumps(payload, ensure_ascii=False)
-        + "\\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+        + "\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
     )
 
 
@@ -74,7 +74,7 @@ def test_deliver_imports_owner_returned_response_and_records_hash(tmp_path):
     try:
         handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
         handoff.prepare(mission_id)
-        response = "# نتیجه\n" + ("این یک خروجی واقعی و کامل است. " * 20)
+        response = structured_post_response()
         result = handoff.deliver(mission_id, response)
         path = Path(result["artifact_path"])
         assert path.is_file()
@@ -106,7 +106,7 @@ def test_handoff_remembers_selected_provider_across_response_import(tmp_path):
     try:
         handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
         handoff.prepare(mission_id, provider_id="chatgpt")
-        response = "# نتیجه جایگزین\n" + ("پاسخ آزمایشی کامل. " * 30)
+        response = structured_post_response(heading="# نتیجه جایگزین")
         result = handoff.deliver(mission_id, response)
         saved = Path(result["artifact_path"]).read_text(encoding="utf-8")
         assert "ChatGPT Web" in saved
@@ -167,7 +167,7 @@ def test_deliver_keeps_channel_mission_waiting_when_structured_draft_is_invalid(
     try:
         handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
         handoff.prepare(mission_id)
-        response = "# گزارش\\n" + ("پاسخ کامل اما بدون بلوک نهایی. " * 20)
+        response = "# گزارش\n" + ("پاسخ کامل اما بدون بلوک نهایی. " * 20)
         with pytest.raises(ChatGPTWebHandoffError, match="پیش‌نویس ساختاریافته"):
             handoff.deliver(mission_id, response)
         assert manager.get(mission_id)["status"] == "waiting_for_web_response"
