@@ -157,6 +157,9 @@ def test_channel_content_handoff_includes_structured_draft_contract(tmp_path):
         assert '"source_urls": []' in prompt
         assert "عنوان را دوباره تکرار نکن" in prompt
         assert "هیچ پستی را منتشر نکن" in prompt
+        assert "\n\n## قرارداد الزامی پیش‌نویس نهایی کانال\n" in prompt
+        assert "\n[[VITRIN_SELECTED_TOPIC_DRAFT]]\n" in prompt
+        assert "\\n\\n## قرارداد الزامی پیش‌نویس نهایی کانال" not in prompt
         assert manager.get(mission_id)["status"] == "waiting_for_web_response"
     finally:
         store.close()
