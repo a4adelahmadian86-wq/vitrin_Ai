@@ -152,3 +152,106 @@ def test_scheduled_publication_requires_matching_no_send_channel_verification(
     else:
         with pytest.raises(EitaaYarError):
             app._require_verified_eitaayar_channel(requested)
+
+
+
+def test_verified_channel_is_invalidated_if_saved_token_changes():
+    import hashlib
+    from vitrin_ai.eitaayar import EitaaYarError
+
+    settings = {
+        "eitaayar_channel_id": "my_channel",
+        "eitaayar_verified_channel": "my_channel",
+        "eitaayar_verification_revision": "3",
+        "eitaayar_verified_revision": "3",
+        "eitaayar_verified_token_sha256": hashlib.sha256(b"old-token").hexdigest(),
+    }
+    token = {"value": "new-token"}
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.store = SimpleNamespace(get_setting=lambda key, default="": settings.get(key, default))
+    app.eitaayar_token_store = SimpleNamespace(
+        path=SimpleNamespace(is_file=lambda: True),
+        load=lambda: token["value"],
+    )
+    with pytest.raises(EitaaYarError, match="توکن و مقصد فعلی"):
+        app._require_verified_eitaayar_channel("@my_channel")
+
+
+def test_stale_no_send_result_cannot_restore_verification_after_settings_save(monkeypatch):
+    settings = {
+        "eitaayar_channel_id": "my_channel",
+        "eitaayar_verification_revision": "1",
+    }
+    callbacks = []
+    status = []
+
+    class Store:
+        def get_setting(self, key, default=""):
+            return settings.get(key, default)
+
+        def set_setting(self, key, value):
+            settings[key] = value
+
+    class TokenStore:
+        path = SimpleNamespace(is_file=lambda: True)
+
+        def load(self):
+            return "local-token"
+
+    class FakeClient:
+        @staticmethod
+        def validate_chat_id(value):
+            return value.strip().lstrip("@")
+
+        def __init__(self, token):
+            assert token == "local-token"
+
+        def get_me(self):
+            return SimpleNamespace(username="vitrin_bot", bot_id=10)
+
+    class FakeReader:
+        def fetch(self, username, *, max_pages):
+            return SimpleNamespace(username=username, posts=[object()])
+
+    class QueuedThread:
+        def __init__(self, *, target, daemon):
+            self.target = target
+
+        def start(self):
+            self.target()
+
+    class Root:
+        def after(self, delay, callback):
+            callbacks.append(callback)
+
+    class Status:
+        def configure(self, **kwargs):
+            status.append(kwargs["text"])
+
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.save_eitaayar_settings = lambda: True
+    app.eitaayar_token_store = TokenStore()
+    app.eitaayar_channel_var = SimpleNamespace(get=lambda: "@my_channel")
+    app.store = Store()
+    app.root = Root()
+    app.eitaayar_status = Status()
+    app._refresh_eitaayar_channel_status = lambda: None
+
+    monkeypatch.setattr(desktop, "EitaaYarClient", FakeClient)
+    monkeypatch.setattr(desktop, "PublicEitaaChannelReader", FakeReader)
+    monkeypatch.setattr(desktop.threading, "Thread", QueuedThread)
+
+    app.test_eitaayar_connection()
+    assert callbacks
+
+    # Simulate saving replacement settings while the old network check is in flight.
+    settings["eitaayar_verification_revision"] = "2"
+    settings["eitaayar_verified_channel"] = ""
+    settings["eitaayar_verified_revision"] = ""
+    settings["eitaayar_verified_token_sha256"] = ""
+    callbacks[0]()
+
+    assert settings["eitaayar_verified_channel"] == ""
+    assert settings["eitaayar_verified_revision"] == ""
+    assert settings["eitaayar_verified_token_sha256"] == ""
+    assert "نتیجه قدیمی نادیده گرفته شد" in status[-1]
