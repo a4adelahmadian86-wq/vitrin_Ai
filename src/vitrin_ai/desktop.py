@@ -1833,8 +1833,41 @@ class VitrinApp:
             return configured
         return self.operations.get_channel_profile().get("public_channel_username", "")
 
+    def _eitaayar_verification_revision(self) -> int:
+        try:
+            return max(0, int(self.store.get_setting("eitaayar_verification_revision", "0")))
+        except (TypeError, ValueError):
+            return 0
+
+    def _invalidate_eitaayar_verification(self) -> int:
+        """Advance the settings generation and invalidate every prior no-send check."""
+        revision = self._eitaayar_verification_revision() + 1
+        self.store.set_setting("eitaayar_verification_revision", str(revision))
+        self.store.set_setting("eitaayar_verified_channel", "")
+        self.store.set_setting("eitaayar_verified_revision", "")
+        self.store.set_setting("eitaayar_verified_token_sha256", "")
+        return revision
+
+    def _eitaayar_verification_is_current(self, channel: str) -> bool:
+        normalized = EitaaYarClient.validate_chat_id(channel)
+        if self.store.get_setting("eitaayar_verified_channel", "").strip() != normalized:
+            return False
+        revision = str(self._eitaayar_verification_revision())
+        if self.store.get_setting("eitaayar_verified_revision", "").strip() != revision:
+            return False
+        token_store = getattr(self, "eitaayar_token_store", None)
+        token_path = getattr(token_store, "path", None)
+        if token_path is None or not token_path.is_file():
+            return False
+        try:
+            token = token_store.load()
+        except (EitaaYarError, OSError):
+            return False
+        fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        return fingerprint == self.store.get_setting("eitaayar_verified_token_sha256", "").strip()
+
     def _require_verified_eitaayar_channel(self, channel: str) -> str:
-        """Fail closed unless the saved token and no-send verification match this channel."""
+        """Fail closed unless this exact saved token/channel settings generation was verified."""
         normalized = EitaaYarClient.validate_chat_id(channel)
         configured = self.store.get_setting("eitaayar_channel_id", "").strip()
         if not configured:
@@ -1842,14 +1875,10 @@ class VitrinApp:
         configured = EitaaYarClient.validate_chat_id(configured)
         if configured != normalized:
             raise EitaaYarError("مقصد با کانال ذخیره‌شده در تنظیمات ایتایار یکسان نیست.")
-        token_path = getattr(getattr(self, "eitaayar_token_store", None), "path", None)
-        if token_path is None or not token_path.is_file():
-            raise EitaaYarError("توکن ایتایار در این رایانه ذخیره نشده است.")
-        verified = self.store.get_setting("eitaayar_verified_channel", "").strip()
-        if verified != normalized:
+        if not self._eitaayar_verification_is_current(normalized):
             raise EitaaYarError(
-                "آزمون بدون ارسال اتصال و شناسایی کانال هنوز موفق نشده است؛ "
-                "ابتدا «بررسی اتصال ایتایار» را اجرا کن."
+                "آزمون بدون ارسال برای توکن و مقصد فعلی معتبر نیست؛ "
+                "ابتدا «بررسی اتصال ایتایار» را دوباره اجرا کن."
             )
         return normalized
 
@@ -1865,7 +1894,7 @@ class VitrinApp:
             detail = "وضعیت انتشار: توکن ایتایار هنوز در این رایانه ثبت نشده است."
         elif not channel:
             detail = "توکن ایتایار ذخیره شده؛ نام کاربری عمومی کانال را ثبت کن."
-        elif verified == channel:
+        elif self._eitaayar_verification_is_current(channel):
             detail = (
                 f"آزمون بدون ارسال برای @{channel.lstrip('@')} موفق بوده است؛ "
                 "هویت بات و وجود پست عمومی بررسی شده‌اند. این آزمون مجوز مدیریتی بات یا انتشار واقعی را ثابت نمی‌کند؛ "
@@ -3433,9 +3462,9 @@ class VitrinApp:
             elif not self.eitaayar_token_store.path.is_file():
                 raise EitaaYarError("ابتدا توکن ایتایار را وارد کن.")
             self.store.set_setting("eitaayar_channel_id", normalized_channel)
-            # Saving settings invalidates prior verification. The owner must
-            # re-run getMe + public-channel validation before any send.
-            self.store.set_setting("eitaayar_verified_channel", "")
+            # Advance a generation so an older asynchronous verification
+            # cannot re-enable publication after the token/destination changes.
+            self._invalidate_eitaayar_verification()
             self.eitaayar_status.configure(
                 text="تنظیمات ذخیره شد؛ تا آزمون موفق اتصال و تشخیص صفحه عمومی کانال، هیچ ارسالی فعال نیست."
             )
@@ -3447,7 +3476,7 @@ class VitrinApp:
 
     def delete_eitaayar_token(self):
         self.eitaayar_token_store.delete()
-        self.store.set_setting("eitaayar_verified_channel", "")
+        self._invalidate_eitaayar_verification()
         self.eitaayar_status.configure(text="توکن رمزگذاری‌شده و تأیید مقصد کانال از این رایانه حذف شدند.")
         self._refresh_eitaayar_channel_status()
 
@@ -3462,6 +3491,9 @@ class VitrinApp:
         except (EitaaYarError, OSError):
             return
         self.eitaayar_status.configure(text="در حال بررسی توکن بات و وجود پست عمومی در کانال؛ هیچ پیامی ارسال نمی‌شود…")
+
+        verification_revision = self._eitaayar_verification_revision()
+        token_fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()
 
         def worker():
             try:
@@ -3484,10 +3516,36 @@ class VitrinApp:
                 verified = False
 
             def finish():
+                current_revision = self._eitaayar_verification_revision()
+                # Never let a delayed worker overwrite a newer settings save or
+                # a newer verification attempt.
+                if current_revision != verification_revision:
+                    self.eitaayar_status.configure(
+                        text="تنظیمات اتصال هنگام آزمون تغییر کرده‌اند؛ نتیجه قدیمی نادیده گرفته شد. آزمون را دوباره اجرا کن."
+                    )
+                    self._refresh_eitaayar_channel_status()
+                    return
+                current_channel = self.store.get_setting("eitaayar_channel_id", "").strip()
+                token_store = self.eitaayar_token_store
+                try:
+                    current_token = token_store.load()
+                    current_fingerprint = hashlib.sha256(current_token.encode("utf-8")).hexdigest()
+                except (EitaaYarError, OSError):
+                    current_fingerprint = ""
+                if current_channel != channel or current_fingerprint != token_fingerprint:
+                    verified_now = False
+                    detail_now = "توکن یا مقصد هنگام آزمون تغییر کرده است؛ نتیجه تأیید نشد. آزمون را دوباره اجرا کن."
+                else:
+                    verified_now = verified
+                    detail_now = detail
+                self.store.set_setting("eitaayar_verified_channel", channel if verified_now else "")
                 self.store.set_setting(
-                    "eitaayar_verified_channel", channel if verified else ""
+                    "eitaayar_verified_revision", str(verification_revision) if verified_now else ""
                 )
-                self.eitaayar_status.configure(text=detail)
+                self.store.set_setting(
+                    "eitaayar_verified_token_sha256", token_fingerprint if verified_now else ""
+                )
+                self.eitaayar_status.configure(text=detail_now)
                 self._refresh_eitaayar_channel_status()
 
             try:
