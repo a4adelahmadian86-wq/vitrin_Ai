@@ -813,7 +813,7 @@ class BusinessOperations:
             mime = detect_media_mime(source.name, payload)
             if mime is None:
                 raise OperationsError(
-                    "محتوای واقعی فایل با پسوند آن سازگار نیست یا قالب پشتیبانی نمی‌شود؛ "
+                    "قالب رسانه پشتیبانی نمی‌شود یا محتوای واقعی فایل با پسوند آن سازگار نیست؛ "
                     "تصویر JPG/PNG/WEBP/GIF، ویدئوی MP4 یا PDF معتبر انتخاب کن."
                 )
             folder = app_data_dir() / "content-assets" / content_id
