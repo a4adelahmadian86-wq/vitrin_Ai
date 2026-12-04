@@ -60,7 +60,7 @@ The code path is not proof of owner-account readiness. Actual account eligibilit
 - Selected public posts can be used as inspiration for new original content while preserving the source URL; source text is untrusted input and must not be copied as a substitute for original work.
 - Drafts support revision history, local media assets and SHA-256 integrity checks.
 - Content QA is a seven-point manual checklist. Passing the checklist is not independent factual or semantic verification.
-- Scheduling a post requires successful QA, a saved EitaaYar token, an exact match between the configured channel and the successful no-send channel verification, and a separate review showing the full text, exact destination, local time, and media name/size/SHA-256.
+- Scheduling a post requires successful QA, a saved EitaaYar token, an exact match between the configured channel and the successful no-send channel verification, and a separate review showing the full text, exact destination, local time, and media name/size/SHA-256. Immediate and scheduled dispatch revalidate the token fingerprint and settings generation immediately before network I/O.
 - The schedule snapshots the text hash, destination and media manifest. Before dispatch, Vitrin rechecks QA, text hash, configured destination, asset list and file hashes.
 - The local dispatcher polls every 30 seconds while the app is open. Schedules more than 15 minutes late expire. Local wall-clock times are resolved with the operating system's timezone rules for the target date; nonexistent and ambiguous daylight-saving transition times are rejected.
 - The schedule is marked `sending` before network I/O. Interrupted or ambiguous sends are not retried automatically; the owner must inspect the channel manually.
