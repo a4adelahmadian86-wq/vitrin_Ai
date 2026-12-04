@@ -14,7 +14,7 @@
 
 ## Verification
 
-- Linux CI and Windows tests, PyInstaller one-file packaging and the 15-second packaged-startup smoke test must pass on the exact versioned commit before publication.
+- Linux CI on the PR commit: 262 passed, 3 skipped. Windows tests: 264 passed, 1 skipped. PyInstaller one-file packaging and the 15-second packaged-startup smoke test passed on the exact PR commit.
 - CI does not use owner credentials and does not send a live Eitaa post.
 - Public-channel access requires an owner-configured public username. ChatGPT Web remains a manual handoff; the owner submits the prompt and returns the response. Groq remains optional and gated.
 - Live bot permission and public post visibility still require the owner's machine and explicit approval of a harmless test post.
