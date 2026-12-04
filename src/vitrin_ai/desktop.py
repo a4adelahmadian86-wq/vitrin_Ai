@@ -22,7 +22,12 @@ from .mission_executor import GroqMissionExecutor, MissionExecutionError
 from .research import ResearchError, build_channel_research_queries, collect_market_research, collect_market_pages, persist_research_results
 from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectionError, EitaaPageError)
 from .eitaa_public import (PublicEitaaChannelReader, PublicChannelError, build_public_post_inspiration_brief)
-from .channel_analytics import summarize_public_channel
+from .channel_analytics import (
+    analyze_channel_topics,
+    build_channel_performance_brief,
+    extract_selected_topic_draft,
+    summarize_public_channel,
+)
 from .eitaayar import EitaaYarClient, EitaaYarTokenStore, EitaaYarError
 from .local_time import local_wall_time_to_aware
 
@@ -104,6 +109,7 @@ class VitrinApp:
         self._scheduled_publications_running = set()
         self._publishing_approvals = set()
         self._start_running = False
+        self._public_channel_read_running = False
         self.ai_provider_id = self.store.get_setting("ai_web_provider", DEFAULT_AI_PROVIDER)
         # Migrate the previous application-selected defaults to ChatGPT Web.
         # This catalogue intentionally contains only the quality-first free path.
@@ -234,6 +240,10 @@ class VitrinApp:
             command=self.start_selected_mission,
         )
         self.start_button.pack(side="right")
+        ttk.Button(
+            scope_row, text="شروع چرخه کامل محتوا",
+            command=self.start_content_cycle, style="Accent.TButton",
+        ).pack(side="right", padx=6)
         ttk.Button(
             scope_row, text="مشخصات کانال",
             command=self.open_channel_profile,
@@ -758,17 +768,29 @@ class VitrinApp:
         ttk.Button(window, text="ثبت و تحویل خروجی", command=save_response,
                    style="Accent.TButton").pack(anchor="e", padx=18, pady=(6, 18))
 
-    def open_public_channel_overview(self):
+    def open_public_channel_overview(self, *, auto_start: bool = False):
         profile = self.operations.get_channel_profile()
         username = profile.get("public_channel_username", "").strip()
         if not username:
-            messagebox.showinfo(
-                "شناسه کانال لازم است",
-                "اگر کانال عمومی است، شناسه آن را یک‌بار در «مشخصات کانال» ثبت کن. "
-                "برای کانال خصوصی، این مسیر عمومی قابل استفاده نیست.",
-                parent=self.root,
+            if auto_start:
+                self.home_channel_connection_status.configure(
+                    text="شناسه عمومی ثبت نشده؛ چرخه محتوا با مشخصات کانال و تحقیق عمومی شروع می‌شود."
+                )
+                self._create_channel_topic_mission_from_snapshot(None)
+            else:
+                messagebox.showinfo(
+                    "شناسه کانال لازم است",
+                    "اگر کانال عمومی است، شناسه آن را یک‌بار در «مشخصات کانال» ثبت کن. "
+                    "برای کانال خصوصی، این مسیر عمومی قابل استفاده نیست.",
+                    parent=self.root,
+                )
+            return
+        if self._public_channel_read_running:
+            self.home_channel_connection_status.configure(
+                text="دریافت صفحه عمومی کانال در حال انجام است؛ درخواست تکراری نادیده گرفته شد."
             )
             return
+        self._public_channel_read_running = True
         self.home_channel_connection_status.configure(
             text=f"در حال دریافت صفحه عمومی @{username} از دامنه رسمی ایتا…"
         )
@@ -777,33 +799,132 @@ class VitrinApp:
             try:
                 snapshot = PublicEitaaChannelReader().fetch(username)
                 error = None
-            except PublicChannelError as exc:
+            except Exception as exc:
                 snapshot = None
                 error = str(exc)
 
             def finish():
+                self._public_channel_read_running = False
                 if error:
                     self.home_channel_connection_status.configure(
                         text=f"دریافت کانال عمومی ناموفق بود: {error}"
                     )
                     messagebox.showwarning(
-                        "خواندن کانال عمومی انجام نشد", error, parent=self.root
+                        "خواندن کانال عمومی انجام نشد",
+                        error + ("\nچرخه محتوا با مشخصات کانال و تحقیق عمومی ادامه می‌یابد." if auto_start else ""),
+                        parent=self.root,
                     )
+                    if auto_start:
+                        self._create_channel_topic_mission_from_snapshot(None)
                     return
                 self.home_channel_connection_status.configure(
                     text=f"صفحه عمومی @{snapshot.username} خوانده شد؛ "
                          f"{len(snapshot.posts)} پست قابل مشاهده دریافت شد. این اتصال فقط خواندنی است."
                 )
-                self._show_public_channel_snapshot(snapshot)
+                self._show_public_channel_snapshot(snapshot, auto_start=auto_start)
 
             try:
                 self.root.after(0, finish)
             except tk.TclError:
-                pass
+                self._public_channel_read_running = False
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def _show_public_channel_snapshot(self, snapshot):
+    def start_content_cycle(self):
+        if self._public_channel_read_running:
+            self.mission_status.configure(
+                text="دریافت صفحه عمومی کانال در حال انجام است؛ چرخه تکراری شروع نشد."
+            )
+            return
+        active = next(
+            (
+                item for item in self.missions.list_runs()
+                if item["scope"] in SUPPORTED_MISSION_SCOPES
+                and (
+                    item["status"] not in {"completed", "failed", "cancelled"}
+                    or item["id"] in self._api_mission_running
+                    or item["id"] in self._research_running
+                )
+            ),
+            None,
+        )
+        if active:
+            self.refresh_missions()
+            if self.mission_tree.exists(active["id"]):
+                self.mission_tree.selection_set(active["id"])
+                self.mission_tree.focus(active["id"])
+                self.show_mission_detail()
+            self.mission_status.configure(
+                text="یک مأموریت محتوایی هنوز ناتمام است؛ همان مأموریت انتخاب شد و چرخه تازه‌ای ساخته نشد."
+            )
+            return
+        profile = self.operations.get_channel_profile()
+        username = profile.get("public_channel_username", "").strip()
+        if username:
+            self.open_public_channel_overview(auto_start=True)
+        else:
+            self.home_channel_connection_status.configure(
+                text="شناسه عمومی ثبت نشده؛ چرخه محتوا بر اساس مشخصات کانال و تحقیق عمومی شروع می‌شود."
+            )
+            self._create_channel_topic_mission_from_snapshot(None)
+
+    def _create_channel_topic_mission_from_snapshot(self, snapshot=None):
+        active = next(
+            (
+                item for item in self.missions.list_runs()
+                if item["scope"] in SUPPORTED_MISSION_SCOPES
+                and (
+                    item["status"] not in {"completed", "failed", "cancelled"}
+                    or item["id"] in self._api_mission_running
+                    or item["id"] in self._research_running
+                )
+            ),
+            None,
+        )
+        if active:
+            self.mission_status.configure(
+                text="یک مأموریت محتوایی ناتمام وجود دارد؛ برای جلوگیری از هم‌پوشانی، مأموریت تازه ساخته نشد."
+            )
+            return active["id"]
+
+        channel_profile = self.operations.get_channel_profile()
+        posts = snapshot.posts if snapshot else ()
+        brief = build_channel_performance_brief(
+            self.operations.channel_profile_brief(),
+            posts,
+            channel_profile=channel_profile,
+            pages_read=snapshot.pages_read if snapshot else 0,
+            more_available=snapshot.more_available if snapshot else False,
+        )
+        try:
+            mission_id = self.missions.create(
+                scope="channel_management",
+                title="تحلیل عملکرد و انتخاب موضوعات بعدی",
+                brief=brief,
+            )
+        except (MissionError, OSError, ValueError) as exc:
+            messagebox.showerror("چرخه محتوا شروع نشد", str(exc), parent=self.root)
+            return None
+        for label, value in self._scope_by_label.items():
+            if value == "channel_management":
+                self.scope_choice.set(label)
+                break
+        self.refresh_missions()
+        self.refresh()
+        if self.mission_tree.exists(mission_id):
+            self.mission_tree.selection_set(mission_id)
+            self.mission_tree.focus(mission_id)
+            self.show_mission_detail()
+        self.mission_status.configure(
+            text="چرخه کامل محتوا شروع شد: تحلیل داده‌های عمومی، تحقیق موضوعی، اولویت‌بندی، انتخاب موضوع و ساخت پیش‌نویس."
+        )
+        if self.groq_ai.is_ready():
+            self.execute_selected_mission_with_groq(mission_id)
+        else:
+            self._collect_public_research_before_approval(mission_id, for_groq=False)
+        return mission_id
+
+    def _show_public_channel_snapshot(self, snapshot, *, auto_start: bool = False):
         window = tk.Toplevel(self.root)
         window.title(f"پست‌های عمومی ایتا — @{snapshot.username}")
         window.geometry("1080x700")
@@ -856,6 +977,21 @@ class VitrinApp:
             window, text=f"پربازدیدترین پست‌های این نمونه: {top_text}",
             style="Muted.TLabel", justify="right", wraplength=1020,
         ).pack(anchor="e", padx=18, pady=(0, 12))
+        channel_profile = self.operations.get_channel_profile()
+        topic_analysis = analyze_channel_topics(
+            snapshot.posts, channel_profile.get("content_pillars", "")
+        )
+        topic_summary = "  |  ".join(
+            f"{topic.pillar}: میانگین {topic.average_views:,.0f} بازدید در {topic.known_views} پست"
+            for topic in topic_analysis.topics
+            if topic.average_views is not None
+        ) or "برای ستون‌های محتوایی داده بازدید کافی نیست"
+        uncovered = "، ".join(topic_analysis.uncovered_pillars) or "—"
+        ttk.Label(
+            window,
+            text=f"عملکرد موضوعی (تطبیق واژگانی با ستون‌های کانال): {topic_summary}    |    ستون‌های بدون تطبیق در نمونه: {uncovered}",
+            style="Muted.TLabel", justify="right", wraplength=1020,
+        ).pack(anchor="e", padx=18, pady=(0, 8))
         split = ttk.Frame(window)
         split.pack(fill="both", expand=True, padx=16, pady=8)
         tree = ttk.Treeview(
@@ -916,10 +1052,11 @@ class VitrinApp:
             active = next(
                 (
                     item for item in self.missions.list_runs()
-                    if item["scope"] == "channel_content"
+                    if item["scope"] in SUPPORTED_MISSION_SCOPES
                     and (
                         item["status"] not in {"completed", "failed", "cancelled"}
                         or item["id"] in self._api_mission_running
+                        or item["id"] in self._research_running
                     )
                 ),
                 None,
@@ -937,13 +1074,6 @@ class VitrinApp:
                 )
             except PublicChannelError as exc:
                 messagebox.showerror("ساخت شرح محتوا ناموفق بود", str(exc), parent=window)
-                return
-            if not messagebox.askyesno(
-                "تولید محتوای تازه",
-                f"از پست عمومی شماره {post.post_id} ایده بگیریم و یک محتوای تازه برای کانال بسازیم؟\n\n"
-                "متن اصلی فقط منبع الهام خواهد بود؛ هیچ پستی منتشر نمی‌شود.",
-                parent=window,
-            ):
                 return
             try:
                 mission_id = self.missions.create(
@@ -973,10 +1103,22 @@ class VitrinApp:
             else:
                 self._dispatch_mission(mission_id)
 
+        def create_performance_topic_mission():
+            window.destroy()
+            self._create_channel_topic_mission_from_snapshot(snapshot)
+
+        actions = ttk.Frame(window)
+        actions.pack(fill="x", padx=18, pady=(0, 14))
         ttk.Button(
-            window, text="ایده‌گیری و تولید محتوای تازه از پست انتخاب‌شده",
-            command=create_inspired_content, style="Accent.TButton",
-        ).pack(anchor="e", padx=18, pady=(0, 14))
+            actions, text="تحلیل عملکرد و انتخاب موضوعات بعدی",
+            command=create_performance_topic_mission, style="Accent.TButton",
+        ).pack(side="right", padx=4)
+        ttk.Button(
+            actions, text="ایده‌گیری و تولید محتوای تازه از پست انتخاب‌شده",
+            command=create_inspired_content,
+        ).pack(side="right", padx=4)
+        if auto_start:
+            window.after(250, create_performance_topic_mission)
 
     def open_channel_profile(self):
         window = tk.Toplevel(self.root)
@@ -1047,35 +1189,117 @@ class VitrinApp:
         ttk.Button(controls, text="انصراف", command=window.destroy).pack(side="right", padx=6)
 
     def _save_delivery_to_content_library(self, mission_id: str, result: dict) -> str:
-        """Import a verified mission artifact into the local content draft library."""
+        """Import only a hash-verified structured channel post into the local draft library."""
         artifact_path = Path(result["artifact_path"])
         payload = artifact_path.read_bytes()
         actual_hash = hashlib.sha256(payload).hexdigest()
         if not result.get("artifact_sha256") or actual_hash != result["artifact_sha256"]:
             raise OperationsError("تمامیت فایل تحویل تأیید نشد؛ پیش‌نویس محتوا ساخته نشد.")
         try:
-            body = payload.decode("utf-8")
+            delivery_text = payload.decode("utf-8")
         except UnicodeError as exc:
             raise OperationsError("فایل تحویل متن UTF-8 معتبر نیست.") from exc
+
         mission = self.missions.get(mission_id)
-        if not mission or mission["scope"] not in {
-            "channel_management", "channel_content", "marketing", "market_research"
-        }:
-            raise OperationsError("فقط خروجی مأموریت محتوای کانال به کتابخانه وارد می‌شود.")
+        if not mission or mission["scope"] not in {"channel_management", "channel_content"}:
+            raise OperationsError(
+                "فقط پیش‌نویس ساختاریافته مأموریت تولید/مدیریت محتوای کانال به کتابخانه انتشار وارد می‌شود."
+            )
+
+        draft_source = delivery_text
+        stage_results = result.get("stages")
+        if stage_results is not None:
+            expected_stage_count = result.get("stage_count")
+            plan = mission.get("plan") or []
+            if (
+                not isinstance(stage_results, list)
+                or not stage_results
+                or type(expected_stage_count) is not int
+                or expected_stage_count != len(stage_results)
+                or expected_stage_count != len(plan)
+                or any(
+                    not isinstance(stage, dict)
+                    or stage.get("stage") != index + 1
+                    or stage.get("title") != plan[index]
+                    for index, stage in enumerate(stage_results)
+                )
+            ):
+                raise OperationsError(
+                    "فهرست کامل مراحل مأموریت موجود نیست؛ ورود پیش‌نویس به کتابخانه مسدود شد."
+                )
+            final_stage = stage_results[-1]
+            if (
+                not isinstance(final_stage, dict)
+                or final_stage.get("stage") != expected_stage_count
+                or final_stage.get("title") != plan[-1]
+                or not isinstance(final_stage.get("quality_gate"), dict)
+                or final_stage["quality_gate"].get("status") not in {"passed", "review_required"}
+            ):
+                raise OperationsError("مرحله نهایی تولید محتوا یا کنترل ایستای آن معتبر نیست.")
+            try:
+                stage_path = Path(final_stage["artifact_path"])
+                stage_payload = stage_path.read_bytes()
+            except (KeyError, TypeError, OSError) as exc:
+                raise OperationsError("خروجی مرحله نهایی برای استخراج پیش‌نویس پیدا نشد.") from exc
+            stage_digest = hashlib.sha256(stage_payload).hexdigest()
+            expected_digest = final_stage.get("artifact_sha256")
+            if (
+                not isinstance(expected_digest, str)
+                or len(expected_digest) != 64
+                or any(char not in "0123456789abcdef" for char in expected_digest)
+                or stage_digest != expected_digest
+            ):
+                raise OperationsError("تمامیت خروجی مرحله نهایی تأیید نشد؛ پیش‌نویس وارد کتابخانه نشد.")
+            try:
+                draft_source = stage_payload.decode("utf-8")
+            except UnicodeError as exc:
+                raise OperationsError("خروجی مرحله نهایی متن UTF-8 معتبر نیست.") from exc
+
+        try:
+            selected = extract_selected_topic_draft(draft_source)
+        except ValueError as exc:
+            raise OperationsError(str(exc)) from exc
+
         sources = [f"mission://{mission_id}"]
         try:
             sources.extend(item["url"] for item in self.missions.list_research_sources(mission_id))
             sources.extend(item["url"] for item in self.missions.list_research_pages(mission_id))
-        except (AttributeError, KeyError, TypeError):
-            pass
+        except Exception as exc:
+            raise OperationsError(
+                "خواندن شواهد تحقیق ثبت‌شده ناموفق بود؛ پیش‌نویس بدون امکان ردیابی منابع وارد کتابخانه نمی‌شود."
+            ) from exc
         for line in mission.get("brief", "").splitlines():
             if line.startswith("منبع عمومی ایتا:"):
                 source_url = line.split(":", 1)[1].strip()
                 if source_url.startswith("https://eitaa.com/"):
                     sources.append(source_url)
+        known_sources = set(sources)
+        unverified_sources = [
+            url for url in selected["source_urls"] if url not in known_sources
+        ]
+        if unverified_sources:
+            raise OperationsError(
+                "پیش‌نویس به منبعی ارجاع داده که در شواهد ثبت‌شده این مأموریت وجود ندارد؛ "
+                "لینک تأییدنشده به کتابخانه وارد نشد."
+            )
+
+        body = selected["body"]
+        extras = []
+        if selected["cta"] and selected["cta"] not in body:
+            extras.append(selected["cta"])
+        missing_tags = [tag for tag in selected["hashtags"] if tag not in body]
+        if missing_tags:
+            extras.append(" ".join(missing_tags))
+        if extras:
+            body = body.rstrip() + "\n\n" + "\n".join(extras)
+        if len(body) > 4000:
+            raise OperationsError("پیش‌نویس موضوع منتخب پس از افزودن CTA و هشتگ‌ها بیش از ۴۰۰۰ نویسه شد.")
+
         return self.operations.create_content_draft(
-            title=mission["title"], body=body, channel="eitaa",
-            sources=list(dict.fromkeys(sources)),
+            title=selected["title"],
+            body=body,
+            channel="eitaa",
+            sources=list(dict.fromkeys(sources + selected["source_urls"])),
         )
 
     def open_content_library(self):
