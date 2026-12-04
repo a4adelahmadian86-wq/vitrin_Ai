@@ -125,3 +125,20 @@ def test_manual_chatgpt_handoff_includes_channel_research_as_untrusted_evidence(
         assert "غیرقابل‌اعتمادند" in prompt
     finally:
         store.close()
+
+
+
+def test_channel_content_handoff_includes_structured_draft_contract(tmp_path):
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        prompt = ChatGPTWebHandoff(store, tmp_path / "deliveries").prepare(
+            mission_id, provider_id="chatgpt"
+        )
+        assert "[[VITRIN_SELECTED_TOPIC_DRAFT]]" in prompt
+        assert "[[/VITRIN_SELECTED_TOPIC_DRAFT]]" in prompt
+        assert '"source_urls": []' in prompt
+        assert "عنوان را دوباره تکرار نکن" in prompt
+        assert "هیچ پستی را منتشر نکن" in prompt
+        assert manager.get(mission_id)["status"] == "waiting_for_web_response"
+    finally:
+        store.close()
