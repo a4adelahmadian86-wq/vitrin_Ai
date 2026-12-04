@@ -1,3 +1,5 @@
+import ast
+from pathlib import Path
 from types import SimpleNamespace
 
 from vitrin_ai import desktop
@@ -313,3 +315,24 @@ def test_verified_media_preview_rejects_non_mapping_manifest(monkeypatch):
     assert result is False
     assert len(errors) == 1
     assert "مشخصات رسانه تأییدشده معتبر نیست" in errors[0][1]
+
+
+def test_all_desktop_media_uploads_pass_the_approved_snapshot_hash():
+    source = Path(desktop.__file__).read_text(encoding="utf-8")
+    syntax = ast.parse(source)
+    calls = [
+        node for node in ast.walk(syntax)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "send_file"
+    ]
+    assert len(calls) == 2
+
+    expected_hash = ast.parse('approved_assets[0]["sha256"]', mode="eval").body
+    for call in calls:
+        expected_kw = next(
+            (keyword for keyword in call.keywords if keyword.arg == "expected_sha256"),
+            None,
+        )
+        assert expected_kw is not None
+        assert ast.dump(expected_kw.value) == ast.dump(expected_hash)
