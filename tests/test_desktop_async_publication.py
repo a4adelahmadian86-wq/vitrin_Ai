@@ -183,7 +183,7 @@ def test_scheduled_publication_is_blocked_until_public_channel_is_verified():
 
     class Store:
         def get_setting(self, key, default=""):
-            return "channel" if key == "eitaayar_channel_id" else ""
+            return "channel" if key in {"eitaayar_channel_id", "eitaayar_verified_channel"} else ""
 
     class Operations:
         def get_content_calendar_item(self, schedule_id):
