@@ -246,6 +246,22 @@ class WebAIHandoff:
                     "پیش‌نویس به منبعی ارجاع داده که در شواهد ثبت‌شده این مأموریت وجود ندارد؛ "
                     "منبع تأییدنشده وارد کتابخانه نمی‌شود و مأموریت در انتظار پاسخ می‌ماند."
                 )
+            final_body = selected_draft["body"]
+            extras = []
+            if selected_draft["cta"] and selected_draft["cta"] not in final_body:
+                extras.append(selected_draft["cta"])
+            missing_tags = [
+                tag for tag in selected_draft["hashtags"] if tag not in final_body
+            ]
+            if missing_tags:
+                extras.append(" ".join(missing_tags))
+            if extras:
+                final_body = final_body.rstrip() + "\\n\\n" + "\\n".join(extras)
+            if len(final_body) > 4000:
+                raise WebAIHandoffError(
+                    "پیش‌نویس با افزودن CTA و هشتگ‌ها از سقف ۴۰۰۰ نویسه عبور می‌کند؛ "
+                    "مأموریت در انتظار پاسخ می‌ماند."
+                )
         folder = self.output_root / mission_id
         folder.mkdir(parents=True, exist_ok=True)
         version = 1 + len(list(folder.glob("delivery-v*.md")))
