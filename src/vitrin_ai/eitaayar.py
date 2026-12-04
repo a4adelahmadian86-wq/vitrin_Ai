@@ -27,7 +27,7 @@ class EitaaYarError(RuntimeError):
 
 
 class EitaaYarPreflightError(EitaaYarError):
-    """Local validation failed before an upload request was sent."""
+    """Local validation failed before any API request was sent."""
 
 
 @dataclass(frozen=True)
@@ -73,21 +73,21 @@ class EitaaYarClient:
     @staticmethod
     def validate_token(token: str) -> str:
         if not isinstance(token, str) or not _TOKEN_RE.fullmatch(token.strip()):
-            raise EitaaYarError("توکن ایتایار معتبر نیست؛ مقدار دریافتی از پنل ایتایار را بررسی کن.")
+            raise EitaaYarPreflightError("توکن ایتایار معتبر نیست؛ مقدار دریافتی از پنل ایتایار را بررسی کن.")
         return token.strip()
 
     @staticmethod
     def validate_chat_id(chat_id: str) -> str:
         if not isinstance(chat_id, str) or not _CHAT_RE.fullmatch(chat_id.strip()):
-            raise EitaaYarError("برای جلوگیری از پیام خصوصی، فقط نام کاربری عمومی کانال را وارد کن.")
+            raise EitaaYarPreflightError("برای جلوگیری از پیام خصوصی، فقط نام کاربری عمومی کانال را وارد کن.")
         normalized = chat_id.strip().lstrip("@")
         if normalized.isdigit():
-            raise EitaaYarError("شناسه عددی پذیرفته نیست؛ فقط نام کاربری عمومی کانال قابل استفاده است.")
+            raise EitaaYarPreflightError("شناسه عددی پذیرفته نیست؛ فقط نام کاربری عمومی کانال قابل استفاده است.")
         return normalized
 
     def _request(self, method: str, fields: dict[str, Any] | None = None) -> dict[str, Any]:
         if method not in {"getMe", "sendMessage", "sendFile"}:
-            raise EitaaYarError("متد در این نسخه از اتصال ایتایار مجاز نیست.")
+            raise EitaaYarPreflightError("متد در این نسخه از اتصال ایتایار مجاز نیست.")
         url = f"{API_ORIGIN}/api/{self._token}/{method}"
         body = urllib.parse.urlencode({
             key: str(value) for key, value in (fields or {}).items() if value is not None
@@ -138,9 +138,9 @@ class EitaaYarClient:
                      disable_notification: bool = False, date: int | None = None) -> EitaaYarSendResult:
         destination = self.validate_chat_id(chat_id)
         if not isinstance(text, str) or not text.strip() or len(text) > 4000:
-            raise EitaaYarError("متن انتشار باید بین ۱ تا ۴۰۰۰ نویسه باشد.")
+            raise EitaaYarPreflightError("متن انتشار باید بین ۱ تا ۴۰۰۰ نویسه باشد.")
         if date is not None and (type(date) is not int or date <= 0):
-            raise EitaaYarError("زمان‌بندی API باید timestamp مثبت باشد.")
+            raise EitaaYarPreflightError("زمان‌بندی API باید timestamp مثبت باشد.")
         data = self._request("sendMessage", {
             "chat_id": destination,
             "text": text,
