@@ -307,11 +307,15 @@ def extract_selected_topic_draft(text: str) -> dict[str, object]:
     # Accept exactly one unambiguous machine-readable payload. Selecting the
     # last of several blocks could silently import a different draft than the
     # one described in the surrounding analysis.
-    if text.count(SELECTED_TOPIC_DRAFT_START) != 1 or text.count(SELECTED_TOPIC_DRAFT_END) != 1:
+    start_count = text.count(SELECTED_TOPIC_DRAFT_START)
+    end_count = text.count(SELECTED_TOPIC_DRAFT_END)
+    if start_count > 1 or end_count > 1:
         raise ValueError("خروجی باید دقیقاً یک بلوک ساختاریافته پیش‌نویس داشته باشد.")
+    if start_count != 1 or end_count != 1:
+        raise ValueError("بلوک ساختاریافته پیش‌نویس موضوع منتخب در خروجی پیدا نشد.")
     start = text.index(SELECTED_TOPIC_DRAFT_START)
     end = text.find(SELECTED_TOPIC_DRAFT_END, start + len(SELECTED_TOPIC_DRAFT_START))
-    if start < 0 or end < 0:
+    if end < 0:
         raise ValueError("بلوک ساختاریافته پیش‌نویس موضوع منتخب در خروجی پیدا نشد.")
     raw = text[start + len(SELECTED_TOPIC_DRAFT_START):end].strip()
     if raw.startswith("```json"):
