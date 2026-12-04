@@ -224,3 +224,58 @@ def test_open_launches_new_profile_with_marionette_enabled(tmp_path, monkeypatch
     assert str(profile_dir) in args
     assert "--marionette" in args
     assert "--marionette-port" in args
+
+
+def test_custom_profile_missing_does_not_create_or_switch_to_another_profile(tmp_path, monkeypatch):
+    from vitrin_ai import browser as browser_module
+    from vitrin_ai.browser import FirefoxProfile
+
+    ini = tmp_path / "profiles.ini"
+    ini.write_text(
+        "[Profile0]\nName=default-release\nIsRelative=1\nPath=Profiles/personal.default\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(browser_module, "firefox_profiles_ini", lambda: ini)
+    monkeypatch.setattr(browser_module, "firefox_executable", lambda: tmp_path / "firefox.exe")
+    monkeypatch.setattr(
+        browser_module.subprocess, "run",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("must not create a replacement profile")),
+    )
+
+    profile = FirefoxProfile("main")
+    assert not profile.ensure_profile()
+    assert "main" in profile.last_error
+    assert "نمایه دیگری" not in profile.last_error
+
+
+def test_firefox_profile_from_store_restores_selected_profile(tmp_path, monkeypatch):
+    from vitrin_ai import browser as browser_module
+    from vitrin_ai.browser import FirefoxProfile
+
+    ini = tmp_path / "profiles.ini"
+    ini.write_text(
+        "[Profile0]\nName=main\nIsRelative=1\nPath=Profiles/main.default\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(browser_module, "firefox_profiles_ini", lambda: ini)
+    class Settings:
+        def get_setting(self, key, default=""):
+            assert key == "firefox_profile_name"
+            return "main"
+
+    profile = FirefoxProfile.from_store(Settings())
+    assert profile.profile_name == "main"
+    assert profile.profile_dir == (tmp_path / "Profiles" / "main.default").resolve()
+    assert profile.create_if_missing is False
+
+
+def test_firefox_profile_from_store_defaults_to_dedicated_vitrin_profile():
+    from vitrin_ai.browser import FirefoxProfile, PROFILE_NAME
+
+    class Settings:
+        def get_setting(self, key, default=""):
+            return ""
+
+    profile = FirefoxProfile.from_store(Settings())
+    assert profile.profile_name == PROFILE_NAME
+    assert profile.create_if_missing is True

@@ -120,18 +120,29 @@ def registered_profile_path(name: str, ini_path: Path | None = None) -> Path | N
 
 
 class FirefoxProfile:
-    """Use an isolated Vitrin-AI profile inside the user's installed Firefox.
+    """Use the Firefox profile explicitly selected by the owner.
 
-    If the named profile is missing, create only that dedicated profile through
-    Firefox's supported command-line option. Never reuse or modify the user's
-    personal/default profile. Browser credentials and private storage are never read.
+    Only the dedicated Vitrin-AI profile may be created automatically. A saved
+    custom profile must already exist; if it disappears, fail closed instead of
+    silently creating or switching to a different profile.
     """
 
-    def __init__(self, profile_name: str = PROFILE_NAME):
+    def __init__(
+        self, profile_name: str = PROFILE_NAME, *, create_if_missing: bool | None = None
+    ):
         self.profile_name = profile_name
+        self.create_if_missing = (
+            profile_name == PROFILE_NAME if create_if_missing is None else create_if_missing
+        )
         self.profile_dir = registered_profile_path(profile_name) or Path()
         self.executable = firefox_executable()
         self.last_error = ""
+
+    @classmethod
+    def from_store(cls, store) -> "FirefoxProfile":
+        saved_name = str(store.get_setting("firefox_profile_name", "") or "").strip()
+        profile_name = saved_name or PROFILE_NAME
+        return cls(profile_name, create_if_missing=(profile_name == PROFILE_NAME))
 
     def set_profile(self, name: str) -> bool:
         profile = next((p for p in list_registered_profiles() if p.name == name), None)
@@ -140,6 +151,7 @@ class FirefoxProfile:
             return False
         self.profile_name = profile.name
         self.profile_dir = profile.path
+        self.create_if_missing = profile.name == PROFILE_NAME
         self.last_error = ""
         return True
 
@@ -169,6 +181,12 @@ class FirefoxProfile:
 
         profile = next((p for p in list_registered_profiles() if p.name == self.profile_name), None)
         if profile is None:
+            if not self.create_if_missing or self.profile_name != PROFILE_NAME:
+                self.last_error = (
+                    f"نمایه ذخیره‌شده «{self.profile_name}» در Firefox ثبت نشده است یا پیدا نمی‌شود. "
+                    "از تنظیمات یک نمایه موجود را انتخاب کن یا نمایه اختصاصی Vitrin-AI را بساز."
+                )
+                return False
             profile_root = firefox_profiles_ini().parent / "Profiles"
             profile_path = profile_root / "vitrin-ai"
             try:
