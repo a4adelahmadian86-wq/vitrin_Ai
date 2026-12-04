@@ -289,3 +289,11 @@ def test_verified_media_preview_rejects_mime_metadata_mismatch(tmp_path, monkeyp
     assert opened == []
     assert len(errors) == 1
     assert "نوع رسانه ثبت‌شده" in errors[0][1]
+
+
+
+def test_eitaayar_file_method_ambiguity_is_disclosed_before_media_approval():
+    note = desktop._eitaayar_file_method_ambiguity_note()
+    assert "sendDocument" in note
+    assert "sendFile" in note
+    assert "هنوز زنده تأیید نشده" in note
