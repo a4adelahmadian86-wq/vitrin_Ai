@@ -37,7 +37,7 @@ def test_channel_connection_status_reports_only_verified_state(
     app = VitrinApp.__new__(VitrinApp)
     app.store = SettingsStore({
         "eitaayar_channel_id": channel,
-        "eitaayar_verified_channel": verified,
+        "eitaayar_verified_channel": verified.lstrip("@") if verified else "",
         "eitaayar_verification_revision": "1",
         "eitaayar_verified_revision": "1" if verified == channel and channel else "",
         "eitaayar_verified_token_sha256": (
