@@ -228,3 +228,64 @@ def test_eitaayar_media_conversion_note_is_empty_for_unconverted_media():
     assert desktop._eitaayar_media_conversion_note(
         [{"name": "cover.jpg"}, {"name": "clip.mp4"}, {"name": "guide.pdf"}]
     ) == ""
+
+
+
+def test_content_library_exposes_verified_preview_for_selected_media():
+    import ast
+    import inspect
+    import textwrap
+
+    source = textwrap.dedent(inspect.getsource(desktop.VitrinApp.open_content_library))
+    tree = ast.parse(source)
+    nested = {
+        node.name: node
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    assert "preview_media" in nested
+
+    preview_button = next(
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "Button"
+        and any(
+            keyword.arg == "text"
+            and isinstance(keyword.value, ast.Constant)
+            and keyword.value.value == "مشاهده رسانه انتخاب‌شده"
+            for keyword in node.keywords
+        )
+    )
+    command = next(keyword.value for keyword in preview_button.keywords if keyword.arg == "command")
+    assert isinstance(command, ast.Name)
+    assert command.id == "preview_media"
+
+
+def test_verified_media_preview_rejects_mime_metadata_mismatch(tmp_path, monkeypatch):
+    import hashlib
+
+    source = tmp_path / "approved.png"
+    payload = b"\x89PNG\r\n\x1a\n" + b"approved media bytes"
+    source.write_bytes(payload)
+    opened = []
+    errors = []
+    monkeypatch.setattr(desktop.os, "startfile", lambda path: opened.append(path), raising=False)
+    monkeypatch.setattr(desktop.messagebox, "showerror", lambda *args, **kwargs: errors.append(args))
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+
+    result = app._open_verified_media_preview(
+        {
+            "path": str(source),
+            "name": source.name,
+            "size": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+            "mime_type": "image/jpeg",
+        },
+        parent=object(),
+    )
+
+    assert result is False
+    assert opened == []
+    assert len(errors) == 1
+    assert "نوع رسانه ثبت‌شده" in errors[0][1]
