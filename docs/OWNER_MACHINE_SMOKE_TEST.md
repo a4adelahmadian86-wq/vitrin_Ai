@@ -4,11 +4,11 @@ Last reconciled: 2026-12-04.
 
 ## Important version gate
 
-- Current published preview: `v0.3.59`.
-- Download the Windows executable from the [v0.3.59 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.59).
-- Published EXE: 15,148,864 bytes; SHA-256 `0d98301c5de2b04bf2c9143784f283ca42914de47ea67384f74c612814723609`.
+- Current published preview: `v0.3.60`.
+- Download the Windows executable from the [v0.3.60 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.60).
+- Published EXE: 15,148,295 bytes; SHA-256 `bde3d769af66f0a8ef621d2bcacd40a3daa1e6d4a196186596ab74252302d55d`.
 - Repository verification for this release: Linux CI 242 passed / 3 skipped; Windows tests 245 passed; PyInstaller build and 15-second packaged-startup smoke test succeeded.
-- CI run: https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47323010612. Windows build/release run: https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47323011037. These checks do not prove live Firefox/Eitaa Web session state, EitaaYar bot authorization, or public post delivery. Those remain owner-machine acceptance steps.
+- CI run: https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47324207768. Windows build/release run: https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47324207683. These checks do not prove live Firefox/Eitaa Web session state, EitaaYar bot authorization, or public post delivery. Those remain owner-machine acceptance steps.
 
 ## 1. Launch and local persistence
 
@@ -65,13 +65,13 @@ Last reconciled: 2026-12-04.
 6. Before any test send, inspect the full text/caption and media shown in the final approval window. Confirm the result manually in the intended public channel.
 7. If the network times out or the result is ambiguous, do not retry. Inspect the channel manually first.
 
-## 7. Scheduled publication — v0.3.59
+## 7. Scheduled publication — v0.3.60
 
-This workflow is present in the v0.3.59 preview. It still requires a successful owner-account connection test and an explicit approval of the exact scheduled payload.
+This workflow is present in the v0.3.60 preview. It still requires a successful owner-account connection test and an explicit approval of the exact scheduled payload.
 
 1. Create a harmless test draft and pass all seven QA checks.
-2. Configure and verify the exact EitaaYar destination.
-3. Choose a future time and inspect the separate review window: full text, exact destination, local time, and each media name/size/SHA-256.
+2. Configure the exact EitaaYar destination and run the no-send connection/channel test. Confirm `getMe` and the public-channel check succeed for that exact saved username; a token alone is not sufficient.
+3. Choose a future time only after that verification succeeds, then inspect the separate review window: full text, exact destination, local time, and each media name/size/SHA-256.
 4. Decline once and confirm no schedule is created.
 5. Repeat and explicitly approve only the harmless test payload.
 6. Keep Vitrin open and online through the scheduled time. The local dispatcher polls every 30 seconds; it does not run while the PC is off/asleep.
