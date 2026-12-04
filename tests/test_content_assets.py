@@ -167,3 +167,87 @@ def test_content_tree_status_refresh_ignores_missing_or_deleted_draft():
 
     assert _refresh_content_tree_status(FakeTree(), FakeOperations(), "missing") is False
     assert _refresh_content_tree_status(FakeTree(), FakeOperations(), "") is False
+
+
+def test_visual_brief_is_saved_separately_and_preserved_in_revision_history(tmp_path, monkeypatch):
+    store, operations, draft_id = make_operations(tmp_path, monkeypatch)
+    try:
+        operations.update_content_draft(
+            draft_id,
+            title="پست آزمایشی",
+            body="متن آزمایشی برای کانال",
+            visual_brief="تصویر مینیمال با فضای خالی برای تیتر فارسی",
+        )
+        current = operations.get_content_draft(draft_id)
+        assert current["body"] == "متن آزمایشی برای کانال"
+        assert current["visual_brief"] == "تصویر مینیمال با فضای خالی برای تیتر فارسی"
+
+        revision = operations.list_content_revisions(draft_id)[0]
+        assert revision["body"] == "متن آزمایشی برای کانال"
+        assert revision["visual_brief"] == ""
+
+        operations.update_content_draft(
+            draft_id,
+            title="پست آزمایشی",
+            body="متن ویرایش‌شده",
+            visual_brief="نمای نزدیک از محصول، پس‌زمینه روشن",
+        )
+        previous = operations.list_content_revisions(draft_id)[0]
+        assert previous["visual_brief"] == "تصویر مینیمال با فضای خالی برای تیتر فارسی"
+        assert operations.get_content_draft(draft_id)["visual_brief"] == "نمای نزدیک از محصول، پس‌زمینه روشن"
+    finally:
+        store.close()
+
+
+def test_visual_brief_schema_migrates_existing_local_databases(tmp_path):
+    store = Store(tmp_path / "legacy.sqlite3")
+    try:
+        store.db.execute(
+            """CREATE TABLE content_drafts (
+                id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL,
+                channel TEXT NOT NULL DEFAULT 'eitaa',
+                sources_json TEXT NOT NULL DEFAULT '[]',
+                qa_status TEXT NOT NULL DEFAULT 'draft',
+                created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+            )"""
+        )
+        store.db.execute(
+            """CREATE TABLE content_draft_revisions (
+                id TEXT PRIMARY KEY, content_id TEXT NOT NULL,
+                revision_no INTEGER NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL,
+                body_sha256 TEXT NOT NULL, sources_json TEXT NOT NULL DEFAULT '[]',
+                created_at TEXT NOT NULL, UNIQUE(content_id, revision_no)
+            )"""
+        )
+        store.db.commit()
+
+        operations = BusinessOperations(store)
+        draft_id = operations.create_content_draft(
+            title="پست قدیمی", body="متن", visual_brief="بریف مهاجرت‌یافته"
+        )
+        assert operations.get_content_draft(draft_id)["visual_brief"] == "بریف مهاجرت‌یافته"
+        operations.update_content_draft(
+            draft_id, title="پست قدیمی", body="متن", visual_brief="بریف جدید"
+        )
+        assert operations.list_content_revisions(draft_id)[0]["visual_brief"] == "بریف مهاجرت‌یافته"
+        columns = {
+            row["name"] for row in store.db.execute("PRAGMA table_info(content_draft_revisions)")
+        }
+        assert "visual_brief" in columns
+    finally:
+        store.close()
+
+
+def test_visual_brief_rejects_non_text_and_oversized_values(tmp_path, monkeypatch):
+    store, operations, draft_id = make_operations(tmp_path, monkeypatch)
+    try:
+        with pytest.raises(OperationsError, match="بریف بصری باید متن"):
+            operations.update_content_draft(
+                draft_id, title="عنوان", body="متن", visual_brief=123
+            )
+        with pytest.raises(OperationsError, match="۲۵۰۰ نویسه"):
+            operations.update_content_draft(
+                draft_id, title="عنوان", body="متن", visual_brief="x" * 2501
+            )
+    finally:
+        store.close()

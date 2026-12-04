@@ -108,6 +108,7 @@ def test_channel_performance_brief_keeps_public_sources_and_unknown_view_limits(
     assert "اطلاعات محرمانه" in brief
     assert "غیرقابل‌اعتماد" in brief
     assert "هیچ پستی را منتشر نکن" in brief
+    assert '"visual_brief": "..."' in brief
     assert "[[VITRIN_SELECTED_TOPIC_DRAFT]]" in brief
     assert "URLهای موجود در منابع تحقیق" in brief
 
@@ -122,7 +123,8 @@ def test_extract_selected_topic_draft_validates_and_returns_only_post_content():
   "body": "متن کامل پست با CTA و هشتگ",
   "cta": "نظر خود را بنویسید",
   "hashtags": ["هوش_مصنوعی"],
-  "source_urls": ["https://example.com/source"]
+  "source_urls": ["https://example.com/source"],
+  "visual_brief": "تصویر آموزشی مینیمال، ترکیب‌بندی عمودی و فضای خالی برای تیتر فارسی"
 }
 [[/VITRIN_SELECTED_TOPIC_DRAFT]]
 """
@@ -131,6 +133,8 @@ def test_extract_selected_topic_draft_validates_and_returns_only_post_content():
     assert result["title"] == "۵ کاربرد هوش مصنوعی"
     assert result["body"] == "۵ کاربرد هوش مصنوعی\n\nمتن کامل پست با CTA و هشتگ"
     assert result["source_urls"] == ["https://example.com/source"]
+    assert result["visual_brief"].startswith("تصویر آموزشی مینیمال")
+    assert result["visual_brief"].startswith("تصویر آموزشی مینیمال")
 
 
 def test_extract_selected_topic_draft_rejects_invalid_or_unsafe_payloads():
@@ -265,3 +269,43 @@ def test_extract_selected_topic_draft_rejects_unpaired_or_reversed_markers():
             "[[/VITRIN_SELECTED_TOPIC_DRAFT]]" + payload
             + "[[VITRIN_SELECTED_TOPIC_DRAFT]]"
         )
+
+
+def test_extract_selected_topic_draft_rejects_invalid_visual_brief():
+    payload = {
+        "selected_topic": "موضوع",
+        "title": "عنوان",
+        "body": "عنوان\n\nمتن",
+        "visual_brief": 123,
+    }
+    text = (
+        "[[VITRIN_SELECTED_TOPIC_DRAFT]]"
+        + json.dumps(payload, ensure_ascii=False)
+        + "[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+    )
+    with pytest.raises(ValueError, match="visual_brief باید متن"):
+        extract_selected_topic_draft(text)
+
+    payload["visual_brief"] = "x" * 2501
+    text = (
+        "[[VITRIN_SELECTED_TOPIC_DRAFT]]"
+        + json.dumps(payload, ensure_ascii=False)
+        + "[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+    )
+    with pytest.raises(ValueError, match="۲۵۰۰ نویسه"):
+        extract_selected_topic_draft(text)
+
+
+def test_extract_selected_topic_draft_defaults_missing_visual_brief_to_empty():
+    payload = {
+        "selected_topic": "موضوع",
+        "title": "عنوان",
+        "body": "عنوان\n\nمتن",
+        "source_urls": [],
+    }
+    text = (
+        "[[VITRIN_SELECTED_TOPIC_DRAFT]]"
+        + json.dumps(payload, ensure_ascii=False)
+        + "[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+    )
+    assert extract_selected_topic_draft(text)["visual_brief"] == ""

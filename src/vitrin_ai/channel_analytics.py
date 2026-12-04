@@ -283,12 +283,16 @@ def build_channel_performance_brief(
         "(۵) پیشنهاد تقویم هفت‌روزه. "
         "موضوعات پیشنهادی را به‌عنوان فرضیه رتبه‌بندی کن، نه تضمین بازدید. "
         "از میان ۱۰ موضوع، بهترین گزینه را خودت انتخاب کن و یک پست کامل و آماده بازبینی برای همان موضوع بنویس. "
+        "برای همان پست یک visual_brief مستقل و کاربردی برای ساخت دستی تصویر یا ویدئوی همراه بنویس؛ آن را هرگز داخل متن پست قرار نده. "
+        "توصیف باید سوژه، ترکیب‌بندی، حال‌وهوا، رنگ‌ها، فضای خالی مناسب برای تایپوگرافی فارسی، نسبت تصویر پیشنهادی و محدودیت‌های بصری را مشخص کند. "
+        "لوگو، هویت بصری یا رنگ برندِ اعلام‌نشده را جعل نکن؛ از تقلید سبک هنرمند زنده، شخصیت دارای حق نشر یا نشان تجاری دیگران پرهیز کن. "
+        "اگر تولید رسانه لازم نیست، visual_brief را رشته خالی بگذار. visual_brief بخشی از متن منتشرشونده نیست. "
         "در انتهای پاسخ، دقیقاً یک بلوک JSON با نشانگرهای زیر قرار بده؛ هیچ متن دیگری داخل نشانگرها نباشد. "
         "source_urls فقط باید از URLهای موجود در منابع تحقیق همین مأموریت انتخاب شوند؛ لینک نساز. "
         "JSON باید از نظر نحوی معتبر باشد؛ کوتیشن‌ها و خط‌های جدید داخل body را طبق قواعد JSON escape کن. "
         '\n[[VITRIN_SELECTED_TOPIC_DRAFT]]\n'
         '{ "selected_topic": "...", "title": "...", "body": "متن کامل پست حداکثر ۴۰۰۰ نویسه", '
-        '"cta": "...", "hashtags": ["..."], "source_urls": ["https://..."] }'
+        '"cta": "...", "hashtags": ["..."], "source_urls": ["https://..."], "visual_brief": "..." }'
         '\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]\n'
         "فیلد body باید با title دقیقاً در خط اول آغاز شود؛ عنوان را در body دوباره تکرار نکن. "
         "هیچ پستی را منتشر نکن؛ فقط پیش‌نویس را بساز تا مالک بازبینی و تأیید کند."
@@ -362,6 +366,13 @@ def extract_selected_topic_draft(text: str) -> dict[str, object]:
             raise ValueError("یکی از هشتگ‌ها معتبر نیست.")
         clean_hashtags.append(tag.strip())
 
+    visual_brief = payload.get("visual_brief", "")
+    if not isinstance(visual_brief, str):
+        raise ValueError("فیلد visual_brief باید متن باشد.")
+    visual_brief = visual_brief.strip()
+    if len(visual_brief) > 2500 or "\x00" in visual_brief:
+        raise ValueError("بریف بصری نامعتبر یا بیش از ۲۵۰۰ نویسه است.")
+
     source_urls = payload.get("source_urls", [])
     if not isinstance(source_urls, list) or len(source_urls) > 20:
         raise ValueError("فهرست منابع پیش‌نویس معتبر نیست.")
@@ -380,4 +391,5 @@ def extract_selected_topic_draft(text: str) -> dict[str, object]:
         "cta": cta.strip(),
         "hashtags": clean_hashtags,
         "source_urls": list(dict.fromkeys(clean_urls)),
+        "visual_brief": visual_brief,
     }

@@ -155,6 +155,8 @@ def test_channel_content_handoff_includes_structured_draft_contract(tmp_path):
         assert "[[VITRIN_SELECTED_TOPIC_DRAFT]]" in prompt
         assert "[[/VITRIN_SELECTED_TOPIC_DRAFT]]" in prompt
         assert '"source_urls": []' in prompt
+        assert '"visual_brief": "..."' in prompt
+        assert "تولید دستی تصویر/ویدئو" in prompt
         assert "عنوان را دوباره تکرار نکن" in prompt
         assert "هیچ پستی را منتشر نکن" in prompt
         assert "\n\n## قرارداد الزامی پیش‌نویس نهایی کانال\n" in prompt
