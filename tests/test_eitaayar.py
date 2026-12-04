@@ -236,3 +236,47 @@ def test_send_file_rejects_mismatched_returned_caption(tmp_path):
         EitaaYarClient(token, opener=opener).send_file(
             "my_channel", source, caption="کپشن تأییدشده"
         )
+
+
+
+@pytest.mark.parametrize(
+    ("filename", "payload", "expected_mime"),
+    [
+        ("cover.jpg", b"\xff\xd8\xff" + b"jpeg payload", "image/jpeg"),
+        ("cover.jpeg", b"\xff\xd8\xff" + b"jpeg payload", "image/jpeg"),
+        ("cover.png", b"\x89PNG\r\n\x1a\n" + b"png payload", "image/png"),
+        ("cover.webp", b"RIFF" + b"\x00\x00\x00\x00" + b"WEBP" + b"payload", "image/webp"),
+        ("animation.gif", b"GIF89a" + b"gif payload", "image/gif"),
+        ("clip.mp4", b"\x00\x00\x00\x18ftypisom" + b"mp4 payload", "video/mp4"),
+        ("guide.pdf", b"%PDF-1.7\n" + b"pdf payload", "application/pdf"),
+    ],
+)
+def test_send_file_uploads_every_supported_media_type_with_matching_mime(
+    tmp_path, filename, payload, expected_mime
+):
+    import hashlib
+
+    token = "bot123456:abcdefghijklmnop"
+    url = f"https://eitaayar.ir/api/{token}/sendFile"
+    opener = FakeOpener(FakeResponse(json.dumps({
+        "ok": True,
+        "result": {
+            "message_id": 94,
+            "chat": {"id": -10, "username": "my_channel", "type": "public"},
+            "caption": "کپشن تأییدشده",
+        },
+    }).encode(), url))
+    source = tmp_path / filename
+    source.write_bytes(payload)
+
+    result = EitaaYarClient(token, opener=opener).send_file(
+        "my_channel", source, caption="کپشن تأییدشده",
+        expected_sha256=hashlib.sha256(payload).hexdigest(),
+    )
+
+    assert result.message_id == 94
+    assert result.chat_username == "my_channel"
+    assert b'name="file"; filename="attachment.' in opener.request.data
+    assert f"Content-Type: {expected_mime}".encode("ascii") in opener.request.data
+    assert b'name="caption"' in opener.request.data
+    assert payload in opener.request.data

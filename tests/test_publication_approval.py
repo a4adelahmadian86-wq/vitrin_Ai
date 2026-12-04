@@ -297,3 +297,19 @@ def test_eitaayar_file_method_ambiguity_is_disclosed_before_media_approval():
     assert "sendDocument" in note
     assert "sendFile" in note
     assert "هنوز زنده تأیید نشده" in note
+
+
+
+def test_verified_media_preview_rejects_non_mapping_manifest(monkeypatch):
+    errors = []
+    monkeypatch.setattr(
+        desktop.messagebox, "showerror",
+        lambda *args, **kwargs: errors.append(args),
+    )
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+
+    result = app._open_verified_media_preview(None, parent=object())
+
+    assert result is False
+    assert len(errors) == 1
+    assert "مشخصات رسانه تأییدشده معتبر نیست" in errors[0][1]
