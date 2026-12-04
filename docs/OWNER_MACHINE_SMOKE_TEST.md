@@ -4,11 +4,11 @@ Last reconciled: 2026-12-04.
 
 ## Important version gate
 
-- Current published preview: `v0.3.61`.
-- Download the Windows executable from the [v0.3.61 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.61).
-- Published EXE: 15,150,811 bytes; SHA-256 `3d46d6fba151bc5629b2189195e87849361b63dc875e16c7e70fb6a1082c9a40`.
-- Repository verification for this release: Linux CI 242 passed / 3 skipped; Windows tests 245 passed; PyInstaller build and 15-second packaged-startup smoke test succeeded.
-- CI run: https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47325327834. Windows build/release run: https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47325327773. These checks do not prove live Firefox/Eitaa Web session state, EitaaYar bot authorization, or public post delivery. Those remain owner-machine acceptance steps.
+- Current published preview: `v0.3.62`.
+- Download the Windows executable from the [v0.3.62 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.62).
+- Published EXE: 15,152,606 bytes; SHA-256 `8cbe1b5d6cb5c389bfeae4b0fb28c1d1dc670d5b5a2d0da56dc99a7c9b5d4f1b`.
+- Repository verification for this release: Linux CI 251 passed / 3 skipped; Windows tests 253 passed / 1 skipped; PyInstaller build and 15-second packaged-startup smoke test succeeded.
+- CI run: https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47327842979. Windows build/release run: https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47327843126. These checks do not prove live Firefox/Eitaa Web session state, EitaaYar bot authorization, or public post delivery. Those remain owner-machine acceptance steps.
 
 ## 1. Launch and local persistence
 
@@ -65,12 +65,12 @@ Last reconciled: 2026-12-04.
 6. Before any test send, inspect the full text/caption and media shown in the final approval window. Confirm the result manually in the intended public channel.
 7. If the network times out or the result is ambiguous, do not retry. Inspect the channel manually first.
 
-## 7. Scheduled publication — v0.3.61
+## 7. Scheduled publication — v0.3.62
 
-This workflow is present in the v0.3.61 preview. It still requires a successful owner-account connection test and an explicit approval of the exact scheduled payload.
+This workflow is present in the v0.3.62 preview. The no-send verification is bound to the exact saved token fingerprint and settings revision; after upgrading from an earlier version, run the no-send check again before scheduling. It still requires a successful owner-account connection test and an explicit approval of the exact scheduled payload.
 
 1. Create a harmless test draft and pass all seven QA checks.
-2. Configure the exact EitaaYar destination and run the no-send connection/channel test. Confirm `getMe` and the public-channel check succeed for that exact saved username; a token alone is not sufficient.
+2. Configure the exact EitaaYar destination and run the no-send connection/channel test. Confirm `getMe` and the public-channel check succeed for that exact saved username; a token alone is not sufficient. v0.3.62 binds this verification to the token fingerprint and settings revision, so any later token/destination change requires a fresh check.
 3. Choose a future time only after that verification succeeds. Confirm the selected wall-clock time is valid for the computer's timezone on that target date; Vitrin must reject nonexistent or ambiguous daylight-saving transition times. Then inspect the separate review window: full text, exact destination, local time, and each media name/size/SHA-256.
 4. Decline once and confirm no schedule is created.
 5. Repeat and explicitly approve only the harmless test payload.
