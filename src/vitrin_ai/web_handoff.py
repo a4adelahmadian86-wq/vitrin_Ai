@@ -161,6 +161,7 @@ class WebAIHandoff:
             + "\n".join(f"- {step}" for step in mission["plan"])
             + f"\n\n## مستندات مالک\n{documents or 'مستندی پیوست نشده است.'}"
             + research_context
+            + content_draft_guidance
             + "\n\n## شیوه تحویل الزامی\n"
             "کار را تا حد ممکن انجام بده و نتیجه واقعی را ارائه کن. پاسخ را به شکل یک سند Markdown کامل "
             "با این بخش‌ها تحویل بده: خلاصه نتیجه، کارهای واقعاً انجام‌شده، خروجی‌ها و محتوای کامل آن‌ها، "
