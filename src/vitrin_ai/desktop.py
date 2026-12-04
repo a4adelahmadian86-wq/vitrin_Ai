@@ -40,6 +40,24 @@ def resource_path(relative: str) -> Path:
     return base / relative
 
 
+def _refresh_content_tree_status(tree, operations, content_id: str) -> bool:
+    """Refresh only the selected draft's QA metadata without reloading editor fields."""
+    if not content_id or not tree.exists(content_id):
+        return False
+    draft = operations.get_content_draft(content_id)
+    if draft is None:
+        return False
+    labels = {
+        "draft": "پیش‌نویس",
+        "needs_review": "نیازمند بازبینی",
+        "passed": "QA موفق",
+        "blocked": "مسدود",
+    }
+    tree.set(content_id, "qa", labels.get(draft["qa_status"], draft["qa_status"]))
+    tree.set(content_id, "updated", draft["updated_at"][:16])
+    return True
+
+
 BG = "#F3F6FB"
 PANEL = "#FFFFFF"
 ACCENT = "#2864E8"
@@ -1426,6 +1444,7 @@ class VitrinApp:
             try:
                 self.operations.add_content_asset(selected_id["value"], selected)
                 refresh_assets(selected_id["value"])
+                _refresh_content_tree_status(tree, self.operations, selected_id["value"])
             except (OperationsError, OSError) as exc:
                 messagebox.showerror("افزودن رسانه", str(exc), parent=window)
 
@@ -1439,6 +1458,7 @@ class VitrinApp:
             try:
                 self.operations.delete_content_asset(selected[0])
                 refresh_assets(selected_id["value"])
+                _refresh_content_tree_status(tree, self.operations, selected_id["value"])
             except OperationsError as exc:
                 messagebox.showerror("حذف رسانه", str(exc), parent=window)
 

@@ -122,3 +122,48 @@ def test_adding_or_removing_media_invalidates_previous_content_qa(tmp_path, monk
         assert events.count("content_draft.qa_invalidated_by_media_change") == 2
     finally:
         store.close()
+
+
+def test_content_tree_status_refresh_updates_qa_without_reloading_draft_fields():
+    from vitrin_ai.desktop import _refresh_content_tree_status
+
+    class FakeTree:
+        def __init__(self):
+            self.items = {"draft-1": {"qa": "QA موفق", "updated": "old"}}
+
+        def exists(self, item_id):
+            return item_id in self.items
+
+        def set(self, item_id, column, value):
+            self.items[item_id][column] = value
+
+    class FakeOperations:
+        def get_content_draft(self, content_id):
+            assert content_id == "draft-1"
+            return {
+                "qa_status": "draft",
+                "updated_at": "2026-12-04T16:30:00+00:00",
+                "body": "newly edited but unsaved text must remain untouched in the editor",
+            }
+
+    tree = FakeTree()
+    assert _refresh_content_tree_status(tree, FakeOperations(), "draft-1") is True
+    assert tree.items["draft-1"] == {
+        "qa": "پیش‌نویس",
+        "updated": "2026-12-04T16:30",
+    }
+
+
+def test_content_tree_status_refresh_ignores_missing_or_deleted_draft():
+    from vitrin_ai.desktop import _refresh_content_tree_status
+
+    class FakeTree:
+        def exists(self, item_id):
+            return False
+
+    class FakeOperations:
+        def get_content_draft(self, content_id):
+            raise AssertionError("Missing tree rows must not query or reload the draft.")
+
+    assert _refresh_content_tree_status(FakeTree(), FakeOperations(), "missing") is False
+    assert _refresh_content_tree_status(FakeTree(), FakeOperations(), "") is False
