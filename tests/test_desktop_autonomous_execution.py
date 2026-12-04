@@ -68,3 +68,21 @@ def test_groq_internal_content_execution_does_not_open_second_approval_dialog(mo
         "digest": hashlib.sha256(manifest.encode("utf-8")).hexdigest(),
     }
     assert app._api_mission_running == set()
+
+
+def test_create_mission_status_uses_channel_content_language():
+    messages = []
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.missions = SimpleNamespace(create=lambda **kwargs: "mission-1")
+    app.refresh_missions = lambda: None
+    app.refresh = lambda: None
+    app._dispatch_mission = lambda mission_id: True
+    app.mission_status = SimpleNamespace(
+        configure=lambda **kwargs: messages.append(kwargs["text"])
+    )
+
+    assert app._create_mission("channel_content", title="پست تازه") == "mission-1"
+    assert messages == [
+        "پرامپت مأموریت محتوایی برای سرویس وب آماده شد؛ پاسخ را پس از اجرا در ویترین ثبت کن."
+    ]
+    assert "پروژه" not in messages[0]
