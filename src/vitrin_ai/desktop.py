@@ -1636,9 +1636,9 @@ class VitrinApp:
         self.refresh()
         if self._dispatch_mission(mission_id):
             self.refresh_missions()
-            self.mission_status.configure(text="پرامپت پروژه برای سرویس وب آماده شد؛ پاسخ را پس از اجرا در ویترین ثبت کن.")
+            self.mission_status.configure(text="پرامپت مأموریت محتوایی برای سرویس وب آماده شد؛ پاسخ را پس از اجرا در ویترین ثبت کن.")
         else:
-            self.mission_status.configure(text="پروژه در صف امن باقی ماند؛ آماده‌سازی پرامپت انجام نشد.")
+            self.mission_status.configure(text="مأموریت محتوایی در صف امن باقی ماند؛ آماده‌سازی پرامپت انجام نشد.")
         return mission_id
 
     def open_project_intake(self):
@@ -2918,10 +2918,10 @@ class VitrinApp:
         window.transient(self.root)
         body = ttk.Frame(window, padding=18)
         body.pack(fill="both", expand=True)
-        ttk.Label(body, text="درخواست تأیید پیام بیرونی", style="Title.TLabel").pack(anchor="e", pady=(0, 12))
+        ttk.Label(body, text="درخواست تأیید انتشار در کانال", style="Title.TLabel").pack(anchor="e", pady=(0, 12))
         ttk.Label(body, text=f"مقصد دقیق: {item['destination']}", wraplength=700).pack(anchor="e", fill="x", pady=5)
         ttk.Label(body, text=f"شناسه درخواست: {item['id']}", style="Muted.TLabel").pack(anchor="e", pady=3)
-        ttk.Label(body, text="متن کامل پیام:", style="Muted.TLabel").pack(anchor="e", pady=(12, 4))
+        ttk.Label(body, text="متن کامل پست کانال:", style="Muted.TLabel").pack(anchor="e", pady=(12, 4))
         message_box = tk.Text(body, height=12, wrap="word", font=("Segoe UI", 10),
                               bg=PANEL, fg=TEXT, insertbackground=TEXT, selectbackground="#BFDBFE",
                               relief="flat", padx=10, pady=10)
@@ -2950,7 +2950,7 @@ class VitrinApp:
                   style="Muted.TLabel", wraplength=700).pack(anchor="e", fill="x", pady=5)
         controls = ttk.Frame(body)
         controls.pack(fill="x", pady=(12, 0))
-        ttk.Button(controls, text="تأیید همین محتوا", style="Accent.TButton",
+        ttk.Button(controls, text="تأیید و انتشار همین پست", style="Accent.TButton",
                    command=lambda: self._popup_decide(item["id"], "approved", window)).pack(side="right", padx=4)
         ttk.Button(controls, text="رد درخواست",
                    command=lambda: self._popup_decide(item["id"], "rejected", window)).pack(side="right", padx=4)
