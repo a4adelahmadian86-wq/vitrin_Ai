@@ -20,6 +20,7 @@ The earlier M0–M7 roadmap below is retained as historical planning context. It
 - The Groq mission prompt and manual ChatGPT Web handoff now both place the single structured-draft contract on real prompt lines; each route has regression coverage for marker and newline formatting.
 - Channel media intake and EitaaYar upload now identify JPG/JPEG, PNG, WEBP, GIF, MP4 and PDF from file signatures and reject extension/content mismatches. Stored-asset verification also checks signature against the recorded MIME type. This is signature/type validation only, not full decoding or malware scanning.
 - Media files are still selected and attached by the owner in the desktop content library. The current app does not generate image/video files autonomously; do not describe the manual file picker or signature validation as AI media generation.
+- Channel drafts now keep a separate visual brief (not part of the publishable post body), preserve it in revision history, and let the owner copy it for manual generation in a chosen free tool. No image/video file is generated or uploaded by this handoff.
 - PR [#93](https://github.com/a4adelahmadian86-wq/vitrin_Ai/pull/93) aligns uploads with the documented EitaaYar `sendFile` method and rechecks the exact approved SHA-256 against the bytes read for both immediate and scheduled uploads. An altered file is blocked before network I/O; ambiguous sends are never automatically retried.
 - PR [#94](https://github.com/a4adelahmadian86-wq/vitrin_Ai/pull/94) adds an owner-invoked Windows-default-app preview from immediate and scheduled approval windows. File size, SHA-256 and supported media signature are checked before opening. This is an external preview, not an embedded player or malware scan.
 - PR [#95](https://github.com/a4adelahmadian86-wq/vitrin_Ai/pull/95) refreshes the visible QA state and timestamp after adding/removing media without reloading or discarding unsaved editor text.
@@ -45,7 +46,7 @@ The earlier M0–M7 roadmap below is retained as historical planning context. It
 5. [ ] Run the Groq synthetic-only connection/quality test only if the owner has genuinely accepted every privacy, retention and free-tier gate. This is optional; ChatGPT Web remains the no-API path.
 6. [ ] Verify the v0.3.66 one-click content cycle and strict single-block import on the owner's machine: public-channel snapshot → public research → topic ranking/selection → structured draft → source-membership and QA review → content-library import → exact owner approval → publication → local record and analytics.
 7. [x] Keep unverified capabilities visibly marked as unverified; do not treat mocks, unit tests or successful package builds as live acceptance.
-8. [ ] Decide and implement a truthful media-production workflow: the current app accepts manually selected files but has no integrated AI image/video generation. Any future visual brief or generation integration must preserve source/IP checks and the exact-attachment approval hash gate.
+8. [x] Add a separate, versioned visual brief to channel drafts, with copy-to-clipboard handoff for manual image/video generation. [ ] Integrate actual AI image/video generation; preserve source/IP checks and the exact-attachment approval hash gate.
 ---
 
 # Historical roadmap — superseded whole-business automation plan

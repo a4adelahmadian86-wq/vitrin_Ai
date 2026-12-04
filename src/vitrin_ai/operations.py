@@ -111,6 +111,7 @@ class BusinessOperations:
             id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL,
             channel TEXT NOT NULL DEFAULT 'eitaa',
             sources_json TEXT NOT NULL DEFAULT '[]',
+            visual_brief TEXT NOT NULL DEFAULT '',
             qa_status TEXT NOT NULL DEFAULT 'draft'
                 CHECK(qa_status IN ('draft','needs_review','passed','blocked')),
             created_at TEXT NOT NULL, updated_at TEXT NOT NULL
@@ -140,6 +141,7 @@ class BusinessOperations:
             title TEXT NOT NULL,
             body TEXT NOT NULL,
             body_sha256 TEXT NOT NULL,
+            visual_brief TEXT NOT NULL DEFAULT '',
             sources_json TEXT NOT NULL DEFAULT '[]',
             created_at TEXT NOT NULL,
             UNIQUE(content_id, revision_no)
@@ -179,6 +181,21 @@ class BusinessOperations:
         );
         """)
         columns = {row["name"] for row in self.db.execute("PRAGMA table_info(service_offers)")}
+        draft_columns = {
+            row["name"] for row in self.db.execute("PRAGMA table_info(content_drafts)")
+        }
+        if "visual_brief" not in draft_columns:
+            self.db.execute(
+                "ALTER TABLE content_drafts ADD COLUMN visual_brief TEXT NOT NULL DEFAULT ''"
+            )
+        revision_columns = {
+            row["name"] for row in self.db.execute("PRAGMA table_info(content_draft_revisions)")
+        }
+        if "visual_brief" not in revision_columns:
+            self.db.execute(
+                "ALTER TABLE content_draft_revisions ADD COLUMN visual_brief TEXT NOT NULL DEFAULT ''"
+            )
+
         if "owner_approved" not in columns:
             self.db.execute(
                 "ALTER TABLE service_offers ADD COLUMN owner_approved INTEGER NOT NULL DEFAULT 0"
@@ -780,18 +797,22 @@ class BusinessOperations:
         self._event("project.qa_recorded", report_id, f"{project_id}:{result}")
         return report_id
 
-    def create_content_draft(self, *, title: str, body: str, channel: str = "eitaa",
-                             sources: list[str] | None = None) -> str:
+    def create_content_draft(
+        self, *, title: str, body: str, channel: str = "eitaa",
+        sources: list[str] | None = None, visual_brief: str = "",
+    ) -> str:
         content_id = str(uuid.uuid4())
         now = utc_now()
         if not isinstance(channel, str) or not channel.strip():
             raise OperationsError("نام کانال نباید خالی باشد.")
         normalized_sources = self._normalize_content_sources(sources)
+        normalized_visual_brief = self._normalize_visual_brief(visual_brief)
         self.db.execute(
-            "INSERT INTO content_drafts(id,title,body,channel,sources_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+            "INSERT INTO content_drafts(id,title,body,channel,sources_json,visual_brief,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)",
             (content_id, self._required(title, "عنوان محتوا"),
              self._required(body, "متن محتوا"), channel.strip(),
-             json.dumps(normalized_sources, ensure_ascii=False), now, now),
+             json.dumps(normalized_sources, ensure_ascii=False),
+             normalized_visual_brief, now, now),
         )
         self._event("content_draft.created", content_id, channel.strip())
         return content_id
@@ -908,6 +929,15 @@ class BusinessOperations:
             raise OperationsError("فهرست منابع محتوا معتبر نیست.")
         return list(dict.fromkeys(item.strip() for item in sources))
 
+    @staticmethod
+    def _normalize_visual_brief(value: str) -> str:
+        if not isinstance(value, str):
+            raise OperationsError("بریف بصری باید متن باشد.")
+        normalized = value.strip()
+        if len(normalized) > 2500 or "\x00" in normalized:
+            raise OperationsError("بریف بصری نامعتبر یا بیش از ۲۵۰۰ نویسه است.")
+        return normalized
+
     def list_content_drafts(self) -> list[dict[str, Any]]:
         rows = self.db.execute(
             "SELECT * FROM content_drafts ORDER BY updated_at DESC, created_at DESC"
@@ -931,7 +961,7 @@ class BusinessOperations:
 
     def update_content_draft(
         self, content_id: str, *, title: str, body: str,
-        sources: list[str] | None = None,
+        sources: list[str] | None = None, visual_brief: str | None = None,
     ) -> int:
         current = self.get_content_draft(content_id)
         if current is None:
@@ -941,6 +971,9 @@ class BusinessOperations:
         normalized_sources = self._normalize_content_sources(
             current["sources"] if sources is None else sources
         )
+        normalized_visual_brief = self._normalize_visual_brief(
+            current.get("visual_brief", "") if visual_brief is None else visual_brief
+        )
         revision_no = self.db.execute(
             "SELECT COALESCE(MAX(revision_no),0)+1 FROM content_draft_revisions WHERE content_id=?",
             (content_id,),
@@ -948,18 +981,19 @@ class BusinessOperations:
         now = utc_now()
         self.db.execute(
             """INSERT INTO content_draft_revisions
-               (id,content_id,revision_no,title,body,body_sha256,sources_json,created_at)
-               VALUES(?,?,?,?,?,?,?,?)""",
+               (id,content_id,revision_no,title,body,body_sha256,visual_brief,sources_json,created_at)
+               VALUES(?,?,?,?,?,?,?,?,?)""",
             (str(uuid.uuid4()), content_id, revision_no, current["title"],
              current["body"], hashlib.sha256(current["body"].encode("utf-8")).hexdigest(),
-             json.dumps(current["sources"], ensure_ascii=False), now),
+             current.get("visual_brief", ""), json.dumps(current["sources"], ensure_ascii=False), now),
         )
         self.db.execute(
             """UPDATE content_drafts
-               SET title=?,body=?,sources_json=?,qa_status='draft',updated_at=?
+               SET title=?,body=?,sources_json=?,visual_brief=?,qa_status='draft',updated_at=?
                WHERE id=?""",
             (normalized_title, normalized_body,
-             json.dumps(normalized_sources, ensure_ascii=False), now, content_id),
+             json.dumps(normalized_sources, ensure_ascii=False),
+             normalized_visual_brief, now, content_id),
         )
         cancelled = self.db.execute(
             """UPDATE content_calendar SET status='cancelled',updated_at=?

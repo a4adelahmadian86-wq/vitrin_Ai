@@ -382,6 +382,8 @@ def test_channel_content_final_draft_contract_uses_real_prompt_newlines(tmp_path
         assert "\n## قرارداد الزامی تحویل پیش‌نویس نهایی کانال\n" in prompt
         assert "[[VITRIN_SELECTED_TOPIC_DRAFT]]\n{" in prompt
         assert "[[/VITRIN_SELECTED_TOPIC_DRAFT]]\n" in prompt
+        assert '"visual_brief": "..."' in prompt
+        assert "تولید دستی تصویر/ویدئو" in prompt
         assert r"\n## قرارداد الزامی تحویل پیش‌نویس نهایی کانال" not in prompt
     finally:
         store.close()

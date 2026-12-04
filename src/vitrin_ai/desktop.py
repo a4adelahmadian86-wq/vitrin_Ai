@@ -1321,6 +1321,7 @@ class VitrinApp:
             body=body,
             channel="eitaa",
             sources=list(dict.fromkeys(sources + selected["source_urls"])),
+            visual_brief=selected["visual_brief"],
         )
 
     def open_content_library(self):
@@ -1358,6 +1359,23 @@ class VitrinApp:
         ttk.Label(right, text="منابع (با ویرگول جدا شوند)", style="Section.TLabel").pack(anchor="e")
         sources_var = tk.StringVar()
         ttk.Entry(right, textvariable=sources_var, justify="right").pack(fill="x", pady=(5, 10))
+        visual_brief_row = ttk.Frame(right)
+        visual_brief_row.pack(fill="x", pady=(2, 2))
+        ttk.Label(
+            visual_brief_row,
+            text="بریف بصری؛ راهنمای ساخت دستی تصویر/ویدئو، در پست منتشر نمی‌شود",
+            style="Section.TLabel",
+        ).pack(side="right")
+        ttk.Button(
+            visual_brief_row, text="کپی بریف",
+            command=lambda: copy_visual_brief(),
+        ).pack(side="left")
+        visual_brief_editor = tk.Text(
+            right, wrap="word", height=4, bg=PANEL, fg=TEXT,
+            insertbackground=TEXT, selectbackground="#BFDBFE",
+            relief="solid", bd=1, padx=10, pady=6, font=("Segoe UI", 9),
+        )
+        visual_brief_editor.pack(fill="x", pady=(2, 8))
         ttk.Label(right, text="متن پیش‌نویس", style="Section.TLabel").pack(anchor="e")
         editor = tk.Text(
             right, wrap="word", bg=PANEL, fg=TEXT, insertbackground=TEXT,
@@ -1412,6 +1430,8 @@ class VitrinApp:
             selected_id["value"] = draft["id"]
             title_var.set(draft["title"])
             sources_var.set(", ".join(draft["sources"]))
+            visual_brief_editor.delete("1.0", "end")
+            visual_brief_editor.insert("1.0", draft.get("visual_brief", ""))
             editor.delete("1.0", "end")
             editor.insert("1.0", draft["body"])
             refresh_assets(draft["id"])
@@ -1467,26 +1487,52 @@ class VitrinApp:
             tree.selection_remove(tree.selection())
             title_var.set("")
             sources_var.set("")
+            visual_brief_editor.delete("1.0", "end")
             editor.delete("1.0", "end")
             refresh_assets(None)
+
+        def copy_visual_brief():
+            visual_brief = visual_brief_editor.get("1.0", "end").strip()
+            if not visual_brief:
+                messagebox.showinfo(
+                    "بریف بصری", "برای این پست هنوز بریف بصری ثبت نشده است.", parent=window
+                )
+                return
+            try:
+                window.clipboard_clear()
+                window.clipboard_append(visual_brief)
+                window.update_idletasks()
+            except tk.TclError as exc:
+                messagebox.showerror("کپی بریف بصری", str(exc), parent=window)
+                return
+            messagebox.showinfo(
+                "کپی شد", "بریف بصری کپی شد؛ می‌توانی آن را در ابزار تولید تصویر/ویدئو وارد کنی.",
+                parent=window,
+            )
 
         def save_draft():
             title = title_var.get().strip()
             content = editor.get("1.0", "end").strip()
             sources = [part.strip() for part in sources_var.get().split(",") if part.strip()]
+            visual_brief = visual_brief_editor.get("1.0", "end").strip()
             try:
                 if selected_id["value"]:
                     existing = self.operations.get_content_draft(selected_id["value"])
                     if not existing:
                         raise OperationsError("پیش‌نویس انتخاب‌شده دیگر وجود ندارد.")
-                    if (existing["title"], existing["body"], existing["sources"]) != (title, content, sources):
+                    if (
+                        existing["title"], existing["body"], existing["sources"],
+                        existing.get("visual_brief", ""),
+                    ) != (title, content, sources, visual_brief):
                         self.operations.update_content_draft(
-                            selected_id["value"], title=title, body=content, sources=sources
+                            selected_id["value"], title=title, body=content,
+                            sources=sources, visual_brief=visual_brief,
                         )
                     draft_id = selected_id["value"]
                 else:
                     draft_id = self.operations.create_content_draft(
-                        title=title, body=content, channel="eitaa", sources=sources
+                        title=title, body=content, channel="eitaa", sources=sources,
+                        visual_brief=visual_brief,
                     )
                     selected_id["value"] = draft_id
                 refresh_tree(draft_id)
@@ -1726,7 +1772,12 @@ class VitrinApp:
                 item = by_id[selected[0]]
                 body_view.configure(state="normal")
                 body_view.delete("1.0", "end")
-                body_view.insert("1.0", item["body"])
+                visual_brief = item.get("visual_brief", "").strip()
+                previous_content = (
+                    f"بریف بصری (در متن منتشر نمی‌شود):\n{visual_brief}\n\n---\n\n"
+                    if visual_brief else ""
+                )
+                body_view.insert("1.0", previous_content + item["body"])
                 body_view.configure(state="disabled")
             tree_history.bind("<<TreeviewSelect>>", show_previous)
             first = tree_history.get_children()

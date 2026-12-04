@@ -122,7 +122,8 @@ def test_extract_selected_topic_draft_validates_and_returns_only_post_content():
   "body": "متن کامل پست با CTA و هشتگ",
   "cta": "نظر خود را بنویسید",
   "hashtags": ["هوش_مصنوعی"],
-  "source_urls": ["https://example.com/source"]
+  "source_urls": ["https://example.com/source"],
+  "visual_brief": "تصویر آموزشی مینیمال، ترکیب‌بندی عمودی و فضای خالی برای تیتر فارسی"
 }
 [[/VITRIN_SELECTED_TOPIC_DRAFT]]
 """
@@ -131,6 +132,7 @@ def test_extract_selected_topic_draft_validates_and_returns_only_post_content():
     assert result["title"] == "۵ کاربرد هوش مصنوعی"
     assert result["body"] == "۵ کاربرد هوش مصنوعی\n\nمتن کامل پست با CTA و هشتگ"
     assert result["source_urls"] == ["https://example.com/source"]
+    assert result["visual_brief"].startswith("تصویر آموزشی مینیمال")
 
 
 def test_extract_selected_topic_draft_rejects_invalid_or_unsafe_payloads():
@@ -265,3 +267,28 @@ def test_extract_selected_topic_draft_rejects_unpaired_or_reversed_markers():
             "[[/VITRIN_SELECTED_TOPIC_DRAFT]]" + payload
             + "[[VITRIN_SELECTED_TOPIC_DRAFT]]"
         )
+
+
+def test_extract_selected_topic_draft_rejects_invalid_visual_brief():
+    payload = {
+        "selected_topic": "موضوع",
+        "title": "عنوان",
+        "body": "عنوان\n\nمتن",
+        "visual_brief": 123,
+    }
+    text = (
+        "[[VITRIN_SELECTED_TOPIC_DRAFT]]"
+        + json.dumps(payload, ensure_ascii=False)
+        + "[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+    )
+    with pytest.raises(ValueError, match="visual_brief باید متن"):
+        extract_selected_topic_draft(text)
+
+    payload["visual_brief"] = "x" * 2501
+    text = (
+        "[[VITRIN_SELECTED_TOPIC_DRAFT]]"
+        + json.dumps(payload, ensure_ascii=False)
+        + "[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+    )
+    with pytest.raises(ValueError, match="۲۵۰۰ نویسه"):
+        extract_selected_topic_draft(text)
