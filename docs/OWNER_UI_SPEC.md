@@ -71,17 +71,21 @@ The interface should explain issues in plain Persian and propose the best safe n
 - Keep audit history for approvals and external actions.
 - Offer export and backup controls without requiring technical knowledge.
 
-## Release acceptance criteria
+## Historical release acceptance criteria — superseded
+
+The following broader customer/order requirements are retained only for traceability and are not active product acceptance criteria.
+
+## Active channel-content release acceptance criteria
 
 The UI is not accepted until the owner can, without a terminal or developer dashboard:
 - sign in securely;
 - see system health and current work;
 - instruct the assistant in Persian;
 - inspect tasks, artifacts and QA;
-- review and approve/reject/edit an exact outbound message, with edits creating a new approval request;
-- manage content drafts and customer/order records;
+- review and approve/reject/edit an exact public channel post, with edits creating a new approval request;
+- manage channel profile, content drafts, editorial calendar, media files and publication queue;
 - configure and test an AI provider through a guided screen;
-- connect Eitaa through a guided screen, where the provider permits it;
+- configure EitaaYar for the exact public channel, perform a no-send verification, and review the permission state before any publication;
 - see errors, usage limits, backups and recovery status;
 - use the local Windows desktop app without opening a terminal or developer dashboard.
 
