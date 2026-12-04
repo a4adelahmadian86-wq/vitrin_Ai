@@ -236,3 +236,11 @@ def test_scheduled_media_preflight_failures_are_definite_not_ambiguous():
     assert "except EitaaYarPreflightError as exc" in source
     assert "fail_scheduled_publication(" in source
     assert "preflight_error, ambiguous=False" in source
+
+
+
+def test_scheduled_dispatch_rechecks_hypothetical_disclosure_before_send():
+    import inspect
+
+    source = inspect.getsource(desktop.VitrinApp._dispatch_scheduled_content)
+    assert 'validate_content_disclosure(item["content_id"])' in source

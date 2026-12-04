@@ -1960,6 +1960,11 @@ class VitrinApp:
                     parent=window,
                 )
                 return
+            try:
+                self.operations.validate_content_disclosure(selected_id["value"])
+            except OperationsError as exc:
+                messagebox.showerror("افشای نمونه‌کار فرضی", str(exc), parent=window)
+                return
             channel = self.store.get_setting("eitaayar_channel_id", "").strip()
             if not channel or not self.eitaayar_token_store.path.is_file():
                 messagebox.showwarning(
@@ -3481,6 +3486,7 @@ class VitrinApp:
                 if sorted(asset["sha256"] for asset in current_assets) != approved_hashes:
                     continue
                 if all(self.operations.verify_content_asset(asset) for asset in current_assets):
+                    self.operations.validate_content_disclosure(draft["id"])
                     matching_drafts.append(draft)
             if not matching_drafts:
                 raise EitaaYarError(
@@ -3609,6 +3615,7 @@ class VitrinApp:
             configured_channel = self._require_verified_eitaayar_channel(item["destination"])
             if item["qa_status"] != "passed":
                 raise EitaaYarError("وضعیت QA دیگر موفق نیست.")
+            self.operations.validate_content_disclosure(item["content_id"])
             body_digest = hashlib.sha256(item["body"].encode("utf-8")).hexdigest()
             if body_digest != item["approved_body_sha256"]:
                 raise EitaaYarError("متن پس از تأیید زمان‌بندی تغییر کرده است.")

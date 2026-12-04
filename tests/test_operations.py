@@ -582,3 +582,53 @@ def test_channel_profile_upgrades_only_untouched_legacy_defaults(tmp_path: Path)
     assert customized["audience"] == "مخاطب سفارشی مالک"
     assert customized["format_preferences"] == "قالب سفارشی مالک"
     store.close()
+
+
+
+def test_hypothetical_sample_cannot_pass_qa_without_exact_disclosure(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(
+        title="نمونه‌کار", body="نمونه‌کار فرضی برای نمایش توانایی ابزار"
+    )
+    checks = {key: True for key in ops.CONTENT_QA_CHECKS}
+
+    with pytest.raises(OperationsError, match="عیناً شامل عبارت"):
+        ops.record_content_qa(draft_id, checks)
+    assert ops.get_content_draft(draft_id)["qa_status"] == "draft"
+
+    body = (
+        "نمونه‌کار فرضی برای نمایش توانایی ابزار. "
+        "این فعلا توسط کارفرما نبوده و خودمون فرضی ساختیم."
+    )
+    ops.update_content_draft(draft_id, title="نمونه‌کار", body=body)
+    ops.record_content_qa(draft_id, checks)
+    assert ops.get_content_draft(draft_id)["qa_status"] == "passed"
+    store.close()
+
+
+def test_hypothetical_visual_brief_requires_disclosure_in_published_body(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(
+        title="معرفی ابزار", body="معرفی کاربرد ابزار برای کسب‌وکارها",
+        visual_brief="تصویر یک نمونه‌کار فرضی برای نمایش نتیجه",
+    )
+    with pytest.raises(OperationsError, match="بریف رسانه"):
+        ops.validate_content_disclosure(draft_id)
+    store.close()
+
+
+def test_legacy_passed_qa_cannot_schedule_undisclosed_hypothetical_sample(tmp_path: Path):
+    from datetime import datetime, timedelta
+
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(
+        title="نمونه", body="سناریوی فرضی برای یک کسب‌وکار"
+    )
+    ops.db.execute("UPDATE content_drafts SET qa_status='passed' WHERE id=?", (draft_id,))
+    ops.db.commit()
+    future = (datetime.now().astimezone() + timedelta(days=2)).isoformat(timespec="minutes")
+
+    with pytest.raises(OperationsError, match="عیناً شامل عبارت"):
+        ops.plan_content_publication(draft_id, future, owner_confirmed=True)
+
+    store.close()
