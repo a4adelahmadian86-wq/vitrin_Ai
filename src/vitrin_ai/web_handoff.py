@@ -256,7 +256,7 @@ class WebAIHandoff:
             if missing_tags:
                 extras.append(" ".join(missing_tags))
             if extras:
-                final_body = final_body.rstrip() + "\\n\\n" + "\\n".join(extras)
+                final_body = final_body.rstrip() + "\n\n" + "\n".join(extras)
             if len(final_body) > 4000:
                 raise WebAIHandoffError(
                     "پیش‌نویس با افزودن CTA و هشتگ‌ها از سقف ۴۰۰۰ نویسه عبور می‌کند؛ "
