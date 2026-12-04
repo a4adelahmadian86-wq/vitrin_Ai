@@ -3288,7 +3288,10 @@ class VitrinApp:
             try:
                 client = EitaaYarClient(token)
                 result = (
-                    client.send_file(channel, Path(attachment_paths[0]), caption=item["message"])
+                    client.send_file(
+                        channel, Path(attachment_paths[0]), caption=item["message"],
+                        expected_sha256=approved_assets[0]["sha256"],
+                    )
                     if attachment_paths
                     else client.send_message(channel, item["message"])
                 )
@@ -3409,6 +3412,7 @@ class VitrinApp:
                     result = client.send_file(
                         configured_channel, Path(approved_assets[0]["stored_path"]),
                         caption=item["body"],
+                        expected_sha256=approved_assets[0]["sha256"],
                     )
                 else:
                     result = client.send_message(configured_channel, item["body"])

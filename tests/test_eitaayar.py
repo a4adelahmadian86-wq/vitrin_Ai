@@ -105,7 +105,7 @@ def test_upload_filename_sanitizer_rejects_header_injection():
 
 def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
     token = "bot123456:abcdefghijklmnop"
-    url = f"https://eitaayar.ir/api/{token}/sendDocument"
+    url = f"https://eitaayar.ir/api/{token}/sendFile"
     opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
         "message_id": 91, "chat": {"id": -10, "username": "my_channel", "type": "public"}
     }}).encode(), url))
@@ -116,6 +116,7 @@ def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
         date=1790000000, disable_notification=True,
     )
     assert result.message_id == 91
+    assert opener.request.full_url.endswith("/sendFile")
     assert result.chat_username == "my_channel"
     assert b'name="chat_id"' in opener.request.data
     assert b'name="caption"' in opener.request.data
@@ -127,6 +128,34 @@ def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
     assert b"\x89PNG\r\n\x1a\n" in opener.request.data
     assert "multipart/form-data" in opener.request.get_header("Content-type")
 
+
+
+def test_send_file_rejects_bytes_changed_after_approval_before_network_request(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    opener = FakeOpener()
+    source = tmp_path / "cover.png"
+    approved_bytes = b"\x89PNG\r\n\x1a\n" + b"approved image bytes"
+    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"replacement image bytes")
+    import hashlib
+
+    approved_hash = hashlib.sha256(approved_bytes).hexdigest()
+    with pytest.raises(EitaaYarError, match="رسانه تأییدشده"):
+        EitaaYarClient(token, opener=opener).send_file(
+            "my_channel", source, caption="کپشن", expected_sha256=approved_hash
+        )
+    assert opener.request is None
+
+
+def test_send_file_rejects_malformed_expected_hash_before_network_request(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    opener = FakeOpener()
+    source = tmp_path / "cover.png"
+    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"valid image bytes")
+    with pytest.raises(EitaaYarError, match="هش مرجع رسانه معتبر نیست"):
+        EitaaYarClient(token, opener=opener).send_file(
+            "my_channel", source, expected_sha256="not-a-sha256"
+        )
+    assert opener.request is None
 
 
 def test_send_file_rejects_mislabeled_media_before_network_request(tmp_path):
@@ -151,7 +180,7 @@ def test_send_file_rejects_invalid_scheduled_timestamp(tmp_path):
 def test_send_file_rejects_long_caption_and_empty_file(tmp_path):
     token = "bot123456:abcdefghijklmnop"
     opener = FakeOpener(FakeResponse(b'{"ok":true,"result":{}}',
-                                     f"https://eitaayar.ir/api/{token}/sendDocument"))
+                                     f"https://eitaayar.ir/api/{token}/sendFile"))
     client = EitaaYarClient(token, opener=opener)
     source = tmp_path / "cover.png"
     source.write_bytes(b"x")
@@ -179,7 +208,7 @@ def test_send_message_rejects_private_or_mismatched_destination():
 
 def test_send_file_rejects_private_destination(tmp_path):
     token = "bot123456:abcdefghijklmnop"
-    url = f"https://eitaayar.ir/api/{token}/sendDocument"
+    url = f"https://eitaayar.ir/api/{token}/sendFile"
     opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": {
         "message_id": 92,
         "chat": {"id": 10, "username": "my_channel", "type": "private"},
@@ -199,7 +228,7 @@ def test_send_file_rejects_mismatched_returned_caption(tmp_path):
             "chat": {"id": -10, "username": "my_channel", "type": "public"},
             "caption": "کپشن تغییر یافته",
         },
-    }, "sendDocument"))
+    }, "sendFile"))
     source = tmp_path / "cover.png"
     source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"test image payload")
 

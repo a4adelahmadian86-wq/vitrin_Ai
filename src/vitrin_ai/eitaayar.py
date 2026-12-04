@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import re
 import urllib.error
@@ -80,7 +82,7 @@ class EitaaYarClient:
         return normalized
 
     def _request(self, method: str, fields: dict[str, Any] | None = None) -> dict[str, Any]:
-        if method not in {"getMe", "sendMessage", "sendDocument"}:
+        if method not in {"getMe", "sendMessage", "sendFile"}:
             raise EitaaYarError("متد در این نسخه از اتصال ایتایار مجاز نیست.")
         url = f"{API_ORIGIN}/api/{self._token}/{method}"
         body = urllib.parse.urlencode({
@@ -167,7 +169,7 @@ class EitaaYarClient:
 
     def send_file(self, chat_id: str, file_path: Path, *, caption: str = "",
                   title: str | None = None, disable_notification: bool = False,
-                  date: int | None = None) -> EitaaYarSendResult:
+                  date: int | None = None, expected_sha256: str | None = None) -> EitaaYarSendResult:
         destination = self.validate_chat_id(chat_id)
         path = Path(file_path).expanduser().resolve(strict=True)
         if not path.is_file() or path.stat().st_size <= 0 or path.stat().st_size > MAX_UPLOAD_BYTES:
@@ -179,6 +181,14 @@ class EitaaYarClient:
         content = path.read_bytes()
         if not content or len(content) > MAX_UPLOAD_BYTES:
             raise EitaaYarError("اندازه فایل هنگام خواندن تغییر کرده یا از سقف ۲۰ مگابایت فراتر رفته است.")
+        if expected_sha256 is not None:
+            if not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
+                raise EitaaYarError("هش مرجع رسانه معتبر نیست؛ ارسال برای جلوگیری از انتشار فایل تأییدنشده متوقف شد.")
+            actual_sha256 = hashlib.sha256(content).hexdigest()
+            if not hmac.compare_digest(actual_sha256, expected_sha256):
+                raise EitaaYarError(
+                    "بایت‌های فایل با رسانه تأییدشده یکسان نیست؛ فایل پس از تأیید تغییر کرده و ارسال مسدود شد."
+                )
         mime = detect_media_mime(path.name, content)
         if mime is None:
             raise EitaaYarError(
@@ -210,7 +220,7 @@ class EitaaYarClient:
             f"--{boundary}--\r\n".encode(),
         ])
         body = b"".join(parts)
-        url = f"{API_ORIGIN}/api/{self._token}/sendDocument"
+        url = f"{API_ORIGIN}/api/{self._token}/sendFile"
         request = urllib.request.Request(
             url, data=body,
             headers={"Content-Type": f"multipart/form-data; boundary={boundary}",
