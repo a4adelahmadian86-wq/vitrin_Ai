@@ -86,3 +86,79 @@ def test_create_mission_status_uses_channel_content_language():
         "پرامپت مأموریت محتوایی برای سرویس وب آماده شد؛ پاسخ را پس از اجرا در ویترین ثبت کن."
     ]
     assert "پروژه" not in messages[0]
+
+
+def test_start_content_cycle_uses_saved_public_username_for_read_only_snapshot():
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._public_channel_read_running = False
+    app._api_mission_running = set()
+    app._research_running = set()
+    app.missions = SimpleNamespace(list_runs=lambda: [])
+    app.operations = SimpleNamespace(
+        get_channel_profile=lambda: {"public_channel_username": "vitrin_Ai"}
+    )
+    calls = []
+    app.open_public_channel_overview = lambda *, auto_start: calls.append(auto_start)
+
+    app.start_content_cycle()
+
+    assert calls == [True]
+
+
+def test_start_content_cycle_without_public_username_continues_without_snapshot():
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._public_channel_read_running = False
+    app._api_mission_running = set()
+    app._research_running = set()
+    app.missions = SimpleNamespace(list_runs=lambda: [])
+    app.operations = SimpleNamespace(
+        get_channel_profile=lambda: {"public_channel_username": ""}
+    )
+    status_messages = []
+    app.home_channel_connection_status = SimpleNamespace(
+        configure=lambda **kwargs: status_messages.append(kwargs["text"])
+    )
+    snapshots = []
+    app._create_channel_topic_mission_from_snapshot = lambda snapshot: snapshots.append(snapshot)
+
+    app.start_content_cycle()
+
+    assert snapshots == [None]
+    assert status_messages == [
+        "شناسه عمومی ثبت نشده؛ چرخه محتوا بر اساس مشخصات کانال و تحقیق عمومی شروع می‌شود."
+    ]
+
+
+def test_start_content_cycle_reuses_active_mission_instead_of_creating_duplicate():
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._public_channel_read_running = False
+    app._api_mission_running = set()
+    app._research_running = set()
+    app.missions = SimpleNamespace(list_runs=lambda: [{
+        "id": "existing-mission",
+        "scope": "channel_content",
+        "status": "waiting_for_web_response",
+    }])
+    selected = []
+    app.mission_tree = SimpleNamespace(
+        exists=lambda mission_id: mission_id == "existing-mission",
+        selection_set=lambda mission_id: selected.append(("select", mission_id)),
+        focus=lambda mission_id: selected.append(("focus", mission_id)),
+    )
+    app.refresh_missions = lambda: selected.append(("refresh", None))
+    app.show_mission_detail = lambda: selected.append(("detail", None))
+    app.mission_status = SimpleNamespace(
+        configure=lambda **kwargs: selected.append(("status", kwargs["text"]))
+    )
+    app.open_public_channel_overview = lambda **kwargs: selected.append(("unexpected-read", kwargs))
+    app._create_channel_topic_mission_from_snapshot = lambda snapshot: selected.append(("unexpected-create", snapshot))
+
+    app.start_content_cycle()
+
+    assert selected == [
+        ("refresh", None),
+        ("select", "existing-mission"),
+        ("focus", "existing-mission"),
+        ("detail", None),
+        ("status", "یک مأموریت محتوایی هنوز ناتمام است؛ همان مأموریت انتخاب شد و چرخه تازه‌ای ساخته نشد."),
+    ]
