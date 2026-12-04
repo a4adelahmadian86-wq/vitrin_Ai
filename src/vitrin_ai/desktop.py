@@ -3151,10 +3151,12 @@ class VitrinApp:
             raw_path = asset.get("path") or asset.get("stored_path")
             expected_size = asset.get("size", asset.get("size_bytes"))
             expected_sha256 = asset.get("sha256")
+            if not isinstance(asset, dict):
+                raise ValueError("مشخصات رسانه تأییدشده معتبر نیست.")
             if not isinstance(raw_path, str) or not raw_path.strip():
                 raise ValueError("مسیر رسانه در نسخه تأییدشده موجود نیست.")
-            if type(expected_size) is not int or expected_size <= 0:
-                raise ValueError("اندازه مرجع رسانه معتبر نیست.")
+            if type(expected_size) is not int or expected_size <= 0 or expected_size > 20 * 1024 * 1024:
+                raise ValueError("اندازه مرجع رسانه معتبر نیست یا از سقف ۲۰ مگابایت بیشتر است.")
             if not isinstance(expected_sha256, str) or len(expected_sha256) != 64:
                 raise ValueError("هش مرجع رسانه معتبر نیست.")
             path = Path(raw_path).expanduser().resolve(strict=True)

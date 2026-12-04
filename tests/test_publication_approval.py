@@ -158,3 +158,30 @@ def test_verified_media_preview_accepts_content_library_asset_shape(tmp_path, mo
 
     assert result is True
     assert opened == [str(source.resolve())]
+
+
+def test_verified_media_preview_rejects_size_mismatch_before_opening(tmp_path, monkeypatch):
+    import hashlib
+
+    source = tmp_path / "approved.png"
+    payload = b"\x89PNG\r\n\x1a\n" + b"approved media bytes"
+    source.write_bytes(payload)
+    opened = []
+    errors = []
+    monkeypatch.setattr(desktop.os, "startfile", lambda path: opened.append(path), raising=False)
+    monkeypatch.setattr(desktop.messagebox, "showerror", lambda *args, **kwargs: errors.append(args))
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+
+    result = app._open_verified_media_preview(
+        {
+            "path": str(source),
+            "name": source.name,
+            "size": len(payload) + 1,
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        },
+        parent=object(),
+    )
+
+    assert result is False
+    assert opened == []
+    assert len(errors) == 1
