@@ -26,6 +26,7 @@
 - No password, cookie, token, local storage, or session storage extraction.
 - No ChatGPT web scraping or automated response extraction.
 - Eitaa integration must be limited to explicitly supported pages/actions; deny unknown destinations and redirects.
+- Channel media must pass a content-signature check that matches its filename extension and declared MIME type before storage or upload; this is type identification, not full file decoding or malware scanning.
 - The only owner-approval gate is immediately before sending an Eitaa channel post or direct message.
 - Approval binds to the exact destination, exact text, attachment hashes, and one-time request ID.
 - A pending request persists until the owner responds; do not expire it because the owner is away.

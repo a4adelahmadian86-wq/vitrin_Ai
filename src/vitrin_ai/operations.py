@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import csv
 import json
-import mimetypes
-import shutil
 import sqlite3
 import uuid
 import hashlib
@@ -13,6 +11,7 @@ from typing import Any
 
 from .store import utc_now
 from .browser import app_data_dir
+from .media import detect_media_mime
 
 
 class OperationsError(ValueError):
@@ -808,24 +807,22 @@ class BusinessOperations:
             size = source.stat().st_size
             if size <= 0 or size > 20 * 1024 * 1024:
                 raise OperationsError("حجم هر رسانه باید بین ۱ بایت تا ۲۰ مگابایت باشد.")
-            mime = mimetypes.guess_type(source.name)[0] or "application/octet-stream"
-            allowed = {
-                "image/jpeg", "image/png", "image/webp", "image/gif",
-                "video/mp4", "application/pdf",
-            }
-            if mime not in allowed:
-                raise OperationsError("قالب رسانه پشتیبانی نمی‌شود؛ تصویر JPG/PNG/WEBP/GIF، ویدئوی MP4 یا PDF انتخاب کن.")
+            payload = source.read_bytes()
+            if len(payload) != size or not payload:
+                raise OperationsError("اندازه رسانه هنگام خواندن تغییر کرده یا فایل خالی است.")
+            mime = detect_media_mime(source.name, payload)
+            if mime is None:
+                raise OperationsError(
+                    "قالب رسانه پشتیبانی نمی‌شود یا محتوای واقعی فایل با پسوند آن سازگار نیست؛ "
+                    "تصویر JPG/PNG/WEBP/GIF، ویدئوی MP4 یا PDF معتبر انتخاب کن."
+                )
             folder = app_data_dir() / "content-assets" / content_id
             folder.mkdir(parents=True, exist_ok=True)
             asset_id = uuid.uuid4().hex
             suffix = source.suffix.lower()[:12]
             target = folder / f"{asset_id}{suffix}"
-            shutil.copy2(source, target)
-            payload = target.read_bytes()
+            target.write_bytes(payload)
             digest = hashlib.sha256(payload).hexdigest()
-            if len(payload) != size:
-                target.unlink(missing_ok=True)
-                raise OperationsError("اندازه رسانه پس از کپی تغییر کرده است.")
             now = utc_now()
             self.db.execute(
                 """INSERT INTO content_assets
@@ -880,12 +877,13 @@ class BusinessOperations:
         try:
             path = Path(asset["stored_path"])
             payload = path.read_bytes()
-        except (KeyError, OSError, TypeError):
+            return (
+                len(payload) == int(asset["size_bytes"])
+                and hashlib.sha256(payload).hexdigest() == asset["sha256"]
+                and detect_media_mime(asset["name"], payload) == asset["mime_type"]
+            )
+        except (KeyError, OSError, TypeError, ValueError):
             return False
-        return (
-            len(payload) == int(asset["size_bytes"])
-            and hashlib.sha256(payload).hexdigest() == asset["sha256"]
-        )
 
     @staticmethod
     def _normalize_content_sources(sources: list[str] | None) -> list[str]:
