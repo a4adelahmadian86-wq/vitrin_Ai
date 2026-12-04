@@ -151,7 +151,7 @@ class VitrinApp:
         except OperationsError as exc:
             self.w02_imported_count = 0
             self.w02_import_error = str(exc)
-        self.browser = FirefoxProfile(PROFILE_NAME)
+        self.browser = FirefoxProfile.from_store(self.store)
         self._notified_pending = set()
         self._active_approval_popup = None
         self.web_handoff = WebAIHandoff(self.store, app_data_dir() / "deliveries")
@@ -2300,7 +2300,14 @@ class VitrinApp:
         if not self.browser.open_eitaa_automation():
             detail = self.browser.last_error or "Firefox نتوانست اجرا شود."
             self.home_channel_connection_status.configure(text=f"اتصال برقرار نشد: {detail}")
-            messagebox.showerror("اتصال ایتا ناموفق بود", detail, parent=self.root)
+            if "ثبت نشده است" in detail and messagebox.askyesno(
+                "نمایه Firefox آماده نیست",
+                detail + "\n\nآیا مدیر نمایه‌های Firefox باز شود؟",
+                parent=self.root,
+            ):
+                self._open_firefox_profile_manager()
+            else:
+                messagebox.showerror("اتصال ایتا ناموفق بود", detail, parent=self.root)
             return
         self.home_channel_connection_status.configure(
             text="Firefox اختصاصی باز شد؛ در حال برقراری و آزمون کنترل‌گر محلی…"
@@ -2372,28 +2379,26 @@ class VitrinApp:
         self.profile_combo["values"] = names
         if self.browser.profile_name in names:
             self.profile_choice.set(self.browser.profile_name)
-        elif PROFILE_NAME in names:
-            self.profile_choice.set(PROFILE_NAME)
-        elif names:
-            self.profile_choice.set("")
         else:
             self.profile_choice.set("")
-        if names:
-            selected = self.profile_choice.get()
-            details = next((p for p in profiles if p.name == selected), None)
-            if details:
+        if self.browser.profile_name not in names:
+            if names:
                 self.profile_status.configure(
-                    text=f"Firefox شناسایی شد. نمایه انتخابی: {details.name}\nمسیر نمایه: {details.path}\n"
-                         "اگر این همان نمایه اختصاصی شماست، «ثبت نمایه انتخاب‌شده» را بزنید."
+                    text=f"نمایه ثبت‌شده «{self.browser.profile_name}» در Firefox پیدا نشد. "
+                         "یک نمایه موجود را انتخاب کن یا از مدیر Firefox نمایه Vitrin-AI بساز؛ "
+                         "ویترین خودکار به نمایه دیگری جابه‌جا نمی‌شود."
                 )
             else:
                 self.profile_status.configure(
-                    text="Firefox شناسایی شد، اما هنوز نمایه اختصاصی Vitrin-AI انتخاب نشده است. "
-                         "از مدیر نمایه‌های Firefox آن را بسازید یا یک نمایه موجود را انتخاب کنید."
+                    text="هیچ نمایه‌ای از نصب فعلی Firefox پیدا نشد. مدیر نمایه‌ها را باز کنید و پس از ساخت/انتخاب، فهرست را تازه‌سازی کنید."
                 )
-        else:
+            return
+        selected = self.profile_choice.get()
+        details = next((p for p in profiles if p.name == selected), None)
+        if details:
             self.profile_status.configure(
-                text="هیچ نمایه‌ای از نصب فعلی Firefox پیدا نشد. مدیر نمایه‌ها را باز کنید و پس از ساخت/انتخاب، فهرست را تازه‌سازی کنید."
+                text=f"Firefox شناسایی شد. نمایه انتخابی: {details.name}\nمسیر نمایه: {details.path}\n"
+                     "اگر این همان نمایه‌ای است که می‌خواهی ویترین استفاده کند، «ثبت نمایه انتخاب‌شده» را بزن."
             )
 
     def _open_firefox_profile_manager(self):
@@ -2401,9 +2406,9 @@ class VitrinApp:
             messagebox.showinfo(
                 "مدیر نمایه‌های Firefox",
                 "مدیر نمایه‌های همان Firefox نصب‌شده باز شد.\n\n"
+                "اگر نمایه موجودی داری، لازم نیست نمایه جدید بسازی؛ مدیر را ببند، فهرست را تازه کن و همان نمایه را در ویترین انتخاب کن.\n"
                 "برای ساخت نمایه اختصاصی: Create Profile را انتخاب کنید، نام Vitrin-AI را وارد کنید و مراحل را تا پایان ادامه دهید.\n"
-                "Firefox را ببندید یا پنجره مدیر نمایه را تمام کنید؛ سپس به ویترین برگردید و «به‌روزرسانی فهرست» را بزنید.\n"
-                "نمایه شخصی فعلی خود را حذف یا تغییر ندهید.",
+                "سپس به ویترین برگردید و «به‌روزرسانی فهرست» را بزنید. نمایه شخصی فعلی خود را حذف یا تغییر ندهید.",
                 parent=self.root,
             )
         else:
