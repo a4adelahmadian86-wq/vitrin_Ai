@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+import hashlib
 
 import pytest
 
@@ -15,6 +16,9 @@ def test_eitaayar_connection_verifies_public_channel_before_enabling_publication
     class Store:
         def set_setting(self, key, value):
             settings[key] = value
+
+        def get_setting(self, key, default=""):
+            return settings.get(key, default)
 
     class TokenStore:
         path = SimpleNamespace(is_file=lambda: True)
@@ -58,6 +62,7 @@ def test_eitaayar_connection_verifies_public_channel_before_enabling_publication
             status.append(kwargs["text"])
 
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    settings.update({"eitaayar_channel_id": "my_channel", "eitaayar_verification_revision": "1"})
     app.save_eitaayar_settings = lambda: True
     app.eitaayar_token_store = TokenStore()
     app.eitaayar_channel_var = SimpleNamespace(get=lambda: "@my_channel")
@@ -73,6 +78,9 @@ def test_eitaayar_connection_verifies_public_channel_before_enabling_publication
 
     expected = "my_channel" if public_channel_found else ""
     assert settings["eitaayar_verified_channel"] == expected
+    if public_channel_found:
+        assert settings["eitaayar_verified_revision"] == "1"
+        assert settings["eitaayar_verified_token_sha256"] == hashlib.sha256(b"local-token").hexdigest()
     assert status
 
 
@@ -82,6 +90,9 @@ def test_saving_eitaayar_settings_invalidates_previous_channel_verification():
     class Store:
         def set_setting(self, key, value):
             settings[key] = value
+
+        def get_setting(self, key, default=""):
+            return settings.get(key, default)
 
     class TokenStore:
         path = SimpleNamespace(is_file=lambda: True)
@@ -101,6 +112,9 @@ def test_saving_eitaayar_settings_invalidates_previous_channel_verification():
     assert app.save_eitaayar_settings() is True
     assert settings["eitaayar_channel_id"] == "my_channel"
     assert settings["eitaayar_verified_channel"] == ""
+    assert settings["eitaayar_verification_revision"] == "1"
+    assert settings["eitaayar_verified_revision"] == ""
+    assert settings["eitaayar_verified_token_sha256"] == ""
 
 
 @pytest.mark.parametrize(
@@ -121,12 +135,16 @@ def test_scheduled_publication_requires_matching_no_send_channel_verification(
     settings = {
         "eitaayar_channel_id": configured,
         "eitaayar_verified_channel": verified,
+        "eitaayar_verification_revision": "1",
+        "eitaayar_verified_revision": "1",
+        "eitaayar_verified_token_sha256": hashlib.sha256(b"local-token").hexdigest(),
     }
     app.store = SimpleNamespace(
         get_setting=lambda key, default="": settings.get(key, default)
     )
     app.eitaayar_token_store = SimpleNamespace(
-        path=SimpleNamespace(is_file=lambda: token_saved)
+        path=SimpleNamespace(is_file=lambda: token_saved),
+        load=lambda: "local-token",
     )
 
     if should_pass:
