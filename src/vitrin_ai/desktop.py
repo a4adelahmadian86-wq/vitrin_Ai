@@ -1189,35 +1189,117 @@ class VitrinApp:
         ttk.Button(controls, text="انصراف", command=window.destroy).pack(side="right", padx=6)
 
     def _save_delivery_to_content_library(self, mission_id: str, result: dict) -> str:
-        """Import a verified mission artifact into the local content draft library."""
+        """Import only a hash-verified structured channel post into the local draft library."""
         artifact_path = Path(result["artifact_path"])
         payload = artifact_path.read_bytes()
         actual_hash = hashlib.sha256(payload).hexdigest()
         if not result.get("artifact_sha256") or actual_hash != result["artifact_sha256"]:
             raise OperationsError("تمامیت فایل تحویل تأیید نشد؛ پیش‌نویس محتوا ساخته نشد.")
         try:
-            body = payload.decode("utf-8")
+            delivery_text = payload.decode("utf-8")
         except UnicodeError as exc:
             raise OperationsError("فایل تحویل متن UTF-8 معتبر نیست.") from exc
+
         mission = self.missions.get(mission_id)
-        if not mission or mission["scope"] not in {
-            "channel_management", "channel_content", "marketing", "market_research"
-        }:
-            raise OperationsError("فقط خروجی مأموریت محتوای کانال به کتابخانه وارد می‌شود.")
+        if not mission or mission["scope"] not in {"channel_management", "channel_content"}:
+            raise OperationsError(
+                "فقط پیش‌نویس ساختاریافته مأموریت تولید/مدیریت محتوای کانال به کتابخانه انتشار وارد می‌شود."
+            )
+
+        draft_source = delivery_text
+        stage_results = result.get("stages")
+        if stage_results is not None:
+            expected_stage_count = result.get("stage_count")
+            plan = mission.get("plan") or []
+            if (
+                not isinstance(stage_results, list)
+                or not stage_results
+                or type(expected_stage_count) is not int
+                or expected_stage_count != len(stage_results)
+                or expected_stage_count != len(plan)
+                or any(
+                    not isinstance(stage, dict)
+                    or stage.get("stage") != index + 1
+                    or stage.get("title") != plan[index]
+                    for index, stage in enumerate(stage_results)
+                )
+            ):
+                raise OperationsError(
+                    "فهرست کامل مراحل مأموریت موجود نیست؛ ورود پیش‌نویس به کتابخانه مسدود شد."
+                )
+            final_stage = stage_results[-1]
+            if (
+                not isinstance(final_stage, dict)
+                or final_stage.get("stage") != expected_stage_count
+                or final_stage.get("title") != plan[-1]
+                or not isinstance(final_stage.get("quality_gate"), dict)
+                or final_stage["quality_gate"].get("status") not in {"passed", "review_required"}
+            ):
+                raise OperationsError("مرحله نهایی تولید محتوا یا کنترل ایستای آن معتبر نیست.")
+            try:
+                stage_path = Path(final_stage["artifact_path"])
+                stage_payload = stage_path.read_bytes()
+            except (KeyError, TypeError, OSError) as exc:
+                raise OperationsError("خروجی مرحله نهایی برای استخراج پیش‌نویس پیدا نشد.") from exc
+            stage_digest = hashlib.sha256(stage_payload).hexdigest()
+            expected_digest = final_stage.get("artifact_sha256")
+            if (
+                not isinstance(expected_digest, str)
+                or len(expected_digest) != 64
+                or any(char not in "0123456789abcdef" for char in expected_digest)
+                or stage_digest != expected_digest
+            ):
+                raise OperationsError("تمامیت خروجی مرحله نهایی تأیید نشد؛ پیش‌نویس وارد کتابخانه نشد.")
+            try:
+                draft_source = stage_payload.decode("utf-8")
+            except UnicodeError as exc:
+                raise OperationsError("خروجی مرحله نهایی متن UTF-8 معتبر نیست.") from exc
+
+        try:
+            selected = extract_selected_topic_draft(draft_source)
+        except ValueError as exc:
+            raise OperationsError(str(exc)) from exc
+
         sources = [f"mission://{mission_id}"]
         try:
             sources.extend(item["url"] for item in self.missions.list_research_sources(mission_id))
             sources.extend(item["url"] for item in self.missions.list_research_pages(mission_id))
-        except (AttributeError, KeyError, TypeError):
-            pass
+        except Exception as exc:
+            raise OperationsError(
+                "خواندن شواهد تحقیق ثبت‌شده ناموفق بود؛ پیش‌نویس بدون امکان ردیابی منابع وارد کتابخانه نمی‌شود."
+            ) from exc
         for line in mission.get("brief", "").splitlines():
             if line.startswith("منبع عمومی ایتا:"):
                 source_url = line.split(":", 1)[1].strip()
                 if source_url.startswith("https://eitaa.com/"):
                     sources.append(source_url)
+        known_sources = set(sources)
+        unverified_sources = [
+            url for url in selected["source_urls"] if url not in known_sources
+        ]
+        if unverified_sources:
+            raise OperationsError(
+                "پیش‌نویس به منبعی ارجاع داده که در شواهد ثبت‌شده این مأموریت وجود ندارد؛ "
+                "لینک تأییدنشده به کتابخانه وارد نشد."
+            )
+
+        body = selected["body"]
+        extras = []
+        if selected["cta"] and selected["cta"] not in body:
+            extras.append(selected["cta"])
+        missing_tags = [tag for tag in selected["hashtags"] if tag not in body]
+        if missing_tags:
+            extras.append(" ".join(missing_tags))
+        if extras:
+            body = body.rstrip() + "\n\n" + "\n".join(extras)
+        if len(body) > 4000:
+            raise OperationsError("پیش‌نویس موضوع منتخب پس از افزودن CTA و هشتگ‌ها بیش از ۴۰۰۰ نویسه شد.")
+
         return self.operations.create_content_draft(
-            title=mission["title"], body=body, channel="eitaa",
-            sources=list(dict.fromkeys(sources)),
+            title=selected["title"],
+            body=body,
+            channel="eitaa",
+            sources=list(dict.fromkeys(sources + selected["source_urls"])),
         )
 
     def open_content_library(self):
