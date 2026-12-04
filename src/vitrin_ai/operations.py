@@ -248,29 +248,57 @@ class BusinessOperations:
     }
 
     def get_channel_profile(self) -> dict[str, str]:
-        defaults = {key: "" for key in self.CHANNEL_PROFILE_FIELDS}
-        # Seed only facts and editorial choices explicitly approved by the owner.
-        # Leave CTA and format preferences blank rather than inventing them.
-        defaults["channel_name"] = "ویترین خلاق"
-        defaults["public_channel_username"] = "vitrin_Ai"
+        legacy_defaults = {
+            "channel_name": "ویترین خلاق",
+            "public_channel_username": "vitrin_Ai",
+            "audience": (
+                "اولویت جذب مشتریان دارای نیاز و توان پرداخت؛ صاحبان کسب‌وکار و مدیران "
+                "مخاطب اصلی‌اند؛ علاقه‌مندان AI، دانشجویان و کاربران عمومی نیز مخاطبان بالقوه‌اند."
+            ),
+            "brand_voice": (
+                "صمیمی، محاوره‌ای و آموزشی؛ در عین حال متخصص و قابل اعتماد، خلاق و جذاب، "
+                "با طنز ملایم متناسب با موضوع. نزدیک به سبک اکسلی‌ها از نظر صمیمیت و آموزش، "
+                "اما با هویت مستقل ویترین و بدون نام شخصی."
+            ),
+            "content_pillars": (
+                "هوش مصنوعی و ابزارهای جدید؛ خدمات قابل سفارش؛ نمونه‌کار واقعی؛ "
+                "نمونه‌های فرضی فقط با برچسب روشن؛ محصولات دیجیتال قابل‌فروش؛ "
+                "آموزش و ترفند کاربردی؛ اخبار مهم AI؛ ایده‌های درآمدزایی و کاربرد AI در کسب‌وکار."
+            ),
+            "forbidden_topics": (
+                "تبلیغات اغراق‌آمیز و وعده درآمد تضمینی؛ مطالب سیاسی و حاشیه‌ای؛ "
+                "ابزارهای مشکوک یا ناامن؛ کپی بدون رعایت حقوق اثر؛ ادعاهای مهم بدون راستی‌آزمایی؛ "
+                "معرفی قابلیت آزمایش‌نشده به‌عنوان قطعی."
+            ),
+            "default_cta": "",
+            "format_preferences": "",
+        }
+        defaults = dict(legacy_defaults)
         defaults["audience"] = (
-            "اولویت جذب مشتریان دارای نیاز و توان پرداخت؛ صاحبان کسب‌وکار و مدیران "
-            "مخاطب اصلی‌اند؛ علاقه‌مندان AI، دانشجویان و کاربران عمومی نیز مخاطبان بالقوه‌اند."
+            "بازار هدف اصلی ایران؛ اولویت جذب مشتریان دارای نیاز و توان پرداخت؛ "
+            "صاحبان کسب‌وکار و مدیران مخاطب اصلی‌اند؛ علاقه‌مندان AI، دانشجویان و کاربران عمومی نیز مخاطبان بالقوه‌اند."
         )
         defaults["brand_voice"] = (
-            "صمیمی، محاوره‌ای و آموزشی؛ در عین حال متخصص و قابل اعتماد، خلاق و جذاب، "
-            "با طنز ملایم متناسب با موضوع. نزدیک به سبک اکسلی‌ها از نظر صمیمیت و آموزش، "
-            "اما با هویت مستقل ویترین و بدون نام شخصی."
+            "صمیمی، محاوره‌ای و آموزشی، نزدیک به سبک اکسلی‌ها؛ در عین حال متخصص و قابل اعتماد، "
+            "خلاق و جذاب، با طنز ملایم متناسب با موضوع؛ برند مستقل ویترین و بدون نام شخصی. "
+            "کاراکتر ثابت جذاب مطلوب است، اما تا زمان تعیین مشخصات و تأیید مالک، کاراکتر رسمی جدید نساز."
         )
         defaults["content_pillars"] = (
             "هوش مصنوعی و ابزارهای جدید؛ خدمات قابل سفارش؛ نمونه‌کار واقعی؛ "
-            "نمونه‌های فرضی فقط با برچسب روشن؛ محصولات دیجیتال قابل‌فروش؛ "
-            "آموزش و ترفند کاربردی؛ اخبار مهم AI؛ ایده‌های درآمدزایی و کاربرد AI در کسب‌وکار."
+            "نمونه‌های فرضی فقط با افشای دقیق عبارت «این فعلاً توسط کارفرما نبوده و خودمون فرضی ساختیم»؛ "
+            "محصولات دیجیتال قابل‌فروش؛ آموزش و ترفند کاربردی؛ اخبار مهم AI؛ "
+            "ایده‌های درآمدزایی و کاربرد AI در کسب‌وکار."
         )
         defaults["forbidden_topics"] = (
             "تبلیغات اغراق‌آمیز و وعده درآمد تضمینی؛ مطالب سیاسی و حاشیه‌ای؛ "
             "ابزارهای مشکوک یا ناامن؛ کپی بدون رعایت حقوق اثر؛ ادعاهای مهم بدون راستی‌آزمایی؛ "
-            "معرفی قابلیت آزمایش‌نشده به‌عنوان قطعی."
+            "معرفی قابلیت آزمایش‌نشده به‌عنوان قطعی؛ جا زدن نمونه فرضی به‌عنوان پروژه مشتری یا کارفرمای واقعی."
+        )
+        defaults["format_preferences"] = (
+            "برای جذب مشتری، ترکیبی از این ساختارها به‌کار برود: نمایش نتیجه/نمونه‌کار؛ "
+            "مسئله مشتری ← راه‌حل AI؛ نمونه رایگان قابل دانلود؛ مقایسه روش سنتی با AI؛ "
+            "همراه با آموزش‌ها و ترفندهای کاربردی. کاراکتر ثابت جذاب مطلوب است؛ "
+            "طراحی و مشخصات آن هنوز تعیین و تأیید نشده است."
         )
         raw = self.store.get_setting("channel_profile", "")
         if not raw:
@@ -281,10 +309,21 @@ class BusinessOperations:
             return defaults
         if not isinstance(value, dict):
             return defaults
-        return {
+        stored = {
             key: value.get(key, "") if isinstance(value.get(key, ""), str) else ""
             for key in self.CHANNEL_PROFILE_FIELDS
         }
+        # Upgrade only untouched legacy defaults. Preserve any owner-customized field.
+        for key in ("audience", "brand_voice", "content_pillars", "forbidden_topics"):
+            if stored[key] == legacy_defaults[key]:
+                stored[key] = defaults[key]
+        legacy_core = ("audience", "brand_voice", "content_pillars", "forbidden_topics")
+        if (
+            all(value.get(key, "") == legacy_defaults[key] for key in legacy_core)
+            and stored["format_preferences"] == ""
+        ):
+            stored["format_preferences"] = defaults["format_preferences"]
+        return stored
 
     def save_channel_profile(self, profile: dict[str, str]) -> None:
         if not isinstance(profile, dict) or set(profile) != set(self.CHANNEL_PROFILE_FIELDS):
