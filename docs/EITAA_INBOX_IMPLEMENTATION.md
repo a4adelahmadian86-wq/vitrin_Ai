@@ -1,4 +1,4 @@
-# Eitaa connection and publishing boundaries — current source v0.3.61
+# Eitaa connection and publishing boundaries — current source v0.3.63
 
 ## Product scope
 
@@ -22,25 +22,25 @@ Two independent Eitaa paths exist and must not be conflated:
 
 - Client origin: `https://eitaayar.ir`; methods currently allowed by the client: `getMe`, `sendMessage`, and `sendDocument`.
 - The token is stored locally using Windows DPAPI; it must never be committed, logged, pasted into chat, or included in a report.
-- Saving connection settings clears the previous channel-verification marker. The no-send connection test calls `getMe` and reads one page from the public Eitaa channel reader; only a successful result stores `eitaayar_verified_channel`.
-- Both immediate and scheduled publication require the verified channel marker to match the configured username. The API response must identify the same username and `chat.type=public`; otherwise the result is treated as ambiguous and is never retried.
+- Saving connection settings clears the previous channel-verification marker. The no-send connection test calls `getMe` and reads one page from the public Eitaa channel reader; a successful result stores the verified channel together with the SHA-256 fingerprint of the exact saved token and the current settings revision.
+- Both immediate and scheduled publication require the verified channel marker, exact saved-token fingerprint and settings revision to match the current configuration; v0.3.63 rechecks this binding immediately before dispatch. The API response must identify the same username and `chat.type=public`; otherwise the result is treated as ambiguous and is never retried.
 - Destination must be a public channel username (with or without `@`); numeric chat IDs are rejected to prevent routing a post to a personal user ID.
 - Text-only publication is limited to 4,000 characters. One media file per post is supported; media captions are limited to 1,000 characters and uploads to 20 MB. The client now also passes the documented optional `date` Unix timestamp, `title`, and `disable_notification` fields for media requests; server-side scheduled media delivery is not enabled until confirmed with the provider.
 - The client rejects redirects, bounds response size/time, and does not automatically retry network failures because the remote outcome may be ambiguous.
 - A successful API response is not independent proof of public visibility. The owner must inspect the intended channel after a real authorized test.
 
-## Approval and scheduled publication — v0.3.61
+## Approval and scheduled publication — v0.3.63
 
 - A draft must pass all seven manual content-QA checks.
 - For immediate publication, the review window displays the complete message, exact destination and attachment hashes; the owner's explicit Approve or Reject button is the single final decision, without a second duplicate confirmation.
 - Immediate EitaaYar network delivery runs in a background worker. The durable `eitaayar.send_started` event is committed before network I/O; an ambiguous outcome is never retried, and the UI remains responsive.
-- Before a schedule can be created, the saved EitaaYar token must exist, the configured public-channel username must match the requested destination, and the no-send `getMe` plus public-channel check must have succeeded for that same channel.
+- Before a schedule can be created, the saved EitaaYar token must exist, the configured public-channel username must match the requested destination, and the no-send `getMe` plus public-channel check must have succeeded for that same channel and exact token/settings revision.
 - Before enabling scheduled publication, the owner sees the full text, exact destination, local schedule time, and media name/size/SHA-256 in a separate review window.
 - The schedule stores the approved text hash, destination and media manifest. Before dispatch, Vitrin rechecks QA state, text hash, configured destination, asset list and file hashes.
 - The dispatcher checks due schedules every 30 seconds while the desktop app is running.
 - Local wall-clock times are resolved with the operating system's timezone rules for the target date. Nonexistent spring-forward times and ambiguous fall-back times are rejected before the schedule is saved.
 - Vitrin must remain open and online at the scheduled time. A schedule more than 15 minutes late expires.
-- The schedule is marked as sending before network I/O. If the app stops during a send or the response is lost, the outcome is marked ambiguous and is never retried automatically.
+- Immediate publication and scheduled dispatch both revalidate the token-bound no-send result immediately before network I/O. The schedule is marked as sending before network I/O. If the app stops during a send or the response is lost, the outcome is marked ambiguous and is never retried automatically.
 - Existing calendar rows without an explicitly confirmed EitaaYar destination remain internal-only.
 - The app records the API result; the owner should still verify the public post in Eitaa. Direct messages to personal user accounts are not an allowed destination.
 - The channel-connection card distinguishes an absent token, saved destination, successful no-send identity/public-page check, and the remaining unverified admin permission. The settings view displays the bot identity returned by `getMe`.
