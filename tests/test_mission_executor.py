@@ -359,3 +359,29 @@ def test_every_channel_scope_blocks_unapproved_urls_in_its_s02_stage(
     assert rows[research_index]["status"] == "failed"
     assert missions.get(mission_id)["status"] == "waiting_for_executor"
     store.close()
+
+
+
+def test_channel_content_final_draft_contract_uses_real_prompt_newlines(tmp_path, monkeypatch):
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    try:
+        missions = MissionManager(store)
+        mission_id = missions.create(
+            scope="channel_content",
+            title="تولید محتوای کانال",
+            brief="یک موضوع مستند برای کانال آماده کن.",
+        )
+        mission = missions.get(mission_id)
+        executor = GroqMissionExecutor(missions, FakeProvider(), tmp_path / "deliveries")
+
+        prompt = executor._stage_prompt(
+            mission, len(mission["plan"]) - 1, mission["plan"][-1], []
+        )
+
+        assert "\n## قرارداد الزامی تحویل پیش‌نویس نهایی کانال\n" in prompt
+        assert "[[VITRIN_SELECTED_TOPIC_DRAFT]]\n{" in prompt
+        assert "[[/VITRIN_SELECTED_TOPIC_DRAFT]]\n" in prompt
+        assert r"\n## قرارداد الزامی تحویل پیش‌نویس نهایی کانال" not in prompt
+    finally:
+        store.close()

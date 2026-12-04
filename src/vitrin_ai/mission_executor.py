@@ -206,17 +206,17 @@ class GroqMissionExecutor:
             and index == len(mission["plan"]) - 1
         ):
             content_draft_guidance = (
-                "\\n## قرارداد الزامی تحویل پیش‌نویس نهایی کانال\\n"
+                "\n## قرارداد الزامی تحویل پیش‌نویس نهایی کانال\n"
                 "در انتهای همین پاسخ دقیقاً یک بلوک ساختاریافته با نشانگرهای زیر تولید کن. "
                 "متن داخل بلوک فقط JSON معتبر باشد و هیچ توضیح یا Markdown دیگری داخل آن نیاور. "
                 "فیلد body متن کامل پست حداکثر ۴۰۰۰ نویسه و خط اول آن باید دقیقاً title باشد. "
                 "CTA و هشتگ‌ها را در فیلدهای جداگانه بده. source_urls فقط URLهای واقعی موجود "
                 "در شواهد تحقیق همین مأموریت باشند؛ اگر منبعی در اختیار نیست آرایه را خالی بگذار. "
-                "موضوع یا منبع ساختگی نساز و پیش‌نویس را منتشر نکن.\\n"
-                "[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+                "موضوع یا منبع ساختگی نساز و پیش‌نویس را منتشر نکن.\n"
+                "[[VITRIN_SELECTED_TOPIC_DRAFT]]\n"
                 '{ "selected_topic": "...", "title": "...", "body": "...", '
-                '"cta": "...", "hashtags": [], "source_urls": [] }\\n'
-                "[[/VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+                '"cta": "...", "hashtags": [], "source_urls": [] }\n'
+                "[[/VITRIN_SELECTED_TOPIC_DRAFT]]\n"
             )
         if business_stage:
             detail = SPECIALIST_DETAILS[business_stage.id]
