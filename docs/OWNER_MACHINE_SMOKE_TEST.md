@@ -6,8 +6,8 @@ Last reconciled: 2026-12-03.
 
 - Current published preview: `v0.3.56`.
 - Download the Windows executable from the [v0.3.56 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.56).
-- Repository verification for this release: Linux CI 224 passed / 3 skipped; Windows tests 227 passed; PyInstaller build and 15-second packaged-startup smoke test succeeded.
-- These checks do not prove live account connectivity, EitaaYar authorization, or public post delivery. Those remain owner-machine acceptance steps.
+- Repository verification for this release: Linux CI 237 passed / 3 skipped; Windows tests 240 passed; PyInstaller build and 15-second packaged-startup smoke test succeeded.
+- CI run: https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47312155730. Windows build/release run: https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47312155734. These checks do not prove live account connectivity, EitaaYar authorization, or public post delivery. Those remain owner-machine acceptance steps.
 
 ## 1. Launch and local persistence
 

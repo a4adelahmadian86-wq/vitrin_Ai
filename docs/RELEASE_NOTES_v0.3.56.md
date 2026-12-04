@@ -17,7 +17,9 @@
 
 ## Verification
 
-- This release is published only after Linux CI, Windows tests, PyInstaller packaging and the packaged-startup smoke test pass.
+- Linux CI: 237 passed, 3 skipped (run [47312155730](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47312155730)).
+- Windows tests: 240 passed; PyInstaller packaging and the 15-second packaged-startup smoke test succeeded (run [47312155734](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47312155734)).
+- Published EXE: 15,149,158 bytes; SHA-256 `bae912e5948a376c5c405e67bf39071440a8c040570eae1722b3c37e004cdd70`.
 - Passing CI does not verify the owner's Groq account tier, ZDR setting, live network reachability or Persian output quality.
 - Groq remains optional; ChatGPT Web remains the primary manual handoff.
 - Live authenticated EitaaYar delivery to the owner's actual channel remains unverified.
