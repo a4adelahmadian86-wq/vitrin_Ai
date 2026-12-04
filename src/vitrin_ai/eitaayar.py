@@ -82,7 +82,7 @@ class EitaaYarClient:
         return normalized
 
     def _request(self, method: str, fields: dict[str, Any] | None = None) -> dict[str, Any]:
-        if method not in {"getMe", "sendMessage", "sendDocument"}:
+        if method not in {"getMe", "sendMessage", "sendFile"}:
             raise EitaaYarError("متد در این نسخه از اتصال ایتایار مجاز نیست.")
         url = f"{API_ORIGIN}/api/{self._token}/{method}"
         body = urllib.parse.urlencode({
@@ -220,7 +220,7 @@ class EitaaYarClient:
             f"--{boundary}--\r\n".encode(),
         ])
         body = b"".join(parts)
-        url = f"{API_ORIGIN}/api/{self._token}/sendDocument"
+        url = f"{API_ORIGIN}/api/{self._token}/sendFile"
         request = urllib.request.Request(
             url, data=body,
             headers={"Content-Type": f"multipart/form-data; boundary={boundary}",
