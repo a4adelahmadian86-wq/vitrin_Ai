@@ -30,7 +30,7 @@ from .channel_analytics import (
     extract_selected_topic_draft,
     summarize_public_channel,
 )
-from .eitaayar import EitaaYarClient, EitaaYarTokenStore, EitaaYarError
+from .eitaayar import EitaaYarClient, EitaaYarTokenStore, EitaaYarError, EitaaYarPreflightError
 from .media import detect_media_mime
 from .local_time import local_wall_time_to_aware
 
@@ -3497,6 +3497,7 @@ class VitrinApp:
         def worker():
             result = None
             error = None
+            preflight_error = None
             try:
                 client = EitaaYarClient(token)
                 result = (
@@ -3512,11 +3513,28 @@ class VitrinApp:
                         "API پیام را پذیرفت اما پاسخ، همان کانال عمومی تأییدشده را مشخص نکرد؛ "
                         "ارسال تکرار نشود و کانال را دستی بررسی کن."
                     )
+            except EitaaYarPreflightError as exc:
+                preflight_error = str(exc)
             except Exception as exc:
                 error = str(exc)
 
             def finish():
                 self._publishing_approvals.discard(approval_id)
+                if preflight_error:
+                    self.store._event(
+                        "eitaayar.message_send_failed_before_network", approval_id, preflight_error
+                    )
+                    self.store.db.commit()
+                    messagebox.showerror(
+                        "ارسال انجام نشد",
+                        f"{preflight_error}\n\nهیچ درخواست شبکه‌ای ارسال نشد. "
+                        "این تأیید یک‌بارمصرف باقی می‌ماند؛ پس از اصلاح فایل، درخواست تأیید تازه بساز.",
+                        parent=self.root,
+                    )
+                    self.mission_status.configure(
+                        text="فایل پیش از ارسال رد شد؛ هیچ درخواستی به ایتایار نرفت. پس از اصلاح، تأیید تازه بساز."
+                    )
+                    return
                 if error:
                     self.store._event("eitaayar.message_send_failed_or_ambiguous", approval_id, error)
                     self.store.db.commit()
@@ -3618,6 +3636,7 @@ class VitrinApp:
         def worker():
             result = None
             error = None
+            preflight_error = None
             try:
                 client = EitaaYarClient(token)
                 if approved_assets:
@@ -3628,11 +3647,21 @@ class VitrinApp:
                     )
                 else:
                     result = client.send_message(configured_channel, item["body"])
+            except EitaaYarPreflightError as exc:
+                preflight_error = str(exc)
             except Exception as exc:
                 error = str(exc)
 
             def finish():
                 self._scheduled_publications_running.discard(schedule_id)
+                if preflight_error:
+                    self.operations.fail_scheduled_publication(
+                        schedule_id, preflight_error, ambiguous=False
+                    )
+                    self.mission_status.configure(
+                        text=f"فایل «{item['title']}» پیش از ارسال رد شد؛ هیچ درخواست شبکه‌ای ارسال نشد و برنامه متوقف شد."
+                    )
+                    return
                 if error:
                     self.operations.fail_scheduled_publication(schedule_id, error, ambiguous=True)
                     self.mission_status.configure(

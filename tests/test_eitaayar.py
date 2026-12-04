@@ -6,7 +6,7 @@ import urllib.error
 
 import pytest
 
-from vitrin_ai.eitaayar import EitaaYarClient, EitaaYarError, _safe_upload_filename
+from vitrin_ai.eitaayar import EitaaYarClient, EitaaYarError, EitaaYarPreflightError, _safe_upload_filename
 
 
 class FakeResponse:
@@ -139,7 +139,7 @@ def test_send_file_rejects_bytes_changed_after_approval_before_network_request(t
     import hashlib
 
     approved_hash = hashlib.sha256(approved_bytes).hexdigest()
-    with pytest.raises(EitaaYarError, match="رسانه تأییدشده"):
+    with pytest.raises(EitaaYarPreflightError, match="رسانه تأییدشده"):
         EitaaYarClient(token, opener=opener).send_file(
             "my_channel", source, caption="کپشن", expected_sha256=approved_hash
         )
@@ -151,7 +151,7 @@ def test_send_file_rejects_malformed_expected_hash_before_network_request(tmp_pa
     opener = FakeOpener()
     source = tmp_path / "cover.png"
     source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"valid image bytes")
-    with pytest.raises(EitaaYarError, match="هش مرجع رسانه معتبر نیست"):
+    with pytest.raises(EitaaYarPreflightError, match="هش مرجع رسانه معتبر نیست"):
         EitaaYarClient(token, opener=opener).send_file(
             "my_channel", source, expected_sha256="not-a-sha256"
         )
@@ -280,3 +280,21 @@ def test_send_file_uploads_every_supported_media_type_with_matching_mime(
     assert f"Content-Type: {expected_mime}".encode("ascii") in opener.request.data
     assert b'name="caption"' in opener.request.data
     assert payload in opener.request.data
+
+
+
+def test_send_file_missing_file_and_non_text_caption_are_preflight_failures(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    opener = FakeOpener()
+    client = EitaaYarClient(token, opener=opener)
+    missing = tmp_path / "missing.png"
+
+    with pytest.raises(EitaaYarPreflightError, match="فایل پیوست"):
+        client.send_file("my_channel", missing)
+    assert opener.request is None
+
+    source = tmp_path / "cover.png"
+    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"valid image bytes")
+    with pytest.raises(EitaaYarPreflightError, match="باید متن"):
+        client.send_file("my_channel", source, caption=None)
+    assert opener.request is None

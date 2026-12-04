@@ -336,3 +336,13 @@ def test_all_desktop_media_uploads_pass_the_approved_snapshot_hash():
         )
         assert expected_kw is not None
         assert ast.dump(expected_kw.value) == ast.dump(expected_hash)
+
+
+
+def test_immediate_media_preflight_failures_are_reported_as_not_sent():
+    import inspect
+
+    source = inspect.getsource(desktop.VitrinApp._publish_approved_eitaayar)
+    assert "except EitaaYarPreflightError as exc" in source
+    assert "eitaayar.message_send_failed_before_network" in source
+    assert "هیچ درخواست شبکه‌ای ارسال نشد" in source
