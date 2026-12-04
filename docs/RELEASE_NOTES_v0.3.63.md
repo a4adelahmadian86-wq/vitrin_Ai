@@ -11,6 +11,7 @@
 ## Verification
 
 - Linux CI on the final code commit: 251 passed, 3 skipped.
-- Windows tests, PyInstaller packaging, and the 15-second packaged-startup smoke test must pass on the final versioned commit before publication.
+- Exact release verification: Linux CI run 47329222568 — 251 passed / 3 skipped; Windows build run 47329222953 — 253 passed / 1 skipped. PyInstaller single-file packaging and the 15-second packaged-startup smoke test succeeded.
+- Published asset: `Vitrin.exe`, 15,152,941 bytes; SHA-256 `e173987c9e23b878ae891b06571b455eb6b28e77e7de5208b0ff1ca6caac6ca4`.
 - No credentials were used and no live channel post was sent during development.
 - The no-send check does not prove bot admin permission or actual publication visibility; owner-machine test publication remains a separate acceptance gate.
