@@ -198,3 +198,30 @@ def test_media_change_invalidates_scheduled_publication(tmp_path, monkeypatch):
         assert item["status"] == "cancelled"
     finally:
         store.close()
+
+
+def test_visual_brief_only_edit_preserves_qa_and_approved_schedule(tmp_path, monkeypatch):
+    store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
+    try:
+        draft = operations.get_content_draft(content_id)
+        schedule_id = operations.plan_content_publication(
+            content_id, future_time(), owner_confirmed=True, destination="my_channel"
+        )
+
+        operations.update_content_draft(
+            content_id,
+            title=draft["title"],
+            body=draft["body"],
+            sources=draft["sources"],
+            visual_brief="تصویر آموزشی مینیمال با فضای خالی برای تیتر",
+        )
+
+        updated = operations.get_content_draft(content_id)
+        scheduled = operations.get_content_calendar_item(schedule_id)
+        assert updated["qa_status"] == "passed"
+        assert updated["visual_brief"] == "تصویر آموزشی مینیمال با فضای خالی برای تیتر"
+        assert scheduled["status"] == "planned"
+        assert scheduled["publication_state"] == "ready"
+        assert scheduled["approved_body_sha256"]
+    finally:
+        store.close()

@@ -987,21 +987,32 @@ class BusinessOperations:
              current["body"], hashlib.sha256(current["body"].encode("utf-8")).hexdigest(),
              current.get("visual_brief", ""), json.dumps(current["sources"], ensure_ascii=False), now),
         )
+        publication_fields_changed = (
+            current["title"] != normalized_title
+            or current["body"] != normalized_body
+            or current["sources"] != normalized_sources
+        )
         self.db.execute(
             """UPDATE content_drafts
-               SET title=?,body=?,sources_json=?,visual_brief=?,qa_status='draft',updated_at=?
+               SET title=?,body=?,sources_json=?,visual_brief=?,
+                   qa_status=CASE WHEN ? THEN 'draft' ELSE qa_status END,updated_at=?
                WHERE id=?""",
             (normalized_title, normalized_body,
              json.dumps(normalized_sources, ensure_ascii=False),
-             normalized_visual_brief, now, content_id),
+             normalized_visual_brief, int(publication_fields_changed), now, content_id),
         )
-        cancelled = self.db.execute(
-            """UPDATE content_calendar SET status='cancelled',updated_at=?
-               WHERE content_id=? AND status='planned'
-                 AND publication_state IN ('internal','ready')""",
-            (now, content_id),
-        ).rowcount
-        self._event("content_draft.revised", content_id, f"revision={revision_no}")
+        cancelled = 0
+        if publication_fields_changed:
+            cancelled = self.db.execute(
+                """UPDATE content_calendar SET status='cancelled',updated_at=?
+                   WHERE content_id=? AND status='planned'
+                     AND publication_state IN ('internal','ready')""",
+                (now, content_id),
+            ).rowcount
+        self._event(
+            "content_draft.revised", content_id,
+            f"revision={revision_no}; publication_fields_changed={publication_fields_changed}",
+        )
         if cancelled:
             self._event(
                 "content_calendar.invalidated_by_revision", content_id,
