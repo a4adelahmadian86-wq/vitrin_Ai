@@ -133,8 +133,8 @@ def test_send_file_rejects_bytes_changed_after_approval_before_network_request(t
     token = "bot123456:abcdefghijklmnop"
     opener = FakeOpener()
     source = tmp_path / "cover.png"
-    approved_bytes = b"\\x89PNG\\r\\n\\x1a\\n" + b"approved image bytes"
-    source.write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + b"replacement image bytes")
+    approved_bytes = b"\x89PNG\r\n\x1a\n" + b"approved image bytes"
+    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"replacement image bytes")
     import hashlib
 
     approved_hash = hashlib.sha256(approved_bytes).hexdigest()
@@ -149,7 +149,7 @@ def test_send_file_rejects_malformed_expected_hash_before_network_request(tmp_pa
     token = "bot123456:abcdefghijklmnop"
     opener = FakeOpener()
     source = tmp_path / "cover.png"
-    source.write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + b"valid image bytes")
+    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"valid image bytes")
     with pytest.raises(EitaaYarError, match="هش مرجع رسانه معتبر نیست"):
         EitaaYarClient(token, opener=opener).send_file(
             "my_channel", source, expected_sha256="not-a-sha256"
