@@ -9,7 +9,7 @@ Vitrin is a Persian, local-first Windows assistant for creating and managing con
 1. Read the saved channel profile (audience, brand voice, content pillars, prohibited topics, CTA and format preferences).
 2. Research public topics and public channel context; distinguish observed source material from verified facts.
 3. Discover and prioritize content topics.
-3a. In v0.3.66, run the one-click cycle: read a bounded public snapshot, summarize observed views and lexical pillar coverage, gather bounded public research, and import a structured draft only after validation. The importer accepts exactly one marker pair and rejects ambiguous multiple blocks.
+3a. In v0.3.65, run the one-click cycle: read a bounded public snapshot, summarize observed views and lexical pillar coverage, gather bounded public research, and import a structured draft only after validation. The importer accepts exactly one marker pair and rejects ambiguous multiple blocks.
 4. Create, revise and version channel drafts; attach local media.
 5. Run the seven-point manual content QA checklist.
 6. Maintain the editorial calendar and publication queue.
@@ -24,7 +24,7 @@ Private inbox reading, private-message classification, personal replies, direct 
 - Browser: installed Firefox with a dedicated `Vitrin-AI` profile. The owner signs in manually. Browser cookies, passwords, tokens and private profile storage must never be read or exported.
 - The app and local scheduler stop when the PC is off or asleep. No always-on host or 24/7 operation is claimed.
 - The cloud Worker/PWA scaffold is legacy exploration, not the selected runtime.
-- Current source/package version: `0.3.66` (preview). The published Windows asset is [Vitrin.exe v0.3.66](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.66/Vitrin.exe), 15,171,573 bytes; SHA-256 `84b5e8d63be40a6a133cd53b7c53865dead1dd86da9dac5f08528761fd6d4822`. Linux CI: 266 passed / 3 skipped ([run 47334005306](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47334005306)); Windows tests: 268 passed / 1 skipped, packaged-startup smoke test passed ([run 47334005531](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47334005531)). These checks do not prove live account permissions or public post delivery.
+- Current source/package version: `0.3.66` (preview). The published Windows asset is [Vitrin.exe v0.3.66](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.66/Vitrin.exe), 15,171,536 bytes; SHA-256 `eacaf842bccc8de4736c5d5ba392e173a59a354e679730b4041abd39d6fe0d0a`. Linux CI: 271 passed / 3 skipped ([run 47337200769](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47337200769)); Windows tests: 273 passed / 1 skipped, packaged-startup smoke test passed ([run 47337200702](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47337200702)). These checks do not prove live account permissions or public post delivery.
 
 ## AI provider paths
 
