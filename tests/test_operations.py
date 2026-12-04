@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import csv
 
 import pytest
@@ -489,14 +490,22 @@ def test_channel_profile_persists_and_builds_reusable_content_brief(tmp_path: Pa
     defaults = ops.get_channel_profile()
     assert defaults["channel_name"] == "ویترین خلاق"
     assert defaults["public_channel_username"] == "vitrin_Ai"
+    assert "بازار هدف اصلی ایران" in defaults["audience"]
     assert "مشتریان دارای نیاز و توان پرداخت" in defaults["audience"]
     assert "متخصص و قابل اعتماد" in defaults["brand_voice"]
+    assert "کاراکتر ثابت جذاب مطلوب است" in defaults["brand_voice"]
     assert "نمونه‌کار واقعی" in defaults["content_pillars"]
+    assert "این فعلاً توسط کارفرما نبوده و خودمون فرضی ساختیم" in defaults["content_pillars"]
     assert "وعده درآمد تضمینی" in defaults["forbidden_topics"]
+    assert "نمایش نتیجه/نمونه‌کار" in defaults["format_preferences"]
+    assert "مسئله مشتری" in defaults["format_preferences"]
+    assert "نمونه رایگان قابل دانلود" in defaults["format_preferences"]
+    assert "مقایسه روش سنتی با AI" in defaults["format_preferences"]
     assert defaults["default_cta"] == ""
-    assert defaults["format_preferences"] == ""
     brief = ops.channel_profile_brief()
     assert "ویترین خلاق" in brief
+    assert "این فعلاً توسط کارفرما نبوده و خودمون فرضی ساختیم" in brief
+    assert "نمایش نتیجه/نمونه‌کار" in brief
     assert "بدون اغراق" not in brief
     profile = {key: "" for key in ops.CHANNEL_PROFILE_FIELDS}
     profile.update({
@@ -529,4 +538,47 @@ def test_channel_profile_rejects_missing_fields_and_oversized_values(tmp_path: P
     profile["brand_voice"] = "x" * 2501
     with pytest.raises(OperationsError, match="بیش از حد مجاز"):
         ops.save_channel_profile(profile)
+    store.close()
+
+
+def test_channel_profile_upgrades_only_untouched_legacy_defaults(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    legacy = {
+        "channel_name": "ویترین خلاق",
+        "public_channel_username": "vitrin_Ai",
+        "audience": (
+            "اولویت جذب مشتریان دارای نیاز و توان پرداخت؛ صاحبان کسب‌وکار و مدیران "
+            "مخاطب اصلی‌اند؛ علاقه‌مندان AI، دانشجویان و کاربران عمومی نیز مخاطبان بالقوه‌اند."
+        ),
+        "brand_voice": (
+            "صمیمی، محاوره‌ای و آموزشی؛ در عین حال متخصص و قابل اعتماد، خلاق و جذاب، "
+            "با طنز ملایم متناسب با موضوع. نزدیک به سبک اکسلی‌ها از نظر صمیمیت و آموزش، "
+            "اما با هویت مستقل ویترین و بدون نام شخصی."
+        ),
+        "content_pillars": (
+            "هوش مصنوعی و ابزارهای جدید؛ خدمات قابل سفارش؛ نمونه‌کار واقعی؛ "
+            "نمونه‌های فرضی فقط با برچسب روشن؛ محصولات دیجیتال قابل‌فروش؛ "
+            "آموزش و ترفند کاربردی؛ اخبار مهم AI؛ ایده‌های درآمدزایی و کاربرد AI در کسب‌وکار."
+        ),
+        "forbidden_topics": (
+            "تبلیغات اغراق‌آمیز و وعده درآمد تضمینی؛ مطالب سیاسی و حاشیه‌ای؛ "
+            "ابزارهای مشکوک یا ناامن؛ کپی بدون رعایت حقوق اثر؛ ادعاهای مهم بدون راستی‌آزمایی؛ "
+            "معرفی قابلیت آزمایش‌نشده به‌عنوان قطعی."
+        ),
+        "default_cta": "",
+        "format_preferences": "",
+    }
+    store.set_setting("channel_profile", json.dumps(legacy, ensure_ascii=False))
+    upgraded = ops.get_channel_profile()
+    assert "بازار هدف اصلی ایران" in upgraded["audience"]
+    assert "این فعلاً توسط کارفرما نبوده و خودمون فرضی ساختیم" in upgraded["content_pillars"]
+    assert "نمایش نتیجه/نمونه‌کار" in upgraded["format_preferences"]
+    assert upgraded["default_cta"] == ""
+
+    legacy["audience"] = "مخاطب سفارشی مالک"
+    legacy["format_preferences"] = "قالب سفارشی مالک"
+    store.set_setting("channel_profile", json.dumps(legacy, ensure_ascii=False))
+    customized = ops.get_channel_profile()
+    assert customized["audience"] == "مخاطب سفارشی مالک"
+    assert customized["format_preferences"] == "قالب سفارشی مالک"
     store.close()

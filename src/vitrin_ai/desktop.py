@@ -1617,6 +1617,11 @@ class VitrinApp:
             ttk.Label(
                 dialog, text="فقط مواردی را علامت بزن که واقعاً بررسی کرده‌ای.",
                 style="Muted.TLabel",
+            ).pack(anchor="e", padx=16, pady=(0, 4))
+            ttk.Label(
+                dialog,
+                text="اگر نمونه‌کار فرضی در پست وجود دارد، باید عیناً با عبارت «این فعلاً توسط کارفرما نبوده و خودمون فرضی ساختیم» افشا شود؛ آن را پروژه مشتری معرفی نکن.",
+                style="Muted.TLabel", wraplength=480, justify="right",
             ).pack(anchor="e", padx=16, pady=(0, 8))
             vars_by_key = {}
             for key, label in qa_labels.items():
