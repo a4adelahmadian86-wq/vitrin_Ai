@@ -1470,6 +1470,33 @@ class VitrinApp:
                     values=(f"{asset['size_bytes']:,} بایت", asset["sha256"]),
                 )
 
+        def preview_media():
+            selected = asset_tree.selection()
+            if not selected or not selected_id["value"]:
+                messagebox.showinfo(
+                    "انتخاب رسانه", "ابتدا یک رسانه را از فهرست پیوست‌ها انتخاب کن.",
+                    parent=window,
+                )
+                return
+            try:
+                asset = next(
+                    (
+                        item for item in self.operations.list_content_assets(selected_id["value"])
+                        if item["id"] == selected[0]
+                    ),
+                    None,
+                )
+                if asset is None:
+                    messagebox.showerror(
+                        "رسانه پیدا نشد", "رسانه انتخاب‌شده دیگر در این پیش‌نویس وجود ندارد.",
+                        parent=window,
+                    )
+                    refresh_assets(selected_id["value"])
+                    return
+                self._open_verified_media_preview(asset, window)
+            except (OperationsError, OSError) as exc:
+                messagebox.showerror("بازکردن رسانه", str(exc), parent=window)
+
         def add_media():
             if not selected_id["value"]:
                 save_draft()
@@ -1897,6 +1924,7 @@ class VitrinApp:
         ttk.Button(controls, text="تاریخچه نسخه‌ها", command=show_revision_history).pack(side="right", padx=4)
         ttk.Button(controls, text="افزودن به تقویم", command=plan_schedule).pack(side="right", padx=4)
         ttk.Button(controls, text="افزودن رسانه", command=add_media).pack(side="right", padx=4)
+        ttk.Button(controls, text="مشاهده رسانه انتخاب‌شده", command=preview_media).pack(side="right", padx=4)
         ttk.Button(controls, text="حذف رسانه", command=remove_media).pack(side="right", padx=4)
 
         def request_channel_publication():
@@ -3249,23 +3277,31 @@ class VitrinApp:
     def _open_verified_media_preview(self, asset: dict, parent) -> bool:
         """Open the exact approved attachment only after verifying its saved manifest."""
         try:
+            if not isinstance(asset, dict):
+                raise ValueError("مشخصات رسانه تأییدشده معتبر نیست.")
             raw_path = asset.get("path") or asset.get("stored_path")
             expected_size = asset.get("size", asset.get("size_bytes"))
             expected_sha256 = asset.get("sha256")
-            if not isinstance(asset, dict):
-                raise ValueError("مشخصات رسانه تأییدشده معتبر نیست.")
+            expected_mime = asset.get("mime_type")
             if not isinstance(raw_path, str) or not raw_path.strip():
                 raise ValueError("مسیر رسانه در نسخه تأییدشده موجود نیست.")
             if type(expected_size) is not int or expected_size <= 0 or expected_size > 20 * 1024 * 1024:
                 raise ValueError("اندازه مرجع رسانه معتبر نیست یا از سقف ۲۰ مگابایت بیشتر است.")
-            if not isinstance(expected_sha256, str) or len(expected_sha256) != 64:
+            if (
+                not isinstance(expected_sha256, str)
+                or len(expected_sha256) != 64
+                or any(char not in "0123456789abcdef" for char in expected_sha256)
+            ):
                 raise ValueError("هش مرجع رسانه معتبر نیست.")
             path = Path(raw_path).expanduser().resolve(strict=True)
             if not path.is_file():
                 raise ValueError("رسانه تأییدشده دیگر یک فایل معتبر نیست.")
             payload = path.read_bytes()
-            if detect_media_mime(path.name, payload) is None:
+            actual_mime = detect_media_mime(path.name, payload)
+            if actual_mime is None:
                 raise ValueError("قالب یا امضای فایل جزو رسانه‌های مجاز ویترین نیست؛ بازکردن مسدود شد.")
+            if expected_mime and actual_mime != expected_mime:
+                raise ValueError("قالب واقعی فایل با نوع رسانه ثبت‌شده در نسخه تأییدشده یکسان نیست؛ بازکردن مسدود شد.")
             if len(payload) != expected_size:
                 raise ValueError("اندازه فایل با نسخه تأییدشده یکسان نیست؛ پیش‌نمایش مسدود شد.")
             actual_sha256 = hashlib.sha256(payload).hexdigest()
