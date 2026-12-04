@@ -1300,15 +1300,8 @@ class VitrinApp:
                 )
                 return
             channel = self.store.get_setting("eitaayar_channel_id", "").strip()
-            if not channel or not self.eitaayar_token_store.path.is_file():
-                messagebox.showwarning(
-                    "اتصال ایتایار آماده نیست",
-                    "برای زمان‌بندی انتشار خودکار، ابتدا توکن ایتایار و شناسه کانال را در تنظیمات ثبت کن.",
-                    parent=window,
-                )
-                return
             try:
-                channel = EitaaYarClient.validate_chat_id(channel)
+                channel = self._require_verified_eitaayar_channel(channel)
                 assets = self.operations.list_content_assets(selected_id["value"])
                 if len(assets) > 1:
                     raise OperationsError("زمان‌بندی فعلاً فقط یک رسانه برای هر پست پشتیبانی می‌کند.")
@@ -1837,6 +1830,26 @@ class VitrinApp:
         if configured:
             return configured
         return self.operations.get_channel_profile().get("public_channel_username", "")
+
+    def _require_verified_eitaayar_channel(self, channel: str) -> str:
+        """Fail closed unless the saved token and no-send verification match this channel."""
+        normalized = EitaaYarClient.validate_chat_id(channel)
+        configured = self.store.get_setting("eitaayar_channel_id", "").strip()
+        if not configured:
+            raise EitaaYarError("ابتدا نام کاربری عمومی کانال را در تنظیمات ایتایار ثبت کن.")
+        configured = EitaaYarClient.validate_chat_id(configured)
+        if configured != normalized:
+            raise EitaaYarError("مقصد با کانال ذخیره‌شده در تنظیمات ایتایار یکسان نیست.")
+        token_path = getattr(getattr(self, "eitaayar_token_store", None), "path", None)
+        if token_path is None or not token_path.is_file():
+            raise EitaaYarError("توکن ایتایار در این رایانه ذخیره نشده است.")
+        verified = self.store.get_setting("eitaayar_verified_channel", "").strip()
+        if verified != normalized:
+            raise EitaaYarError(
+                "آزمون بدون ارسال اتصال و شناسایی کانال هنوز موفق نشده است؛ "
+                "ابتدا «بررسی اتصال ایتایار» را اجرا کن."
+            )
+        return normalized
 
     def _refresh_eitaayar_channel_status(self):
         label = getattr(self, "channel_connection_status", None)
