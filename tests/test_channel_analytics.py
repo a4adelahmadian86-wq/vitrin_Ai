@@ -108,6 +108,7 @@ def test_channel_performance_brief_keeps_public_sources_and_unknown_view_limits(
     assert "اطلاعات محرمانه" in brief
     assert "غیرقابل‌اعتماد" in brief
     assert "هیچ پستی را منتشر نکن" in brief
+    assert '"visual_brief": "..."' in brief
     assert "[[VITRIN_SELECTED_TOPIC_DRAFT]]" in brief
     assert "URLهای موجود در منابع تحقیق" in brief
 
@@ -132,6 +133,7 @@ def test_extract_selected_topic_draft_validates_and_returns_only_post_content():
     assert result["title"] == "۵ کاربرد هوش مصنوعی"
     assert result["body"] == "۵ کاربرد هوش مصنوعی\n\nمتن کامل پست با CTA و هشتگ"
     assert result["source_urls"] == ["https://example.com/source"]
+    assert result["visual_brief"] == ""
     assert result["visual_brief"].startswith("تصویر آموزشی مینیمال")
 
 
