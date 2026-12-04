@@ -12,8 +12,7 @@ on:
       - "pyproject.toml"
       - "requirements*.txt"
       - ".github/workflows/build-windows.yml"
-      - "docs/**"
-      - "README.md"
+      - "docs/reference/W02_Market_Evidence.csv"
   pull_request:
     branches: [main]
     paths:
@@ -22,7 +21,7 @@ on:
       - "pyproject.toml"
       - "requirements*.txt"
       - ".github/workflows/build-windows.yml"
-      - "docs/**"
+      - "docs/reference/W02_Market_Evidence.csv"
   workflow_dispatch:
 
 concurrency:
