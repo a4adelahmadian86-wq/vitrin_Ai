@@ -113,7 +113,8 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [ ] Finalize brand positioning, voice, visual identity, and character based on source materials and owner decisions.
 - [ ] Build research-to-content workflow with source verification and IP checks.
 - [ ] Create content calendar, drafts, media, and quality checks.
-- [ ] Prepare publication queue with exact previews and owner approval before every publication.
+- [x] Implement exact destination/text/media-hash approval and hash-verified opening of attached media in the Windows default app before approval.
+- [ ] Add embedded media previews and complete the live Eitaa delivery/permission pilot.
 **Exit:** tested content pipeline; publishing remains disabled until the Eitaa gate is passed.
 
 ## M5 — Audience, leads, offers, and orders

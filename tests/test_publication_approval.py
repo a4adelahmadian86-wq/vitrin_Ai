@@ -79,3 +79,137 @@ def test_content_library_actions_stop_when_draft_save_fails():
         assert isinstance(first.test.operand.func, ast.Name)
         assert first.test.operand.func.id == "save_draft"
         assert isinstance(first.body[0], ast.Return)
+
+
+def test_verified_media_preview_opens_exact_file_only_after_hash_check(tmp_path, monkeypatch):
+    import hashlib
+
+    source = tmp_path / "approved.png"
+    payload = b"\x89PNG\r\n\x1a\n" + b"approved media bytes"
+    source.write_bytes(payload)
+    opened = []
+    errors = []
+    monkeypatch.setattr(desktop.os, "startfile", lambda path: opened.append(path), raising=False)
+    monkeypatch.setattr(desktop.messagebox, "showerror", lambda *args, **kwargs: errors.append(args))
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+
+    result = app._open_verified_media_preview(
+        {
+            "path": str(source),
+            "name": source.name,
+            "size": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        },
+        parent=object(),
+    )
+
+    assert result is True
+    assert opened == [str(source.resolve())]
+    assert errors == []
+
+
+def test_verified_media_preview_blocks_changed_file_without_opening(tmp_path, monkeypatch):
+    import hashlib
+
+    source = tmp_path / "approved.png"
+    approved = b"\x89PNG\r\n\x1a\n" + b"approved media bytes"
+    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"modified media bytes")
+    opened = []
+    errors = []
+    monkeypatch.setattr(desktop.os, "startfile", lambda path: opened.append(path), raising=False)
+    monkeypatch.setattr(desktop.messagebox, "showerror", lambda *args, **kwargs: errors.append(args))
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+
+    result = app._open_verified_media_preview(
+        {
+            "path": str(source),
+            "name": source.name,
+            "size": len(approved),
+            "sha256": hashlib.sha256(approved).hexdigest(),
+        },
+        parent=object(),
+    )
+
+    assert result is False
+    assert opened == []
+    assert len(errors) == 1
+    assert "تغییر کرده" in errors[0][1]
+
+
+def test_verified_media_preview_accepts_content_library_asset_shape(tmp_path, monkeypatch):
+    import hashlib
+
+    source = tmp_path / "library.png"
+    payload = b"\x89PNG\r\n\x1a\n" + b"library media bytes"
+    source.write_bytes(payload)
+    opened = []
+    monkeypatch.setattr(desktop.os, "startfile", lambda path: opened.append(path), raising=False)
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+
+    result = app._open_verified_media_preview(
+        {
+            "stored_path": str(source),
+            "name": source.name,
+            "size_bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        },
+        parent=object(),
+    )
+
+    assert result is True
+    assert opened == [str(source.resolve())]
+
+
+def test_verified_media_preview_rejects_size_mismatch_before_opening(tmp_path, monkeypatch):
+    import hashlib
+
+    source = tmp_path / "approved.png"
+    payload = b"\x89PNG\r\n\x1a\n" + b"approved media bytes"
+    source.write_bytes(payload)
+    opened = []
+    errors = []
+    monkeypatch.setattr(desktop.os, "startfile", lambda path: opened.append(path), raising=False)
+    monkeypatch.setattr(desktop.messagebox, "showerror", lambda *args, **kwargs: errors.append(args))
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+
+    result = app._open_verified_media_preview(
+        {
+            "path": str(source),
+            "name": source.name,
+            "size": len(payload) + 1,
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        },
+        parent=object(),
+    )
+
+    assert result is False
+    assert opened == []
+    assert len(errors) == 1
+
+
+def test_verified_media_preview_rejects_non_media_attachment(tmp_path, monkeypatch):
+    import hashlib
+
+    source = tmp_path / "unexpected.exe"
+    payload = b"MZ" + b"not an approved channel media file"
+    source.write_bytes(payload)
+    opened = []
+    errors = []
+    monkeypatch.setattr(desktop.os, "startfile", lambda path: opened.append(path), raising=False)
+    monkeypatch.setattr(desktop.messagebox, "showerror", lambda *args, **kwargs: errors.append(args))
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+
+    result = app._open_verified_media_preview(
+        {
+            "path": str(source),
+            "name": source.name,
+            "size": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        },
+        parent=object(),
+    )
+
+    assert result is False
+    assert opened == []
+    assert len(errors) == 1
+    assert "رسانه‌های مجاز" in errors[0][1]

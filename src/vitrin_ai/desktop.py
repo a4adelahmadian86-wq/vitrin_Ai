@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import sys
+import os
 import hashlib
+import hmac
 import threading
 import time
 import tkinter as tk
@@ -29,6 +31,7 @@ from .channel_analytics import (
     summarize_public_channel,
 )
 from .eitaayar import EitaaYarClient, EitaaYarTokenStore, EitaaYarError
+from .media import detect_media_mime
 from .local_time import local_wall_time_to_aware
 
 
@@ -1608,6 +1611,14 @@ class VitrinApp:
                     review, text=f"رسانه: {asset_note}",
                     style="Muted.TLabel", wraplength=850, justify="right",
                 ).pack(anchor="e", padx=16, pady=5)
+                for asset in assets:
+                    asset_name = str(asset.get("name") or "رسانه پیوست‌شده")
+                    ttk.Button(
+                        review, text=f"بازکردن و مشاهده: {asset_name}",
+                        command=lambda selected_asset=asset: self._open_verified_media_preview(
+                            selected_asset, review
+                        ),
+                    ).pack(anchor="e", padx=16, pady=3)
                 ttk.Label(
                     review,
                     text="تأیید این پنجره اجازه انتشار همین نسخه در مقصد و زمان نمایش‌داده‌شده است. "
@@ -3135,6 +3146,40 @@ class VitrinApp:
             return
         self._show_approval_popup(item)
 
+    def _open_verified_media_preview(self, asset: dict, parent) -> bool:
+        """Open the exact approved attachment only after verifying its saved manifest."""
+        try:
+            raw_path = asset.get("path") or asset.get("stored_path")
+            expected_size = asset.get("size", asset.get("size_bytes"))
+            expected_sha256 = asset.get("sha256")
+            if not isinstance(asset, dict):
+                raise ValueError("مشخصات رسانه تأییدشده معتبر نیست.")
+            if not isinstance(raw_path, str) or not raw_path.strip():
+                raise ValueError("مسیر رسانه در نسخه تأییدشده موجود نیست.")
+            if type(expected_size) is not int or expected_size <= 0 or expected_size > 20 * 1024 * 1024:
+                raise ValueError("اندازه مرجع رسانه معتبر نیست یا از سقف ۲۰ مگابایت بیشتر است.")
+            if not isinstance(expected_sha256, str) or len(expected_sha256) != 64:
+                raise ValueError("هش مرجع رسانه معتبر نیست.")
+            path = Path(raw_path).expanduser().resolve(strict=True)
+            if not path.is_file():
+                raise ValueError("رسانه تأییدشده دیگر یک فایل معتبر نیست.")
+            payload = path.read_bytes()
+            if detect_media_mime(path.name, payload) is None:
+                raise ValueError("قالب یا امضای فایل جزو رسانه‌های مجاز ویترین نیست؛ بازکردن مسدود شد.")
+            if len(payload) != expected_size:
+                raise ValueError("اندازه فایل با نسخه تأییدشده یکسان نیست؛ پیش‌نمایش مسدود شد.")
+            actual_sha256 = hashlib.sha256(payload).hexdigest()
+            if not hmac.compare_digest(actual_sha256, expected_sha256):
+                raise ValueError("فایل پس از ثبت نسخه تأییدشده تغییر کرده است؛ پیش‌نمایش مسدود شد.")
+            opener = getattr(os, "startfile", None)
+            if not callable(opener):
+                raise OSError("بازکردن رسانه با برنامه پیش‌فرض فقط در نسخه ویندوز پشتیبانی می‌شود.")
+            opener(str(path))
+            return True
+        except (OSError, ValueError, TypeError) as exc:
+            messagebox.showerror("بازکردن رسانه تأییدشده", str(exc), parent=parent)
+            return False
+
     def _show_approval_popup(self, item):
         if self._active_approval_popup is not None and self._active_approval_popup.winfo_exists():
             return
@@ -3167,6 +3212,14 @@ class VitrinApp:
             names = "بدون پیوست"
         ttk.Label(body, text=f"پیوست‌ها:\n{names}", justify="right",
                   style="Muted.TLabel", wraplength=700).pack(anchor="e", fill="x", pady=10)
+        for asset in attachments:
+            asset_name = str(asset.get("name") or "رسانه پیوست‌شده")
+            ttk.Button(
+                body, text=f"بازکردن و مشاهده: {asset_name}",
+                command=lambda selected_asset=asset: self._open_verified_media_preview(
+                    selected_asset, window
+                ),
+            ).pack(anchor="e", pady=3)
         approval_note = (
             "با تأیید، همین متنِ نمایش‌داده‌شده به شناسه کانال ثبت‌شده در ایتایار ارسال می‌شود. "
             "API ایتایار پیش از ارسال متد رسمی getChat برای راستی‌آزمایی کانال ندارد؛ شناسه مقصد را با پنل ایتایار تطبیق بده. "
