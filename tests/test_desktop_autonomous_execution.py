@@ -162,3 +162,54 @@ def test_start_content_cycle_reuses_active_mission_instead_of_creating_duplicate
         ("detail", None),
         ("status", "یک مأموریت محتوایی هنوز ناتمام است؛ همان مأموریت انتخاب شد و چرخه تازه‌ای ساخته نشد."),
     ]
+
+
+def test_content_cycle_snapshot_creates_channel_mission_and_hands_off_to_public_research():
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    created = {}
+    events = []
+
+    class Value:
+        def set(self, value):
+            events.append(("scope", value))
+
+    app.missions = SimpleNamespace(
+        list_runs=lambda: [],
+        create=lambda **kwargs: (created.update(kwargs) or "mission-content-cycle"),
+    )
+    app.operations = SimpleNamespace(
+        get_channel_profile=lambda: {
+            "channel_name": "ویترین خلاق",
+            "content_pillars": "هوش مصنوعی، آموزش کاربردی",
+        },
+        channel_profile_brief=lambda: "پروفایل تأییدشده کانال",
+    )
+    app._scope_by_label = {"مدیریت کانال": "channel_management"}
+    app.scope_choice = Value()
+    app.refresh_missions = lambda: events.append(("refresh_missions", None))
+    app.refresh = lambda: events.append(("refresh", None))
+    app.mission_tree = SimpleNamespace(
+        exists=lambda mission_id: mission_id == "mission-content-cycle",
+        selection_set=lambda mission_id: events.append(("select", mission_id)),
+        focus=lambda mission_id: events.append(("focus", mission_id)),
+    )
+    app.show_mission_detail = lambda: events.append(("detail", None))
+    app.mission_status = SimpleNamespace(
+        configure=lambda **kwargs: events.append(("status", kwargs["text"]))
+    )
+    app.groq_ai = SimpleNamespace(is_ready=lambda: False)
+    app._collect_public_research_before_approval = (
+        lambda mission_id, *, for_groq: events.append(("research", mission_id, for_groq))
+    )
+
+    snapshot = SimpleNamespace(posts=(), pages_read=2, more_available=True)
+    mission_id = app._create_channel_topic_mission_from_snapshot(snapshot)
+
+    assert mission_id == "mission-content-cycle"
+    assert created["scope"] == "channel_management"
+    assert created["title"] == "تحلیل عملکرد و انتخاب موضوعات بعدی"
+    assert "پروفایل تأییدشده کانال" in created["brief"]
+    assert '"pages_read": 2' in created["brief"]
+    assert '"more_available": true' in created["brief"]
+    assert ("research", "mission-content-cycle", False) in events
+    assert ("scope", "مدیریت کانال") in events
