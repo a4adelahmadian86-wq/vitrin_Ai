@@ -12,14 +12,15 @@ The earlier M0–M7 roadmap below is retained as historical planning context. It
 
 ## Verified source state
 
-- Published preview source and package version: `0.3.59`, tag `v0.3.59`, release commit `b60dd6f009487eade1b94f5f0e0ff5cbd396c756`.
-- Published Windows asset: [Vitrin.exe v0.3.59](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.59/Vitrin.exe), 15,148,864 bytes; SHA-256 `0d98301c5de2b04bf2c9143784f283ca42914de47ea67384f74c612814723609`.
-- Verification for the release commit: Linux CI 242 passed / 3 skipped; Windows tests 245 passed; PyInstaller single-file build and 15-second startup smoke test succeeded. See [CI run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47323010612) and [Windows build/release run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47323011037). These are repository CI/build results, not proof of live Eitaa delivery.
+- Published preview source and package version: `0.3.60`, tag `v0.3.60`, release commit `da48338d36cb39ecd53ce512cf8020230b1228df`.
+- Published Windows asset: [Vitrin.exe v0.3.60](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.60/Vitrin.exe), 15,148,295 bytes; SHA-256 `bde3d769af66f0a8ef621d2bcacd40a3daa1e6d4a196186596ab74252302d55d`.
+- Verification for the release commit: Linux CI 246 passed / 3 skipped; Windows tests 249 passed; PyInstaller single-file build and 15-second startup smoke test succeeded. See [CI run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47324207768) and [Windows build/release run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47324207683). These are repository CI/build results, not proof of live Eitaa delivery.
 - The active desktop scope is channel content, channel management, content marketing and market research only. Legacy business/project and private-message records are retained for data preservation but excluded from active UI execution and AI dispatch.
 - The default channel profile is seeded only with explicit owner-approved identity, audience, voice, content pillars and prohibited topics. CTA and format preferences remain blank rather than guessed.
 - Groq production model selection is restricted to GPT-OSS 120B and GPT-OSS 20B. Retired Llama 3.1/3.3 models and Preview models are excluded; unknown or legacy model IDs fall back to GPT-OSS 120B.
 - EitaaYar connection status distinguishes missing token, saved destination, no-send verification, and the still-unverified bot admin permission. Live authenticated delivery and public visibility on the owner's actual channel remain unverified.
 - Media publication checks the returned caption against the approved caption when the API includes it; a mismatch is marked ambiguous and is never automatically retried.
+- Scheduled publication creation is blocked until the saved EitaaYar token, configured public channel and successful no-send channel verification all match.
 - ChatGPT Web remains a manual owner-mediated workflow. Groq is optional and gated by explicit provider/privacy consent; neither path should be described as unrestricted unattended execution.
 - Eitaa, public research and web-provider navigation reuse Firefox only after the running session reports the exact Vitrin-AI profile path. A different profile is refused.
 - The app and local publication calendar require the owner's Windows machine to remain running and online at the scheduled time. A local timer is not an always-on cloud scheduler.
