@@ -1,6 +1,6 @@
 # Requirements traceability — Vitrin
 
-## Current owner-approved scope override — v0.3.62
+## Current owner-approved scope override — v0.3.63
 
 The table and business requirements below preserve the original, broader whole-business brief for historical traceability. They do not define the active product scope. The current Vitrin product is limited to creating, managing and publishing content for the owner's Eitaa channel.
 
@@ -16,9 +16,9 @@ The table and business requirements below preserve the original, broader whole-b
 
 **Excluded from active UI and execution:** customer/lead/order management, customer project execution, private inbox reading, private-message classification/replies and direct messaging. Existing legacy tables, adapters and historical workflow documents are retained for compatibility/traceability but do not authorize those features to be exposed or run.
 
-**Current published preview:** v0.3.62. The verified EXE and acceptance state are maintained in `docs/ROADMAP.md`. CI/build results are not proof of live EitaaYar admin permission or public post delivery.
+**Current published preview:** v0.3.63. The verified EXE and acceptance state are maintained in `docs/ROADMAP.md`. In v0.3.63, immediate and scheduled publication revalidate the exact token fingerprint and settings revision; CI/build results are not proof of live EitaaYar admin permission or public post delivery.
 
-The R06–R10 customer/order/project requirements and any broader business-operator rows below are historical source requirements, not active v0.3.62 acceptance requirements.
+The R06–R10 customer/order/project requirements and any broader business-operator rows below are historical source requirements, not active v0.3.63 acceptance requirements.
 
 **Source of truth:** «سند جامع مسئله و نیاز» (project reference document in Notion)  
 **Market:** Iran  
