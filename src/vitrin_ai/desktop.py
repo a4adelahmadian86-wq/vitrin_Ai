@@ -63,6 +63,16 @@ def _eitaayar_media_conversion_note(assets) -> str:
     )
 
 
+def _eitaayar_file_method_ambiguity_note() -> str:
+    """Disclose the conflicting method names in the official EitaaYar PDF."""
+    return (
+        "نکته فنی ارسال رسانه: فهرست متدهای PDF رسمی ایتایار نام sendDocument را آورده، "
+        "اما بخش تفصیلی ارسال فایل sendFile را شرح می‌دهد. ویترین فعلاً از sendFile "
+        "(بخش تفصیلی) استفاده می‌کند؛ آزمون getMe فقط هویت بات را بررسی می‌کند و "
+        "کارکرد مسیر بارگذاری فایل را ثابت نمی‌کند. ارسال فایل با حساب مالک هنوز زنده تأیید نشده است."
+    )
+
+
 def _refresh_content_tree_status(tree, operations, content_id: str) -> bool:
     """Refresh only the selected draft's QA metadata without reloading editor fields."""
     if not content_id or not tree.exists(content_id):
@@ -1733,6 +1743,11 @@ class VitrinApp:
                         review, text=conversion_note,
                         style="Muted.TLabel", wraplength=850, justify="right",
                     ).pack(anchor="e", padx=16, pady=3)
+                if assets:
+                    ttk.Label(
+                        review, text=_eitaayar_file_method_ambiguity_note(),
+                        style="Muted.TLabel", wraplength=850, justify="right",
+                    ).pack(anchor="e", padx=16, pady=3)
                 for asset in assets:
                     asset_name = str(asset.get("name") or "رسانه پیوست‌شده")
                     ttk.Button(
@@ -3369,6 +3384,7 @@ class VitrinApp:
                 conversion_note = _eitaayar_media_conversion_note(item["attachments"])
                 if conversion_note:
                     approval_note += " " + conversion_note
+                approval_note += " " + _eitaayar_file_method_ambiguity_note()
         else:
             approval_note = "تأیید فقط برای همین مقصد، متن و هش پیوست‌ها ثبت می‌شود."
         ttk.Label(body, text=approval_note,
@@ -3842,7 +3858,8 @@ class VitrinApp:
             panel,
             text="توکن را از پنل ایتایار دریافت کن و فقط نام کاربری عمومی کانال را وارد کن؛ شناسه عددی و نام کاربری شخصی پذیرفته نیست. "
                  "توکن فقط با DPAPI ویندوز برای همین کاربر رمزگذاری می‌شود. آزمون امن، getMe و وجود پست عمومی کانال را بررسی می‌کند "
-                 "و هیچ پیامی نمی‌فرستد. انتشار تا موفقیت این بررسی و تأیید پاسخ API به‌عنوان همان کانال عمومی مسدود می‌ماند.",
+                 "و هیچ پیامی نمی‌فرستد. انتشار تا موفقیت این بررسی و تأیید پاسخ API به‌عنوان همان کانال عمومی مسدود می‌ماند. "
+                 + _eitaayar_file_method_ambiguity_note(),
             style="Muted.TLabel", justify="right", wraplength=950,
         ).pack(anchor="e", fill="x", pady=(0, 8))
         token_row = ttk.Frame(panel)
