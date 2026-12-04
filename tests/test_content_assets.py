@@ -102,7 +102,7 @@ def test_adding_or_removing_media_invalidates_previous_content_qa(tmp_path, monk
         assert operations.get_content_draft(draft_id)["qa_status"] == "passed"
 
         source = tmp_path / "cover.png"
-        source.write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + b"test image payload")
+        source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"test image payload")
         asset_id = operations.add_content_asset(draft_id, source)
         assert operations.get_content_draft(draft_id)["qa_status"] == "draft"
 
