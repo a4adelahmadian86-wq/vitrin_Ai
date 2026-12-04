@@ -12,9 +12,9 @@ The earlier M0–M7 roadmap below is retained as historical planning context. It
 
 ## Verified source state
 
-- Published preview source and package version: `0.3.58`, tag `v0.3.58`, release commit `e6014080da11874f7009d18a30ba2b24315a9551`.
-- Published Windows asset: [Vitrin.exe v0.3.58](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.58/Vitrin.exe), 15,148,431 bytes; SHA-256 `5665f800138c7d3bbdcb6c90f49b68e25290b9c34bd0dee0765ee703a53803d1`.
-- Verification for the release commit: Linux CI 242 passed / 3 skipped; Windows tests 245 passed; PyInstaller single-file build and 15-second startup smoke test succeeded. See [CI run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47320302428) and [Windows build/release run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47320302442). These are repository CI/build results, not proof of live Eitaa delivery.
+- Published preview source and package version: `0.3.59`, tag `v0.3.59`, release commit `b60dd6f009487eade1b94f5f0e0ff5cbd396c756`.
+- Published Windows asset: [Vitrin.exe v0.3.59](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.59/Vitrin.exe), 15,148,864 bytes; SHA-256 `0d98301c5de2b04bf2c9143784f283ca42914de47ea67384f74c612814723609`.
+- Verification for the release commit: Linux CI 242 passed / 3 skipped; Windows tests 245 passed; PyInstaller single-file build and 15-second startup smoke test succeeded. See [CI run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47323010612) and [Windows build/release run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47323011037). These are repository CI/build results, not proof of live Eitaa delivery.
 - The active desktop scope is channel content, channel management, content marketing and market research only. Legacy business/project and private-message records are retained for data preservation but excluded from active UI execution and AI dispatch.
 - The default channel profile is seeded only with explicit owner-approved identity, audience, voice, content pillars and prohibited topics. CTA and format preferences remain blank rather than guessed.
 - Groq production model selection is restricted to GPT-OSS 120B and GPT-OSS 20B. Retired Llama 3.1/3.3 models and Preview models are excluded; unknown or legacy model IDs fall back to GPT-OSS 120B.
