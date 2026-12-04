@@ -185,3 +185,31 @@ def test_verified_media_preview_rejects_size_mismatch_before_opening(tmp_path, m
     assert result is False
     assert opened == []
     assert len(errors) == 1
+
+
+def test_verified_media_preview_rejects_non_media_attachment(tmp_path, monkeypatch):
+    import hashlib
+
+    source = tmp_path / "unexpected.exe"
+    payload = b"MZ" + b"not an approved channel media file"
+    source.write_bytes(payload)
+    opened = []
+    errors = []
+    monkeypatch.setattr(desktop.os, "startfile", lambda path: opened.append(path), raising=False)
+    monkeypatch.setattr(desktop.messagebox, "showerror", lambda *args, **kwargs: errors.append(args))
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+
+    result = app._open_verified_media_preview(
+        {
+            "path": str(source),
+            "name": source.name,
+            "size": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        },
+        parent=object(),
+    )
+
+    assert result is False
+    assert opened == []
+    assert len(errors) == 1
+    assert "رسانه‌های مجاز" in errors[0][1]

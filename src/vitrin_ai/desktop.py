@@ -31,6 +31,7 @@ from .channel_analytics import (
     summarize_public_channel,
 )
 from .eitaayar import EitaaYarClient, EitaaYarTokenStore, EitaaYarError
+from .media import detect_media_mime
 from .local_time import local_wall_time_to_aware
 
 
@@ -3163,6 +3164,8 @@ class VitrinApp:
             if not path.is_file():
                 raise ValueError("رسانه تأییدشده دیگر یک فایل معتبر نیست.")
             payload = path.read_bytes()
+            if detect_media_mime(path.name, payload) is None:
+                raise ValueError("قالب یا امضای فایل جزو رسانه‌های مجاز ویترین نیست؛ بازکردن مسدود شد.")
             if len(payload) != expected_size:
                 raise ValueError("اندازه فایل با نسخه تأییدشده یکسان نیست؛ پیش‌نمایش مسدود شد.")
             actual_sha256 = hashlib.sha256(payload).hexdigest()
