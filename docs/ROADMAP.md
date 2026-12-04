@@ -12,27 +12,29 @@ The earlier M0–M7 roadmap below is retained as historical planning context. It
 
 ## Verified source state
 
-- Published preview source and package version: `0.3.63`, tag `v0.3.63`, release commit `aa3896d21ac20084aafb8ee5aa65da0244d00a4e`.
-- Published Windows asset: [Vitrin.exe v0.3.63](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.63/Vitrin.exe), 15,152,941 bytes; SHA-256 `e173987c9e23b878ae891b06571b455eb6b28e77e7de5208b0ff1ca6caac6ca4`.
-- Verification for the release commit: Linux CI 251 passed / 3 skipped; Windows tests 253 passed / 1 skipped; PyInstaller single-file build and 15-second startup smoke test succeeded. See [CI run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47329222568) and [Windows build/release run](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47329222953). These are repository CI/build results, not proof of live Eitaa delivery.
+- Published preview source and package version: `0.3.65`, tag `v0.3.65`, release commit `9d14669b556c839eeb7570db45c06b66048a59c7`.
+- Published Windows asset: [Vitrin.exe v0.3.65](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.65/Vitrin.exe), 15,171,573 bytes; SHA-256 `84b5e8d63be40a6a133cd53b7c53865dead1dd86da9dac5f08528761fd6d4822`.
+- Verification on the exact release commit: Linux CI 266 passed / 3 skipped (run [47334005306](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47334005306)); Windows tests 268 passed / 1 skipped, PyInstaller one-file packaging and 15-second startup smoke test succeeded (run [47334005531](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47334005531)). These are repository CI/build results, not proof of live Eitaa delivery.
+- The v0.3.65 one-click content cycle reads a bounded public-channel snapshot (when a public username is configured), summarizes observed view counts and lexical content-pillar coverage, gathers bounded public research, and prepares one structured draft for owner review. If public-channel reading fails or no username is configured, the mission continues with explicit missing-evidence limitations rather than inventing channel analytics.
+- ChatGPT Web remains a manual owner-mediated workflow: the owner submits the prepared prompt and returns the response. The final JSON draft is accepted only when its structure, artifact integrity, stage completeness and source-URL membership pass validation. This does not constitute independent factual verification.
+- Topic-pillar grouping is lexical/keyword-based, not semantic classification. Public post snapshots are bounded and may not represent the full archive; unknown view counts are not treated as zero.
 - The active desktop scope is channel content, channel management, content marketing and market research only. Legacy business/project and private-message records are retained for data preservation but excluded from active UI execution and AI dispatch.
 - The default channel profile is seeded only with explicit owner-approved identity, audience, voice, content pillars and prohibited topics. CTA and format preferences remain blank rather than guessed.
 - Groq production model selection is restricted to GPT-OSS 120B and GPT-OSS 20B. Retired Llama 3.1/3.3 models and Preview models are excluded; unknown or legacy model IDs fall back to GPT-OSS 120B.
-- EitaaYar connection status distinguishes missing token, saved destination, no-send verification, and the still-unverified bot admin permission. The v0.3.62 no-send result is bound to the exact token SHA-256 fingerprint and settings revision; stale asynchronous results cannot restore a previous verification. In v0.3.63, immediate send, schedule creation and scheduled dispatch all enforce that same token-bound check. Live authenticated delivery and public visibility on the owner's actual channel remain unverified.
+- EitaaYar connection status distinguishes missing token, saved destination, no-send verification, and the still-unverified bot admin permission. The no-send result is bound to the exact token SHA-256 fingerprint and settings revision; stale asynchronous results cannot restore a previous verification. Immediate send, schedule creation and scheduled dispatch enforce the same token-bound check. Live authenticated delivery and public visibility on the owner's actual channel remain unverified.
 - Media publication checks the returned caption against the approved caption when the API includes it; a mismatch is marked ambiguous and is never automatically retried.
 - Scheduled publication creation is blocked until the saved EitaaYar token, configured public channel and successful no-send channel verification all match.
-- ChatGPT Web remains a manual owner-mediated workflow. Groq is optional and gated by explicit provider/privacy consent; neither path should be described as unrestricted unattended execution.
 - Eitaa, public research and web-provider navigation reuse Firefox only after the running session reports the exact Vitrin-AI profile path. A different profile is refused.
 - The app and local publication calendar require the owner's Windows machine to remain running and online at the scheduled time. A local timer is not an always-on cloud scheduler.
 - Local scheduled wall-clock times are resolved with the operating system's target-date timezone rules; nonexistent spring-forward times and ambiguous fall-back times are rejected.
 
 ## Remaining acceptance gates
-1. [x] Publish the v0.3.63 Windows EXE from the versioned release commit and verify its downloadable asset size and SHA-256 digest.
-2. [x] Run the full Linux and Windows test suites and packaged-startup smoke test for the published v0.3.63 source.
+1. [x] Publish the v0.3.65 Windows EXE from the versioned release commit and verify its downloadable asset size and SHA-256 digest.
+2. [x] Run the full Linux and Windows test suites and packaged-startup smoke test for the published v0.3.65 source.
 3. [ ] On the owner's machine, verify Firefox/Eitaa Web connection diagnostics without reading private content.
 4. [ ] With the owner's token, verify EitaaYar `getMe`; separately authorize one low-risk test publication to the exact intended channel and inspect the resulting public post manually.
 5. [ ] Run the Groq synthetic-only connection/quality test only if the owner has genuinely accepted every privacy, retention and free-tier gate. This is optional; ChatGPT Web remains the no-API path.
-6. [ ] Verify the end-to-end channel workflow on the owner's machine: public research → topic selection → draft → revision/media → QA → exact owner approval → publication → local record and analytics.
+6. [ ] Verify the v0.3.65 one-click content cycle on the owner's machine: public-channel snapshot → public research → topic ranking/selection → structured draft → source-membership and QA review → content-library import → exact owner approval → publication → local record and analytics.
 7. [x] Keep unverified capabilities visibly marked as unverified; do not treat mocks, unit tests or successful package builds as live acceptance.
 ---
 
