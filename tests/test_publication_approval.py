@@ -113,7 +113,7 @@ def test_verified_media_preview_blocks_changed_file_without_opening(tmp_path, mo
 
     source = tmp_path / "approved.png"
     approved = b"\x89PNG\r\n\x1a\n" + b"approved media bytes"
-    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"changed media bytes")
+    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"modified media bytes")
     opened = []
     errors = []
     monkeypatch.setattr(desktop.os, "startfile", lambda path: opened.append(path), raising=False)
