@@ -23,7 +23,7 @@ Private inbox reading, private-message classification, personal replies, direct 
 - Browser: installed Firefox with a dedicated `Vitrin-AI` profile. The owner signs in manually. Browser cookies, passwords, tokens and private profile storage must never be read or exported.
 - The app and local scheduler stop when the PC is off or asleep. No always-on host or 24/7 operation is claimed.
 - The cloud Worker/PWA scaffold is legacy exploration, not the selected runtime.
-- Current source/package version: `0.3.62` (preview). The published Windows asset is [Vitrin.exe v0.3.63](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.63/Vitrin.exe), 15,152,941 bytes; SHA-256 `e173987c9e23b878ae891b06571b455eb6b28e77e7de5208b0ff1ca6caac6ca4`. Linux CI: 251 passed / 3 skipped; Windows tests: 253 passed / 1 skipped; packaged-startup smoke test passed. These checks do not prove live account permissions or public post delivery.
+- Current source/package version: `0.3.63` (preview). The published Windows asset is [Vitrin.exe v0.3.63](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.63/Vitrin.exe), 15,152,941 bytes; SHA-256 `e173987c9e23b878ae891b06571b455eb6b28e77e7de5208b0ff1ca6caac6ca4`. Linux CI: 251 passed / 3 skipped; Windows tests: 253 passed / 1 skipped; packaged-startup smoke test passed. These checks do not prove live account permissions or public post delivery.
 
 ## AI provider paths
 
