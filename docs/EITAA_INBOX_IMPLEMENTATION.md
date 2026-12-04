@@ -1,4 +1,4 @@
-# Eitaa connection and publishing boundaries — current source v0.3.55
+# Eitaa connection and publishing boundaries — current source v0.3.58
 
 ## Product scope
 
