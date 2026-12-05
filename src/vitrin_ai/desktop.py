@@ -1194,6 +1194,7 @@ class VitrinApp:
         profile = self.operations.get_channel_profile()
         fields = [
             ("channel_name", "نام و موضوع کانال", 2),
+            ("channel_description", "معرفی فعلی کانال (متن درباره/بیو)", 4),
             ("public_channel_username", "شناسه عمومی کانال در ایتا (اختیاری)", 2),
             ("audience", "مخاطبان هدف و نیازهای آن‌ها", 4),
             ("brand_voice", "لحن و شخصیت برند؛ چه‌طور بنویسیم؟", 4),
@@ -2085,7 +2086,7 @@ class VitrinApp:
                 return
             try:
                 for raw_path in selected:
-                    self.web_handoff.validate_attachment_path(raw_path)
+                    self.web_handoff.validate_attachment_path(raw_path, inspect_content=True)
             except WebAIHandoffError as exc:
                 messagebox.showwarning("مستند پشتیبانی‌نشده", str(exc), parent=window)
                 return

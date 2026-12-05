@@ -57,14 +57,21 @@ def test_prepare_handoff_contains_brief_and_verified_attachment(tmp_path):
 
 
 
-def test_validate_attachment_path_accepts_supported_formats_within_limits(tmp_path):
+def test_validate_attachment_path_accepts_supported_formats_with_content_inspection(tmp_path):
+    import zipfile
+
     text_file = tmp_path / "brand-guide.md"
     text_file.write_text("# راهنمای برند", encoding="utf-8")
     docx_file = tmp_path / "brand-guide.docx"
-    docx_file.write_bytes(b"PK")
+    xml = (
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        "<w:body><w:p><w:r><w:t>راهنمای برند</w:t></w:r></w:p></w:body></w:document>"
+    )
+    with zipfile.ZipFile(docx_file, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("word/document.xml", xml)
 
-    assert ChatGPTWebHandoff.validate_attachment_path(text_file) == text_file
-    assert ChatGPTWebHandoff.validate_attachment_path(docx_file) == docx_file
+    assert ChatGPTWebHandoff.validate_attachment_path(text_file, inspect_content=True) == text_file
+    assert ChatGPTWebHandoff.validate_attachment_path(docx_file, inspect_content=True) == docx_file
 
 
 def test_validate_attachment_path_rejects_unsupported_and_oversized_files(tmp_path):
@@ -78,6 +85,19 @@ def test_validate_attachment_path_rejects_unsupported_and_oversized_files(tmp_pa
     with pytest.raises(ChatGPTWebHandoffError, match="سقف ۲ مگابایت"):
         ChatGPTWebHandoff.validate_attachment_path(large_text)
 
+
+
+
+def test_validate_attachment_path_rejects_invalid_docx_and_non_utf8_text_before_mission_creation(tmp_path):
+    invalid_docx = tmp_path / "broken.docx"
+    invalid_docx.write_bytes(b"not a zip archive")
+    invalid_text = tmp_path / "broken.txt"
+    invalid_text.write_bytes(b"\\xff\\xfe\\x00")
+
+    with pytest.raises(ChatGPTWebHandoffError, match="ساختار DOCX معتبر نیست"):
+        ChatGPTWebHandoff.validate_attachment_path(invalid_docx, inspect_content=True)
+    with pytest.raises(ChatGPTWebHandoffError, match="UTF-8 معتبر"):
+        ChatGPTWebHandoff.validate_attachment_path(invalid_text, inspect_content=True)
 
 
 def test_content_reference_ui_starts_channel_content_and_validates_files():
@@ -94,7 +114,15 @@ def test_content_reference_ui_starts_channel_content_and_validates_files():
         for node in ast.walk(home)
     )
     assert any(
-        isinstance(node, ast.Attribute) and node.attr == "validate_attachment_path"
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "validate_attachment_path"
+        and any(
+            keyword.arg == "inspect_content"
+            and isinstance(keyword.value, ast.Constant)
+            and keyword.value.value is True
+            for keyword in node.keywords
+        )
         for node in ast.walk(intake)
     )
     assert any(
