@@ -22,7 +22,7 @@ from . import __version__
 from .workflow import WorkflowEngine, WorkflowError
 from .operations import BusinessOperations, OperationsError
 from .web_handoff import WebAIHandoff, WebAIHandoffError
-from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAPISecretStore, PRIMARY_MODEL, EVALUATION_ONLY_MODELS
+from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAPISecretStore, PRIMARY_MODEL, FAST_MODEL, EVALUATION_ONLY_MODELS
 from .missions import MissionManager, MissionError, MISSION_SCOPES, SUPPORTED_MISSION_SCOPES
 from .mission_executor import GroqMissionExecutor, MissionExecutionError
 from .research import ResearchError, build_channel_research_queries, collect_market_research, collect_market_pages, persist_research_results
@@ -53,6 +53,10 @@ def _validate_final_draft_review_metadata(
     final_stage = stage_results[-1]
     gate = final_stage.get("quality_gate")
     review = gate.get("draft_semantic_review") if isinstance(gate, dict) else None
+    draft_model = final_stage.get("model")
+    review_model = review.get("model") if isinstance(review, dict) else None
+    unmapped_count = review.get("unmapped_assertion_count") if isinstance(review, dict) else None
+    allowed_models = {PRIMARY_MODEL, FAST_MODEL}
     if (
         not isinstance(review, dict)
         or review.get("status") not in {
@@ -61,12 +65,16 @@ def _validate_final_draft_review_metadata(
         }
         or review.get("semantic_entailment_verified") is not False
         or review.get("owner_review_required") is not True
-        or review.get("unmapped_assertion_count") != 0
+        or type(unmapped_count) is not int
+        or unmapped_count != 0
         or review.get("findings") != []
         or review.get("review_method") != "alternate-production-model"
-        or not isinstance(review.get("model"), str)
-        or not review.get("model")
-        or final_stage.get("draft_semantic_review_model") != review.get("model")
+        or not isinstance(draft_model, str)
+        or draft_model not in allowed_models
+        or not isinstance(review_model, str)
+        or review_model not in allowed_models
+        or draft_model == review_model
+        or final_stage.get("draft_semantic_review_model") != review_model
     ):
         raise OperationsError(
             "بازبینی مدل دوم برای ادعاهای متن نهایی ثبت نشده یا معتبر نیست؛ پیش‌نویس وارد کتابخانه نشد."
