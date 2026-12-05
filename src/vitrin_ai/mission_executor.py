@@ -965,9 +965,9 @@ class GroqMissionExecutor:
                 ledger_content, final_page_records = self._load_s02_evidence_for_final_draft(mission)
                 final_review_text = selected_draft["body"]
                 if selected_draft["cta"]:
-                    final_review_text += "\\n\\nCTA: " + selected_draft["cta"]
+                    final_review_text += "\n\nCTA: " + selected_draft["cta"]
                 if selected_draft["hashtags"]:
-                    final_review_text += "\\n\\nHashtags: " + " ".join(selected_draft["hashtags"])
+                    final_review_text += "\n\nHashtags: " + " ".join(selected_draft["hashtags"])
                 final_review = self._review_final_draft_semantics(
                     final_review_text,
                     ledger_content,
