@@ -406,15 +406,15 @@ def validate_semantic_review(
                 "message": f"بازبین دوم درباره پشتیبانی ادعای شماره {index} مطمئن نیست: {entry['reason']}",
             })
 
-    if len(unlisted_claims) > 20:
+    if len(unlisted_claims) > 10:
         findings.append({
             "severity": "blocker",
             "code": "too_many_unlisted_claims",
-            "message": "بازبین دوم بیش از ۲۰ ادعای factual ثبت‌نشده پیدا کرده است؛ مرحله تحقیق باید بازبینی شود.",
+            "message": "بازبین دوم بیش از ۱۰ ادعای factual ثبت‌نشده پیدا کرده است؛ مرحله تحقیق باید بازبینی شود.",
         })
     valid_unlisted_count = 0
     seen_unlisted: set[tuple[str, str, str]] = set()
-    for entry in unlisted_claims[:20]:
+    for entry in unlisted_claims[:10]:
         if not isinstance(entry, dict) or set(entry) != {
             "source_url", "claim", "evidence_quote", "reason"
         }:
