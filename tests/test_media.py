@@ -60,3 +60,49 @@ def test_validate_media_payload_enforces_pixel_budget():
     Image.new("RGB", (3500, 3500), "white").save(stream, format="PNG")
     with pytest.raises(MediaValidationError, match="۱۲ مگاپیکسل"):
         validate_media_payload("oversized.png", stream.getvalue())
+
+
+
+def _mp4_box(box_type, body, *, extended=False):
+    if extended:
+        size = 16 + len(body)
+        return (1).to_bytes(4, "big") + box_type + size.to_bytes(8, "big") + body
+    size = 8 + len(body)
+    return size.to_bytes(4, "big") + box_type + body
+
+
+def _valid_mp4():
+    ftyp = _mp4_box(b"ftyp", b"isom" + b"\\x00\\x00\\x00\\x00" + b"isom")
+    moov = _mp4_box(b"moov", b"mvhd\\x00\\x00\\x00\\x00", extended=True)
+    mdat = _mp4_box(b"mdat", b"sample-frame-data")
+    return ftyp + moov + mdat
+
+
+def test_validate_media_payload_accepts_structurally_complete_mp4():
+    from vitrin_ai.media import validate_media_payload
+
+    assert validate_media_payload("clip.mp4", _valid_mp4(), expected_mime="video/mp4") == "video/mp4"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        _mp4_box(b"ftyp", b"isom\\x00\\x00\\x00\\x00isom") + _mp4_box(b"mdat", b"data"),
+        _valid_mp4()[:-4],
+        b"\\x00\\x00\\x00\\x64ftypisom",
+    ],
+)
+def test_validate_media_payload_rejects_incomplete_mp4_container(payload):
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    with pytest.raises(MediaValidationError):
+        validate_media_payload("broken.mp4", payload)
+
+
+def test_validate_media_payload_checks_pdf_terminal_structure():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    valid_pdf = b"%PDF-1.7\\n1 0 obj\\n<< /Type /Catalog >>\\nendobj\\nstartxref\\n9\\n%%EOF\\n"
+    assert validate_media_payload("document.pdf", valid_pdf) == "application/pdf"
+    with pytest.raises(MediaValidationError, match="نشانگرهای پایانی PDF"):
+        validate_media_payload("truncated.pdf", b"%PDF-1.7\\n1 0 obj\\n<<>>\\nendobj\\n")
