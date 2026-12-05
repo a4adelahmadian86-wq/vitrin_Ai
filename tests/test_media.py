@@ -31,3 +31,32 @@ def test_detect_media_mime_accepts_matching_file_signatures(filename, payload, e
 )
 def test_detect_media_mime_rejects_mismatched_or_unsupported_files(filename, payload):
     assert detect_media_mime(filename, payload) is None
+
+
+
+def test_validate_media_payload_rejects_corrupt_image_with_matching_header():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    with pytest.raises(MediaValidationError, match="رمزگشایی نشد"):
+        validate_media_payload("broken.png", b"\x89PNG\r\n\x1a\n" + b"not a real PNG")
+
+
+def test_validate_media_payload_decodes_valid_png_and_checks_expected_mime():
+    import io
+    from PIL import Image
+    from vitrin_ai.media import validate_media_payload
+
+    stream = io.BytesIO()
+    Image.new("RGB", (4, 3), (20, 40, 60)).save(stream, format="PNG")
+    assert validate_media_payload("good.png", stream.getvalue(), expected_mime="image/png") == "image/png"
+
+
+def test_validate_media_payload_enforces_pixel_budget():
+    import io
+    from PIL import Image
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    stream = io.BytesIO()
+    Image.new("RGB", (3500, 3500), "white").save(stream, format="PNG")
+    with pytest.raises(MediaValidationError, match="۱۲ مگاپیکسل"):
+        validate_media_payload("oversized.png", stream.getvalue())

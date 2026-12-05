@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .media import detect_media_mime
+from .media import MediaValidationError, validate_media_payload
 
 
 API_ORIGIN = "https://eitaayar.ir"
@@ -207,12 +207,12 @@ class EitaaYarClient:
                 raise EitaaYarPreflightError(
                     "بایت‌های فایل با رسانه تأییدشده یکسان نیست؛ فایل پس از تأیید تغییر کرده و ارسال مسدود شد."
                 )
-        mime = detect_media_mime(path.name, content)
-        if mime is None:
+        try:
+            mime = validate_media_payload(path.name, content)
+        except MediaValidationError as exc:
             raise EitaaYarPreflightError(
-                "محتوای واقعی فایل با پسوند آن سازگار نیست یا قالب رسانه پشتیبانی نمی‌شود؛ "
-                "فایل معتبر JPG/PNG/WEBP/GIF، MP4 یا PDF انتخاب کن."
-            )
+                f"{exc} فایل تصویر پیش از ارسال کامل رمزگشایی و بررسی شد؛ MP4 و PDF فقط امضای فایل دارند."
+            ) from exc
         boundary = "----VitrinAI" + uuid.uuid4().hex
         # Never place an owner-controlled filename in a MIME header.
         upload_name = _safe_upload_filename(path.name)

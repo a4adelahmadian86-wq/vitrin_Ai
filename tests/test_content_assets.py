@@ -1,9 +1,25 @@
+import io
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from vitrin_ai.operations import BusinessOperations, OperationsError
 from vitrin_ai.store import Store
+
+
+def _image_bytes(image_format, color=(20, 40, 60)):
+    stream = io.BytesIO()
+    Image.new("RGB", (4, 3), color).save(stream, format=image_format)
+    return stream.getvalue()
+
+
+def _png_bytes(color=(20, 40, 60)):
+    return _image_bytes("PNG", color)
+
+
+def _jpeg_bytes(color=(20, 40, 60)):
+    return _image_bytes("JPEG", color)
 
 
 def make_operations(tmp_path, monkeypatch):
@@ -20,7 +36,7 @@ def test_content_asset_is_copied_hashed_and_listed(tmp_path, monkeypatch):
     store, operations, draft_id = make_operations(tmp_path, monkeypatch)
     try:
         source = tmp_path / "cover.png"
-        source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"test image payload")
+        source.write_bytes(_png_bytes())
         asset_id = operations.add_content_asset(draft_id, source)
         assets = operations.list_content_assets(draft_id)
         assert len(assets) == 1
@@ -28,7 +44,7 @@ def test_content_asset_is_copied_hashed_and_listed(tmp_path, monkeypatch):
         assert asset["id"] == asset_id
         assert asset["name"] == "cover.png"
         assert Path(asset["stored_path"]).is_file()
-        assert Path(asset["stored_path"]).read_bytes() == b"\x89PNG\r\n\x1a\n" + b"test image payload"
+        assert Path(asset["stored_path"]).read_bytes() == _png_bytes()
         assert operations.verify_content_asset(asset)
         assert asset["sha256"]
     finally:
@@ -56,7 +72,7 @@ def test_content_asset_verification_rejects_mismatched_mime_metadata(tmp_path, m
     store, operations, draft_id = make_operations(tmp_path, monkeypatch)
     try:
         source = tmp_path / "cover.png"
-        source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"test image payload")
+        source.write_bytes(_png_bytes())
         operations.add_content_asset(draft_id, source)
         asset = operations.list_content_assets(draft_id)[0]
         assert operations.verify_content_asset(asset)
@@ -81,12 +97,12 @@ def test_content_asset_tampering_is_detected_and_delete_removes_it(tmp_path, mon
     store, operations, draft_id = make_operations(tmp_path, monkeypatch)
     try:
         source = tmp_path / "photo.jpg"
-        source.write_bytes(b"\xff\xd8\xff" + b"test jpeg payload")
+        source.write_bytes(_jpeg_bytes())
         asset_id = operations.add_content_asset(draft_id, source)
         asset = operations.list_content_assets(draft_id)[0]
         Path(asset["stored_path"]).write_bytes(b"tampered")
         assert not operations.verify_content_asset(asset)
-        Path(asset["stored_path"]).write_bytes(b"\xff\xd8\xff" + b"test jpeg payload")
+        Path(asset["stored_path"]).write_bytes(_jpeg_bytes())
         operations.delete_content_asset(asset_id)
         assert operations.list_content_assets(draft_id) == []
         assert not Path(asset["stored_path"]).exists()
@@ -102,7 +118,7 @@ def test_adding_or_removing_media_invalidates_previous_content_qa(tmp_path, monk
         assert operations.get_content_draft(draft_id)["qa_status"] == "passed"
 
         source = tmp_path / "cover.png"
-        source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"test image payload")
+        source.write_bytes(_png_bytes())
         asset_id = operations.add_content_asset(draft_id, source)
         assert operations.get_content_draft(draft_id)["qa_status"] == "draft"
 
@@ -249,5 +265,18 @@ def test_visual_brief_rejects_non_text_and_oversized_values(tmp_path, monkeypatc
             operations.update_content_draft(
                 draft_id, title="عنوان", body="متن", visual_brief="x" * 2501
             )
+    finally:
+        store.close()
+
+
+
+def test_content_asset_rejects_corrupt_image_with_matching_signature(tmp_path, monkeypatch):
+    store, operations, draft_id = make_operations(tmp_path, monkeypatch)
+    try:
+        source = tmp_path / "broken.png"
+        source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"not a real image")
+        with pytest.raises(OperationsError, match="رمزگشایی نشد"):
+            operations.add_content_asset(draft_id, source)
+        assert operations.list_content_assets(draft_id) == []
     finally:
         store.close()
