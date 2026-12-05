@@ -424,6 +424,11 @@ def test_channel_content_final_draft_contract_uses_real_prompt_newlines(tmp_path
         assert "[[VITRIN_SELECTED_TOPIC_DRAFT]]\n{" in prompt
         assert "[[/VITRIN_SELECTED_TOPIC_DRAFT]]\n" in prompt
         assert '"visual_brief": "..."' in prompt
+        assert "پرامپت آماده کپی برای ابزار تولید" in prompt
+        assert "متن جایگزین دسترس‌پذیر (alt text)" in prompt
+        assert "متن فارسی را داخل تصویر رسم کند" in prompt
+        assert "این‌ها پیشنهاد تولیدند، نه ادعای محدودیت رسمی ایتا" in prompt
+        assert "وانمود نکن فایل رسانه واقعاً تولید یا ذخیره شده است" in prompt
         assert "تولید دستی تصویر/ویدئو" in prompt
         assert "این فعلاً توسط کارفرما نبوده و خودمون فرضی ساختیم" in prompt
         assert r"\n## قرارداد الزامی تحویل پیش‌نویس نهایی کانال" not in prompt
