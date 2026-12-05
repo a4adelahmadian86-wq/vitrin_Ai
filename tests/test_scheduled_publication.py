@@ -1,4 +1,6 @@
 import io
+from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -8,8 +10,6 @@ def _png_bytes(color=(20, 40, 60)):
     stream = io.BytesIO()
     Image.new("RGB", (4, 3), color).save(stream, format="PNG")
     return stream.getvalue()
-from datetime import datetime, timedelta
-from pathlib import Path
 
 from vitrin_ai import desktop
 from vitrin_ai.operations import BusinessOperations, OperationsError

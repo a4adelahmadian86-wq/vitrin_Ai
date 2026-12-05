@@ -327,3 +327,14 @@ def test_token_destination_and_message_argument_errors_are_preflight_failures(tm
     with pytest.raises(EitaaYarPreflightError, match="timestamp مثبت"):
         client.send_message("my_channel", "متن معتبر", date=0)
     assert opener.request is None
+
+
+
+def test_send_file_rejects_corrupt_image_before_network_request(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    opener = FakeOpener()
+    source = tmp_path / "broken.png"
+    source.write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + b"not a real image")
+    with pytest.raises(EitaaYarPreflightError, match="رمزگشایی نشد"):
+        EitaaYarClient(token, opener=opener).send_file("my_channel", source)
+    assert opener.request is None

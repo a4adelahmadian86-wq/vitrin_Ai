@@ -260,3 +260,16 @@ def test_visual_brief_rejects_non_text_and_oversized_values(tmp_path, monkeypatc
             )
     finally:
         store.close()
+
+
+
+def test_content_asset_rejects_corrupt_image_with_matching_signature(tmp_path, monkeypatch):
+    store, operations, draft_id = make_operations(tmp_path, monkeypatch)
+    try:
+        source = tmp_path / "broken.png"
+        source.write_bytes(b"\\x89PNG\\r\\n\\x1a\\n" + b"not a real image")
+        with pytest.raises(OperationsError, match="رمزگشایی نشد"):
+            operations.add_content_asset(draft_id, source)
+        assert operations.list_content_assets(draft_id) == []
+    finally:
+        store.close()
