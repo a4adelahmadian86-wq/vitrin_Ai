@@ -364,7 +364,7 @@ def _validate_visual_brief(value: object, approved_copy: str) -> str:
     if ratio not in {"1:1", "4:5", "9:16", "16:9"}:
         raise ValueError("نسبت تصویر بریف باید یکی از 1:1، 4:5، 9:16 یا 16:9 باشد.")
     dimensions = re.fullmatch(
-        r"\\s*(\\d{3,4})\\s*[x×]\\s*(\\d{3,4})\\s*(?:px)?\\s*",
+        r"\s*(\d{3,4})\s*[x×]\s*(\d{3,4})\s*(?:px)?\s*",
         fields["ابعاد پیشنهادی فایل"],
         flags=re.IGNORECASE,
     )
