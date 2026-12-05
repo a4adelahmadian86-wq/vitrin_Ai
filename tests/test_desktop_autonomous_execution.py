@@ -325,7 +325,21 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
                 "title": "تولید پیش‌نویس",
                 "artifact_path": str(final_path),
                 "artifact_sha256": hashlib.sha256(final_bytes).hexdigest(),
-                "quality_gate": {"status": "passed"},
+                "draft_semantic_review_model": "openai/gpt-oss-120b",
+                "quality_gate": {
+                    "status": "passed",
+                    "draft_semantic_review": {
+                        "status": "no_factual_assertions_review_required",
+                        "assertion_count": 0,
+                        "supported_count": 0,
+                        "unmapped_assertion_count": 0,
+                        "findings": [],
+                        "semantic_entailment_verified": False,
+                        "owner_review_required": True,
+                        "review_method": "alternate-production-model",
+                        "model": "openai/gpt-oss-120b",
+                    },
+                },
             },
         ],
     }
@@ -400,3 +414,36 @@ def test_groq_draft_library_import_does_not_promote_unverified_leads_when_no_cla
     assert captured["sources"] == ["mission://mission-1"]
     assert lead_url not in captured["sources"]
     assert supported_url not in captured["sources"]
+
+
+
+def test_groq_draft_library_import_requires_final_draft_semantic_review(tmp_path):
+    app, result, captured, supported_url, lead_url = _delivery_fixture(
+        tmp_path, draft_sources=[]
+    )
+    del result["stages"][-1]["quality_gate"]["draft_semantic_review"]
+
+    with pytest.raises(desktop.OperationsError, match="بازبینی مدل دوم برای ادعاهای متن نهایی"):
+        app._save_delivery_to_content_library("mission-1", result)
+
+    assert captured == {}
+
+
+def test_groq_draft_library_import_rejects_unmapped_final_draft_assertions(tmp_path):
+    app, result, captured, supported_url, lead_url = _delivery_fixture(
+        tmp_path, draft_sources=[]
+    )
+    result["stages"][-1]["quality_gate"]["draft_semantic_review"].update({
+        "status": "blocked",
+        "unmapped_assertion_count": 1,
+        "findings": [{
+            "severity": "blocker",
+            "code": "unmapped_draft_assertion",
+            "message": "ادعای بدون پشتوانه",
+        }],
+    })
+
+    with pytest.raises(desktop.OperationsError, match="بازبینی مدل دوم برای ادعاهای متن نهایی"):
+        app._save_delivery_to_content_library("mission-1", result)
+
+    assert captured == {}
