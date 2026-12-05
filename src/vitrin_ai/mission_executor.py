@@ -285,7 +285,7 @@ class GroqMissionExecutor:
                 if research_stage_id == "S02"
                 else "در پایان، موارد قابل راستی‌آزمایی و مجهولات را فهرست کن.\n\n"
             )
-            f"# مأموریت: {mission['title']}\n"
+            + f"# مأموریت: {mission['title']}\n"
             f"حوزه: {MISSION_SCOPES.get(mission['scope'], mission['scope'])}\n"
             f"شرح: {mission['brief'] or 'شرح تکمیلی ارائه نشده است.'}\n\n"
             f"# مرحله {index + 1}: {title}\n"
