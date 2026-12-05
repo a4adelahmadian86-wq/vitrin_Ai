@@ -2181,20 +2181,22 @@ class VitrinApp:
             if not selected:
                 return
             try:
-                for raw_path in selected:
-                    self.web_handoff.validate_attachment_path(raw_path, inspect_content=True)
+                total_chars = self.web_handoff.measure_attachment_context(list(selected))
             except WebAIHandoffError as exc:
                 messagebox.showwarning("مستند پشتیبانی‌نشده", str(exc), parent=window)
                 return
             attachments[:] = list(selected)
-            files_label.configure(text="، ".join(Path(path).name for path in attachments))
+            files_label.configure(
+                text=f"{'، '.join(Path(path).name for path in attachments)} — "
+                     f"مجموع متن: {total_chars:,} نویسه"
+            )
 
         file_row = ttk.Frame(form, style="Panel.TFrame")
         file_row.pack(fill="x", pady=(8, 8))
         ttk.Button(file_row, text="افزودن مستندات", command=choose_files).pack(side="right")
         ttk.Label(
             file_row,
-            text="DOCX تا ۲۰ مگابایت؛ فایل متنی UTF-8 تا ۲ مگابایت",
+            text="DOCX تا ۲۰ مگابایت؛ متن UTF-8 تا ۲ مگابایت؛ هر فایل ۴۰هزار و مجموع ۱۰۰هزار نویسه",
             style="Muted.TLabel",
         ).pack(side="right", padx=10)
         ttk.Label(

@@ -75,15 +75,12 @@ class WebAIHandoff:
                     opened_size = os.fstat(handle.fileno()).st_size
                     if opened_size != size:
                         raise WebAIHandoffError("فایل هنگام اعتبارسنجی تغییر کرد؛ دوباره انتخابش کن.")
-                    if suffix == ".docx":
-                        cls._extract_docx(handle, archive_size=opened_size)
-                    else:
-                        raw = handle.read(limit + 1)
-                        if len(raw) > limit:
-                            raise WebAIHandoffError(
-                                f"فایل «{path.name}» از سقف {limit_label} پردازش امن بزرگ‌تر است."
-                            )
-                        raw.decode("utf-8-sig")
+                    text = cls._extract_attachment_text(handle, suffix, opened_size)
+                if len(text) > cls.MAX_FILE_CHARS:
+                    raise WebAIHandoffError(
+                        f"متن استخراج‌شده از فایل «{path.name}» بیش از "
+                        f"{cls.MAX_FILE_CHARS:,} نویسه است؛ فایل را کوتاه یا بخش‌بندی کن."
+                    )
             except WebAIHandoffError:
                 raise
             except UnicodeError as exc:
@@ -91,6 +88,49 @@ class WebAIHandoff:
             except (OSError, ValueError) as exc:
                 raise WebAIHandoffError(f"اعتبارسنجی محتوای فایل «{path.name}» ناموفق بود.") from exc
         return path
+
+    @classmethod
+    def _extract_attachment_text(cls, handle, suffix: str, file_size: int) -> str:
+        if suffix == ".docx":
+            return cls._extract_docx(handle, archive_size=file_size)
+        raw = handle.read(cls.MAX_TEXT_FILE_BYTES + 1)
+        if len(raw) > cls.MAX_TEXT_FILE_BYTES:
+            raise WebAIHandoffError("فایل متنی از سقف ۲ مگابایت پردازش امن بزرگ‌تر است.")
+        return raw.decode("utf-8-sig")
+
+    @classmethod
+    def measure_attachment_context(cls, raw_paths: list[str | Path]) -> int:
+        total_chars = 0
+        for raw_path in raw_paths:
+            path = cls.validate_attachment_path(raw_path)
+            suffix = path.suffix.lower()
+            try:
+                expected_size = path.stat().st_size
+                with path.open("rb") as handle:
+                    opened_size = os.fstat(handle.fileno()).st_size
+                    if opened_size != expected_size:
+                        raise WebAIHandoffError(
+                            f"فایل «{path.name}» هنگام اعتبارسنجی تغییر کرد؛ دوباره انتخابش کن."
+                        )
+                    text = cls._extract_attachment_text(handle, suffix, opened_size)
+            except WebAIHandoffError:
+                raise
+            except UnicodeError as exc:
+                raise WebAIHandoffError("فایل متنی باید با کدگذاری UTF-8 معتبر باشد.") from exc
+            except (OSError, ValueError) as exc:
+                raise WebAIHandoffError(f"خواندن فایل «{path.name}» ناموفق بود.") from exc
+            if len(text) > cls.MAX_FILE_CHARS:
+                raise WebAIHandoffError(
+                    f"متن استخراج‌شده از فایل «{path.name}» بیش از "
+                    f"{cls.MAX_FILE_CHARS:,} نویسه است؛ فایل را کوتاه یا بخش‌بندی کن."
+                )
+            total_chars += len(text)
+            if total_chars > cls.MAX_TOTAL_CONTEXT:
+                raise WebAIHandoffError(
+                    f"مجموع متن مستندات از سقف {cls.MAX_TOTAL_CONTEXT:,} نویسه بیشتر است؛ "
+                    "تعداد یا حجم فایل‌ها را کاهش بده."
+                )
+        return total_chars
 
     @staticmethod
     def _hash_stream(handle) -> tuple[str, int]:
@@ -162,14 +202,12 @@ class WebAIHandoff:
                         type(expected_size) is not int or actual_size != expected_size
                     ):
                         raise WebAIHandoffError(f"اندازه فایل پس از ثبت تغییر کرده است: {item['name']}")
-                    if suffix == ".docx":
-                        text = self._extract_docx(handle, archive_size=actual_size)
-                    else:
-                        handle.seek(0)
-                        raw = handle.read(self.MAX_TEXT_FILE_BYTES + 1)
-                        if len(raw) > self.MAX_TEXT_FILE_BYTES:
-                            raise WebAIHandoffError("فایل متنی از سقف ۲ مگابایت پردازش امن بزرگ‌تر است.")
-                        text = raw.decode("utf-8-sig")
+                    text = self._extract_attachment_text(handle, suffix, actual_size)
+                    if len(text) > self.MAX_FILE_CHARS:
+                        raise WebAIHandoffError(
+                            f"متن استخراج‌شده از فایل «{item['name']}» بیش از "
+                            f"{self.MAX_FILE_CHARS:,} نویسه است؛ فایل را کوتاه یا بخش‌بندی کن."
+                        )
                     final_hash, final_size = self._hash_stream(handle)
                     if final_hash != actual_hash or final_size != actual_size:
                         raise WebAIHandoffError(f"فایل هنگام استخراج متن تغییر کرد: {item['name']}")
@@ -177,10 +215,12 @@ class WebAIHandoff:
                 raise
             except (OSError, UnicodeError, ValueError) as exc:
                 raise WebAIHandoffError(f"خواندن امن فایل «{item['name']}» ناموفق بود.") from exc
-            text = text[:self.MAX_FILE_CHARS]
             total += len(text)
             if total > self.MAX_TOTAL_CONTEXT:
-                raise WebAIHandoffError("حجم متن مستندات از سقف امن پردازش این نسخه بیشتر است.")
+                raise WebAIHandoffError(
+                    f"مجموع متن مستندات از سقف {self.MAX_TOTAL_CONTEXT:,} نویسه بیشتر است؛ "
+                    "تعداد یا حجم فایل‌ها را کاهش بده."
+                )
             chunks.append(f"\n--- سند: {item['name']} ---\n{text}")
         return "\n".join(chunks)
 
