@@ -177,3 +177,57 @@ def test_claim_ledger_rejects_inference_based_only_on_search_snippet():
     )
     assert result["status"] == "blocked"
     assert any(item["code"] == "inference_requires_captured_page" for item in result["findings"])
+
+
+
+def _ledger_with_factual_claim():
+    return """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"گزارش می‌گوید رشد سالانه ۱۲ درصد بوده است","source_url":"https://example.com/report","evidence_quote":"این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است","kind":"direct_observation"}],"limitations":[]} 
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+
+
+def test_semantic_review_accepts_second_model_support_but_never_calls_it_verified():
+    from vitrin_ai.quality import validate_semantic_review
+
+    review = """[[VITRIN_SEMANTIC_REVIEW]]
+{"reviews":[{"claim_index":1,"verdict":"supported","reason":"متن صفحه همان شاخص و مقدار را صریحاً بیان می‌کند."}]}
+[[/VITRIN_SEMANTIC_REVIEW]]"""
+    result = validate_semantic_review(review, _ledger_with_factual_claim())
+    assert result["status"] == "model_supported_review_required"
+    assert result["semantic_entailment_verified"] is False
+    assert result["owner_review_required"] is True
+
+
+@pytest.mark.parametrize("verdict", ["unsupported", "uncertain"])
+def test_semantic_review_blocks_unsupported_or_uncertain_claims(verdict):
+    from vitrin_ai.quality import validate_semantic_review
+
+    review = f"""[[VITRIN_SEMANTIC_REVIEW]]
+{{"reviews":[{{"claim_index":1,"verdict":"{verdict}","reason":"شاهد برای همه اجزای ادعا کافی نیست."}}]}}
+[[/VITRIN_SEMANTIC_REVIEW]]"""
+    result = validate_semantic_review(review, _ledger_with_factual_claim())
+    assert result["status"] == "blocked"
+    assert result["semantic_entailment_verified"] is False
+
+
+def test_semantic_review_blocks_missing_claim_verdict_and_free_prose():
+    from vitrin_ai.quality import validate_semantic_review
+
+    review = """نتیجه: تأیید شد
+[[VITRIN_SEMANTIC_REVIEW]]
+{"reviews":[]}
+[[/VITRIN_SEMANTIC_REVIEW]]"""
+    result = validate_semantic_review(review, _ledger_with_factual_claim())
+    assert result["status"] == "blocked"
+    assert any(item["code"] == "invalid_semantic_review" for item in result["findings"])
+
+
+def test_semantic_review_is_not_called_for_unverified_leads_only():
+    from vitrin_ai.quality import validate_semantic_review
+
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"سرنخ اولیه","source_url":"https://example.com/search","evidence_quote":"این فقط یک snippet کوتاه از نتیجه جست‌وجو است","kind":"unverified_lead"}],"limitations":[]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    result = validate_semantic_review("", ledger)
+    assert result["status"] == "not_required"
+    assert result["review_count"] == 0

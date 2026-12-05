@@ -108,10 +108,10 @@ def validate_claim_evidence(
             source_texts.setdefault(url, []).append(("direct_observation", quote))
 
     claims = payload["claims"]
-    if len(claims) > 40:
+    if len(claims) > 20:
         findings.append({
             "severity": "blocker", "code": "too_many_claims",
-            "message": "دفتر شواهد بیش از ۴۰ ادعا دارد و باید به چند بخش محدود و قابل‌بازبینی تقسیم شود.",
+            "message": "دفتر شواهد بیش از ۲۰ ادعا دارد؛ برای بازبینی معنایی ایمن آن را به بخش‌های کوچک‌تر تقسیم کن.",
         })
     checked = 0
     for index, claim in enumerate(claims, start=1):
@@ -239,4 +239,154 @@ def validate_stage_output(
         "claim_evidence": claim_evidence,
         "owner_review_required": True,
         "independent_fact_check": False,
+    }
+
+
+
+_SEMANTIC_REVIEW_OPEN = "[[VITRIN_SEMANTIC_REVIEW]]"
+_SEMANTIC_REVIEW_CLOSE = "[[/VITRIN_SEMANTIC_REVIEW]]"
+
+
+def parse_claim_ledger(content: str) -> tuple[dict[str, Any] | None, str]:
+    """Public parser used to prepare a bounded second-model evidence review."""
+    return _parse_claim_ledger(content)
+
+
+def validate_semantic_review(
+    review_content: str, ledger_content: str
+) -> dict[str, Any]:
+    """Validate a second-model verdict for every factual claim; never call it proof."""
+    ledger, ledger_error = _parse_claim_ledger(ledger_content)
+    if ledger_error or ledger is None:
+        return {
+            "status": "blocked",
+            "findings": [{
+                "severity": "blocker",
+                "code": "invalid_claim_evidence_ledger",
+                "message": ledger_error or "دفتر شواهد ادعا قابل‌خواندن نیست.",
+            }],
+            "semantic_entailment_verified": False,
+            "owner_review_required": True,
+        }
+
+    expected_indices = {
+        index
+        for index, claim in enumerate(ledger["claims"], start=1)
+        if isinstance(claim, dict)
+        and claim.get("kind") in {"direct_observation", "inference"}
+    }
+    if not expected_indices:
+        return {
+            "status": "not_required",
+            "findings": [],
+            "review_count": 0,
+            "semantic_entailment_verified": False,
+            "owner_review_required": True,
+        }
+
+    findings: list[dict[str, str]] = []
+    if (
+        review_content.count(_SEMANTIC_REVIEW_OPEN) != 1
+        or review_content.count(_SEMANTIC_REVIEW_CLOSE) != 1
+    ):
+        return {
+            "status": "blocked",
+            "findings": [{
+                "severity": "blocker",
+                "code": "invalid_semantic_review",
+                "message": "بازبینی مدل دوم نشانگرهای دقیق و یکتا ندارد.",
+            }],
+            "semantic_entailment_verified": False,
+            "owner_review_required": True,
+        }
+    open_at = review_content.index(_SEMANTIC_REVIEW_OPEN)
+    start = open_at + len(_SEMANTIC_REVIEW_OPEN)
+    end = review_content.index(_SEMANTIC_REVIEW_CLOSE)
+    close_end = end + len(_SEMANTIC_REVIEW_CLOSE)
+    if end <= start or review_content[:open_at].strip() or review_content[close_end:].strip():
+        return {
+            "status": "blocked",
+            "findings": [{
+                "severity": "blocker",
+                "code": "invalid_semantic_review",
+                "message": "بازبینی مدل دوم نباید متن آزاد بیرون از JSON داشته باشد.",
+            }],
+            "semantic_entailment_verified": False,
+            "owner_review_required": True,
+        }
+    try:
+        payload = json.loads(review_content[start:end].strip())
+    except (TypeError, ValueError):
+        payload = None
+    if not isinstance(payload, dict) or set(payload) != {"reviews"} or not isinstance(payload.get("reviews"), list):
+        findings.append({
+            "severity": "blocker",
+            "code": "invalid_semantic_review",
+            "message": "ساختار JSON بازبینی معنایی معتبر نیست.",
+        })
+        reviews: list[Any] = []
+    else:
+        reviews = payload["reviews"]
+
+    received: dict[int, dict[str, Any]] = {}
+    for entry in reviews:
+        if not isinstance(entry, dict) or set(entry) != {"claim_index", "verdict", "reason"}:
+            findings.append({
+                "severity": "blocker",
+                "code": "invalid_semantic_review_entry",
+                "message": "هر نتیجه بازبینی باید دقیقاً claim_index، verdict و reason داشته باشد.",
+            })
+            continue
+        index = entry.get("claim_index")
+        verdict = entry.get("verdict")
+        reason = entry.get("reason")
+        if (
+            not isinstance(index, int)
+            or isinstance(index, bool)
+            or index not in expected_indices
+            or index in received
+            or verdict not in {"supported", "unsupported", "uncertain"}
+            or not isinstance(reason, str)
+            or not reason.strip()
+            or len(reason) > 500
+        ):
+            findings.append({
+                "severity": "blocker",
+                "code": "invalid_semantic_review_entry",
+                "message": "شماره ادعا، verdict یا توضیح بازبینی معنایی معتبر نیست.",
+            })
+            continue
+        received[index] = entry
+
+    missing = expected_indices - set(received)
+    if missing:
+        findings.append({
+            "severity": "blocker",
+            "code": "missing_semantic_review",
+            "message": "بازبینی مدل دوم برای همه ادعاهای factual انجام نشده است.",
+        })
+    for index, entry in received.items():
+        verdict = entry["verdict"]
+        if verdict == "unsupported":
+            findings.append({
+                "severity": "blocker",
+                "code": "semantic_review_unsupported",
+                "message": f"بازبین دوم ادعای شماره {index} را فاقد پشتیبانی کافی دانست: {entry['reason']}",
+            })
+        elif verdict == "uncertain":
+            findings.append({
+                "severity": "blocker",
+                "code": "semantic_review_uncertain",
+                "message": f"بازبین دوم درباره پشتیبانی ادعای شماره {index} مطمئن نیست: {entry['reason']}",
+            })
+
+    blockers = [item for item in findings if item["severity"] == "blocker"]
+    return {
+        "status": "blocked" if blockers else "model_supported_review_required",
+        "findings": findings,
+        "review_count": len(received),
+        "supported_count": sum(item["verdict"] == "supported" for item in received.values()),
+        "semantic_entailment_verified": False,
+        "owner_review_required": True,
+        "review_method": "alternate-production-model",
     }

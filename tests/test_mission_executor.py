@@ -434,3 +434,53 @@ def test_channel_content_final_draft_contract_uses_real_prompt_newlines(tmp_path
         assert r"\n## قرارداد الزامی تحویل پیش‌نویس نهایی کانال" not in prompt
     finally:
         store.close()
+
+
+
+def test_s02_semantic_review_uses_alternate_approved_model_for_page_claims():
+    from vitrin_ai.ai_provider import FAST_MODEL, PRIMARY_MODEL
+
+    class ReviewProvider:
+        def __init__(self):
+            self.call = None
+
+        def selected_model(self):
+            return PRIMARY_MODEL
+
+        def complete(self, **kwargs):
+            self.call = kwargs
+            return {
+                "model": FAST_MODEL,
+                "content": (
+                    "[[VITRIN_SEMANTIC_REVIEW]]\n"
+                    + json.dumps({
+                        "reviews": [{
+                            "claim_index": 1,
+                            "verdict": "supported",
+                            "reason": "متن صفحه همان مقدار را صریحاً ثبت کرده است.",
+                        }],
+                    }, ensure_ascii=False)
+                    + "\n[[/VITRIN_SEMANTIC_REVIEW]]"
+                ),
+                "usage": {"prompt_tokens": 120, "completion_tokens": 80, "total_tokens": 200},
+            }
+
+    provider = ReviewProvider()
+    executor = GroqMissionExecutor.__new__(GroqMissionExecutor)
+    executor.provider = provider
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"گزارش می‌گوید رشد سالانه ۱۲ درصد بوده است","source_url":"https://example.com/report","evidence_quote":"این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است","kind":"direct_observation"}],"limitations":[]} 
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    result = executor._review_s02_semantics(
+        ledger,
+        [{
+            "url": "https://example.com/report",
+            "visible_text": "مقدمه. این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است. پایان.",
+        }],
+    )
+    assert provider.call["task_type"] == "quality_review"
+    assert provider.call["evaluation_model"] == FAST_MODEL
+    assert result["model"] == FAST_MODEL
+    assert result["result"]["status"] == "model_supported_review_required"
+    assert result["result"]["semantic_entailment_verified"] is False
+    assert result["usage"]["total_tokens"] == 200
