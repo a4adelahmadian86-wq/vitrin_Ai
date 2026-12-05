@@ -280,11 +280,12 @@ class BusinessOperations:
 
 
     CHANNEL_PROFILE_FIELDS = (
-        "channel_name", "public_channel_username", "audience", "brand_voice", "content_pillars",
+        "channel_name", "channel_description", "public_channel_username", "audience", "brand_voice", "content_pillars",
         "forbidden_topics", "default_cta", "format_preferences",
     )
     CHANNEL_PROFILE_LABELS = {
         "channel_name": "نام و موضوع کانال",
+        "channel_description": "معرفی فعلی کانال (متن درباره/بیو)",
         "public_channel_username": "شناسه عمومی کانال در ایتا (اختیاری)",
         "audience": "مخاطبان هدف",
         "brand_voice": "لحن و شخصیت برند",
@@ -297,6 +298,7 @@ class BusinessOperations:
     def get_channel_profile(self) -> dict[str, str]:
         legacy_defaults = {
             "channel_name": "ویترین خلاق",
+            "channel_description": "",
             "public_channel_username": "vitrin_Ai",
             "audience": (
                 "اولویت جذب مشتریان دارای نیاز و توان پرداخت؛ صاحبان کسب‌وکار و مدیران "

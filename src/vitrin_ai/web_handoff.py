@@ -43,7 +43,9 @@ class WebAIHandoff:
         self.output_root = Path(output_root)
 
     @classmethod
-    def validate_attachment_path(cls, raw_path: str | Path) -> Path:
+    def validate_attachment_path(
+        cls, raw_path: str | Path, *, inspect_content: bool = False
+    ) -> Path:
         path = Path(raw_path).expanduser()
         suffix = path.suffix.lower()
         if suffix == ".docx":
@@ -67,6 +69,27 @@ class WebAIHandoff:
             raise WebAIHandoffError(
                 f"فایل «{path.name}» از سقف {limit_label} پردازش امن بزرگ‌تر است."
             )
+        if inspect_content:
+            try:
+                with path.open("rb") as handle:
+                    opened_size = os.fstat(handle.fileno()).st_size
+                    if opened_size != size:
+                        raise WebAIHandoffError("فایل هنگام اعتبارسنجی تغییر کرد؛ دوباره انتخابش کن.")
+                    if suffix == ".docx":
+                        cls._extract_docx(handle, archive_size=opened_size)
+                    else:
+                        raw = handle.read(limit + 1)
+                        if len(raw) > limit:
+                            raise WebAIHandoffError(
+                                f"فایل «{path.name}» از سقف {limit_label} پردازش امن بزرگ‌تر است."
+                            )
+                        raw.decode("utf-8-sig")
+            except WebAIHandoffError:
+                raise
+            except UnicodeError as exc:
+                raise WebAIHandoffError("فایل متنی باید با کدگذاری UTF-8 معتبر باشد.") from exc
+            except (OSError, ValueError) as exc:
+                raise WebAIHandoffError(f"اعتبارسنجی محتوای فایل «{path.name}» ناموفق بود.") from exc
         return path
 
     @staticmethod
