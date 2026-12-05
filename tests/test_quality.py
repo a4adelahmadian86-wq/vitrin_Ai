@@ -40,12 +40,19 @@ def test_s02_blocks_uncited_findings_when_approved_sources_are_available():
 
 
 def test_s02_approved_sources_are_not_marked_as_independently_verified():
+    content = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"گزارش یک شاخص را ثبت کرده است","source_url":"https://approved.example/report","evidence_quote":"این گزارش شاخص نمونه را ثبت می‌کند","kind":"direct_observation"}],"limitations":[]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
     result = validate_stage_output(
         "S02",
-        "گزارش مستند بر پایه https://approved.example/report",
+        content,
         {"https://approved.example/report"},
+        page_records=[{
+            "url": "https://approved.example/report",
+            "visible_text": "این گزارش شاخص نمونه را ثبت می‌کند.",
+        }],
     )
-    assert result["status"] == "passed"
+    assert result["status"] == "traceable_review_required"
     assert result["independent_fact_check"] is False
     assert result["owner_review_required"] is True
 

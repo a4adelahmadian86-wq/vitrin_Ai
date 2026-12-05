@@ -222,9 +222,8 @@ def validate_stage_output(
                 "severity": "blocker", "code": "source_without_evidence",
                 "message": "در نبود منبع ثبت‌شده، خروجی S02 نباید URL یا منبع ادعا کند.",
             })
-        if source_records or page_records:
-            claim_evidence = validate_claim_evidence(text, source_records, page_records)
-            findings.extend(claim_evidence["findings"])
+        claim_evidence = validate_claim_evidence(text, source_records, page_records)
+        findings.extend(claim_evidence["findings"])
 
     blockers = [item for item in findings if item["severity"] == "blocker"]
     status = "blocked" if blockers else ("review_required" if stage_id == "S14" else "passed")

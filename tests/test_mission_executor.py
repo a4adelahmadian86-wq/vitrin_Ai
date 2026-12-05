@@ -20,9 +20,19 @@ class FakeProvider:
 
     def complete(self, **kwargs):
         self.calls.append(kwargs)
+        content = "# نتیجه\n\nاین یک خروجی آزمایشی است."
+        if kwargs.get("task_type") == "research":
+            content = (
+                "[[VITRIN_CLAIM_EVIDENCE]]\n"
+                + json.dumps({
+                    "claims": [],
+                    "limitations": ["این یک خروجی آزمایشی است؛ در این آزمون منبع عمومی ثبت نشده است."],
+                }, ensure_ascii=False)
+                + "\n[[/VITRIN_CLAIM_EVIDENCE]]"
+            )
         return {
             "model": "openai/gpt-oss-120b",
-            "content": "# نتیجه\n\nاین یک خروجی آزمایشی است.",
+            "content": content,
             "usage": {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30},
         }
 
