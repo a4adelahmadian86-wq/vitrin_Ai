@@ -298,7 +298,20 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
         def complete(self, **kwargs):
             response = super().complete(**kwargs)
             if kwargs["task_type"] == "research":
-                response["content"] += "\nمنبع ثبت‌شده: https://example.com/trends"
+                response["content"] = (
+                    "دفتر شواهد تحقیق\n"
+                    "[[VITRIN_CLAIM_EVIDENCE]]\n"
+                    + json.dumps({
+                        "claims": [{
+                            "claim": "یک سرنخ اولیه درباره روند محتوا",
+                            "source_url": "https://example.com/trends",
+                            "evidence_quote": "سرنخ عمومی و تأییدنشده",
+                            "kind": "unverified_lead",
+                        }],
+                        "limitations": ["snippet به‌تنهایی واقعیت را اثبات نمی‌کند"],
+                    }, ensure_ascii=False)
+                    + "\n[[/VITRIN_CLAIM_EVIDENCE]]"
+                )
             return response
 
     provider = CitingProvider()
@@ -309,7 +322,10 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
     result = executor.execute(mission_id, approved_scope_sha256=digest)
     assert provider.calls[1]["task_type"] == "research"
     assert "https://example.com/trends" in provider.calls[1]["prompt"]
+    assert "VITRIN_CLAIM_EVIDENCE" in provider.calls[1]["prompt"]
     assert result["stages"][1]["stage_id"] == "S02"
+    assert result["stages"][1]["quality_gate"]["status"] == "traceable_review_required"
+    assert result["stages"][1]["quality_gate"]["claim_evidence"]["semantic_entailment_verified"] is False
     assert "- تحقیق S02:" in Path(result["artifact_path"]).read_text(encoding="utf-8")
     assert result["stage_count"] == len(missions.get(mission_id)["plan"])
     store.close()

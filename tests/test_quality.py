@@ -54,3 +54,61 @@ def test_s14_always_requires_owner_review_even_when_static_checks_pass():
     result = validate_stage_output("S14", "گزارش کنترل کیفیت آماده بررسی است.")
     assert result["status"] == "review_required"
     assert result["independent_fact_check"] is False
+
+
+
+def test_claim_ledger_accepts_exact_quote_from_captured_page_but_keeps_owner_review():
+    from vitrin_ai.quality import validate_claim_evidence
+
+    content = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"گزارش می‌گوید رشد ثبت‌شده بوده است","source_url":"https://example.com/report","evidence_quote":"در این گزارش رشد سالانه ۱۲ درصد ثبت شده است","kind":"direct_observation"}],"limitations":[]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    result = validate_claim_evidence(
+        content, [],
+        [{"url": "https://example.com/report", "visible_text": "مقدمه. در این گزارش رشد سالانه ۱۲ درصد ثبت شده است. پایان."}],
+    )
+    assert result["status"] == "traceable_review_required"
+    assert result["traceable_claim_count"] == 1
+    assert result["semantic_entailment_verified"] is False
+    assert result["owner_review_required"] is True
+
+
+def test_claim_ledger_rejects_invented_quote():
+    from vitrin_ai.quality import validate_claim_evidence
+
+    content = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"ادعای ساخته‌شده","source_url":"https://example.com/report","evidence_quote":"این نقل‌قول در صفحه وجود ندارد","kind":"direct_observation"}],"limitations":[]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    result = validate_claim_evidence(
+        content, [],
+        [{"url": "https://example.com/report", "visible_text": "متن واقعی صفحه که چیز دیگری می‌گوید."}],
+    )
+    assert result["status"] == "blocked"
+    assert any(item["code"] == "evidence_quote_not_found" for item in result["findings"])
+
+
+def test_claim_ledger_does_not_promote_search_snippet_to_direct_fact():
+    from vitrin_ai.quality import validate_claim_evidence
+
+    content = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"یک ادعای factual","source_url":"https://example.com/search","evidence_quote":"این فقط یک snippet کوتاه از نتیجه جست‌وجو است","kind":"direct_observation"}],"limitations":[]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    result = validate_claim_evidence(
+        content,
+        [{"url": "https://example.com/search", "snippet": "این فقط یک snippet کوتاه از نتیجه جست‌وجو است"}],
+        [],
+    )
+    assert result["status"] == "blocked"
+    assert any(item["code"] == "snippet_misrepresented_as_fact" for item in result["findings"])
+
+
+def test_s02_with_registered_sources_requires_claim_ledger():
+    from vitrin_ai.quality import validate_stage_output
+
+    result = validate_stage_output(
+        "S02", "یافته‌ای با URL https://example.com/report",
+        {"https://example.com/report"},
+        source_records=[{"url": "https://example.com/report", "snippet": "سرنخ ثبت‌شده"}],
+    )
+    assert result["status"] == "blocked"
+    assert any(item["code"] == "invalid_claim_evidence_ledger" for item in result["findings"])

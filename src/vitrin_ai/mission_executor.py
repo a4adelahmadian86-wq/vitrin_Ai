@@ -237,6 +237,32 @@ class GroqMissionExecutor:
                 "تعهد، انتشار و تماس بیرونی فقط پیشنهاد هستند و باید WAITING_FOR_OWNER_DECISION "
                 "بمانند. مراحل بعدی را فقط به‌صورت مشروط و بدون فرض تصویب بنویس.\n\n"
             )
+        research_stage_id = (
+            "S02"
+            if mission["scope"] in CHANNEL_RESEARCH_STAGE_INDEX
+            and index == CHANNEL_RESEARCH_STAGE_INDEX[mission["scope"]]
+            else ""
+        )
+        claim_evidence_guidance = ""
+        if research_stage_id == "S02":
+            claim_evidence_guidance = (
+                "\n## قرارداد الزامی دفتر شواهد ادعا برای S02\n"
+                "برای هر ادعای factual، عدد، تاریخ، مقایسه یا گزاره درباره بازار/رقیب، یک مدخل مستقل بساز. "
+                "هر مدخل باید claim، source_url، evidence_quote و kind داشته باشد. "
+                "evidence_quote باید نقل‌قول عیناً و پیوسته از متن ثبت‌شده همان URL باشد؛ نقل‌قول را بازنویسی نکن. "
+                "kind فقط یکی از direct_observation، unverified_lead یا inference باشد. "
+                "direct_observation فقط وقتی مجاز است که نقل‌قول از متن صفحه عمومی ثبت‌شده باشد، نه snippet جست‌وجو. "
+                "snippet فقط می‌تواند unverified_lead باشد و نباید به‌عنوان واقعیت قطعی گزارش شود. "
+                "inference باید صریحاً استنباط معرفی شود و نقل‌قول مبنای آن را داشته باشد. "
+                "اگر شواهد کافی نیست claims را خالی بگذار و کمبود را در limitations بنویس. "
+                "هیچ ادعای factual خارج از claims ننویس؛ توضیح فرایند و محدودیت‌ها مجاز است. "
+                "دفتر را دقیقاً یک‌بار در انتهای پاسخ، با JSON معتبر و بدون Markdown داخل نشانگرها قرار بده.\n"
+                "[[VITRIN_CLAIM_EVIDENCE]]\n"
+                '{"claims":[{"claim":"...","source_url":"https://...","evidence_quote":"نقل‌قول دقیق","kind":"direct_observation"}],"limitations":[]}\n'
+                "[[/VITRIN_CLAIM_EVIDENCE]]\n"
+                "این کنترل فقط عضویت URL و وجود عین نقل‌قول در متن ذخیره‌شده را می‌سنجد؛ "
+                "پشتیبانی معنایی نقل‌قول از ادعا را اثبات نمی‌کند و بازبینی مالک الزامی است.\n"
+            )
         return (
             "نقش تو متخصص اجرایی مرحله‌ای ویترین خلاق است. فقط همین مرحله را انجام بده؛ "
             "خروجی باید قابل استفاده در مرحله بعد، ساختاریافته و فارسی باشد. "
@@ -260,6 +286,7 @@ class GroqMissionExecutor:
                     ) else ""
                 ),
             )
+            + claim_evidence_guidance
             + content_draft_guidance
             + "## خروجی مراحل قبلی (متن تولیدشده توسط همین اجرای AI، نه مدرک مستقل)\n"
             f"{context or 'مرحله اول است؛ خروجی قبلی وجود ندارد.'}\n\n"
@@ -423,14 +450,18 @@ class GroqMissionExecutor:
                 else ""
             )
             approved_urls: set[str] = set()
+            source_records: list[dict[str, Any]] = []
+            page_records: list[dict[str, Any]] = []
             if stage_id == "S02":
+                source_records = self.missions.list_research_sources(mission_id)
+                page_records = self.missions.list_research_pages(mission_id)
                 approved_urls = {
-                    item["url"] for item in (
-                        self.missions.list_research_sources(mission_id)
-                        + self.missions.list_research_pages(mission_id)
-                    )
+                    item["url"] for item in (source_records + page_records)
                 }
-            quality_gate = validate_stage_output(stage_id, content, approved_urls)
+            quality_gate = validate_stage_output(
+                stage_id, content, approved_urls,
+                source_records=source_records, page_records=page_records,
+            )
             if quality_gate["status"] == "blocked":
                 codes = ", ".join(item["code"] for item in quality_gate["findings"]
                                   if item["severity"] == "blocker")
