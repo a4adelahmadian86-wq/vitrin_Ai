@@ -810,6 +810,7 @@ class GroqMissionExecutor:
             source_urls=source_urls,
         )
         result["model"] = actual_model
+        result["page_snapshot_sha256"] = research_page_snapshot_sha256(page_records)
         usage = response.get("usage") or {}
         return {
             "result": result,
