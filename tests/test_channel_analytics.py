@@ -22,22 +22,22 @@ def _visual_brief(
     audio="",
 ):
     value = (
-        f"نوع رسانه: {media_type}\\n"
-        "هدف ارتباطی: معرفی کاربردهای عملی هوش مصنوعی\\n"
-        "سوژه اصلی: میز کار ساده با یک لپ‌تاپ\\n"
-        "ترکیب‌بندی: قاب عمودی با سوژه در مرکز و فضای خلوت در بالا\\n"
-        f"نسبت تصویر: {ratio}\\n"
-        f"ابعاد پیشنهادی فایل: {dimensions}\\n"
-        "پرامپت آماده کپی: یک تصویر مینیمال با نور نرم و پس‌زمینه روشن بساز؛ بدون نوشته داخل تصویر.\\n"
-        "پالت رنگ: آبی و خاکستری خنثی با کنتراست مناسب\\n"
-        f"متن دقیق روی رسانه: {overlay}\\n"
-        "فضای امن متن فارسی: نیاز نیست\\n"
-        "متن جایگزین: میز کار ساده با لپ‌تاپ در فضای روشن\\n"
-        f"نماها/فریم‌ها: {scenes}\\n"
+        f"نوع رسانه: {media_type}\n"
+        "هدف ارتباطی: معرفی کاربردهای عملی هوش مصنوعی\n"
+        "سوژه اصلی: میز کار ساده با یک لپ‌تاپ\n"
+        "ترکیب‌بندی: قاب عمودی با سوژه در مرکز و فضای خلوت در بالا\n"
+        f"نسبت تصویر: {ratio}\n"
+        f"ابعاد پیشنهادی فایل: {dimensions}\n"
+        "پرامپت آماده کپی: یک تصویر مینیمال با نور نرم و پس‌زمینه روشن بساز؛ بدون نوشته داخل تصویر.\n"
+        "پالت رنگ: آبی و خاکستری خنثی با کنتراست مناسب\n"
+        f"متن دقیق روی رسانه: {overlay}\n"
+        "فضای امن متن فارسی: نیاز نیست\n"
+        "متن جایگزین: میز کار ساده با لپ‌تاپ در فضای روشن\n"
+        f"نماها/فریم‌ها: {scenes}\n"
         "محدودیت‌ها: بدون لوگوی ساختگی، آمار یا سبک دارای حق نشر."
     )
     if audio:
-        value += f"\\nموسیقی/صدا: {audio}"
+        value += f"\nموسیقی/صدا: {audio}"
     return value
 
 
@@ -345,16 +345,16 @@ def test_extract_selected_topic_draft_rejects_overlay_text_not_in_approved_copy(
     payload = {
         "selected_topic": "موضوع",
         "title": "عنوان",
-        "body": "عنوان\\n\\nمتن عمومی پست",
+        "body": "عنوان\n\nمتن عمومی پست",
         "cta": "نظر خود را بنویسید",
         "hashtags": [],
         "source_urls": [],
         "visual_brief": _visual_brief(overlay="تخفیف قطعی ۵۰ درصدی"),
     }
     wrapped = (
-        "[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+        "[[VITRIN_SELECTED_TOPIC_DRAFT]]\n"
         + json.dumps(payload, ensure_ascii=False)
-        + "\\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+        + "\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
     )
     with pytest.raises(ValueError, match="متن روی رسانه باید عیناً"):
         extract_selected_topic_draft(wrapped)
@@ -364,13 +364,13 @@ def test_extract_selected_topic_draft_rejects_dimensions_that_do_not_match_ratio
     payload = {
         "selected_topic": "موضوع",
         "title": "عنوان",
-        "body": "عنوان\\n\\nمتن عمومی پست",
+        "body": "عنوان\n\nمتن عمومی پست",
         "visual_brief": _visual_brief(ratio="4:5", dimensions="1080×1080 px"),
     }
     wrapped = (
-        "[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+        "[[VITRIN_SELECTED_TOPIC_DRAFT]]\n"
         + json.dumps(payload, ensure_ascii=False)
-        + "\\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+        + "\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
     )
     with pytest.raises(ValueError, match="ابعاد پیشنهادی فایل"):
         extract_selected_topic_draft(wrapped)
@@ -380,7 +380,7 @@ def test_extract_selected_topic_draft_requires_timed_scenes_for_video():
     payload = {
         "selected_topic": "موضوع",
         "title": "عنوان",
-        "body": "عنوان\\n\\nمتن عمومی پست",
+        "body": "عنوان\n\nمتن عمومی پست",
         "visual_brief": _visual_brief(
             media_type="ویدئوی کوتاه",
             ratio="9:16",
@@ -390,9 +390,9 @@ def test_extract_selected_topic_draft_requires_timed_scenes_for_video():
         ),
     }
     wrapped = (
-        "[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+        "[[VITRIN_SELECTED_TOPIC_DRAFT]]\n"
         + json.dumps(payload, ensure_ascii=False)
-        + "\\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+        + "\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
     )
     with pytest.raises(ValueError, match="۲ تا ۵ نمای زمان‌بندی‌شده"):
         extract_selected_topic_draft(wrapped)
@@ -402,23 +402,23 @@ def test_extract_selected_topic_draft_accepts_bounded_video_storyboard():
     payload = {
         "selected_topic": "موضوع",
         "title": "عنوان",
-        "body": "عنوان\\n\\nمتن عمومی پست",
+        "body": "عنوان\n\nمتن عمومی پست",
         "visual_brief": _visual_brief(
             media_type="ویدئوی کوتاه",
             ratio="9:16",
             dimensions="1080×1920 px",
             scenes=(
-                "\\n1) 0-2 ثانیه: نمایش مسئله در یک قاب ساده"
-                "\\n2) 2-5 ثانیه: نمایش راه‌حل با حرکت آرام دوربین"
-                "\\n3) 5-8 ثانیه: پایان با فضای خالی برای متن"
+                "\n1) 0-2 ثانیه: نمایش مسئله در یک قاب ساده"
+                "\n2) 2-5 ثانیه: نمایش راه‌حل با حرکت آرام دوربین"
+                "\n3) 5-8 ثانیه: پایان با فضای خالی برای متن"
             ),
             audio="صدای گفتار کوتاه و بدون موسیقی دارای حق نشر",
         ),
     }
     wrapped = (
-        "[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+        "[[VITRIN_SELECTED_TOPIC_DRAFT]]\n"
         + json.dumps(payload, ensure_ascii=False)
-        + "\\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+        + "\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
     )
     result = extract_selected_topic_draft(wrapped)
     assert "ویدئوی کوتاه" in result["visual_brief"]
