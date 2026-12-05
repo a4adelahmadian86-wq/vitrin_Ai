@@ -97,12 +97,12 @@ def test_content_asset_tampering_is_detected_and_delete_removes_it(tmp_path, mon
     store, operations, draft_id = make_operations(tmp_path, monkeypatch)
     try:
         source = tmp_path / "photo.jpg"
-        source.write_bytes(b"\xff\xd8\xff" + b"test jpeg payload")
+        source.write_bytes(_jpeg_bytes())
         asset_id = operations.add_content_asset(draft_id, source)
         asset = operations.list_content_assets(draft_id)[0]
         Path(asset["stored_path"]).write_bytes(b"tampered")
         assert not operations.verify_content_asset(asset)
-        Path(asset["stored_path"]).write_bytes(b"\xff\xd8\xff" + b"test jpeg payload")
+        Path(asset["stored_path"]).write_bytes(_jpeg_bytes())
         operations.delete_content_asset(asset_id)
         assert operations.list_content_assets(draft_id) == []
         assert not Path(asset["stored_path"]).exists()

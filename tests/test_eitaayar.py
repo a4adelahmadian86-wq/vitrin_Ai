@@ -253,10 +253,10 @@ def test_send_file_rejects_mismatched_returned_caption(tmp_path):
 @pytest.mark.parametrize(
     ("filename", "payload", "expected_mime"),
     [
-        ("cover.jpg", b"\xff\xd8\xff" + b"jpeg payload", "image/jpeg"),
-        ("cover.jpeg", b"\xff\xd8\xff" + b"jpeg payload", "image/jpeg"),
+        ("cover.jpg", _image_bytes("JPEG"), "image/jpeg"),
+        ("cover.jpeg", _image_bytes("JPEG"), "image/jpeg"),
         ("cover.png", _png_bytes(), "image/png"),
-        ("cover.webp", b"RIFF" + b"\x00\x00\x00\x00" + b"WEBP" + b"payload", "image/webp"),
+        ("cover.webp", _image_bytes("WEBP"), "image/webp"),
         ("animation.gif", _image_bytes("GIF"), "image/gif"),
         ("clip.mp4", b"\x00\x00\x00\x18ftypisom" + b"mp4 payload", "video/mp4"),
         ("guide.pdf", b"%PDF-1.7\n" + b"pdf payload", "application/pdf"),
