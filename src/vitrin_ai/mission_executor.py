@@ -875,6 +875,11 @@ class GroqMissionExecutor:
         semantic_review_usage = {
             "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0
         }
+        draft_semantic_review: dict[str, Any] | None = None
+        draft_semantic_review_model: str | None = None
+        draft_semantic_review_usage = {
+            "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0
+        }
         try:
             prompt = self._stage_prompt(
                 mission, index, title, self._prior_artifacts(mission_id)
@@ -928,6 +933,28 @@ class GroqMissionExecutor:
                 if semantic_review["status"] == "blocked":
                     quality_gate["status"] = "blocked"
                     quality_gate["findings"].extend(semantic_review["findings"])
+            if is_final_draft and quality_gate["status"] != "blocked":
+                try:
+                    selected_draft = extract_selected_topic_draft(content)
+                except Exception as exc:
+                    raise MissionExecutionError(
+                        "ساختار پیش‌نویس نهایی برای بازبینی ادعاهای factual معتبر نیست."
+                    ) from exc
+                ledger_content, final_page_records = self._load_s02_evidence_for_final_draft(mission)
+                final_review = self._review_final_draft_semantics(
+                    selected_draft["body"],
+                    ledger_content,
+                    final_page_records,
+                    selected_draft["source_urls"],
+                    model,
+                )
+                draft_semantic_review = final_review["result"]
+                draft_semantic_review_model = final_review["model"]
+                draft_semantic_review_usage = final_review["usage"]
+                quality_gate["draft_semantic_review"] = draft_semantic_review
+                if draft_semantic_review["status"] == "blocked":
+                    quality_gate["status"] = "blocked"
+                    quality_gate["findings"].extend(draft_semantic_review["findings"])
             if quality_gate["status"] == "blocked":
                 blockers = [
                     item for item in quality_gate["findings"]
@@ -953,8 +980,12 @@ class GroqMissionExecutor:
                 "- وضعیت راستی‌آزمایی: خروجی AI؛ شواهد مستقل محسوب نمی‌شود.\n"
                 f"- کنترل ایستای خروجی: {quality_label}؛ بازبینی مالک همچنان الزامی است.\n"
                 + (
-                    f"- بازبینی معنایی مدل دوم: {semantic_review['status']}؛ مدل: {semantic_review_model or 'نیازی نبود'}؛ تأیید مستقل واقعیت نیست.\n"
+                    f"- بازبینی معنایی مدل دوم در S02: {semantic_review['status']}؛ مدل: {semantic_review_model or 'نیازی نبود'}؛ تأیید مستقل واقعیت نیست.\n"
                     if semantic_review is not None else ""
+                )
+                + (
+                    f"- بازبینی ادعاهای متن نهایی: {draft_semantic_review['status']}؛ مدل: {draft_semantic_review_model or 'نامشخص'}؛ بازبینی مدل‌یار است.\n"
+                    if draft_semantic_review is not None else ""
                 )
                 + "- کنترل ایستا و بازبینی مدل دوم، صحت واقعی منبع یا حقیقت بیرونی ادعا را تأیید نمی‌کنند.\n"
                 + ("- S02 از منابع عمومی قابل‌مشاهده Firefox استفاده کرده؛ محتوا تأیید مستقل نشده است.\n"
@@ -972,12 +1003,26 @@ class GroqMissionExecutor:
                 "artifact_sha256": hashlib.sha256(artifact.read_bytes()).hexdigest(),
                 "model": model,
                 "usage": {
-                    "prompt_tokens": int(usage.get("prompt_tokens", 0) or 0) + semantic_review_usage["prompt_tokens"],
-                    "completion_tokens": int(usage.get("completion_tokens", 0) or 0) + semantic_review_usage["completion_tokens"],
-                    "total_tokens": int(usage.get("total_tokens", 0) or 0) + semantic_review_usage["total_tokens"],
+                    "prompt_tokens": (
+                        int(usage.get("prompt_tokens", 0) or 0)
+                        + semantic_review_usage["prompt_tokens"]
+                        + draft_semantic_review_usage["prompt_tokens"]
+                    ),
+                    "completion_tokens": (
+                        int(usage.get("completion_tokens", 0) or 0)
+                        + semantic_review_usage["completion_tokens"]
+                        + draft_semantic_review_usage["completion_tokens"]
+                    ),
+                    "total_tokens": (
+                        int(usage.get("total_tokens", 0) or 0)
+                        + semantic_review_usage["total_tokens"]
+                        + draft_semantic_review_usage["total_tokens"]
+                    ),
                 },
                 "semantic_review_model": semantic_review_model,
                 "semantic_review_usage": semantic_review_usage,
+                "draft_semantic_review_model": draft_semantic_review_model,
+                "draft_semantic_review_usage": draft_semantic_review_usage,
                 "quality_gate": quality_gate,
             }
             self.missions.db.execute(
@@ -1016,6 +1061,15 @@ class GroqMissionExecutor:
                     "model": semantic_review_model,
                     "usage": semantic_review_usage,
                     "findings": semantic_review.get("findings", [])[:20],
+                    "semantic_entailment_verified": False,
+                    "owner_review_required": True,
+                }
+            if draft_semantic_review is not None:
+                failure_event["draft_semantic_review"] = {
+                    "status": draft_semantic_review.get("status"),
+                    "model": draft_semantic_review_model,
+                    "usage": draft_semantic_review_usage,
+                    "findings": draft_semantic_review.get("findings", [])[:20],
                     "semantic_entailment_verified": False,
                     "owner_review_required": True,
                 }
