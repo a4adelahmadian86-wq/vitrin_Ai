@@ -1204,8 +1204,26 @@ class VitrinApp:
             ("format_preferences", "قالب‌ها، طول و ترجیحات انتشار", 3),
         ]
         editors = {}
-        body = ttk.Frame(window)
-        body.pack(fill="both", expand=True, padx=18, pady=6)
+        container = ttk.Frame(window)
+        container.pack(fill="both", expand=True, padx=18, pady=6)
+        canvas = tk.Canvas(
+            container, bg=BG, highlightthickness=0, borderwidth=0,
+        )
+        scrollbar = ttk.Scrollbar(container, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        body = ttk.Frame(canvas)
+        body_window = canvas.create_window((0, 0), window=body, anchor="nw")
+
+        def update_scroll_region(_event=None):
+            canvas.configure(scrollregion=canvas.bbox("all"))
+
+        def resize_profile_body(event):
+            canvas.itemconfigure(body_window, width=event.width)
+
+        body.bind("<Configure>", update_scroll_region)
+        canvas.bind("<Configure>", resize_profile_body)
         for key, label, height in fields:
             panel = ttk.Frame(body)
             panel.pack(fill="x", pady=4)

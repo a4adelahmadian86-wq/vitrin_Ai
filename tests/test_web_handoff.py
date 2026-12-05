@@ -436,3 +436,27 @@ def test_deliver_rejects_post_that_exceeds_limit_after_cta_and_hashtags(tmp_path
         assert manager.get(mission_id)["status"] == "waiting_for_web_response"
     finally:
         store.close()
+
+
+
+def test_channel_profile_editor_has_a_scrollable_body():
+    source = Path("src/vitrin_ai/desktop.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    editor = next(
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef) and node.name == "open_channel_profile"
+    )
+    assert any(
+        isinstance(node, ast.Attribute)
+        and node.attr == "Canvas"
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "tk"
+        for node in ast.walk(editor)
+    )
+    assert any(
+        isinstance(node, ast.Attribute)
+        and node.attr == "Scrollbar"
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "ttk"
+        for node in ast.walk(editor)
+    )
