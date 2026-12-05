@@ -442,8 +442,10 @@ class GroqMissionExecutor:
             })
 
         if not review_items and not page_items:
+            result = validate_semantic_review("", ledger_content, page_records=())
+            result["page_snapshot_sha256"] = research_page_snapshot_sha256(page_records)
             return {
-                "result": validate_semantic_review("", ledger_content, page_records=()),
+                "result": result,
                 "model": None,
                 "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
             }
