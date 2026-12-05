@@ -274,8 +274,8 @@ def test_send_file_rejects_mismatched_returned_caption(tmp_path):
         ("cover.png", _png_bytes(), "image/png"),
         ("cover.webp", _image_bytes("WEBP"), "image/webp"),
         ("animation.gif", _image_bytes("GIF"), "image/gif"),
-        ("clip.mp4", b"\x00\x00\x00\x18ftypisom" + b"mp4 payload", "video/mp4"),
-        ("guide.pdf", b"%PDF-1.7\n" + b"pdf payload", "application/pdf"),
+        ("clip.mp4", _mp4_bytes(), "video/mp4"),
+        ("guide.pdf", _pdf_bytes(), "application/pdf"),
     ],
 )
 def test_send_file_uploads_every_supported_media_type_with_matching_mime(
