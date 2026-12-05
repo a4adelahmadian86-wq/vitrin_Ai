@@ -1,7 +1,7 @@
-"""Bounded media signature and still-image decoding checks.
+"""Bounded media signature, container and still-image decoding checks.
 
 Image files are decoded within explicit pixel/frame budgets before storage or upload.
-MP4 and PDF remain signature-checked only; this is not malware scanning.
+MP4/PDF receive lightweight structural checks, not full decoding or malware scanning.
 """
 from __future__ import annotations
 
@@ -50,13 +50,57 @@ def detect_media_mime(filename: str | Path, payload: bytes) -> str | None:
     return mime if signature_matches(payload) else None
 
 
+def _validate_mp4_container(payload: bytes) -> None:
+    """Check top-level ISO-BMFF box boundaries and essential playable-media boxes."""
+    offset = 0
+    box_types: list[bytes] = []
+    while offset < len(payload):
+        remaining = len(payload) - offset
+        if remaining < 8 or len(box_types) >= 4096:
+            raise MediaValidationError("ساختار جعبه‌های MP4 ناقص یا بیش از حد پیچیده است.")
+        size = int.from_bytes(payload[offset:offset + 4], "big")
+        box_type = payload[offset + 4:offset + 8]
+        header_size = 8
+        if size == 1:
+            if remaining < 16:
+                raise MediaValidationError("سرآیند اندازه‌گسترش‌یافته MP4 ناقص است.")
+            size = int.from_bytes(payload[offset + 8:offset + 16], "big")
+            header_size = 16
+        elif size == 0:
+            size = remaining
+        if size < header_size or size > remaining:
+            raise MediaValidationError("اندازه یکی از جعبه‌های MP4 خارج از محدوده فایل است.")
+        if box_type == b"ftyp" and size < header_size + 8:
+            raise MediaValidationError("جعبه ftyp در MP4 اطلاعات برند کافی ندارد.")
+        if box_type in {b"mdat", b"moov", b"moof"} and size <= header_size:
+            raise MediaValidationError("یکی از جعبه‌های اصلی MP4 خالی است.")
+        box_types.append(box_type)
+        offset += size
+    if offset != len(payload):
+        raise MediaValidationError("پایان ساختار MP4 با اندازه فایل سازگار نیست.")
+    if b"ftyp" not in box_types[:4] or b"mdat" not in box_types:
+        raise MediaValidationError("جعبه شناسایی یا داده رسانه‌ای MP4 پیدا نشد.")
+    if not ({b"moov", b"moof"} & set(box_types)):
+        raise MediaValidationError("ساختار MP4 فاقد جعبه فهرست یا قطعه رسانه‌ای است.")
+
+
+def _validate_pdf_container(payload: bytes) -> None:
+    """Check the terminal markers of a PDF without claiming to parse its objects."""
+    if len(payload) < 20:
+        raise MediaValidationError("فایل PDF برای داشتن ساختار کامل بیش از حد کوتاه است.")
+    tail = payload[-4096:]
+    if b"startxref" not in tail or b"%%EOF" not in tail[-2048:]:
+        raise MediaValidationError("نشانگرهای پایانی PDF ناقص‌اند؛ احتمالاً فایل بریده شده است.")
+
+
 def validate_media_payload(
     filename: str | Path, payload: bytes, *, expected_mime: str | None = None
 ) -> str:
-    """Validate signatures and fully decode bounded still/animated image frames.
+    """Validate signatures, basic video/document containers and bounded images.
 
-    MP4/PDF receive signature checks only. Callers separately enforce file-size,
-    approved-hash, destination and owner-consent controls.
+    MP4/PDF receive lightweight structural checks, not full decoding or malware
+    scanning. Callers separately enforce file-size, approved-hash, destination
+    and owner-consent controls.
     """
     mime = detect_media_mime(filename, payload)
     if mime is None:
@@ -65,6 +109,12 @@ def validate_media_payload(
         )
     if expected_mime is not None and mime != expected_mime:
         raise MediaValidationError("نوع واقعی رسانه با MIME ثبت‌شده یکسان نیست.")
+    if mime == "video/mp4":
+        _validate_mp4_container(payload)
+        return mime
+    if mime == "application/pdf":
+        _validate_pdf_container(payload)
+        return mime
     expected_format = _IMAGE_FORMATS.get(mime)
     if expected_format is None:
         return mime

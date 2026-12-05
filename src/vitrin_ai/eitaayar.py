@@ -211,7 +211,7 @@ class EitaaYarClient:
             mime = validate_media_payload(path.name, content)
         except MediaValidationError as exc:
             raise EitaaYarPreflightError(
-                f"{exc} فایل تصویر پیش از ارسال کامل رمزگشایی و بررسی شد؛ MP4 و PDF فقط امضای فایل دارند."
+                f"{exc} فایل تصویر پیش از ارسال کامل رمزگشایی شد؛ MP4 و PDF فقط بررسی ساختاری محدود دارند و پویش بدافزار انجام نمی‌شود."
             ) from exc
         boundary = "----VitrinAI" + uuid.uuid4().hex
         # Never place an owner-controlled filename in a MIME header.
