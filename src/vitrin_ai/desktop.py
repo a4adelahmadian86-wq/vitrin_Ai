@@ -22,7 +22,7 @@ from . import __version__
 from .workflow import WorkflowEngine, WorkflowError
 from .operations import BusinessOperations, OperationsError
 from .web_handoff import WebAIHandoff, WebAIHandoffError
-from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAPISecretStore, PRIMARY_MODEL, EVALUATION_ONLY_MODELS
+from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAPISecretStore, PRIMARY_MODEL, FAST_MODEL, EVALUATION_ONLY_MODELS
 from .missions import MissionManager, MissionError, MISSION_SCOPES, SUPPORTED_MISSION_SCOPES
 from .mission_executor import GroqMissionExecutor, MissionExecutionError
 from .research import ResearchError, build_channel_research_queries, collect_market_research, collect_market_pages, persist_research_results
@@ -37,12 +37,79 @@ from .channel_analytics import (
 from .eitaayar import EitaaYarClient, EitaaYarTokenStore, EitaaYarError, EitaaYarPreflightError
 from .media import detect_media_mime
 from .local_time import local_wall_time_to_aware
-from .quality import normalize_source_url, parse_claim_ledger
+from .quality import normalize_source_url, parse_claim_ledger, research_page_snapshot_sha256
 
 
 def resource_path(relative: str) -> Path:
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
     return base / relative
+
+
+def _validate_final_draft_review_metadata(
+    stage_results: list[dict], page_records: list[dict]
+) -> None:
+    if not stage_results or not isinstance(stage_results[-1], dict):
+        raise OperationsError("نتیجه مرحله نهایی برای بررسی بازبینی ادعاها وجود ندارد.")
+    final_stage = stage_results[-1]
+    gate = final_stage.get("quality_gate")
+    review = gate.get("draft_semantic_review") if isinstance(gate, dict) else None
+    draft_model = final_stage.get("model")
+    review_model = review.get("model") if isinstance(review, dict) else None
+    unmapped_count = review.get("unmapped_assertion_count") if isinstance(review, dict) else None
+    allowed_models = {PRIMARY_MODEL, FAST_MODEL}
+    if (
+        not isinstance(review, dict)
+        or not isinstance(review.get("status"), str)
+        or review.get("status") not in {
+            "draft_claims_supported_review_required",
+            "no_factual_assertions_review_required",
+        }
+        or review.get("semantic_entailment_verified") is not False
+        or review.get("owner_review_required") is not True
+        or type(unmapped_count) is not int
+        or unmapped_count != 0
+        or review.get("findings") != []
+        or review.get("review_method") != "alternate-production-model"
+        or not isinstance(draft_model, str)
+        or draft_model not in allowed_models
+        or not isinstance(review_model, str)
+        or review_model not in allowed_models
+        or draft_model == review_model
+        or final_stage.get("draft_semantic_review_model") != review_model
+    ):
+        raise OperationsError(
+            "بازبینی مدل دوم برای ادعاهای متن نهایی ثبت نشده یا معتبر نیست؛ پیش‌نویس وارد کتابخانه نشد."
+        )
+    s02_stage = next(
+        (stage for stage in stage_results if isinstance(stage, dict) and stage.get("stage_id") == "S02"),
+        None,
+    )
+    s02_gate = s02_stage.get("quality_gate") if isinstance(s02_stage, dict) else None
+    expected_page_hash = s02_gate.get("page_snapshot_sha256") if isinstance(s02_gate, dict) else None
+    s02_review = s02_gate.get("semantic_review") if isinstance(s02_gate, dict) else None
+    try:
+        actual_page_hash = research_page_snapshot_sha256(page_records)
+    except ValueError as exc:
+        raise OperationsError("متن صفحات تحقیق برای کنترل تمامیت معتبر نیست.") from exc
+    if (
+        not isinstance(expected_page_hash, str)
+        or not isinstance(s02_review, dict)
+        or s02_review.get("page_snapshot_sha256") != expected_page_hash
+        or review.get("page_snapshot_sha256") != expected_page_hash
+        or actual_page_hash != expected_page_hash
+    ):
+        raise OperationsError(
+            "متن صفحات تحقیق پس از بازبینی تغییر کرده است؛ پیش‌نویس وارد کتابخانه نشد."
+        )
+    assertion_count = review.get("assertion_count")
+    supported_count = review.get("supported_count")
+    if type(assertion_count) is not int or type(supported_count) is not int:
+        raise OperationsError("شمارنده‌های بازبینی متن نهایی معتبر نیستند.")
+    if review["status"] == "no_factual_assertions_review_required":
+        if assertion_count != 0 or supported_count != 0:
+            raise OperationsError("وضعیت بدون ادعای factual با نتیجه بازبینی متن نهایی سازگار نیست.")
+    elif assertion_count <= 0 or supported_count != assertion_count:
+        raise OperationsError("همه ادعاهای متن نهایی از بازبینی مدل دوم عبور نکرده‌اند.")
 
 
 def _supported_s02_claim_urls(stage_results: list[dict]) -> set[str]:
@@ -1503,6 +1570,13 @@ class VitrinApp:
 
         draft_source = delivery_text
         stage_results = result.get("stages")
+        try:
+            research_sources = self.missions.list_research_sources(mission_id)
+            research_pages = self.missions.list_research_pages(mission_id)
+        except Exception as exc:
+            raise OperationsError(
+                "خواندن شواهد تحقیق ثبت‌شده ناموفق بود؛ پیش‌نویس بدون امکان ردیابی منابع وارد کتابخانه نمی‌شود."
+            ) from exc
         supported_s02_urls: set[str] | None = None
         if stage_results is not None:
             expected_stage_count = result.get("stage_count")
@@ -1551,6 +1625,7 @@ class VitrinApp:
             except UnicodeError as exc:
                 raise OperationsError("خروجی مرحله نهایی متن UTF-8 معتبر نیست.") from exc
             supported_s02_urls = _supported_s02_claim_urls(stage_results)
+            _validate_final_draft_review_metadata(stage_results, research_pages)
 
         try:
             selected = extract_selected_topic_draft(draft_source)
@@ -1558,13 +1633,6 @@ class VitrinApp:
             raise OperationsError(str(exc)) from exc
 
         sources = [f"mission://{mission_id}"]
-        try:
-            research_sources = self.missions.list_research_sources(mission_id)
-            research_pages = self.missions.list_research_pages(mission_id)
-        except Exception as exc:
-            raise OperationsError(
-                "خواندن شواهد تحقیق ثبت‌شده ناموفق بود؛ پیش‌نویس بدون امکان ردیابی منابع وارد کتابخانه نمی‌شود."
-            ) from exc
         for line in mission.get("brief", "").splitlines():
             if line.startswith("منبع عمومی ایتا:"):
                 source_url = line.split(":", 1)[1].strip()

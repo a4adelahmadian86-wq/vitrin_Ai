@@ -31,15 +31,47 @@ class FakeProvider:
     def is_ready(self):
         return self.ready
 
+    def selected_model(self):
+        from vitrin_ai.ai_provider import PRIMARY_MODEL
+
+        return PRIMARY_MODEL
+
     def complete(self, **kwargs):
         self.calls.append(kwargs)
-        content = _provider_content(kwargs, "# نتیجه\n\nاین یک خروجی آزمایشی است.")
+        prompt = kwargs.get("prompt", "")
+        if "VITRIN_DRAFT_SEMANTIC_REVIEW" in prompt:
+            content = (
+                "[[VITRIN_DRAFT_SEMANTIC_REVIEW]]\n"
+                + json.dumps({"assertions": [], "unmapped_assertions": []}, ensure_ascii=False)
+                + "\n[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"
+            )
+        elif "VITRIN_SELECTED_TOPIC_DRAFT" in prompt:
+            content = (
+                "[[VITRIN_SELECTED_TOPIC_DRAFT]]\n"
+                + json.dumps({
+                    "selected_topic": "موضوع عمومی",
+                    "title": "عنوان عمومی",
+                    "body": "عنوان عمومی\n\nیک نکته کاربردی برای شروع کار با ابزارهای هوش مصنوعی.",
+                    "cta": "",
+                    "hashtags": [],
+                    "source_urls": [],
+                    "visual_brief": "تصویر ساده و بدون آمار یا ادعای ساختگی",
+                }, ensure_ascii=False)
+                + "\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+            )
+        elif "VITRIN_SEMANTIC_REVIEW" in prompt:
+            content = (
+                "[[VITRIN_SEMANTIC_REVIEW]]\n"
+                + json.dumps({"reviews": [], "unlisted_claims": []}, ensure_ascii=False)
+                + "\n[[/VITRIN_SEMANTIC_REVIEW]]"
+            )
+        else:
+            content = _provider_content(kwargs, "# نتیجه\n\nاین یک خروجی آزمایشی است.")
         return {
-            "model": "openai/gpt-oss-120b",
+            "model": kwargs.get("evaluation_model") or self.selected_model(),
             "content": content,
             "usage": {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30},
         }
-
 
 def make_mission(tmp_path, monkeypatch, *, attachments=()):
     monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
@@ -340,11 +372,21 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
     assert "در پایان، موارد قابل راستی‌آزمایی و مجهولات را فهرست کن" not in provider.calls[1]["prompt"]
     assert "مسدود به علت نبود داده/دسترسی" not in provider.calls[1]["prompt"]
     assert "limitations دفتر شواهد" in provider.calls[1]["prompt"]
-    assert "unverified_lead فقط سرنخ انتخاب موضوع است" in provider.calls[-1]["prompt"]
-    assert "source_urls فقط URLهای ادعاهای factual پشتیبانی‌شده باشد" in provider.calls[-1]["prompt"]
+    final_draft_call = next(
+        call for call in provider.calls
+        if "VITRIN_SELECTED_TOPIC_DRAFT" in call["prompt"]
+    )
+    assert "unverified_lead فقط سرنخ انتخاب موضوع است" in final_draft_call["prompt"]
+    assert "source_urls فقط URLهای ادعاهای factual پشتیبانی‌شده باشد" in final_draft_call["prompt"]
+    assert provider.calls[-1]["task_type"] == "quality_review"
     assert result["stages"][1]["stage_id"] == "S02"
     assert result["stages"][1]["quality_gate"]["status"] == "traceable_review_required"
     assert result["stages"][1]["quality_gate"]["claim_evidence"]["semantic_entailment_verified"] is False
+    from vitrin_ai.quality import research_page_snapshot_sha256
+    assert (
+        result["stages"][-1]["quality_gate"]["draft_semantic_review"]["page_snapshot_sha256"]
+        == research_page_snapshot_sha256(missions.list_research_pages(mission_id))
+    )
     assert "- تحقیق S02:" in Path(result["artifact_path"]).read_text(encoding="utf-8")
     assert result["stage_count"] == len(missions.get(mission_id)["plan"])
     store.close()
@@ -474,13 +516,13 @@ def test_s02_semantic_review_uses_alternate_approved_model_for_page_claims():
     ledger = """[[VITRIN_CLAIM_EVIDENCE]]
 {"claims":[{"claim":"گزارش می‌گوید رشد سالانه ۱۲ درصد بوده است","source_url":"HTTPS://EXAMPLE.COM/report#source-fragment","evidence_quote":"این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است","kind":"direct_observation"}],"limitations":[]} 
 [[/VITRIN_CLAIM_EVIDENCE]]"""
-    result = executor._review_s02_semantics(
-        ledger,
-        [{
-            "url": "https://example.com/report#top",
-            "visible_text": "مقدمه. این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است. پایان.",
-        }],
-    )
+    page_records = [{
+        "url": "https://example.com/report#top",
+        "visible_text": "مقدمه. این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است. پایان.",
+    }]
+    result = executor._review_s02_semantics(ledger, page_records)
+    from vitrin_ai.quality import research_page_snapshot_sha256
+    assert result["result"]["page_snapshot_sha256"] == research_page_snapshot_sha256(page_records)
     assert provider.call["task_type"] == "quality_review"
     assert provider.call["evaluation_model"] == FAST_MODEL
     assert result["model"] == FAST_MODEL
@@ -616,3 +658,164 @@ def test_s02_semantic_review_blocks_when_second_model_finds_unlisted_fact():
         item["code"] == "unlisted_source_claim"
         for item in result["result"]["findings"]
     )
+
+
+
+def test_final_draft_semantic_review_maps_post_claim_to_supported_ledger_claim():
+    from vitrin_ai.ai_provider import FAST_MODEL, PRIMARY_MODEL
+
+    class ReviewProvider:
+        def __init__(self):
+            self.call = None
+
+        def selected_model(self):
+            return PRIMARY_MODEL
+
+        def complete(self, **kwargs):
+            self.call = kwargs
+            return {
+                "model": FAST_MODEL,
+                "content": (
+                    "[[VITRIN_DRAFT_SEMANTIC_REVIEW]]\n"
+                    + json.dumps({
+                        "assertions": [{
+                            "assertion_index": 1,
+                            "assertion": "این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است.",
+                            "claim_index": 1,
+                            "verdict": "supported",
+                            "reason": "مقدار و نسبت‌دادن ادعا با شاهد یکسان است.",
+                        }],
+                        "unmapped_assertions": [],
+                    }, ensure_ascii=False)
+                    + "\n[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"
+                ),
+                "usage": {"prompt_tokens": 30, "completion_tokens": 20, "total_tokens": 50},
+            }
+
+    executor = GroqMissionExecutor.__new__(GroqMissionExecutor)
+    provider = ReviewProvider()
+    executor.provider = provider
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"گزارش رشد سالانه ۱۲ درصد را ثبت کرده است","source_url":"https://example.com/report","evidence_quote":"این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است","kind":"direct_observation"}],"limitations":[]} 
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    result = executor._review_final_draft_semantics(
+        "عنوان پست\n\nاین گزارش رشد سالانه ۱۲ درصد را ثبت کرده است.",
+        ledger,
+        [{
+            "url": "https://example.com/report",
+            "visible_text": "این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است.",
+        }],
+        ["https://example.com/report"],
+        PRIMARY_MODEL,
+    )
+    assert provider.call["evaluation_model"] == FAST_MODEL
+    assert "supported_claims" in provider.call["prompt"]
+    assert result["result"]["status"] == "draft_claims_supported_review_required"
+    assert result["usage"]["total_tokens"] == 50
+
+
+def test_final_draft_semantic_review_blocks_unmapped_post_claim():
+    from vitrin_ai.ai_provider import FAST_MODEL, PRIMARY_MODEL
+
+    class ReviewProvider:
+        def selected_model(self):
+            return PRIMARY_MODEL
+
+        def complete(self, **kwargs):
+            return {
+                "model": FAST_MODEL,
+                "content": (
+                    "[[VITRIN_DRAFT_SEMANTIC_REVIEW]]\n"
+                    + json.dumps({
+                        "assertions": [],
+                        "unmapped_assertions": [{
+                            "assertion": "فروش شرکت در سال گذشته ۱۸ درصد رشد کرد.",
+                            "verdict": "unsupported",
+                            "reason": "دفتر شواهد ادعای پشتیبانی‌شده‌ای برای آن ندارد.",
+                        }],
+                    }, ensure_ascii=False)
+                    + "\n[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"
+                ),
+                "usage": {"prompt_tokens": 30, "completion_tokens": 20, "total_tokens": 50},
+            }
+
+    executor = GroqMissionExecutor.__new__(GroqMissionExecutor)
+    executor.provider = ReviewProvider()
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[],"limitations":["هیچ ادعای factual پشتیبانی‌شده‌ای ثبت نشده است."]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    result = executor._review_final_draft_semantics(
+        "عنوان پست\n\nفروش شرکت در سال گذشته ۱۸ درصد رشد کرد.",
+        ledger,
+        [],
+        [],
+        PRIMARY_MODEL,
+    )
+    assert result["result"]["status"] == "blocked"
+    assert any(
+        item["code"] == "unmapped_draft_assertion"
+        for item in result["result"]["findings"]
+    )
+
+
+
+@pytest.mark.parametrize(
+    ("actual_model", "review_content", "expected_code"),
+    [
+        ("openai/gpt-oss-20b", None, "invalid_draft_review_response"),
+        ("openai/gpt-oss-120b", "پاسخ مدل دوم", "unexpected_draft_review_model"),
+    ],
+)
+def test_final_draft_semantic_review_retains_usage_and_blocks_invalid_responses(
+    actual_model, review_content, expected_code
+):
+    from vitrin_ai.ai_provider import PRIMARY_MODEL
+
+    class ReviewProvider:
+        def complete(self, **kwargs):
+            return {
+                "model": actual_model,
+                "content": review_content,
+                "usage": {
+                    "prompt_tokens": 30,
+                    "completion_tokens": 20,
+                    "total_tokens": 50,
+                },
+            }
+
+    executor = GroqMissionExecutor.__new__(GroqMissionExecutor)
+    executor.provider = ReviewProvider()
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[],"limitations":["در این آزمون ادعای factual وجود ندارد."]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+
+    result = executor._review_final_draft_semantics(
+        "عنوان پست\\n\\nمتن عمومی",
+        ledger,
+        [],
+        [],
+        PRIMARY_MODEL,
+    )
+
+    assert result["result"]["status"] == "blocked"
+    assert result["result"]["findings"][0]["code"] == expected_code
+    assert result["usage"]["total_tokens"] == 50
+
+
+
+def test_s02_no_review_path_still_records_empty_page_snapshot_hash():
+    from vitrin_ai.quality import research_page_snapshot_sha256
+
+    provider = FakeProvider()
+    executor = GroqMissionExecutor.__new__(GroqMissionExecutor)
+    executor.provider = provider
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"سرنخ موضوعی","source_url":"https://example.com/lead","evidence_quote":"snippet عمومی","kind":"unverified_lead"}],"limitations":["snippet اثبات واقعیت نیست."]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+
+    result = executor._review_s02_semantics(ledger, [])
+
+    assert result["result"]["status"] == "not_required"
+    assert result["result"]["page_snapshot_sha256"] == research_page_snapshot_sha256([])
+    assert result["usage"]["total_tokens"] == 0
+    assert provider.calls == []
