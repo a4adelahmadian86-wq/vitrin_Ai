@@ -258,9 +258,11 @@ def parse_claim_ledger(content: str) -> tuple[dict[str, Any] | None, str]:
 
 
 def validate_semantic_review(
-    review_content: str, ledger_content: str
+    review_content: str,
+    ledger_content: str,
+    page_records: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
 ) -> dict[str, Any]:
-    """Validate a second-model verdict for every factual claim; never call it proof."""
+    """Validate claim verdicts and a second-model scan for material unlisted page claims."""
     ledger, ledger_error = _parse_claim_ledger(ledger_content)
     if ledger_error or ledger is None:
         return {
@@ -280,17 +282,29 @@ def validate_semantic_review(
         if isinstance(claim, dict)
         and claim.get("kind") in {"direct_observation", "inference"}
     }
-    if not expected_indices:
+    page_texts: dict[str, str] = {}
+    for page in page_records:
+        if not isinstance(page, dict):
+            continue
+        url = normalize_source_url(page.get("url", ""))
+        visible_text = _compact(page.get("visible_text", ""))
+        if url and visible_text:
+            page_texts[url] = visible_text
+
+    if not expected_indices and not page_texts:
         return {
             "status": "not_required",
             "findings": [],
             "review_count": 0,
+            "supported_count": 0,
+            "unlisted_claim_count": 0,
+            "page_count": 0,
             "semantic_entailment_verified": False,
             "owner_review_required": True,
         }
 
     findings: list[dict[str, str]] = []
-    if (
+    if not isinstance(review_content, str) or (
         review_content.count(_SEMANTIC_REVIEW_OPEN) != 1
         or review_content.count(_SEMANTIC_REVIEW_CLOSE) != 1
     ):
@@ -323,15 +337,22 @@ def validate_semantic_review(
         payload = json.loads(review_content[start:end].strip())
     except (TypeError, ValueError):
         payload = None
-    if not isinstance(payload, dict) or set(payload) != {"reviews"} or not isinstance(payload.get("reviews"), list):
+    if (
+        not isinstance(payload, dict)
+        or set(payload) != {"reviews", "unlisted_claims"}
+        or not isinstance(payload.get("reviews"), list)
+        or not isinstance(payload.get("unlisted_claims"), list)
+    ):
         findings.append({
             "severity": "blocker",
             "code": "invalid_semantic_review",
-            "message": "ساختار JSON بازبینی معنایی معتبر نیست.",
+            "message": "ساختار JSON بازبینی معنایی باید دقیقاً شامل reviews و unlisted_claims باشد.",
         })
         reviews: list[Any] = []
+        unlisted_claims: list[Any] = []
     else:
         reviews = payload["reviews"]
+        unlisted_claims = payload["unlisted_claims"]
 
     received: dict[int, dict[str, Any]] = {}
     for entry in reviews:
@@ -385,12 +406,79 @@ def validate_semantic_review(
                 "message": f"بازبین دوم درباره پشتیبانی ادعای شماره {index} مطمئن نیست: {entry['reason']}",
             })
 
+    if len(unlisted_claims) > 20:
+        findings.append({
+            "severity": "blocker",
+            "code": "too_many_unlisted_claims",
+            "message": "بازبین دوم بیش از ۲۰ ادعای factual ثبت‌نشده پیدا کرده است؛ مرحله تحقیق باید بازبینی شود.",
+        })
+    valid_unlisted_count = 0
+    seen_unlisted: set[tuple[str, str, str]] = set()
+    for entry in unlisted_claims[:20]:
+        if not isinstance(entry, dict) or set(entry) != {
+            "source_url", "claim", "evidence_quote", "reason"
+        }:
+            findings.append({
+                "severity": "blocker",
+                "code": "invalid_unlisted_claim",
+                "message": "هر ادعای ثبت‌نشده باید دقیقاً source_url، claim، evidence_quote و reason داشته باشد.",
+            })
+            continue
+        source_url = normalize_source_url(entry.get("source_url", ""))
+        claim_text = _compact(entry.get("claim", ""))
+        quote = _compact(entry.get("evidence_quote", ""))
+        reason = _compact(entry.get("reason", ""))
+        page_text = page_texts.get(source_url, "")
+        identity = (source_url, claim_text, quote)
+        if (
+            not source_url
+            or source_url not in page_texts
+            or not claim_text
+            or len(claim_text) > 600
+            or not quote
+            or len(quote) > 1200
+            or not reason
+            or len(reason) > 500
+            or identity in seen_unlisted
+        ):
+            findings.append({
+                "severity": "blocker",
+                "code": "invalid_unlisted_claim",
+                "message": "URL، متن ادعا، نقل‌قول یا توضیح ادعای ثبت‌نشده معتبر نیست.",
+            })
+            continue
+        seen_unlisted.add(identity)
+        if quote not in page_text:
+            findings.append({
+                "severity": "blocker",
+                "code": "unlisted_claim_quote_not_found",
+                "message": "نقل‌قول ادعای ثبت‌نشده در متن صفحه ذخیره‌شده پیدا نشد.",
+            })
+            continue
+        valid_unlisted_count += 1
+        findings.append({
+            "severity": "blocker",
+            "code": "unlisted_source_claim",
+            "message": (
+                "بازبین دوم یک ادعای factual مرتبط را در صفحه پیدا کرد که در دفتر S02 ثبت نشده است: "
+                f"{claim_text[:300]}؛ {reason[:300]}"
+            ),
+        })
+
     blockers = [item for item in findings if item["severity"] == "blocker"]
+    if blockers:
+        status = "blocked"
+    elif not expected_indices and page_texts:
+        status = "coverage_review_required"
+    else:
+        status = "model_supported_review_required"
     return {
-        "status": "blocked" if blockers else "model_supported_review_required",
+        "status": status,
         "findings": findings,
         "review_count": len(received),
         "supported_count": sum(item["verdict"] == "supported" for item in received.values()),
+        "unlisted_claim_count": valid_unlisted_count,
+        "page_count": len(page_texts),
         "semantic_entailment_verified": False,
         "owner_review_required": True,
         "review_method": "alternate-production-model",
