@@ -756,3 +756,47 @@ def test_final_draft_semantic_review_blocks_unmapped_post_claim():
         item["code"] == "unmapped_draft_assertion"
         for item in result["result"]["findings"]
     )
+
+
+
+@pytest.mark.parametrize(
+    ("actual_model", "review_content", "expected_code"),
+    [
+        ("openai/gpt-oss-20b", None, "invalid_draft_review_response"),
+        ("openai/gpt-oss-120b", "پاسخ مدل دوم", "unexpected_draft_review_model"),
+    ],
+)
+def test_final_draft_semantic_review_retains_usage_and_blocks_invalid_responses(
+    actual_model, review_content, expected_code
+):
+    from vitrin_ai.ai_provider import PRIMARY_MODEL
+
+    class ReviewProvider:
+        def complete(self, **kwargs):
+            return {
+                "model": actual_model,
+                "content": review_content,
+                "usage": {
+                    "prompt_tokens": 30,
+                    "completion_tokens": 20,
+                    "total_tokens": 50,
+                },
+            }
+
+    executor = GroqMissionExecutor.__new__(GroqMissionExecutor)
+    executor.provider = ReviewProvider()
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[],"limitations":["در این آزمون ادعای factual وجود ندارد."]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+
+    result = executor._review_final_draft_semantics(
+        "عنوان پست\\n\\nمتن عمومی",
+        ledger,
+        [],
+        [],
+        PRIMARY_MODEL,
+    )
+
+    assert result["result"]["status"] == "blocked"
+    assert result["result"]["findings"][0]["code"] == expected_code
+    assert result["usage"]["total_tokens"] == 50
