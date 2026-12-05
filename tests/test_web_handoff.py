@@ -1,3 +1,4 @@
+import ast
 import hashlib
 import json
 from pathlib import Path
@@ -51,6 +52,87 @@ def test_prepare_handoff_contains_brief_and_verified_attachment(tmp_path):
         assert "هیچ پیام" in prompt
         assert "هیچ اعتبار پولی" in prompt
         assert manager.get(mission_id)["status"] == "waiting_for_web_response"
+    finally:
+        store.close()
+
+
+
+def test_validate_attachment_path_accepts_supported_formats_within_limits(tmp_path):
+    text_file = tmp_path / "brand-guide.md"
+    text_file.write_text("# راهنمای برند", encoding="utf-8")
+    docx_file = tmp_path / "brand-guide.docx"
+    docx_file.write_bytes(b"PK")
+
+    assert ChatGPTWebHandoff.validate_attachment_path(text_file) == text_file
+    assert ChatGPTWebHandoff.validate_attachment_path(docx_file) == docx_file
+
+
+def test_validate_attachment_path_rejects_unsupported_and_oversized_files(tmp_path):
+    pdf_file = tmp_path / "guide.pdf"
+    pdf_file.write_bytes(b"%PDF-1.7")
+    large_text = tmp_path / "large.txt"
+    large_text.write_bytes(b"x" * (ChatGPTWebHandoff.MAX_TEXT_FILE_BYTES + 1))
+
+    with pytest.raises(ChatGPTWebHandoffError, match="پشتیبانی نمی‌شود"):
+        ChatGPTWebHandoff.validate_attachment_path(pdf_file)
+    with pytest.raises(ChatGPTWebHandoffError, match="سقف ۲ مگابایت"):
+        ChatGPTWebHandoff.validate_attachment_path(large_text)
+
+
+
+def test_content_reference_ui_starts_channel_content_and_validates_files():
+    source = Path("src/vitrin_ai/desktop.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    home = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "_home_tab")
+    intake = next(
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef) and node.name == "open_content_reference_intake"
+    )
+
+    assert any(
+        isinstance(node, ast.Attribute) and node.attr == "open_content_reference_intake"
+        for node in ast.walk(home)
+    )
+    assert any(
+        isinstance(node, ast.Attribute) and node.attr == "validate_attachment_path"
+        for node in ast.walk(intake)
+    )
+    assert any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "create"
+        and isinstance(node.func.value, ast.Attribute)
+        and node.func.value.attr == "missions"
+        and any(
+            keyword.arg == "scope"
+            and isinstance(keyword.value, ast.Constant)
+            and keyword.value.value == "channel_content"
+            for keyword in node.keywords
+        )
+        for node in ast.walk(intake)
+    )
+    assert any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "_collect_public_research_before_approval"
+        and any(
+            keyword.arg == "for_groq"
+            and isinstance(keyword.value, ast.Constant)
+            and keyword.value.value is False
+            for keyword in node.keywords
+        )
+        for node in ast.walk(intake)
+    )
+
+
+def test_prepare_rejects_pdf_reference_instead_of_silently_ignoring_it(tmp_path):
+    source = tmp_path / "reference.pdf"
+    source.write_bytes(b"%PDF-1.7")
+    store, manager, mission_id = make_mission(tmp_path, attachment=source)
+    try:
+        with pytest.raises(ChatGPTWebHandoffError, match="پشتیبانی نمی‌شود"):
+            ChatGPTWebHandoff(store, tmp_path / "deliveries").prepare(mission_id)
+        assert manager.get(mission_id)["status"] == "waiting_for_executor"
     finally:
         store.close()
 
