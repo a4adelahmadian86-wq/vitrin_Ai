@@ -508,7 +508,7 @@ def test_final_draft_review_checks_factual_statements_in_media_brief():
     claim = "گزارش فروش شرکت در سال گذشته رشد ۱۲ درصدی را ثبت کرده است"
     quote = "این گزارش فروش شرکت در سال گذشته رشد ۱۲ درصدی را ثبت کرده است."
     ledger = (
-        "[[VITRIN_CLAIM_EVIDENCE]]\\n"
+        "[[VITRIN_CLAIM_EVIDENCE]]\n"
         + json.dumps({
             "claims": [{
                 "claim": claim,
@@ -518,11 +518,11 @@ def test_final_draft_review_checks_factual_statements_in_media_brief():
             }],
             "limitations": [],
         }, ensure_ascii=False)
-        + "\\n[[/VITRIN_CLAIM_EVIDENCE]]"
+        + "\n[[/VITRIN_CLAIM_EVIDENCE]]"
     )
     media_brief = "سوژه اصلی: نمودار فروش شرکت در سال گذشته رشد ۱۲ درصدی را نشان می‌دهد."
     review = (
-        "[[VITRIN_DRAFT_SEMANTIC_REVIEW]]\\n"
+        "[[VITRIN_DRAFT_SEMANTIC_REVIEW]]\n"
         + json.dumps({
             "assertions": [{
                 "assertion_index": 1,
@@ -533,11 +533,11 @@ def test_final_draft_review_checks_factual_statements_in_media_brief():
             }],
             "unmapped_assertions": [],
         }, ensure_ascii=False)
-        + "\\n[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"
+        + "\n[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"
     )
     result = validate_final_draft_review(
         review,
-        "عنوان پست\\n\\nمتن عمومی بدون ادعای عددی.",
+        "عنوان پست\n\nمتن عمومی بدون ادعای عددی.",
         ledger,
         page_records=[{"url": "https://example.com/report", "visible_text": quote}],
         source_urls=["https://example.com/report"],
