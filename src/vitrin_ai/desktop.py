@@ -45,6 +45,41 @@ def resource_path(relative: str) -> Path:
     return base / relative
 
 
+def _validate_final_draft_review_metadata(stage_results: list[dict]) -> None:
+    if not stage_results or not isinstance(stage_results[-1], dict):
+        raise OperationsError("نتیجه مرحله نهایی برای بررسی بازبینی ادعاها وجود ندارد.")
+    final_stage = stage_results[-1]
+    gate = final_stage.get("quality_gate")
+    review = gate.get("draft_semantic_review") if isinstance(gate, dict) else None
+    if (
+        not isinstance(review, dict)
+        or review.get("status") not in {
+            "draft_claims_supported_review_required",
+            "no_factual_assertions_review_required",
+        }
+        or review.get("semantic_entailment_verified") is not False
+        or review.get("owner_review_required") is not True
+        or review.get("unmapped_assertion_count") != 0
+        or review.get("findings") != []
+        or review.get("review_method") != "alternate-production-model"
+        or not isinstance(review.get("model"), str)
+        or not review.get("model")
+        or final_stage.get("draft_semantic_review_model") != review.get("model")
+    ):
+        raise OperationsError(
+            "بازبینی مدل دوم برای ادعاهای متن نهایی ثبت نشده یا معتبر نیست؛ پیش‌نویس وارد کتابخانه نشد."
+        )
+    assertion_count = review.get("assertion_count")
+    supported_count = review.get("supported_count")
+    if type(assertion_count) is not int or type(supported_count) is not int:
+        raise OperationsError("شمارنده‌های بازبینی متن نهایی معتبر نیستند.")
+    if review["status"] == "no_factual_assertions_review_required":
+        if assertion_count != 0 or supported_count != 0:
+            raise OperationsError("وضعیت بدون ادعای factual با نتیجه بازبینی متن نهایی سازگار نیست.")
+    elif assertion_count <= 0 or supported_count != assertion_count:
+        raise OperationsError("همه ادعاهای متن نهایی از بازبینی مدل دوم عبور نکرده‌اند.")
+
+
 def _supported_s02_claim_urls(stage_results: list[dict]) -> set[str]:
     """Return only URLs belonging to claims accepted by the second-model review."""
     s02_stages = [
@@ -1551,6 +1586,7 @@ class VitrinApp:
             except UnicodeError as exc:
                 raise OperationsError("خروجی مرحله نهایی متن UTF-8 معتبر نیست.") from exc
             supported_s02_urls = _supported_s02_claim_urls(stage_results)
+            _validate_final_draft_review_metadata(stage_results)
 
         try:
             selected = extract_selected_topic_draft(draft_source)
