@@ -516,8 +516,9 @@ def validate_final_draft_review(
     ledger_content: str,
     page_records: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
     source_urls: list[str] | tuple[str, ...] = (),
+    media_brief: str = "",
 ) -> dict[str, Any]:
-    """Check that reported factual assertions in the final post map to reviewed claims."""
+    """Check factual assertions in the final post and media brief against reviewed claims."""
     ledger, ledger_error = _parse_claim_ledger(ledger_content)
     if ledger_error or ledger is None:
         return {
@@ -562,19 +563,29 @@ def validate_final_draft_review(
     normalized_sources = {
         normalize_source_url(url) for url in source_urls if normalize_source_url(url)
     }
+    review_text = draft_body
+    if not isinstance(media_brief, str):
+        findings.append({
+            "severity": "blocker",
+            "code": "invalid_media_brief",
+            "message": "بریف رسانه برای بازبینی متنی معتبر نیست.",
+        })
+        media_brief = ""
+    review_text = f"{draft_body}\\n{media_brief}"
     unregistered_body_urls = [
-        url for url in extract_urls(draft_body) if url not in normalized_sources
+        url for url in extract_urls(review_text) if url not in normalized_sources
     ]
     for url in unregistered_body_urls:
         findings.append({
             "severity": "blocker",
             "code": "draft_body_url_missing_source_registration",
             "message": (
-                "نشانی موجود در متن نهایی در فهرست source_urls ثبت نشده است: "
+                "نشانی موجود در متن پست یا بریف رسانه در فهرست source_urls ثبت نشده است: "
                 f"{url[:300]}"
             ),
         })
     normalized_body = _compact(draft_body)
+    normalized_review_text = _compact(review_text)
     if not isinstance(review_content, str) or (
         review_content.count(_DRAFT_REVIEW_OPEN) != 1
         or review_content.count(_DRAFT_REVIEW_CLOSE) != 1
