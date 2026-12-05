@@ -562,6 +562,18 @@ def validate_final_draft_review(
     normalized_sources = {
         normalize_source_url(url) for url in source_urls if normalize_source_url(url)
     }
+    unregistered_body_urls = [
+        url for url in extract_urls(draft_body) if url not in normalized_sources
+    ]
+    for url in unregistered_body_urls:
+        findings.append({
+            "severity": "blocker",
+            "code": "draft_body_url_missing_source_registration",
+            "message": (
+                "نشانی موجود در متن نهایی در فهرست source_urls ثبت نشده است: "
+                f"{url[:300]}"
+            ),
+        })
     normalized_body = _compact(draft_body)
     if not isinstance(review_content, str) or (
         review_content.count(_DRAFT_REVIEW_OPEN) != 1

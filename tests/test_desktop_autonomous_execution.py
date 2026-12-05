@@ -248,8 +248,7 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
             "semantic_entailment_verified": False,
             "owner_review_required": True,
             "review_method": "alternate-production-model",
-            "model": "openai/gpt-oss-120b",
-            "page_snapshot_sha256": page_snapshot_hash,
+            "model": "openai/gpt-oss-20b",
         }
     elif semantic_status == "coverage_review_required":
         review = {
@@ -262,8 +261,7 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
             "semantic_entailment_verified": False,
             "owner_review_required": True,
             "review_method": "alternate-production-model",
-            "model": "openai/gpt-oss-120b",
-            "page_snapshot_sha256": page_snapshot_hash,
+            "model": "openai/gpt-oss-20b",
         }
     else:
         review = {
@@ -275,8 +273,8 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
             "findings": [],
             "semantic_entailment_verified": False,
             "owner_review_required": True,
-            "page_snapshot_sha256": page_snapshot_hash,
         }
+    review["page_snapshot_sha256"] = page_snapshot_hash
     if semantic_status in {"not_required", "coverage_review_required"}:
         factual_claims = [{
             "claim": "سرنخ جست‌وجو",
@@ -338,9 +336,10 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
             {
                 "stage": 2,
                 "title": "تولید پیش‌نویس",
+                "model": "openai/gpt-oss-120b",
                 "artifact_path": str(final_path),
                 "artifact_sha256": hashlib.sha256(final_bytes).hexdigest(),
-                "draft_semantic_review_model": "openai/gpt-oss-120b",
+                "draft_semantic_review_model": "openai/gpt-oss-20b",
                 "quality_gate": {
                     "status": "passed",
                     "draft_semantic_review": {
@@ -352,7 +351,7 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
                         "semantic_entailment_verified": False,
                         "owner_review_required": True,
                         "review_method": "alternate-production-model",
-                        "model": "openai/gpt-oss-120b",
+                        "model": "openai/gpt-oss-20b",
                         "page_snapshot_sha256": page_snapshot_hash,
                     },
                 },
@@ -470,6 +469,50 @@ def test_groq_draft_library_import_rejects_changed_research_page_snapshot(tmp_pa
     }]
 
     with pytest.raises(desktop.OperationsError, match="متن صفحات تحقیق پس از بازبینی تغییر کرده است"):
+        app._save_delivery_to_content_library("mission-1", result)
+
+    assert captured == {}
+
+
+
+@pytest.mark.parametrize(
+    ("draft_model", "review_model"),
+    [
+        ("unapproved/model", "openai/gpt-oss-20b"),
+        ("openai/gpt-oss-120b", "openai/gpt-oss-120b"),
+    ],
+)
+def test_groq_draft_library_import_rejects_unapproved_or_non_alternate_review_model(
+    tmp_path, draft_model, review_model
+):
+    app, result, captured, supported_url, lead_url = _delivery_fixture(
+        tmp_path, draft_sources=[]
+    )
+    final_stage = result["stages"][-1]
+    final_stage["model"] = draft_model
+    final_stage["draft_semantic_review_model"] = review_model
+    final_stage["quality_gate"]["draft_semantic_review"]["model"] = review_model
+
+    with pytest.raises(
+        desktop.OperationsError,
+        match="بازبینی مدل دوم برای ادعاهای متن نهایی",
+    ):
+        app._save_delivery_to_content_library("mission-1", result)
+
+    assert captured == {}
+
+
+
+def test_groq_draft_library_import_rejects_mismatched_s02_review_snapshot_hash(tmp_path):
+    app, result, captured, supported_url, lead_url = _delivery_fixture(
+        tmp_path, draft_sources=[]
+    )
+    result["stages"][0]["quality_gate"]["semantic_review"]["page_snapshot_sha256"] = "0" * 64
+
+    with pytest.raises(
+        desktop.OperationsError,
+        match="متن صفحات تحقیق پس از بازبینی تغییر کرده است",
+    ):
         app._save_delivery_to_content_library("mission-1", result)
 
     assert captured == {}
