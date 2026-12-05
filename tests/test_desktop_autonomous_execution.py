@@ -272,6 +272,9 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
             "status": "traceable_review_required",
             "claim_evidence": {
                 "status": "traceable_review_required",
+                "claim_count": len(factual_claims),
+                "traceable_claim_count": len(factual_claims),
+                "findings": [],
                 "semantic_entailment_verified": False,
             },
             "semantic_review": review,
