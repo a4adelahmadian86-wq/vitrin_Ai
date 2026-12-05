@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+
+import pytest
+
 from types import SimpleNamespace
 
 from vitrin_ai import desktop
