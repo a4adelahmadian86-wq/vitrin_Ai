@@ -125,7 +125,7 @@ def test_extract_selected_topic_draft_validates_and_returns_only_post_content():
   "cta": "نظر خود را بنویسید",
   "hashtags": ["هوش_مصنوعی"],
   "source_urls": ["https://example.com/source"],
-  "visual_brief": "تصویر آموزشی مینیمال، ترکیب‌بندی عمودی و فضای خالی برای تیتر فارسی"
+  "visual_brief": "نوع رسانه: تصویر ثابت\\nهدف ارتباطی: معرفی کاربردهای عملی هوش مصنوعی\\nسوژه اصلی: میز کار ساده با یک لپ‌تاپ و نمودارهای انتزاعی\\nترکیب‌بندی: قاب عمودی با سوژه در مرکز و فضای خلوت در بالا\\nنسبت تصویر: 4:5\\nابعاد پیشنهادی فایل: 1080×1350 px\\nپرامپت آماده کپی: یک تصویر آموزشی مینیمال با نور نرم و پس‌زمینه روشن بساز؛ بدون نوشته داخل تصویر.\\nپالت رنگ: آبی و خاکستری خنثی با کنتراست مناسب\\nمتن دقیق روی رسانه: ندارد\\nفضای امن متن فارسی: نیاز نیست\\nمتن جایگزین: میز کار ساده با لپ‌تاپ و نمودارهای انتزاعی در فضای روشن\\nنماها/فریم‌ها: یک قاب ثابت\\nمحدودیت‌ها: بدون لوگوی ساختگی، ادعای عددی یا سبک دارای حق نشر."
 }
 [[/VITRIN_SELECTED_TOPIC_DRAFT]]
 """
@@ -134,7 +134,7 @@ def test_extract_selected_topic_draft_validates_and_returns_only_post_content():
     assert result["title"] == "۵ کاربرد هوش مصنوعی"
     assert result["body"] == "۵ کاربرد هوش مصنوعی\n\nمتن کامل پست با CTA و هشتگ"
     assert result["source_urls"] == ["https://example.com/source"]
-    assert result["visual_brief"].startswith("تصویر آموزشی مینیمال")
+    assert result["visual_brief"].startswith("نوع رسانه: تصویر ثابت")
     assert result["visual_brief"].startswith("تصویر آموزشی مینیمال")
 
 
