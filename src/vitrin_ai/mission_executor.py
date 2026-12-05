@@ -589,6 +589,14 @@ class GroqMissionExecutor:
             raise MissionExecutionError(
                 "دروازه شواهد یا بازبینی مدل دوم S02 برای متن نهایی معتبر نیست."
             )
+        if (
+            claim_gate.get("claim_count") != len(ledger["claims"])
+            or claim_gate.get("traceable_claim_count") != len(ledger["claims"])
+            or claim_gate.get("findings") != []
+        ):
+            raise MissionExecutionError(
+                "تعداد ادعاهای دفتر با نتیجه کنترل ردیابی S02 سازگار نیست."
+            )
         factual_claims = [
             claim for claim in ledger["claims"]
             if isinstance(claim, dict)
@@ -606,6 +614,8 @@ class GroqMissionExecutor:
         if status == "model_supported_review_required":
             if (
                 not factual_claims
+                or type(review.get("review_count")) is not int
+                or type(review.get("supported_count")) is not int
                 or review.get("review_count") != len(factual_claims)
                 or review.get("supported_count") != len(factual_claims)
                 or review.get("unlisted_claim_count") != 0
@@ -622,6 +632,8 @@ class GroqMissionExecutor:
         elif status == "coverage_review_required":
             if (
                 factual_claims
+                or type(review.get("review_count")) is not int
+                or type(review.get("supported_count")) is not int
                 or review.get("review_count") != 0
                 or review.get("supported_count") != 0
                 or review.get("unlisted_claim_count") != 0
@@ -636,7 +648,16 @@ class GroqMissionExecutor:
                     "نتیجه پوشش مستقل صفحات S02 با دفتر شواهد یا صفحات ذخیره‌شده سازگار نیست."
                 )
         elif status == "not_required":
-            if factual_claims or unique_pages or review.get("page_count") != 0:
+            if (
+                factual_claims
+                or unique_pages
+                or review.get("page_count") != 0
+                or review.get("review_count") != 0
+                or review.get("supported_count") != 0
+                or review.get("unlisted_claim_count") != 0
+                or review.get("findings") != []
+                or stage_result.get("semantic_review_model") is not None
+            ):
                 raise MissionExecutionError(
                     "وضعیت بدون نیاز به بازبینی با ادعاها یا صفحات ذخیره‌شده سازگار نیست."
                 )
