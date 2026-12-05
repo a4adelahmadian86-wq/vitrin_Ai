@@ -10,6 +10,19 @@ from vitrin_ai.store import Store
 from vitrin_ai.research import SearchResult
 
 
+def _provider_content(kwargs, fallback):
+    if "VITRIN_CLAIM_EVIDENCE" not in kwargs.get("prompt", ""):
+        return fallback
+    return (
+        "[[VITRIN_CLAIM_EVIDENCE]]\n"
+        + json.dumps({
+            "claims": [],
+            "limitations": ["این یک خروجی آزمایشی است؛ در این آزمون منبع عمومی کافی ثبت نشده است."],
+        }, ensure_ascii=False)
+        + "\n[[/VITRIN_CLAIM_EVIDENCE]]"
+    )
+
+
 class FakeProvider:
     def __init__(self, *, ready=True):
         self.ready = ready
@@ -20,16 +33,7 @@ class FakeProvider:
 
     def complete(self, **kwargs):
         self.calls.append(kwargs)
-        content = "# نتیجه\n\nاین یک خروجی آزمایشی است."
-        if kwargs.get("task_type") == "research":
-            content = (
-                "[[VITRIN_CLAIM_EVIDENCE]]\n"
-                + json.dumps({
-                    "claims": [],
-                    "limitations": ["این یک خروجی آزمایشی است؛ در این آزمون منبع عمومی ثبت نشده است."],
-                }, ensure_ascii=False)
-                + "\n[[/VITRIN_CLAIM_EVIDENCE]]"
-            )
+        content = _provider_content(kwargs, "# نتیجه\n\nاین یک خروجی آزمایشی است.")
         return {
             "model": "openai/gpt-oss-120b",
             "content": content,
@@ -168,7 +172,7 @@ def test_failed_stage_is_resumable_and_completed_stages_are_not_repeated(tmp_pat
                 raise RuntimeError("simulated provider failure")
             return {
                 "model": "openai/gpt-oss-120b",
-                "content": "خروجی مرحله",
+                "content": _provider_content(kwargs, "خروجی مرحله"),
                 "usage": {"prompt_tokens": 1, "completion_tokens": 2, "total_tokens": 3},
             }
 
@@ -254,7 +258,7 @@ def test_tampered_prior_stage_artifact_blocks_resume_and_marks_current_stage_fai
                 raise RuntimeError("simulated temporary failure")
             return {
                 "model": "openai/gpt-oss-120b",
-                "content": "خروجی مرحله با متن کافی برای ادامه روند.",
+                "content": _provider_content(kwargs, "خروجی مرحله با متن کافی برای ادامه روند."),
                 "usage": {"prompt_tokens": 1, "completion_tokens": 2, "total_tokens": 3},
             }
 
