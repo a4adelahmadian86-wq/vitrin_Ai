@@ -274,6 +274,7 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
             "semantic_entailment_verified": False,
             "owner_review_required": True,
         }
+    review["page_snapshot_sha256"] = page_snapshot_hash
     if semantic_status in {"not_required", "coverage_review_required"}:
         factual_claims = [{
             "claim": "سرنخ جست‌وجو",
