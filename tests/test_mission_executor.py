@@ -706,6 +706,7 @@ def test_final_draft_semantic_review_maps_post_claim_to_supported_ledger_claim()
     assert provider.call["evaluation_model"] == FAST_MODEL
     assert "supported_claims" in provider.call["prompt"]
     assert result["result"]["status"] == "draft_claims_supported_review_required"
+    assert result["result"]["page_snapshot_sha256"]
     assert result["usage"]["total_tokens"] == 50
 
 
