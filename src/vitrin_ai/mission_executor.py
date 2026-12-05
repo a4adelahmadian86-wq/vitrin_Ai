@@ -246,7 +246,7 @@ class GroqMissionExecutor:
         claim_evidence_guidance = ""
         if research_stage_id == "S02":
             claim_evidence_guidance = (
-                "\\n## قرارداد الزامی دفتر شواهد ادعا برای S02\\n"
+                "\n## قرارداد الزامی دفتر شواهد ادعا برای S02\n"
                 "برای هر ادعای factual، عدد، تاریخ، مقایسه یا گزاره درباره بازار/رقیب، یک مدخل مستقل بساز. "
                 "هر مدخل باید claim، source_url، evidence_quote و kind داشته باشد. "
                 "evidence_quote باید نقل‌قول عیناً و پیوسته از متن ثبت‌شده همان URL باشد؛ نقل‌قول را بازنویسی نکن. "
@@ -256,12 +256,12 @@ class GroqMissionExecutor:
                 "inference باید صریحاً استنباط معرفی شود و نقل‌قول مبنای آن را داشته باشد. "
                 "اگر شواهد کافی نیست claims را خالی بگذار و کمبود را در limitations بنویس. "
                 "هیچ ادعای factual خارج از claims ننویس؛ توضیح فرایند و محدودیت‌ها مجاز است. "
-                "دفتر را دقیقاً یک‌بار در انتهای پاسخ، با JSON معتبر و بدون Markdown داخل نشانگرها قرار بده.\\n"
-                "[[VITRIN_CLAIM_EVIDENCE]]\\n"
-                '{"claims":[{"claim":"...","source_url":"https://...","evidence_quote":"نقل‌قول دقیق","kind":"direct_observation"}],"limitations":[]}\\n'
-                "[[/VITRIN_CLAIM_EVIDENCE]]\\n"
+                "دفتر را دقیقاً یک‌بار در انتهای پاسخ، با JSON معتبر و بدون Markdown داخل نشانگرها قرار بده.\n"
+                "[[VITRIN_CLAIM_EVIDENCE]]\n"
+                '{"claims":[{"claim":"...","source_url":"https://...","evidence_quote":"نقل‌قول دقیق","kind":"direct_observation"}],"limitations":[]}\n'
+                "[[/VITRIN_CLAIM_EVIDENCE]]\n"
                 "این کنترل فقط عضویت URL و وجود عین نقل‌قول در متن ذخیره‌شده را می‌سنجد؛ "
-                "پشتیبانی معنایی نقل‌قول از ادعا را اثبات نمی‌کند و بازبینی مالک الزامی است.\\n"
+                "پشتیبانی معنایی نقل‌قول از ادعا را اثبات نمی‌کند و بازبینی مالک الزامی است.\n"
             )
         return (
             "نقش تو متخصص اجرایی مرحله‌ای ویترین خلاق است. فقط همین مرحله را انجام بده؛ "
