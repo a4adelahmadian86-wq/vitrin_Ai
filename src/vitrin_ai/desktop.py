@@ -85,12 +85,15 @@ def _validate_final_draft_review_metadata(
     )
     s02_gate = s02_stage.get("quality_gate") if isinstance(s02_stage, dict) else None
     expected_page_hash = s02_gate.get("page_snapshot_sha256") if isinstance(s02_gate, dict) else None
+    s02_review = s02_gate.get("semantic_review") if isinstance(s02_gate, dict) else None
     try:
         actual_page_hash = research_page_snapshot_sha256(page_records)
     except ValueError as exc:
         raise OperationsError("متن صفحات تحقیق برای کنترل تمامیت معتبر نیست.") from exc
     if (
         not isinstance(expected_page_hash, str)
+        or not isinstance(s02_review, dict)
+        or s02_review.get("page_snapshot_sha256") != expected_page_hash
         or review.get("page_snapshot_sha256") != expected_page_hash
         or actual_page_hash != expected_page_hash
     ):
