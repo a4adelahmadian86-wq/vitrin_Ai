@@ -20,6 +20,22 @@ def _png_bytes(color=(20, 40, 60)):
     return _image_bytes("PNG", color)
 
 
+def _mp4_box(box_type, body):
+    return (8 + len(body)).to_bytes(4, "big") + box_type + body
+
+
+def _mp4_bytes():
+    return (
+        _mp4_box(b"ftyp", b"isom\\x00\\x00\\x00\\x00isom")
+        + _mp4_box(b"moov", b"mvhd\\x00\\x00\\x00\\x00")
+        + _mp4_box(b"mdat", b"sample-frame-data")
+    )
+
+
+def _pdf_bytes():
+    return b"%PDF-1.7\\n1 0 obj\\n<< /Type /Catalog >>\\nendobj\\nstartxref\\n9\\n%%EOF\\n"
+
+
 class FakeResponse:
     def __init__(self, data, url):
         self.data = data
