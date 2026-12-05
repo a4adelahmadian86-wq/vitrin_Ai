@@ -280,20 +280,20 @@ class GroqMissionExecutor:
         if research_stage_id == "S02":
             prompt_parts.append(
                 "وجود ندارد؛ این کمبود را فقط در limitations دفتر شواهد ثبت کن. "
-                "هیچ عنوان یا توضیح آزاد بیرون از دفتر ننویس."
+                "هیچ عنوان یا توضیح آزاد بیرون از دفتر ننویس.\n\n"
             )
         else:
             prompt_parts.append(
                 "وجود ندارد، صریحاً بنویس «مسدود به علت نبود داده/دسترسی» و به‌جای جعل "
                 "نتیجه، دقیقاً داده و گام بعدی لازم را مشخص کن. "
                 "هیچ تعهد یا اقدام بیرونی انجام نده. "
-                "در پایان، موارد قابل راستی‌آزمایی و مجهولات را فهرست کن.\\n\\n"
+                "در پایان، موارد قابل راستی‌آزمایی و مجهولات را فهرست کن.\n\n"
             )
         prompt_parts.extend([
-            f"# مأموریت: {mission['title']}\\n",
-            f"حوزه: {MISSION_SCOPES.get(mission['scope'], mission['scope'])}\\n",
-            f"شرح: {mission['brief'] or 'شرح تکمیلی ارائه نشده است.'}\\n\\n",
-            f"# مرحله {index + 1}: {title}\\n",
+            f"# مأموریت: {mission['title']}\n",
+            f"حوزه: {MISSION_SCOPES.get(mission['scope'], mission['scope'])}\n",
+            f"شرح: {mission['brief'] or 'شرح تکمیلی ارائه نشده است.'}\n\n",
+            f"# مرحله {index + 1}: {title}\n",
             stage_guidance,
             self._research_context(
                 mission["id"],
@@ -301,12 +301,12 @@ class GroqMissionExecutor:
             ),
             claim_evidence_guidance,
             content_draft_guidance,
-            "## خروجی مراحل قبلی (متن تولیدشده توسط همین اجرای AI، نه مدرک مستقل)\\n",
-            f"{context or 'مرحله اول است؛ خروجی قبلی وجود ندارد.'}\\n\\n",
+            "## خروجی مراحل قبلی (متن تولیدشده توسط همین اجرای AI، نه مدرک مستقل)\n",
+            f"{context or 'مرحله اول است؛ خروجی قبلی وجود ندارد.'}\n\n",
         ])
         if research_stage_id != "S02":
             prompt_parts.append(
-                "## الزام خروجی\\n"
+                "## الزام خروجی\n"
                 "۱) نتیجه همین مرحله؛ ۲) کارهای واقعاً انجام‌شده؛ ۳) شواهد و منابع موجود "
                 "یا اعلام نبود آن‌ها؛ ۴) محدودیت و ریسک؛ ۵) معیار تحویل به مرحله بعد. "
                 "از تکرار کامل متن مراحل قبلی خودداری کن."
