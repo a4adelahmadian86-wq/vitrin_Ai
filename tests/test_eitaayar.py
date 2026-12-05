@@ -4,12 +4,10 @@ import io
 import json
 import urllib.error
 
+import pytest
 from PIL import Image
 
-import pytest
-
 from vitrin_ai.eitaayar import EitaaYarClient, EitaaYarError, EitaaYarPreflightError, _safe_upload_filename
-
 
 
 def _png_bytes(color=(20, 40, 60)):

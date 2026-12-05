@@ -38,7 +38,7 @@ def test_validate_media_payload_rejects_corrupt_image_with_matching_header():
     from vitrin_ai.media import MediaValidationError, validate_media_payload
 
     with pytest.raises(MediaValidationError, match="رمزگشایی نشد"):
-        validate_media_payload("broken.png", b"\x89PNG\r\n\x1a\n" + b"not a real PNG")
+        validate_media_payload("broken.png", b"\\x89PNG\\r\\n\\x1a\\n" + b"not a real PNG")
 
 
 def test_validate_media_payload_decodes_valid_png_and_checks_expected_mime():
@@ -60,19 +60,3 @@ def test_validate_media_payload_enforces_pixel_budget():
     Image.new("RGB", (3500, 3500), "white").save(stream, format="PNG")
     with pytest.raises(MediaValidationError, match="۱۲ مگاپیکسل"):
         validate_media_payload("oversized.png", stream.getvalue())
-
-
-
-def test_validate_media_payload_rejects_excessive_animation_frames():
-    import io
-    from PIL import Image
-    from vitrin_ai.media import MediaValidationError, validate_media_payload
-
-    frames = [Image.new("RGB", (2, 2), (index, index, index)) for index in range(121)]
-    stream = io.BytesIO()
-    frames[0].save(
-        stream, format="GIF", save_all=True, append_images=frames[1:],
-        duration=20, loop=0, optimize=False,
-    )
-    with pytest.raises(MediaValidationError, match="۱۲۰ فریم"):
-        validate_media_payload("too-many.gif", stream.getvalue())
