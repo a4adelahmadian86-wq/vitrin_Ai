@@ -118,6 +118,14 @@ def _supported_s02_claim_urls(stage_results: list[dict]) -> set[str]:
             f"دفتر شواهد مرحله تحقیق قابل‌خواندن نیست: {error or 'ساختار نامعتبر'}"
         )
 
+    if (
+        claim_gate.get("claim_count") != len(ledger["claims"])
+        or claim_gate.get("traceable_claim_count") != len(ledger["claims"])
+        or claim_gate.get("findings") != []
+    ):
+        raise OperationsError(
+            "تعداد یا وضعیت ادعاهای دفتر با نتیجه کنترل ردیابی شواهد سازگار نیست."
+        )
     factual_claims = [
         claim for claim in ledger["claims"]
         if isinstance(claim, dict)
@@ -125,6 +133,8 @@ def _supported_s02_claim_urls(stage_results: list[dict]) -> set[str]:
     ]
     review_count = review.get("review_count", 0)
     supported_count = review.get("supported_count", 0)
+    if type(review_count) is not int or type(supported_count) is not int:
+        raise OperationsError("شمارنده‌های بازبینی معنایی معتبر نیستند.")
     if review["status"] == "not_required":
         if factual_claims or review_count != 0 or supported_count != 0:
             raise OperationsError(
@@ -1579,7 +1589,7 @@ class VitrinApp:
             title=selected["title"],
             body=body,
             channel="eitaa",
-            sources=list(dict.fromkeys(sources + selected["source_urls"])),
+            sources=list(dict.fromkeys(sources)),
             visual_brief=selected["visual_brief"],
         )
 
