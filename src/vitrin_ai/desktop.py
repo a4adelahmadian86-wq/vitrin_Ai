@@ -59,6 +59,7 @@ def _validate_final_draft_review_metadata(
     allowed_models = {PRIMARY_MODEL, FAST_MODEL}
     if (
         not isinstance(review, dict)
+        or not isinstance(review.get("status"), str)
         or review.get("status") not in {
             "draft_claims_supported_review_required",
             "no_factual_assertions_review_required",
