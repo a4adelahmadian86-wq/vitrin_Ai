@@ -353,6 +353,19 @@ def test_groq_draft_library_import_rejects_registered_but_unreviewed_lead_url(tm
     assert captured == {}
 
 
+def test_groq_draft_library_import_rejects_tampered_s02_evidence_artifact(tmp_path):
+    app, result, captured, supported_url, lead_url = _delivery_fixture(
+        tmp_path, draft_sources=[supported_url]
+    )
+    s02_path = tmp_path / "s02.md"
+    s02_path.write_text(s02_path.read_text(encoding="utf-8") + "\\ntampered", encoding="utf-8")
+
+    with pytest.raises(desktop.OperationsError, match="تمامیت فایل شواهد مرحله تحقیق"):
+        app._save_delivery_to_content_library("mission-1", result)
+
+    assert captured == {}
+
+
 def test_groq_draft_library_import_does_not_promote_unverified_leads_when_no_claims_exist(tmp_path):
     app, result, captured, supported_url, lead_url = _delivery_fixture(
         tmp_path, draft_sources=[], semantic_status="not_required"
