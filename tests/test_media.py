@@ -38,7 +38,7 @@ def test_validate_media_payload_rejects_corrupt_image_with_matching_header():
     from vitrin_ai.media import MediaValidationError, validate_media_payload
 
     with pytest.raises(MediaValidationError, match="رمزگشایی نشد"):
-        validate_media_payload("broken.png", b"\\x89PNG\\r\\n\\x1a\\n" + b"not a real PNG")
+        validate_media_payload("broken.png", b"\x89PNG\r\n\x1a\n" + b"not a real PNG")
 
 
 def test_validate_media_payload_decodes_valid_png_and_checks_expected_mime():

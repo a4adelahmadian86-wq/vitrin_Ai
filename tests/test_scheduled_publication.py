@@ -5,15 +5,15 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from vitrin_ai import desktop
+from vitrin_ai.operations import BusinessOperations, OperationsError
+from vitrin_ai.store import Store
+
 
 def _png_bytes(color=(20, 40, 60)):
     stream = io.BytesIO()
     Image.new("RGB", (4, 3), color).save(stream, format="PNG")
     return stream.getvalue()
-
-from vitrin_ai import desktop
-from vitrin_ai.operations import BusinessOperations, OperationsError
-from vitrin_ai.store import Store
 
 
 def make_ready_draft(tmp_path, monkeypatch, *, body="پست زمان‌بندی‌شده"):
