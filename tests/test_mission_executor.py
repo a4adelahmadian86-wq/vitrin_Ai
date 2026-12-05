@@ -340,6 +340,8 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
     assert "در پایان، موارد قابل راستی‌آزمایی و مجهولات را فهرست کن" not in provider.calls[1]["prompt"]
     assert "مسدود به علت نبود داده/دسترسی" not in provider.calls[1]["prompt"]
     assert "limitations دفتر شواهد" in provider.calls[1]["prompt"]
+    assert "unverified_lead فقط سرنخ انتخاب موضوع است" in provider.calls[-1]["prompt"]
+    assert "source_urls فقط URLهای ادعاهای factual پشتیبانی‌شده باشد" in provider.calls[-1]["prompt"]
     assert result["stages"][1]["stage_id"] == "S02"
     assert result["stages"][1]["quality_gate"]["status"] == "traceable_review_required"
     assert result["stages"][1]["quality_gate"]["claim_evidence"]["semantic_entailment_verified"] is False
@@ -434,3 +436,92 @@ def test_channel_content_final_draft_contract_uses_real_prompt_newlines(tmp_path
         assert r"\n## قرارداد الزامی تحویل پیش‌نویس نهایی کانال" not in prompt
     finally:
         store.close()
+
+
+
+def test_s02_semantic_review_uses_alternate_approved_model_for_page_claims():
+    from vitrin_ai.ai_provider import FAST_MODEL, PRIMARY_MODEL
+
+    class ReviewProvider:
+        def __init__(self):
+            self.call = None
+
+        def selected_model(self):
+            return PRIMARY_MODEL
+
+        def complete(self, **kwargs):
+            self.call = kwargs
+            return {
+                "model": FAST_MODEL,
+                "content": (
+                    "[[VITRIN_SEMANTIC_REVIEW]]\n"
+                    + json.dumps({
+                        "reviews": [{
+                            "claim_index": 1,
+                            "verdict": "supported",
+                            "reason": "متن صفحه همان مقدار را صریحاً ثبت کرده است.",
+                        }],
+                    }, ensure_ascii=False)
+                    + "\n[[/VITRIN_SEMANTIC_REVIEW]]"
+                ),
+                "usage": {"prompt_tokens": 120, "completion_tokens": 80, "total_tokens": 200},
+            }
+
+    provider = ReviewProvider()
+    executor = GroqMissionExecutor.__new__(GroqMissionExecutor)
+    executor.provider = provider
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"گزارش می‌گوید رشد سالانه ۱۲ درصد بوده است","source_url":"HTTPS://EXAMPLE.COM/report#source-fragment","evidence_quote":"این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است","kind":"direct_observation"}],"limitations":[]} 
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    result = executor._review_s02_semantics(
+        ledger,
+        [{
+            "url": "https://example.com/report#top",
+            "visible_text": "مقدمه. این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است. پایان.",
+        }],
+    )
+    assert provider.call["task_type"] == "quality_review"
+    assert provider.call["evaluation_model"] == FAST_MODEL
+    assert result["model"] == FAST_MODEL
+    assert result["result"]["status"] == "model_supported_review_required"
+    assert result["result"]["semantic_entailment_verified"] is False
+    assert result["usage"]["total_tokens"] == 200
+
+
+def test_s02_semantic_review_matches_normalized_claim_and_page_urls():
+    from vitrin_ai.ai_provider import FAST_MODEL, PRIMARY_MODEL
+
+    class ReviewProvider:
+        def selected_model(self):
+            return PRIMARY_MODEL
+
+        def complete(self, **kwargs):
+            return {
+                "model": FAST_MODEL,
+                "content": (
+                    "[[VITRIN_SEMANTIC_REVIEW]]\n"
+                    + json.dumps({
+                        "reviews": [{
+                            "claim_index": 1,
+                            "verdict": "supported",
+                            "reason": "نقل‌قول در متن صفحه وجود دارد.",
+                        }],
+                    }, ensure_ascii=False)
+                    + "\n[[/VITRIN_SEMANTIC_REVIEW]]"
+                ),
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+            }
+
+    executor = GroqMissionExecutor.__new__(GroqMissionExecutor)
+    executor.provider = ReviewProvider()
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"گزارش می‌گوید رشد سالانه ۱۲ درصد بوده است","source_url":"HTTPS://EXAMPLE.COM/report#claim","evidence_quote":"این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است","kind":"direct_observation"}],"limitations":[]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    result = executor._review_s02_semantics(
+        ledger,
+        [{
+            "url": "https://example.com/report#captured",
+            "visible_text": "این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است.",
+        }],
+    )
+    assert result["result"]["status"] == "model_supported_review_required"
