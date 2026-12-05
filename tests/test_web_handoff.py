@@ -116,13 +116,7 @@ def test_content_reference_ui_starts_channel_content_and_validates_files():
     assert any(
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "validate_attachment_path"
-        and any(
-            keyword.arg == "inspect_content"
-            and isinstance(keyword.value, ast.Constant)
-            and keyword.value.value is True
-            for keyword in node.keywords
-        )
+        and node.func.attr == "measure_attachment_context"
         for node in ast.walk(intake)
     )
     assert any(
@@ -206,6 +200,50 @@ def test_prepare_rejects_oversized_text_attachment_before_reading_it(tmp_path):
         assert manager.get(mission_id)["status"] == "waiting_for_executor"
     finally:
         store.close()
+
+
+
+def test_prepare_rejects_per_file_text_overflow_without_truncating(tmp_path):
+    source = tmp_path / "long-reference.txt"
+    source.write_text("م" * (ChatGPTWebHandoff.MAX_FILE_CHARS + 1), encoding="utf-8")
+    store, manager, mission_id = make_mission(tmp_path, attachment=source)
+    try:
+        with pytest.raises(ChatGPTWebHandoffError, match="بیش از 40,000 نویسه"):
+            ChatGPTWebHandoff(store, tmp_path / "deliveries").prepare(mission_id)
+        assert manager.get(mission_id)["status"] == "waiting_for_executor"
+    finally:
+        store.close()
+
+
+def test_prepare_rejects_total_reference_context_overflow(tmp_path):
+    sources = []
+    for index in range(3):
+        source = tmp_path / f"reference-{index}.txt"
+        source.write_text("م" * ChatGPTWebHandoff.MAX_FILE_CHARS, encoding="utf-8")
+        sources.append(source)
+    store, manager, mission_id = make_mission(tmp_path, attachment=sources[0])
+    try:
+        mission = manager.get(mission_id)
+        mission["attachments"] = [
+            {**mission["attachments"][0], "name": path.name, "stored_path": str(path),
+             "size_bytes": path.stat().st_size, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+            for path in sources
+        ]
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        with pytest.raises(ChatGPTWebHandoffError, match="مجموع متن مستندات"):
+            handoff._read_attachments(mission)
+    finally:
+        store.close()
+
+
+def test_measure_attachment_context_enforces_per_file_and_total_limits(tmp_path):
+    sources = []
+    for index in range(3):
+        source = tmp_path / f"context-{index}.txt"
+        source.write_text("م" * ChatGPTWebHandoff.MAX_FILE_CHARS, encoding="utf-8")
+        sources.append(source)
+    with pytest.raises(ChatGPTWebHandoffError, match="مجموع متن مستندات"):
+        ChatGPTWebHandoff.measure_attachment_context(sources)
 
 
 def test_prepare_extracts_docx_with_bounded_xml(tmp_path):
