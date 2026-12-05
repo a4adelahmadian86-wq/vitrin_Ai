@@ -31,15 +31,47 @@ class FakeProvider:
     def is_ready(self):
         return self.ready
 
+    def selected_model(self):
+        from vitrin_ai.ai_provider import PRIMARY_MODEL
+
+        return PRIMARY_MODEL
+
     def complete(self, **kwargs):
         self.calls.append(kwargs)
-        content = _provider_content(kwargs, "# نتیجه\n\nاین یک خروجی آزمایشی است.")
+        prompt = kwargs.get("prompt", "")
+        if "VITRIN_DRAFT_SEMANTIC_REVIEW" in prompt:
+            content = (
+                "[[VITRIN_DRAFT_SEMANTIC_REVIEW]]\n"
+                + json.dumps({"assertions": [], "unmapped_assertions": []}, ensure_ascii=False)
+                + "\n[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"
+            )
+        elif "VITRIN_SELECTED_TOPIC_DRAFT" in prompt:
+            content = (
+                "[[VITRIN_SELECTED_TOPIC_DRAFT]]\n"
+                + json.dumps({
+                    "selected_topic": "موضوع عمومی",
+                    "title": "عنوان عمومی",
+                    "body": "عنوان عمومی\n\nیک نکته کاربردی برای شروع کار با ابزارهای هوش مصنوعی.",
+                    "cta": "",
+                    "hashtags": [],
+                    "source_urls": [],
+                    "visual_brief": "تصویر ساده و بدون آمار یا ادعای ساختگی",
+                }, ensure_ascii=False)
+                + "\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+            )
+        elif "VITRIN_SEMANTIC_REVIEW" in prompt:
+            content = (
+                "[[VITRIN_SEMANTIC_REVIEW]]\n"
+                + json.dumps({"reviews": [], "unlisted_claims": []}, ensure_ascii=False)
+                + "\n[[/VITRIN_SEMANTIC_REVIEW]]"
+            )
+        else:
+            content = _provider_content(kwargs, "# نتیجه\n\nاین یک خروجی آزمایشی است.")
         return {
-            "model": "openai/gpt-oss-120b",
+            "model": kwargs.get("evaluation_model") or self.selected_model(),
             "content": content,
             "usage": {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30},
         }
-
 
 def make_mission(tmp_path, monkeypatch, *, attachments=()):
     monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
@@ -340,8 +372,13 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
     assert "در پایان، موارد قابل راستی‌آزمایی و مجهولات را فهرست کن" not in provider.calls[1]["prompt"]
     assert "مسدود به علت نبود داده/دسترسی" not in provider.calls[1]["prompt"]
     assert "limitations دفتر شواهد" in provider.calls[1]["prompt"]
-    assert "unverified_lead فقط سرنخ انتخاب موضوع است" in provider.calls[-1]["prompt"]
-    assert "source_urls فقط URLهای ادعاهای factual پشتیبانی‌شده باشد" in provider.calls[-1]["prompt"]
+    final_draft_call = next(
+        call for call in provider.calls
+        if "VITRIN_SELECTED_TOPIC_DRAFT" in call["prompt"]
+    )
+    assert "unverified_lead فقط سرنخ انتخاب موضوع است" in final_draft_call["prompt"]
+    assert "source_urls فقط URLهای ادعاهای factual پشتیبانی‌شده باشد" in final_draft_call["prompt"]
+    assert provider.calls[-1]["task_type"] == "quality_review"
     assert result["stages"][1]["stage_id"] == "S02"
     assert result["stages"][1]["quality_gate"]["status"] == "traceable_review_required"
     assert result["stages"][1]["quality_gate"]["claim_evidence"]["semantic_entailment_verified"] is False
