@@ -305,6 +305,98 @@ SELECTED_TOPIC_DRAFT_START = "[[VITRIN_SELECTED_TOPIC_DRAFT]]"
 SELECTED_TOPIC_DRAFT_END = "[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
 
 
+def _validate_visual_brief(value: object, approved_copy: str) -> str:
+    """Validate a production-ready media brief and keep its exact editable text."""
+    if not isinstance(value, str):
+        raise ValueError("فیلد visual_brief باید متن باشد.")
+    brief = value.strip()
+    if len(brief) > 2500 or "\x00" in brief:
+        raise ValueError("بریف بصری نامعتبر یا بیش از ۲۵۰۰ نویسه است.")
+    if not brief:
+        return ""
+
+    labels = {
+        "نوع رسانه",
+        "هدف ارتباطی",
+        "سوژه اصلی",
+        "ترکیب‌بندی",
+        "نسبت تصویر",
+        "پالت رنگ",
+        "متن دقیق روی رسانه",
+        "فضای امن متن فارسی",
+        "متن جایگزین",
+        "نماها/فریم‌ها",
+        "محدودیت‌ها",
+        "موسیقی/صدا",
+    }
+    fields: dict[str, str] = {}
+    for line in brief.splitlines():
+        if ":" not in line:
+            continue
+        label, field_value = line.split(":", 1)
+        label = label.strip()
+        if label not in labels:
+            continue
+        if label in fields:
+            raise ValueError(f"فیلد «{label}» در بریف بصری تکرار شده است.")
+        fields[label] = field_value.strip()
+
+    required = {
+        "نوع رسانه", "هدف ارتباطی", "سوژه اصلی", "ترکیب‌بندی", "نسبت تصویر",
+        "پالت رنگ", "متن دقیق روی رسانه", "فضای امن متن فارسی", "متن جایگزین",
+        "نماها/فریم‌ها", "محدودیت‌ها",
+    }
+    missing = required.difference(fields)
+    if missing:
+        raise ValueError(
+            "بریف رسانه ناقص است؛ این بخش‌ها لازم‌اند: " + "، ".join(sorted(missing))
+        )
+    for label in required.difference({"نماها/فریم‌ها"}):
+        if not fields[label] or len(fields[label]) > 500:
+            raise ValueError(f"فیلد «{label}» در بریف بصری خالی یا بیش از حد طولانی است.")
+
+    media_type = fields["نوع رسانه"]
+    if media_type not in {"تصویر ثابت", "ویدئوی کوتاه"}:
+        raise ValueError("نوع رسانه باید «تصویر ثابت» یا «ویدئوی کوتاه» باشد.")
+    if fields["نسبت تصویر"] not in {"1:1", "4:5", "9:16", "16:9"}:
+        raise ValueError("نسبت تصویر بریف باید یکی از 1:1، 4:5، 9:16 یا 16:9 باشد.")
+
+    overlay_text = fields["متن دقیق روی رسانه"].strip().strip("«»\"'")
+    if overlay_text.casefold() not in {"ندارد", "بدون متن"}:
+        approved = re.sub(r"\s+", " ", approved_copy).casefold()
+        overlay = re.sub(r"\s+", " ", overlay_text).casefold()
+        if not overlay or overlay not in approved:
+            raise ValueError(
+                "متن روی رسانه باید عیناً از متن پست، CTA یا هشتگ‌های تأییدشده برداشته شود."
+            )
+
+    if len(fields["متن جایگزین"]) < 10 or len(fields["متن جایگزین"]) > 300:
+        raise ValueError("متن جایگزین رسانه باید بین ۱۰ تا ۳۰۰ نویسه باشد.")
+    if re.search(r"https?://", brief, flags=re.IGNORECASE):
+        raise ValueError("در بریف رسانه URL خارجی قرار نده؛ منابع فقط در source_urls ثبت می‌شوند.")
+
+    scenes_value = fields["نماها/فریم‌ها"]
+    if media_type == "تصویر ثابت":
+        if "قاب ثابت" not in scenes_value:
+            raise ValueError("برای تصویر ثابت، بخش نماها/فریم‌ها باید «یک قاب ثابت» را مشخص کند.")
+    else:
+        if not fields.get("موسیقی/صدا"):
+            raise ValueError("برای ویدئوی کوتاه، وضعیت موسیقی/صدا را مشخص کن.")
+        scenes = re.findall(
+            r"(?m)^\s*(\d+)\)\s*(\d+)\s*[-–]\s*(\d+)\s*ثانیه\s*:\s*(.+)$",
+            brief,
+        )
+        if not 2 <= len(scenes) <= 5:
+            raise ValueError("سناریوی ویدئو باید ۲ تا ۵ نمای زمان‌بندی‌شده داشته باشد.")
+        previous_end = 0
+        for _index, start_text, end_text, description in scenes:
+            start, end = int(start_text), int(end_text)
+            if start < previous_end or end <= start or end > 30 or not description.strip():
+                raise ValueError("زمان‌بندی نماهای ویدئو باید پیوسته و حداکثر ۳۰ ثانیه باشد.")
+            previous_end = end
+    return brief
+
+
 def extract_selected_topic_draft(text: str) -> dict[str, object]:
     """Extract and validate the owner-reviewable draft from a topic-planning report."""
     if not isinstance(text, str):
@@ -367,12 +459,10 @@ def extract_selected_topic_draft(text: str) -> dict[str, object]:
             raise ValueError("یکی از هشتگ‌ها معتبر نیست.")
         clean_hashtags.append(tag.strip())
 
-    visual_brief = payload.get("visual_brief", "")
-    if not isinstance(visual_brief, str):
-        raise ValueError("فیلد visual_brief باید متن باشد.")
-    visual_brief = visual_brief.strip()
-    if len(visual_brief) > 2500 or "\x00" in visual_brief:
-        raise ValueError("بریف بصری نامعتبر یا بیش از ۲۵۰۰ نویسه است.")
+    visual_brief = _validate_visual_brief(
+        payload.get("visual_brief", ""),
+        "\n".join([body, cta, " ".join(clean_hashtags)]),
+    )
 
     source_urls = payload.get("source_urls", [])
     if not isinstance(source_urls, list) or len(source_urls) > 20:
