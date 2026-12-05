@@ -71,7 +71,7 @@ def _supported_s02_claim_urls(stage_results: list[dict]) -> set[str]:
         or review.get("semantic_entailment_verified") is not False
         or review.get("owner_review_required") is not True
         or review.get("status") not in {
-            "not_required", "model_supported_review_required"
+            "not_required", "coverage_review_required", "model_supported_review_required"
         }
     ):
         raise OperationsError(
@@ -136,15 +136,38 @@ def _supported_s02_claim_urls(stage_results: list[dict]) -> set[str]:
     if type(review_count) is not int or type(supported_count) is not int:
         raise OperationsError("شمارنده‌های بازبینی معنایی معتبر نیستند.")
     if review["status"] == "not_required":
-        if factual_claims or review_count != 0 or supported_count != 0:
+        if (
+            factual_claims
+            or review_count != 0
+            or supported_count != 0
+            or review.get("unlisted_claim_count", 0) != 0
+            or review.get("page_count", 0) != 0
+        ):
             raise OperationsError(
-                "وضعیت بازبینی بدون ادعای factual با دفتر شواهد سازگار نیست."
+                "وضعیت بازبینی بدون ادعای factual یا صفحه با دفتر شواهد سازگار نیست."
+            )
+        return set()
+    if review["status"] == "coverage_review_required":
+        if (
+            factual_claims
+            or review_count != 0
+            or supported_count != 0
+            or review.get("unlisted_claim_count") != 0
+            or type(review.get("page_count")) is not int
+            or review.get("page_count", 0) <= 0
+            or review.get("findings") != []
+        ):
+            raise OperationsError(
+                "بازبینی پوشش صفحات بدون ادعای factual با دفتر شواهد سازگار نیست."
             )
         return set()
     if (
         not factual_claims
         or review_count != len(factual_claims)
         or supported_count != len(factual_claims)
+        or review.get("unlisted_claim_count") != 0
+        or type(review.get("page_count")) is not int
+        or review.get("page_count", 0) <= 0
         or review.get("findings") != []
     ):
         raise OperationsError(
