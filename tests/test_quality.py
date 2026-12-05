@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from vitrin_ai.quality import extract_urls, validate_stage_output
