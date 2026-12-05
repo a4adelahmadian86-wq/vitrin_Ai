@@ -239,8 +239,13 @@ class GroqMissionExecutor:
             )
         research_stage_id = (
             "S02"
-            if mission["scope"] in CHANNEL_RESEARCH_STAGE_INDEX
-            and index == CHANNEL_RESEARCH_STAGE_INDEX[mission["scope"]]
+            if (
+                (business_stage is not None and business_stage.id == "S02")
+                or (
+                    mission["scope"] in CHANNEL_RESEARCH_STAGE_INDEX
+                    and index == CHANNEL_RESEARCH_STAGE_INDEX[mission["scope"]]
+                )
+            )
             else ""
         )
         claim_evidence_guidance = ""
@@ -265,55 +270,48 @@ class GroqMissionExecutor:
                 "این کنترل فقط عضویت URL و وجود عین نقل‌قول در متن ذخیره‌شده را می‌سنجد؛ "
                 "پشتیبانی معنایی نقل‌قول از ادعا را اثبات نمی‌کند و بازبینی مالک الزامی است.\n"
             )
-        return (
-            "نقش تو متخصص اجرایی مرحله‌ای ویترین خلاق است. فقط همین مرحله را انجام بده؛ "
-            "خروجی باید قابل استفاده در مرحله بعد، ساختاریافته و فارسی باشد. "
-            "واقعیت، فرضیه، پیشنهاد و مجهول را جدا کن. منبع، تاریخ، آمار، مصاحبه، "
-            "دسترسی یا اقدام انجام‌نشده را جعل نکن. اگر برای نتیجه معتبر به وب‌گردی، "
-            "پیام‌های واقعی، داده مشتری، فایل یا ابزار بیرونی نیاز است که در این زمینه "
-            + (
+        prompt_parts = [
+            "نقش تو متخصص اجرایی مرحله‌ای ویترین خلاق است. فقط همین مرحله را انجام بده؛ ",
+            "خروجی باید قابل استفاده در مرحله بعد، ساختاریافته و فارسی باشد. ",
+            "واقعیت، فرضیه، پیشنهاد و مجهول را جدا کن. منبع، تاریخ، آمار، مصاحبه، ",
+            "دسترسی یا اقدام انجام‌نشده را جعل نکن. اگر برای نتیجه معتبر به وب‌گردی، ",
+            "پیام‌های واقعی، داده مشتری، فایل یا ابزار بیرونی نیاز است که در این زمینه ",
+        ]
+        if research_stage_id == "S02":
+            prompt_parts.append(
                 "وجود ندارد؛ این کمبود را فقط در limitations دفتر شواهد ثبت کن. "
-                if research_stage_id == "S02"
-                else (
-                    "وجود ندارد، صریحاً بنویس «مسدود به علت نبود داده/دسترسی» و به‌جای جعل "
-                    "نتیجه، دقیقاً داده و گام بعدی لازم را مشخص کن. "
-                )
+                "هیچ عنوان یا توضیح آزاد بیرون از دفتر ننویس."
             )
-            + "هیچ تعهد یا اقدام بیرونی انجام نده. "
-            + (
-                ""
-                if research_stage_id == "S02"
-                else "در پایان، موارد قابل راستی‌آزمایی و مجهولات را فهرست کن.\n\n"
+        else:
+            prompt_parts.append(
+                "وجود ندارد، صریحاً بنویس «مسدود به علت نبود داده/دسترسی» و به‌جای جعل "
+                "نتیجه، دقیقاً داده و گام بعدی لازم را مشخص کن. "
+                "هیچ تعهد یا اقدام بیرونی انجام نده. "
+                "در پایان، موارد قابل راستی‌آزمایی و مجهولات را فهرست کن.\\n\\n"
             )
-            + f"# مأموریت: {mission['title']}\n"
-            f"حوزه: {MISSION_SCOPES.get(mission['scope'], mission['scope'])}\n"
-            f"شرح: {mission['brief'] or 'شرح تکمیلی ارائه نشده است.'}\n\n"
-            f"# مرحله {index + 1}: {title}\n"
-            f"{stage_guidance}"
-            + self._research_context(
+        prompt_parts.extend([
+            f"# مأموریت: {mission['title']}\\n",
+            f"حوزه: {MISSION_SCOPES.get(mission['scope'], mission['scope'])}\\n",
+            f"شرح: {mission['brief'] or 'شرح تکمیلی ارائه نشده است.'}\\n\\n",
+            f"# مرحله {index + 1}: {title}\\n",
+            stage_guidance,
+            self._research_context(
                 mission["id"],
-                business_stage.id if business_stage else (
-                    "S02" if (
-                        (mission["scope"] in CHANNEL_RESEARCH_STAGE_INDEX
-                            and index == CHANNEL_RESEARCH_STAGE_INDEX[mission["scope"]])
-                    ) else ""
-                ),
+                business_stage.id if business_stage else research_stage_id,
+            ),
+            claim_evidence_guidance,
+            content_draft_guidance,
+            "## خروجی مراحل قبلی (متن تولیدشده توسط همین اجرای AI، نه مدرک مستقل)\\n",
+            f"{context or 'مرحله اول است؛ خروجی قبلی وجود ندارد.'}\\n\\n",
+        ])
+        if research_stage_id != "S02":
+            prompt_parts.append(
+                "## الزام خروجی\\n"
+                "۱) نتیجه همین مرحله؛ ۲) کارهای واقعاً انجام‌شده؛ ۳) شواهد و منابع موجود "
+                "یا اعلام نبود آن‌ها؛ ۴) محدودیت و ریسک؛ ۵) معیار تحویل به مرحله بعد. "
+                "از تکرار کامل متن مراحل قبلی خودداری کن."
             )
-            + claim_evidence_guidance
-            + content_draft_guidance
-            + "## خروجی مراحل قبلی (متن تولیدشده توسط همین اجرای AI، نه مدرک مستقل)\n"
-            f"{context or 'مرحله اول است؛ خروجی قبلی وجود ندارد.'}\n\n"
-            + (
-                ""
-                if research_stage_id == "S02"
-                else (
-                    "## الزام خروجی\n"
-                    "۱) نتیجه همین مرحله؛ ۲) کارهای واقعاً انجام‌شده؛ ۳) شواهد و منابع موجود "
-                    "یا اعلام نبود آن‌ها؛ ۴) محدودیت و ریسک؛ ۵) معیار تحویل به مرحله بعد. "
-                    "از تکرار کامل متن مراحل قبلی خودداری کن."
-                )
-            )
-        )
+        return "".join(prompt_parts)
 
     def _research_context(self, mission_id: str, stage_id: str) -> str:
         if stage_id != "S02":
