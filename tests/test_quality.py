@@ -22,6 +22,23 @@ def test_s02_without_sources_cannot_claim_a_cited_url():
     assert any(item["code"] == "source_without_evidence" for item in result["findings"])
 
 
+
+
+
+def test_s02_blocks_uncited_findings_when_approved_sources_are_available():
+    result = validate_stage_output(
+        "S02",
+        "تحلیل بازار نشان می‌دهد تقاضا رو به افزایش است، اما هیچ URL صریحی درج نشده.",
+        {"https://approved.example/report"},
+    )
+    assert result["status"] == "blocked"
+    assert any(
+        item["severity"] == "blocker" and item["code"] == "missing_explicit_citations"
+        for item in result["findings"]
+    )
+    assert result["independent_fact_check"] is False
+
+
 def test_s02_approved_sources_are_not_marked_as_independently_verified():
     result = validate_stage_output(
         "S02",
