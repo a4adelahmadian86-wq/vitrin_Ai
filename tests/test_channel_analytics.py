@@ -164,7 +164,6 @@ def test_extract_selected_topic_draft_validates_and_returns_only_post_content():
     assert result["body"] == "۵ کاربرد هوش مصنوعی\n\nمتن کامل پست با CTA و هشتگ"
     assert result["source_urls"] == ["https://example.com/source"]
     assert result["visual_brief"].startswith("نوع رسانه: تصویر ثابت")
-    assert result["visual_brief"].startswith("تصویر آموزشی مینیمال")
 
 
 def test_extract_selected_topic_draft_rejects_invalid_or_unsafe_payloads():
