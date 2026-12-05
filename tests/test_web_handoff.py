@@ -403,6 +403,9 @@ def test_channel_content_handoff_includes_structured_draft_contract(tmp_path):
         assert "[[/VITRIN_SELECTED_TOPIC_DRAFT]]" in prompt
         assert '"source_urls": []' in prompt
         assert '"visual_brief": "..."' in prompt
+        assert "نوع رسانه" in prompt
+        assert "ابعاد پیشنهادی فایل" in prompt
+        assert "پرامپت آماده کپی" in prompt
         assert "تولید دستی تصویر/ویدئو" in prompt
         assert "این فعلاً توسط کارفرما نبوده و خودمون فرضی ساختیم" in prompt
         assert "عنوان را دوباره تکرار نکن" in prompt
