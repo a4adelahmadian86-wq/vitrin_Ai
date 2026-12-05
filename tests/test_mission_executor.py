@@ -299,7 +299,6 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
             response = super().complete(**kwargs)
             if kwargs["task_type"] == "research":
                 response["content"] = (
-                    "دفتر شواهد تحقیق\n"
                     "[[VITRIN_CLAIM_EVIDENCE]]\n"
                     + json.dumps({
                         "claims": [{

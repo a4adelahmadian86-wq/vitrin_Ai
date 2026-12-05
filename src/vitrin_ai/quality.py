@@ -48,18 +48,35 @@ def extract_urls(content: str) -> list[str]:
 def _parse_claim_ledger(content: str) -> tuple[dict[str, Any] | None, str]:
     if content.count(_LEDGER_OPEN) != 1 or content.count(_LEDGER_CLOSE) != 1:
         return None, "خروجی S02 باید دقیقاً یک دفتر شواهد ادعا با نشانگرهای مشخص داشته باشد."
-    start = content.index(_LEDGER_OPEN) + len(_LEDGER_OPEN)
+    open_at = content.index(_LEDGER_OPEN)
+    start = open_at + len(_LEDGER_OPEN)
     end = content.index(_LEDGER_CLOSE)
+    close_end = end + len(_LEDGER_CLOSE)
     if end <= start:
         return None, "ترتیب نشانگرهای دفتر شواهد ادعا معتبر نیست."
+    if content[:open_at].strip() or content[close_end:].strip():
+        return None, (
+            "خروجی S02 نباید متن آزاد بیرون از دفتر شواهد داشته باشد؛ "
+            "همه یافته‌ها و محدودیت‌ها باید داخل JSON ثبت شوند."
+        )
     try:
         payload = json.loads(content[start:end].strip())
     except (TypeError, ValueError):
         return None, "JSON دفتر شواهد ادعا معتبر نیست."
-    if not isinstance(payload, dict) or not isinstance(payload.get("claims"), list):
-        return None, "دفتر شواهد باید یک شیء JSON با آرایه claims باشد."
-    if not isinstance(payload.get("limitations"), list):
-        return None, "دفتر شواهد باید آرایه limitations داشته باشد."
+    if not isinstance(payload, dict) or set(payload) != {"claims", "limitations"}:
+        return None, "دفتر شواهد باید فقط دو فیلد claims و limitations داشته باشد."
+    if not isinstance(payload.get("claims"), list):
+        return None, "دفتر شواهد باید آرایه claims داشته باشد."
+    limitations = payload.get("limitations")
+    if (
+        not isinstance(limitations, list)
+        or len(limitations) > 20
+        or any(not isinstance(item, str) or not item.strip() or len(item) > 500
+               for item in limitations)
+    ):
+        return None, "limitations باید آرایه‌ای حداکثر ۲۰تایی از متن‌های روشن و حداکثر ۵۰۰ نویسه‌ای باشد."
+    if not payload["claims"] and not limitations:
+        return None, "دفتر بدون ادعا باید دست‌کم یک محدودیت یا دلیل نبود شواهد ثبت کند."
     return payload, ""
 
 
@@ -104,6 +121,12 @@ def validate_claim_evidence(
                 "message": f"مدخل ادعای شماره {index} باید شیء JSON باشد.",
             })
             continue
+        if set(claim) != {"claim", "source_url", "evidence_quote", "kind"}:
+            findings.append({
+                "severity": "blocker", "code": "invalid_claim_fields",
+                "message": f"فیلدهای ادعای شماره {index} باید دقیقاً claim، source_url، evidence_quote و kind باشند.",
+            })
+            continue
         statement = _compact(claim.get("claim", ""))
         url = _normalize_url(str(claim.get("source_url", "")))
         excerpt = _compact(claim.get("evidence_quote", ""))
@@ -134,10 +157,19 @@ def validate_claim_evidence(
                 "message": f"نقل‌قول ادعای شماره {index} عیناً در متن ثبت‌شده منبع پیدا نشد.",
             })
             continue
-        if kind == "direct_observation" and "direct_observation" not in matching_kinds:
+        if kind in {"direct_observation", "inference"} and "direct_observation" not in matching_kinds:
+            code = (
+                "snippet_misrepresented_as_fact"
+                if kind == "direct_observation"
+                else "inference_requires_captured_page"
+            )
+            message = (
+                f"ادعای شماره {index} فقط به snippet جست‌وجو متکی است؛ snippet مدرک مستقیم نیست."
+                if kind == "direct_observation"
+                else f"استنباط شماره {index} باید بر متن صفحه ثبت‌شده متکی باشد، نه snippet جست‌وجو."
+            )
             findings.append({
-                "severity": "blocker", "code": "snippet_misrepresented_as_fact",
-                "message": f"ادعای شماره {index} فقط به snippet جست‌وجو متکی است؛ snippet مدرک مستقیم نیست.",
+                "severity": "blocker", "code": code, "message": message,
             })
             continue
         checked += 1
