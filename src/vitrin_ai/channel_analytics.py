@@ -404,7 +404,7 @@ def _validate_visual_brief(value: object, approved_copy: str) -> str:
         if not fields.get("موسیقی/صدا"):
             raise ValueError("برای ویدئوی کوتاه، وضعیت موسیقی/صدا را مشخص کن.")
         scenes = re.findall(
-            r"(?m)^\s*(\d+)\)\s*(\d+)\s*[-–]\s*(\d+)\s*ثانیه\s*:\s*(.+)$",
+            r"(?m)^[ \t]*(\d+)\)[ \t]*(\d+)[ \t]*[-–][ \t]*(\d+)[ \t]*ثانیه[ \t]*:[ \t]*(.+)$",
             brief,
         )
         if not 2 <= len(scenes) <= 5:
@@ -412,7 +412,7 @@ def _validate_visual_brief(value: object, approved_copy: str) -> str:
         previous_end = 0
         for _index, start_text, end_text, description in scenes:
             start, end = int(start_text), int(end_text)
-            if start < previous_end or end <= start or end > 30 or not description.strip():
+            if start != previous_end or end <= start or end > 30 or not description.strip():
                 raise ValueError("زمان‌بندی نماهای ویدئو باید پیوسته و حداکثر ۳۰ ثانیه باشد.")
             previous_end = end
     return brief
