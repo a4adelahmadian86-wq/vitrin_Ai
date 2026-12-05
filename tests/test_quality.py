@@ -380,3 +380,29 @@ def test_final_draft_review_allows_a_general_post_without_factual_assertions():
     )
     assert result["status"] == "no_factual_assertions_review_required"
     assert result["assertion_count"] == 0
+
+
+
+def test_research_page_snapshot_hash_is_order_independent_and_content_sensitive():
+    from vitrin_ai.quality import research_page_snapshot_sha256
+
+    first = [
+        {"url": "https://example.com/a#part", "visible_text": "متن صفحه اول"},
+        {"url": "https://example.com/b", "visible_text": "متن صفحه دوم"},
+    ]
+    reordered = list(reversed(first))
+    changed = [
+        {"url": "https://example.com/a#part", "visible_text": "متن صفحه اول تغییر کرد"},
+        {"url": "https://example.com/b", "visible_text": "متن صفحه دوم"},
+    ]
+    assert research_page_snapshot_sha256(first) == research_page_snapshot_sha256(reordered)
+    assert research_page_snapshot_sha256(first) != research_page_snapshot_sha256(changed)
+
+
+def test_research_page_snapshot_hash_rejects_invalid_page_records():
+    import pytest
+
+    from vitrin_ai.quality import research_page_snapshot_sha256
+
+    with pytest.raises(ValueError):
+        research_page_snapshot_sha256([{"url": "https://example.com/empty", "visible_text": ""}])
