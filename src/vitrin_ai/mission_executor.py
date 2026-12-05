@@ -452,7 +452,10 @@ class GroqMissionExecutor:
             "برای هر claim دقیقاً یک verdict از supported، unsupported یا uncertain و دلیل کوتاه فارسی بده. "
             "بخش دوم: مستقل از فهرست claims، تمام متن هر صفحه ثبت‌شده را مرور کن و حداکثر ۱۰ ادعای factual مهم و مرتبط "
             "با موضوع مأموریت را که در دفتر claims پوشش داده نشده‌اند در unlisted_claims ثبت کن. "
-            "ادعای تکراری، نظر، شعار، منوی سایت، متن تبلیغاتی غیرواقع‌نما یا جزئیات نامرتبط را گزارش نکن. "
+            "فهرست unverified_leads فقط سرنخ موضوعی است و پوشش factual محسوب نمی‌شود؛ اگر متن صفحه یک واقعیت را روشن می‌کند "
+            "اما آن واقعیت فقط به‌صورت unverified_lead آمده، آن را در unlisted_claims ثبت کن تا دفتر S02 اصلاح شود. "
+            "ادعای تکراریِ پوشش‌داده‌شده با direct_observation/inference، نظر، شعار، منوی سایت، متن تبلیغاتی غیرواقع‌نما "
+            "یا جزئیات نامرتبط را گزارش نکن. "
             "برای هر ادعای ثبت‌نشده source_url را دقیقاً از همان صفحه، evidence_quote را عیناً از متن ذخیره‌شده "
             "و claim را به‌صورت گزاره‌ای کوتاه بنویس. اگر هیچ ادعای factual مهمی جا نیفتاده، آرایه unlisted_claims خالی باشد. "
             "وجود هر مورد در unlisted_claims به معنی ناقص بودن دفتر S02 و مسدودشدن مرحله است؛ "
@@ -464,6 +467,14 @@ class GroqMissionExecutor:
             "[[VITRIN_SEMANTIC_REVIEW]]\n"
             + json.dumps({
                 "claims": review_items,
+                "unverified_leads": [
+                    {
+                        "source_url": normalize_source_url(claim.get("source_url", "")),
+                        "claim": str(claim.get("claim", ""))[:250],
+                    }
+                    for claim in ledger["claims"]
+                    if isinstance(claim, dict) and claim.get("kind") == "unverified_lead"
+                ],
                 "captured_pages": page_items,
             }, ensure_ascii=False)
             + "\n[[/VITRIN_SEMANTIC_REVIEW]]"
