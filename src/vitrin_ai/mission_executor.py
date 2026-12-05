@@ -550,6 +550,11 @@ class GroqMissionExecutor:
             json.dumps({"stage": index + 1, "title": title, "attempt": attempt},
                        ensure_ascii=False),
         )
+        semantic_review: dict[str, Any] | None = None
+        semantic_review_model: str | None = None
+        semantic_review_usage = {
+            "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0
+        }
         try:
             prompt = self._stage_prompt(
                 mission, index, title, self._prior_artifacts(mission_id)
@@ -592,11 +597,6 @@ class GroqMissionExecutor:
                 stage_id, content, approved_urls,
                 source_records=source_records, page_records=page_records,
             )
-            semantic_review: dict[str, Any] | None = None
-            semantic_review_model: str | None = None
-            semantic_review_usage = {
-                "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0
-            }
             if stage_id == "S02" and quality_gate["status"] != "blocked":
                 review = self._review_s02_semantics(content, page_records)
                 semantic_review = review["result"]
@@ -682,11 +682,24 @@ class GroqMissionExecutor:
                 (safe_error, utc_now(), mission_id),
             )
             self.missions.db.commit()
+            failure_event = {
+                "stage": index + 1,
+                "title": title,
+                "attempt": attempt,
+                "error": safe_error,
+            }
+            if semantic_review is not None:
+                failure_event["semantic_review"] = {
+                    "status": semantic_review.get("status"),
+                    "model": semantic_review_model,
+                    "usage": semantic_review_usage,
+                    "findings": semantic_review.get("findings", [])[:20],
+                    "semantic_entailment_verified": False,
+                    "owner_review_required": True,
+                }
             self._event(
                 mission_id, "mission.stage_failed",
-                json.dumps({"stage": index + 1, "title": title,
-                            "attempt": attempt, "error": safe_error},
-                           ensure_ascii=False),
+                json.dumps(failure_event, ensure_ascii=False),
             )
             raise MissionExecutionError(
                 f"مرحله «{title}» انجام نشد: {safe_error}"

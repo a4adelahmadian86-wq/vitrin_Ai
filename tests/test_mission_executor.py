@@ -484,3 +484,42 @@ def test_s02_semantic_review_uses_alternate_approved_model_for_page_claims():
     assert result["result"]["status"] == "model_supported_review_required"
     assert result["result"]["semantic_entailment_verified"] is False
     assert result["usage"]["total_tokens"] == 200
+
+
+def test_s02_semantic_review_matches_normalized_claim_and_page_urls():
+    from vitrin_ai.ai_provider import FAST_MODEL, PRIMARY_MODEL
+
+    class ReviewProvider:
+        def selected_model(self):
+            return PRIMARY_MODEL
+
+        def complete(self, **kwargs):
+            return {
+                "model": FAST_MODEL,
+                "content": (
+                    "[[VITRIN_SEMANTIC_REVIEW]]\\n"
+                    + json.dumps({
+                        "reviews": [{
+                            "claim_index": 1,
+                            "verdict": "supported",
+                            "reason": "نقل‌قول در متن صفحه وجود دارد.",
+                        }],
+                    }, ensure_ascii=False)
+                    + "\\n[[/VITRIN_SEMANTIC_REVIEW]]"
+                ),
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+            }
+
+    executor = GroqMissionExecutor.__new__(GroqMissionExecutor)
+    executor.provider = ReviewProvider()
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"گزارش می‌گوید رشد سالانه ۱۲ درصد بوده است","source_url":"HTTPS://EXAMPLE.COM/report#claim","evidence_quote":"این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است","kind":"direct_observation"}],"limitations":[]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    result = executor._review_s02_semantics(
+        ledger,
+        [{
+            "url": "https://example.com/report#captured",
+            "visible_text": "این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است.",
+        }],
+    )
+    assert result["result"]["status"] == "model_supported_review_required"
