@@ -131,7 +131,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [x] Create W07 capability-test plan and synthetic Persian content sample; local AI runtime and video rendering remain blocked, so W07 is not passed.
 - [ ] Finalize brand positioning, voice, visual identity, and character based on source materials and owner decisions.
 - [ ] Build research-to-content workflow with source verification and IP checks.
-- [x] Require at least one explicit, allowlisted source URL in S02 whenever registered research sources were supplied; semantic claim-to-source verification and IP/right clearance remain incomplete.
+- [x] Add structured S02 claim-to-source traceability, alternate-model review of research claims and final-post assertions, bounded page-coverage checks, page-snapshot integrity, and reviewed-source-only draft import; these are model-assisted checks, not independent verification, exhaustive extraction, source-truth validation, or IP/right clearance.
 - [x] Implement the editorial calendar, content drafts, owner-managed media attachments and QA; still-image previews are embedded, while AI media generation remains manual and MP4/PDF previews open externally.
 - [x] Implement exact destination/text/media-hash approval and hash-verified opening of attached media in the Windows default app before approval.
 - [x] Add embedded previews for verified still images (JPG/JPEG, PNG, WEBP, GIF) with a 12-megapixel decode cap; animated images show their first frame only. MP4/PDF use the verified Windows-default-app fallback.
