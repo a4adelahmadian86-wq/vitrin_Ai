@@ -499,3 +499,19 @@ def test_groq_draft_library_import_rejects_unapproved_or_non_alternate_review_mo
         app._save_delivery_to_content_library("mission-1", result)
 
     assert captured == {}
+
+
+
+def test_groq_draft_library_import_rejects_mismatched_s02_review_snapshot_hash(tmp_path):
+    app, result, captured, supported_url, lead_url = _delivery_fixture(
+        tmp_path, draft_sources=[]
+    )
+    result["stages"][0]["quality_gate"]["semantic_review"]["page_snapshot_sha256"] = "0" * 64
+
+    with pytest.raises(
+        desktop.OperationsError,
+        match="متن صفحات تحقیق پس از بازبینی تغییر کرده است",
+    ):
+        app._save_delivery_to_content_library("mission-1", result)
+
+    assert captured == {}
