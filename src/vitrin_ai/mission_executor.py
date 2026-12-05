@@ -15,6 +15,7 @@ from .workflow import STAGES, SPECIALIST_DETAILS
 from .quality import (
     normalize_source_url,
     parse_claim_ledger,
+    research_page_snapshot_sha256,
     validate_final_draft_review,
     validate_semantic_review,
     validate_stage_output,
@@ -516,6 +517,7 @@ class GroqMissionExecutor:
             review_content, ledger_content, page_records=page_records
         )
         result["model"] = actual_model
+        result["page_snapshot_sha256"] = research_page_snapshot_sha256(page_records)
         usage = response.get("usage") or {}
         return {
             "result": result,
@@ -603,6 +605,17 @@ class GroqMissionExecutor:
             and claim.get("kind") in {"direct_observation", "inference"}
         ]
         page_records = self.missions.list_research_pages(mission["id"])
+        expected_page_hash = quality_gate.get("page_snapshot_sha256")
+        try:
+            actual_page_hash = research_page_snapshot_sha256(page_records)
+        except ValueError as exc:
+            raise MissionExecutionError(
+                "صفحات ذخیره‌شده برای بازبینی متن نهایی معتبر نیستند."
+            ) from exc
+        if not isinstance(expected_page_hash, str) or expected_page_hash != actual_page_hash:
+            raise MissionExecutionError(
+                "متن صفحات تحقیق پس از بازبینی S02 تغییر کرده است؛ بازبینی متن نهایی مسدود شد."
+            )
         unique_pages: dict[str, str] = {}
         for page in page_records:
             source_url = normalize_source_url(page.get("url", ""))
@@ -944,6 +957,13 @@ class GroqMissionExecutor:
                 stage_id, content, approved_urls,
                 source_records=source_records, page_records=page_records,
             )
+            if stage_id == "S02":
+                try:
+                    quality_gate["page_snapshot_sha256"] = research_page_snapshot_sha256(page_records)
+                except ValueError as exc:
+                    raise MissionExecutionError(
+                        "متن صفحات تحقیق برای ثبت هش تمامیت معتبر نیست."
+                    ) from exc
             if stage_id == "S02" and quality_gate["status"] != "blocked":
                 review = self._review_s02_semantics(
                     content, page_records, mission_title=mission.get("title", "")
