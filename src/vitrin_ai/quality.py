@@ -668,7 +668,7 @@ def validate_final_draft_review(
             or verdict not in {"supported", "unsupported", "uncertain"}
             or not assertion
             or len(assertion) > 600
-            or assertion not in normalized_body
+            or assertion not in normalized_review_text
             or not reason
             or len(reason) > 500
         ):
@@ -717,7 +717,7 @@ def validate_final_draft_review(
         if (
             not assertion
             or len(assertion) > 600
-            or assertion not in normalized_body
+            or assertion not in normalized_review_text
             or not isinstance(verdict, str)
             or verdict not in {"unsupported", "uncertain"}
             or not reason
