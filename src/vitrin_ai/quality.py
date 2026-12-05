@@ -67,9 +67,12 @@ def validate_stage_output(
             })
         if normalized_approved and not urls:
             findings.append({
-                "severity": "warning",
+                "severity": "blocker",
                 "code": "missing_explicit_citations",
-                "message": "منابع در اختیار مدل بوده‌اند اما URL صریحی در خروجی درج نشده است.",
+                "message": (
+                    "منابع تحقیق در اختیار مدل بوده‌اند اما URL صریحی در خروجی نیست؛ "
+                    "یافته‌های این مرحله بدون ارجاع قابل پذیرش نیستند."
+                ),
             })
         if not normalized_approved and urls:
             findings.append({
