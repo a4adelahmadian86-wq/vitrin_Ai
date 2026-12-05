@@ -497,7 +497,7 @@ def test_s02_semantic_review_matches_normalized_claim_and_page_urls():
             return {
                 "model": FAST_MODEL,
                 "content": (
-                    "[[VITRIN_SEMANTIC_REVIEW]]\\n"
+                    "[[VITRIN_SEMANTIC_REVIEW]]\n"
                     + json.dumps({
                         "reviews": [{
                             "claim_index": 1,
@@ -505,7 +505,7 @@ def test_s02_semantic_review_matches_normalized_claim_and_page_urls():
                             "reason": "نقل‌قول در متن صفحه وجود دارد.",
                         }],
                     }, ensure_ascii=False)
-                    + "\\n[[/VITRIN_SEMANTIC_REVIEW]]"
+                    + "\n[[/VITRIN_SEMANTIC_REVIEW]]"
                 ),
                 "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
             }
