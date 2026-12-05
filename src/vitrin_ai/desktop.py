@@ -2123,14 +2123,24 @@ class VitrinApp:
                     f"{profile_brief}\n\nتوضیح تکمیلی مالک:\n{extra_brief}"
                     if profile_brief else extra_brief
                 )
-            mission_id = self._create_mission(
-                "channel_content",
-                title=title_var.get().strip() or "تولید محتوا با مستندات مرجع",
-                brief=combined_brief,
-                attachments=tuple(attachments),
-            )
-            if mission_id:
-                window.destroy()
+            try:
+                mission_id = self.missions.create(
+                    scope="channel_content",
+                    title=title_var.get().strip() or "تولید محتوا با مستندات مرجع",
+                    brief=combined_brief,
+                    attachment_paths=list(attachments),
+                )
+            except (MissionError, OSError) as exc:
+                messagebox.showerror("ثبت مأموریت محتوایی ناموفق بود", str(exc), parent=window)
+                return
+            window.destroy()
+            self.refresh_missions()
+            self.refresh()
+            if self.mission_tree.exists(mission_id):
+                self.mission_tree.selection_set(mission_id)
+                self.mission_tree.focus(mission_id)
+                self.show_mission_detail()
+            self._collect_public_research_before_approval(mission_id, for_groq=False)
 
         ttk.Button(
             window, text="آماده‌سازی مأموریت محتوایی",

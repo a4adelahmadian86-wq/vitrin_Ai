@@ -100,10 +100,27 @@ def test_content_reference_ui_starts_channel_content_and_validates_files():
     assert any(
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "_create_mission"
-        and node.args
-        and isinstance(node.args[0], ast.Constant)
-        and node.args[0].value == "channel_content"
+        and node.func.attr == "create"
+        and isinstance(node.func.value, ast.Attribute)
+        and node.func.value.attr == "missions"
+        and any(
+            keyword.arg == "scope"
+            and isinstance(keyword.value, ast.Constant)
+            and keyword.value.value == "channel_content"
+            for keyword in node.keywords
+        )
+        for node in ast.walk(intake)
+    )
+    assert any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "_collect_public_research_before_approval"
+        and any(
+            keyword.arg == "for_groq"
+            and isinstance(keyword.value, ast.Constant)
+            and keyword.value.value is False
+            for keyword in node.keywords
+        )
         for node in ast.walk(intake)
     )
 
