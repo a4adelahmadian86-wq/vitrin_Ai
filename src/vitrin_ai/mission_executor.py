@@ -520,10 +520,15 @@ class GroqMissionExecutor:
         )
         result["model"] = actual_model
         result["page_snapshot_sha256"] = research_page_snapshot_sha256(page_records)
+        usage = response.get("usage") or {}
         return {
             "result": result,
             "model": actual_model,
-            "usage": usage_data,
+            "usage": {
+                "prompt_tokens": int(usage.get("prompt_tokens", 0) or 0),
+                "completion_tokens": int(usage.get("completion_tokens", 0) or 0),
+                "total_tokens": int(usage.get("total_tokens", 0) or 0),
+            },
         }
 
     def _load_s02_evidence_for_final_draft(
@@ -842,15 +847,10 @@ class GroqMissionExecutor:
         )
         result["model"] = actual_model
         result["page_snapshot_sha256"] = research_page_snapshot_sha256(page_records)
-        usage = response.get("usage") or {}
         return {
             "result": result,
             "model": actual_model,
-            "usage": {
-                "prompt_tokens": int(usage.get("prompt_tokens", 0) or 0),
-                "completion_tokens": int(usage.get("completion_tokens", 0) or 0),
-                "total_tokens": int(usage.get("total_tokens", 0) or 0),
-            },
+            "usage": usage_data,
         }
 
     def _event(self, mission_id: str, event_type: str, detail: str) -> None:
