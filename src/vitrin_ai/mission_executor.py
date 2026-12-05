@@ -376,7 +376,7 @@ class GroqMissionExecutor:
                 "direct_observation", "inference"
             }:
                 continue
-            source_url = str(claim.get("source_url", ""))
+            source_url = normalize_source_url(claim.get("source_url", ""))
             page = next(
                 (item for item in page_records if normalize_source_url(item.get("url")) == source_url),
                 None,

@@ -469,7 +469,7 @@ def test_s02_semantic_review_uses_alternate_approved_model_for_page_claims():
     executor = GroqMissionExecutor.__new__(GroqMissionExecutor)
     executor.provider = provider
     ledger = """[[VITRIN_CLAIM_EVIDENCE]]
-{"claims":[{"claim":"گزارش می‌گوید رشد سالانه ۱۲ درصد بوده است","source_url":"https://example.com/report","evidence_quote":"این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است","kind":"direct_observation"}],"limitations":[]} 
+{"claims":[{"claim":"گزارش می‌گوید رشد سالانه ۱۲ درصد بوده است","source_url":"HTTPS://EXAMPLE.COM/report#source-fragment","evidence_quote":"این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است","kind":"direct_observation"}],"limitations":[]} 
 [[/VITRIN_CLAIM_EVIDENCE]]"""
     result = executor._review_s02_semantics(
         ledger,
