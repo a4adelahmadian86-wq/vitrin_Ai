@@ -67,6 +67,25 @@ def _validate_public_page_url(raw_url: str):
     return parsed
 
 
+def _is_public_research_url(raw_url: str) -> bool:
+    """Accept only the exact HTTPS DuckDuckGo HTML search endpoint."""
+    if not isinstance(raw_url, str) or not raw_url or len(raw_url) > 2048:
+        return False
+    try:
+        parsed = urlparse(raw_url)
+        return (
+            parsed.scheme.lower() == "https"
+            and parsed.hostname is not None
+            and parsed.hostname.lower() == "html.duckduckgo.com"
+            and parsed.port in (None, 443)
+            and parsed.username is None
+            and parsed.password is None
+            and parsed.path == "/html/"
+        )
+    except ValueError:
+        return False
+
+
 def _is_official_eitaa_url(raw_url: str) -> bool:
     """Accept only the exact HTTPS origin used by Eitaa Web."""
     if not isinstance(raw_url, str) or not raw_url or len(raw_url) > 2048:
@@ -218,13 +237,16 @@ class MarionetteClient:
         self.command("WebDriver:Navigate", {"url": url})
 
     def navigate_public_research(self, url: str) -> None:
-        """Navigate only to the allowlisted public search-engine UI."""
-        from urllib.parse import urlparse
-        parsed = urlparse(url)
-        if (parsed.scheme != "https" or parsed.hostname != "html.duckduckgo.com"
-                or parsed.path != "/html/" or parsed.username or parsed.password):
+        """Navigate only to the allowlisted public search UI and reject off-site redirects."""
+        if not _is_public_research_url(url):
             raise ValueError("مرور عمومی فقط از صفحه جست‌وجوی مجاز DuckDuckGo امکان‌پذیر است.")
         self.command("WebDriver:Navigate", {"url": url})
+        current = self.execute_script("return window.location.href;")
+        if not _is_public_research_url(str(current or "")):
+            raise ValueError(
+                "صفحه جست‌وجوی عمومی پس از هدایت از دامنه یا مسیر مجاز خارج شد؛ "
+                "برای جلوگیری از خواندن صفحه ناخواسته، تحقیق متوقف شد."
+            )
 
     def navigate_public_page(self, url: str) -> None:
         """Navigate only to a public HTTPS host; validate both target and final redirect."""
