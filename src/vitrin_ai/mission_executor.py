@@ -796,12 +796,42 @@ class GroqMissionExecutor:
         )
         review_content = response.get("content")
         actual_model = response.get("model")
+        usage = response.get("usage") or {}
+        usage_data = {
+            "prompt_tokens": int(usage.get("prompt_tokens", 0) or 0),
+            "completion_tokens": int(usage.get("completion_tokens", 0) or 0),
+            "total_tokens": int(usage.get("total_tokens", 0) or 0),
+        }
         if not isinstance(review_content, str) or not isinstance(actual_model, str):
-            raise MissionExecutionError("پاسخ بازبینی متن نهایی ساختار معتبر نداشت.")
+            return {
+                "result": {
+                    "status": "blocked",
+                    "findings": [{
+                        "severity": "blocker",
+                        "code": "invalid_draft_review_response",
+                        "message": "پاسخ بازبینی متن نهایی ساختار معتبر نداشت.",
+                    }],
+                    "semantic_entailment_verified": False,
+                    "owner_review_required": True,
+                },
+                "model": actual_model if isinstance(actual_model, str) else None,
+                "usage": usage_data,
+            }
         if actual_model != review_model:
-            raise MissionExecutionError(
-                "بازبینی متن نهایی با مدل دومِ مورد انتظار اجرا نشد."
-            )
+            return {
+                "result": {
+                    "status": "blocked",
+                    "findings": [{
+                        "severity": "blocker",
+                        "code": "unexpected_draft_review_model",
+                        "message": "بازبینی متن نهایی با مدل دومِ مورد انتظار اجرا نشد.",
+                    }],
+                    "semantic_entailment_verified": False,
+                    "owner_review_required": True,
+                },
+                "model": actual_model,
+                "usage": usage_data,
+            }
         result = validate_final_draft_review(
             review_content,
             draft_body,
@@ -811,15 +841,10 @@ class GroqMissionExecutor:
         )
         result["model"] = actual_model
         result["page_snapshot_sha256"] = research_page_snapshot_sha256(page_records)
-        usage = response.get("usage") or {}
         return {
             "result": result,
             "model": actual_model,
-            "usage": {
-                "prompt_tokens": int(usage.get("prompt_tokens", 0) or 0),
-                "completion_tokens": int(usage.get("completion_tokens", 0) or 0),
-                "total_tokens": int(usage.get("total_tokens", 0) or 0),
-            },
+            "usage": usage_data,
         }
 
     def _event(self, mission_id: str, event_type: str, detail: str) -> None:
