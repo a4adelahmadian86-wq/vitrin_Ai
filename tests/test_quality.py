@@ -380,3 +380,27 @@ def test_final_draft_review_allows_a_general_post_without_factual_assertions():
     )
     assert result["status"] == "no_factual_assertions_review_required"
     assert result["assertion_count"] == 0
+
+
+
+def test_final_draft_review_blocks_unregistered_url_in_post_body():
+    from vitrin_ai.quality import validate_final_draft_review
+
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[],"limitations":["در این مأموریت ادعای factual ثبت نشده است."]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    review = """[[VITRIN_DRAFT_SEMANTIC_REVIEW]]
+{"assertions":[],"unmapped_assertions":[]}
+[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"""
+    result = validate_final_draft_review(
+        review,
+        "عنوان پست\\n\\nبرای اطلاعات بیشتر https://unreviewed.example/offer را ببینید.",
+        ledger,
+        source_urls=[],
+    )
+
+    assert result["status"] == "blocked"
+    assert any(
+        item["code"] == "draft_body_url_missing_source_registration"
+        for item in result["findings"]
+    )
