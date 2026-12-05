@@ -614,7 +614,7 @@ class GroqMissionExecutor:
                 codes = ", ".join(item["code"] for item in blockers)
                 details = "؛ ".join(item["message"] for item in blockers[:3])
                 raise MissionExecutionError(
-                    "کنترل کیفیت، خروجی این مرحله را مسدود کرد؛ "
+                    "کنترل ایستای کیفیت و بازبینی معنایی، خروجی این مرحله را مسدود کرد؛ "
                     f"کد بررسی: {codes}. {details[:1200]}"
                 )
             folder = self.output_root / mission_id / "stages"
