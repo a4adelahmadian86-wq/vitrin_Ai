@@ -379,6 +379,8 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
     assert "unverified_lead فقط سرنخ انتخاب موضوع است" in final_draft_call["prompt"]
     assert "source_urls فقط URLهای ادعاهای factual پشتیبانی‌شده باشد" in final_draft_call["prompt"]
     assert provider.calls[-1]["task_type"] == "quality_review"
+    assert result["stages"][1]["quality_gate"]["page_snapshot_sha256"]
+    assert result["stages"][1]["quality_gate"]["semantic_review"]["page_snapshot_sha256"]
     assert result["stages"][1]["stage_id"] == "S02"
     assert result["stages"][1]["quality_gate"]["status"] == "traceable_review_required"
     assert result["stages"][1]["quality_gate"]["claim_evidence"]["semantic_entailment_verified"] is False
