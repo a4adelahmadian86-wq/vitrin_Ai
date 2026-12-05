@@ -2,16 +2,19 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import zipfile
 from pathlib import Path
 from typing import Any
-import os
 from xml.etree import ElementTree
 
 from .missions import MISSION_SCOPES, MissionError, SUPPORTED_MISSION_SCOPES
 from .browser import AI_WEB_PROVIDERS, DEFAULT_AI_PROVIDER
 from .store import utc_now
 from .channel_analytics import extract_selected_topic_draft
+
+
+SUPPORTED_TEXT_SUFFIXES = frozenset({".md", ".txt", ".csv", ".json", ".yaml", ".yml", ".xml", ".html"})
 
 
 class WebAIHandoffError(RuntimeError):
@@ -38,6 +41,33 @@ class WebAIHandoff:
         self.store = store
         self.db = store.db
         self.output_root = Path(output_root)
+
+    @classmethod
+    def validate_attachment_path(cls, raw_path: str | Path) -> Path:
+        path = Path(raw_path).expanduser()
+        suffix = path.suffix.lower()
+        if suffix == ".docx":
+            limit = cls.MAX_DOCX_FILE_BYTES
+            limit_label = "۲۰ مگابایت"
+        elif suffix in SUPPORTED_TEXT_SUFFIXES:
+            limit = cls.MAX_TEXT_FILE_BYTES
+            limit_label = "۲ مگابایت"
+        else:
+            raise WebAIHandoffError(
+                f"قالب «{path.name}» برای استخراج متن در این مسیر پشتیبانی نمی‌شود؛ "
+                "فقط DOCX و فایل متنی UTF-8 مجاز است."
+            )
+        try:
+            if not path.is_file():
+                raise WebAIHandoffError(f"فایل مستندات معتبر نیست: {path.name}")
+            size = path.stat().st_size
+        except OSError as exc:
+            raise WebAIHandoffError(f"فایل مستندات قابل خواندن نیست: {path.name}") from exc
+        if size > limit:
+            raise WebAIHandoffError(
+                f"فایل «{path.name}» از سقف {limit_label} پردازش امن بزرگ‌تر است."
+            )
+        return path
 
     @staticmethod
     def _hash_stream(handle) -> tuple[str, int]:
@@ -91,17 +121,9 @@ class WebAIHandoff:
     def _read_attachments(self, mission: dict[str, Any]) -> str:
         chunks: list[str] = []
         total = 0
-        supported_text = {".md", ".txt", ".csv", ".json", ".yaml", ".yml", ".xml", ".html"}
         for item in mission["attachments"]:
-            path = Path(item["stored_path"])
-            if not path.is_file():
-                raise WebAIHandoffError(f"فایل مستندات پیدا نشد: {item['name']}")
+            path = self.validate_attachment_path(item["stored_path"])
             suffix = path.suffix.lower()
-            if suffix != ".docx" and suffix not in supported_text:
-                raise WebAIHandoffError(
-                    f"قالب فایل «{item['name']}» هنوز استخراج متن آزموده‌شده ندارد؛ "
-                    "برای جلوگیری از نادیده‌گرفتن مستندات، آماده‌سازی متوقف شد."
-                )
             try:
                 with path.open("rb") as handle:
                     opened_size = os.fstat(handle.fileno()).st_size

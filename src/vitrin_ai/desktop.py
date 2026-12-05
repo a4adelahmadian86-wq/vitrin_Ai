@@ -392,6 +392,8 @@ class VitrinApp:
         ttk.Button(delivery_header, text="اجرای AI با API متصل‌شده",
                    command=self.execute_selected_mission_with_groq,
                    style="Accent.TButton").pack(side="left", padx=3)
+        ttk.Button(delivery_header, text="تولید با مستندات مرجع",
+                   command=self.open_content_reference_intake).pack(side="left", padx=3)
         self.mission_tree = ttk.Treeview(
             deliveries, columns=("status", "created", "title"), show="headings", height=5,
         )
@@ -2033,6 +2035,107 @@ class VitrinApp:
         else:
             self.mission_status.configure(text="مأموریت محتوایی در صف امن باقی ماند؛ آماده‌سازی پرامپت انجام نشد.")
         return mission_id
+
+    def open_content_reference_intake(self):
+        window = tk.Toplevel(self.root)
+        window.title("تولید محتوای کانال با مستندات مرجع")
+        window.geometry("820x660")
+        window.minsize(700, 560)
+        window.configure(bg=BG)
+        window.transient(self.root)
+        ttk.Label(
+            window, text="تولید محتوا با مستندات مرجع",
+            style="Title.TLabel",
+        ).pack(anchor="e", padx=20, pady=(18, 4))
+        ttk.Label(
+            window,
+            text=(
+                "راهنمای برند، متن‌های مرجع یا مستندات مرتبط را اضافه کن؛ "
+                "ویترین موضوع و مراحل تولید محتوا را خودش انتخاب می‌کند. عنوان و توضیح تکمیلی اختیاری‌اند."
+            ),
+            style="Muted.TLabel", justify="right", wraplength=760,
+        ).pack(anchor="e", fill="x", padx=20, pady=(0, 12))
+
+        form = ttk.Frame(window, style="Panel.TFrame", padding=16)
+        form.pack(fill="both", expand=True, padx=18, pady=6)
+        ttk.Label(form, text="عنوان اختیاری", style="Section.TLabel").pack(anchor="e")
+        title_var = tk.StringVar()
+        ttk.Entry(form, textvariable=title_var, justify="right").pack(fill="x", pady=(6, 12))
+        ttk.Label(form, text="توضیح تکمیلی (اختیاری)", style="Section.TLabel").pack(anchor="e")
+        brief = tk.Text(
+            form, height=8, wrap="word", bg=PANEL, fg=TEXT, insertbackground=TEXT,
+            selectbackground="#BFDBFE", relief="solid", bd=1, highlightthickness=1,
+            highlightbackground=BORDER, padx=12, pady=10, font=("Segoe UI", 10),
+        )
+        brief.pack(fill="both", expand=True, pady=(6, 12))
+        attachments: list[str] = []
+        files_label = ttk.Label(form, text="هنوز مستندی انتخاب نشده است.", style="Muted.TLabel")
+        files_label.pack(anchor="e", fill="x")
+
+        def choose_files():
+            selected = filedialog.askopenfilenames(
+                parent=window,
+                title="انتخاب مستندات محتوایی",
+                filetypes=[
+                    ("مستند Word", "*.docx"),
+                    ("فایل‌های متنی UTF-8", "*.md *.txt *.csv *.json *.yaml *.yml *.xml *.html"),
+                ],
+            )
+            if not selected:
+                return
+            try:
+                for raw_path in selected:
+                    self.web_handoff.validate_attachment_path(raw_path)
+            except WebAIHandoffError as exc:
+                messagebox.showwarning("مستند پشتیبانی‌نشده", str(exc), parent=window)
+                return
+            attachments[:] = list(selected)
+            files_label.configure(text="، ".join(Path(path).name for path in attachments))
+
+        file_row = ttk.Frame(form, style="Panel.TFrame")
+        file_row.pack(fill="x", pady=(8, 8))
+        ttk.Button(file_row, text="افزودن مستندات", command=choose_files).pack(side="right")
+        ttk.Label(
+            file_row,
+            text="DOCX تا ۲۰ مگابایت؛ فایل متنی UTF-8 تا ۲ مگابایت",
+            style="Muted.TLabel",
+        ).pack(side="right", padx=10)
+        ttk.Label(
+            form,
+            text=(
+                "فقط متن استخراج‌شده وارد پرامپت ChatGPT Web می‌شود؛ فایل خام به API ارسال نمی‌شود. "
+                "پس از آماده‌شدن پرامپت، ارسال آن در صفحه وب همچنان با اقدام مالک انجام می‌شود."
+            ),
+            style="Muted.TLabel", justify="right", wraplength=740,
+        ).pack(anchor="e", fill="x", pady=(4, 0))
+
+        def submit():
+            if not attachments:
+                messagebox.showwarning(
+                    "مستند لازم است", "حداقل یک مستند پشتیبانی‌شده انتخاب کن.", parent=window
+                )
+                return
+            extra_brief = brief.get("1.0", "end").strip()
+            profile_brief = self.operations.channel_profile_brief()
+            combined_brief = profile_brief
+            if extra_brief:
+                combined_brief = (
+                    f"{profile_brief}\n\nتوضیح تکمیلی مالک:\n{extra_brief}"
+                    if profile_brief else extra_brief
+                )
+            mission_id = self._create_mission(
+                "channel_content",
+                title=title_var.get().strip() or "تولید محتوا با مستندات مرجع",
+                brief=combined_brief,
+                attachments=tuple(attachments),
+            )
+            if mission_id:
+                window.destroy()
+
+        ttk.Button(
+            window, text="آماده‌سازی مأموریت محتوایی",
+            command=submit, style="Accent.TButton",
+        ).pack(pady=14)
 
     def open_project_intake(self):
         window = tk.Toplevel(self.root)

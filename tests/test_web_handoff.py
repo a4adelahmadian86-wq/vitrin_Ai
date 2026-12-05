@@ -55,6 +55,29 @@ def test_prepare_handoff_contains_brief_and_verified_attachment(tmp_path):
         store.close()
 
 
+
+def test_validate_attachment_path_accepts_supported_formats_within_limits(tmp_path):
+    text_file = tmp_path / "brand-guide.md"
+    text_file.write_text("# راهنمای برند", encoding="utf-8")
+    docx_file = tmp_path / "brand-guide.docx"
+    docx_file.write_bytes(b"PK\\x03\\x04")
+
+    assert ChatGPTWebHandoff.validate_attachment_path(text_file) == text_file
+    assert ChatGPTWebHandoff.validate_attachment_path(docx_file) == docx_file
+
+
+def test_validate_attachment_path_rejects_unsupported_and_oversized_files(tmp_path):
+    pdf_file = tmp_path / "guide.pdf"
+    pdf_file.write_bytes(b"%PDF-1.7")
+    large_text = tmp_path / "large.txt"
+    large_text.write_bytes(b"x" * (ChatGPTWebHandoff.MAX_TEXT_FILE_BYTES + 1))
+
+    with pytest.raises(ChatGPTWebHandoffError, match="پشتیبانی نمی‌شود"):
+        ChatGPTWebHandoff.validate_attachment_path(pdf_file)
+    with pytest.raises(ChatGPTWebHandoffError, match="سقف ۲ مگابایت"):
+        ChatGPTWebHandoff.validate_attachment_path(large_text)
+
+
 def test_prepare_fails_closed_when_attachment_hash_changed(tmp_path):
     source = tmp_path / "requirements.md"
     source.write_text("original", encoding="utf-8")
