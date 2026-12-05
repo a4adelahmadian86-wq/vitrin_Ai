@@ -264,6 +264,18 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
             "semantic_entailment_verified": False,
             "owner_review_required": True,
         }
+    research_pages = (
+        [{
+            "url": supported_url,
+            "visible_text": "این گزارش شاخص نمونه را ثبت می‌کند.",
+        }]
+        if semantic_status != "not_required" else []
+    )
+    page_snapshot_hash = desktop.research_page_snapshot_sha256(research_pages)
+    review["page_snapshot_sha256"] = page_snapshot_hash
+    if semantic_status in {"model_supported_review_required", "coverage_review_required"}:
+        from vitrin_ai.ai_provider import FAST_MODEL
+        review["model"] = FAST_MODEL
     if semantic_status in {"not_required", "coverage_review_required"}:
         factual_claims = [{
             "claim": "سرنخ جست‌وجو",
@@ -283,10 +295,12 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
         "stage": 1,
         "stage_id": "S02",
         "title": "تحقیق عمومی",
+        "semantic_review_model": review.get("model"),
         "artifact_path": str(s02_path),
         "artifact_sha256": hashlib.sha256(s02_bytes).hexdigest(),
         "quality_gate": {
             "status": "traceable_review_required",
+            "page_snapshot_sha256": page_snapshot_hash,
             "claim_evidence": {
                 "status": "traceable_review_required",
                 "claim_count": len(factual_claims),
@@ -323,9 +337,10 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
             {
                 "stage": 2,
                 "title": "تولید پیش‌نویس",
+                "model": "openai/gpt-oss-120b",
                 "artifact_path": str(final_path),
                 "artifact_sha256": hashlib.sha256(final_bytes).hexdigest(),
-                "draft_semantic_review_model": "openai/gpt-oss-120b",
+                "draft_semantic_review_model": "openai/gpt-oss-20b",
                 "quality_gate": {
                     "status": "passed",
                     "draft_semantic_review": {
@@ -337,7 +352,8 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
                         "semantic_entailment_verified": False,
                         "owner_review_required": True,
                         "review_method": "alternate-production-model",
-                        "model": "openai/gpt-oss-120b",
+                        "model": "openai/gpt-oss-20b",
+                        "page_snapshot_sha256": page_snapshot_hash,
                     },
                 },
             },
@@ -353,13 +369,7 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
             "brief": "",
         },
         list_research_sources=lambda mission_id: [{"url": lead_url, "snippet": "سرنخ"}],
-        list_research_pages=lambda mission_id: (
-            [{
-                "url": supported_url,
-                "visible_text": "این گزارش شاخص نمونه را ثبت می‌کند.",
-            }]
-            if semantic_status != "not_required" else []
-        ),
+        list_research_pages=lambda mission_id: research_pages,
     )
     app.operations = SimpleNamespace(
         create_content_draft=lambda **kwargs: (captured.update(kwargs) or "draft-1")
