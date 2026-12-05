@@ -442,8 +442,10 @@ class GroqMissionExecutor:
             })
 
         if not review_items and not page_items:
+            result = validate_semantic_review("", ledger_content, page_records=())
+            result["page_snapshot_sha256"] = research_page_snapshot_sha256(page_records)
             return {
-                "result": validate_semantic_review("", ledger_content, page_records=()),
+                "result": result,
                 "model": None,
                 "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
             }
@@ -607,7 +609,11 @@ class GroqMissionExecutor:
             raise MissionExecutionError(
                 "صفحات ذخیره‌شده برای بازبینی متن نهایی معتبر نیستند."
             ) from exc
-        if not isinstance(expected_page_hash, str) or expected_page_hash != actual_page_hash:
+        if (
+            not isinstance(expected_page_hash, str)
+            or expected_page_hash != actual_page_hash
+            or review.get("page_snapshot_sha256") != expected_page_hash
+        ):
             raise MissionExecutionError(
                 "متن صفحات تحقیق پس از بازبینی S02 تغییر کرده است؛ بازبینی متن نهایی مسدود شد."
             )
