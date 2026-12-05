@@ -430,3 +430,70 @@ def test_final_draft_review_blocks_unregistered_url_in_post_body():
         item["code"] == "draft_body_url_missing_source_registration"
         for item in result["findings"]
     )
+
+
+
+def test_semantic_review_blocks_non_string_verdict_values():
+    from vitrin_ai.quality import validate_semantic_review
+
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"گزارش شاخص را ثبت کرده است","source_url":"https://example.com/report","evidence_quote":"این گزارش شاخص نمونه را ثبت کرده است","kind":"direct_observation"}],"limitations":[]} 
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    review = """[[VITRIN_SEMANTIC_REVIEW]]
+{"reviews":[{"claim_index":1,"verdict":[],"reason":"دلیل"}],"unlisted_claims":[]}
+[[/VITRIN_SEMANTIC_REVIEW]]"""
+    result = validate_semantic_review(
+        review,
+        ledger,
+        page_records=[{
+            "url": "https://example.com/report",
+            "visible_text": "این گزارش شاخص نمونه را ثبت کرده است.",
+        }],
+    )
+
+    assert result["status"] == "blocked"
+    assert any(item["code"] == "invalid_semantic_review_entry" for item in result["findings"])
+
+
+def test_final_draft_review_blocks_non_string_mapped_verdict():
+    from vitrin_ai.quality import validate_final_draft_review
+
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"گزارش رشد سالانه ۱۲ درصد را ثبت کرده است","source_url":"https://example.com/report","evidence_quote":"این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است","kind":"direct_observation"}],"limitations":[]} 
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    body = "عنوان پست\\n\\nاین گزارش رشد سالانه ۱۲ درصد را ثبت کرده است."
+    review = """[[VITRIN_DRAFT_SEMANTIC_REVIEW]]
+{"assertions":[{"assertion_index":1,"assertion":"این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است","claim_index":1,"verdict":[],"reason":"دلیل"}],"unmapped_assertions":[]}
+[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"""
+    result = validate_final_draft_review(
+        review,
+        body,
+        ledger,
+        page_records=[{
+            "url": "https://example.com/report",
+            "visible_text": "این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است.",
+        }],
+        source_urls=["https://example.com/report"],
+    )
+
+    assert result["status"] == "blocked"
+    assert any(item["code"] == "invalid_draft_assertion" for item in result["findings"])
+
+
+def test_final_draft_review_blocks_non_string_unmapped_verdict():
+    from vitrin_ai.quality import validate_final_draft_review
+
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[],"limitations":["هیچ ادعای factual پشتیبانی‌شده‌ای ثبت نشده است."]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    body = "عنوان پست\\n\\nفروش شرکت در سال گذشته ۱۸ درصد رشد کرد."
+    review = """[[VITRIN_DRAFT_SEMANTIC_REVIEW]]
+{"assertions":[],"unmapped_assertions":[{"assertion":"فروش شرکت در سال گذشته ۱۸ درصد رشد کرد.","verdict":{},"reason":"دلیل"}]}
+[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"""
+    result = validate_final_draft_review(review, body, ledger)
+
+    assert result["status"] == "blocked"
+    assert any(
+        item["code"] == "invalid_unmapped_draft_assertion"
+        for item in result["findings"]
+    )
