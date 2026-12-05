@@ -5,6 +5,7 @@ def test_marionette_public_research_navigation_is_allowlisted():
     client = MarionetteClient()
     calls = []
     client.command = lambda name, params=None: calls.append((name, params))
+    client.execute_script = lambda script: "https://html.duckduckgo.com/html/?q=public+market+research"
     client.navigate_public_research(
         "https://html.duckduckgo.com/html/?q=public+market+research"
     )
