@@ -483,3 +483,230 @@ def validate_semantic_review(
         "owner_review_required": True,
         "review_method": "alternate-production-model",
     }
+
+
+
+_DRAFT_REVIEW_OPEN = "[[VITRIN_DRAFT_SEMANTIC_REVIEW]]"
+_DRAFT_REVIEW_CLOSE = "[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"
+
+
+def validate_final_draft_review(
+    review_content: str,
+    draft_body: str,
+    ledger_content: str,
+    page_records: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
+    source_urls: list[str] | tuple[str, ...] = (),
+) -> dict[str, Any]:
+    """Check that reported factual assertions in the final post map to reviewed claims."""
+    ledger, ledger_error = _parse_claim_ledger(ledger_content)
+    if ledger_error or ledger is None:
+        return {
+            "status": "blocked",
+            "findings": [{
+                "severity": "blocker",
+                "code": "invalid_claim_evidence_ledger",
+                "message": ledger_error or "دفتر شواهد ادعا قابل‌خواندن نیست.",
+            }],
+            "semantic_entailment_verified": False,
+            "owner_review_required": True,
+        }
+
+    page_texts: dict[str, str] = {}
+    for page in page_records:
+        if not isinstance(page, dict):
+            continue
+        url = normalize_source_url(page.get("url", ""))
+        visible_text = _compact(page.get("visible_text", ""))
+        if url and visible_text:
+            page_texts[url] = visible_text
+
+    supported_claims: dict[int, dict[str, Any]] = {}
+    findings: list[dict[str, str]] = []
+    for index, claim in enumerate(ledger["claims"], start=1):
+        if not isinstance(claim, dict) or claim.get("kind") not in {
+            "direct_observation", "inference"
+        }:
+            continue
+        source_url = normalize_source_url(claim.get("source_url", ""))
+        quote = _compact(claim.get("evidence_quote", ""))
+        page_text = page_texts.get(source_url, "")
+        if not source_url or not page_text or not quote or quote not in page_text:
+            findings.append({
+                "severity": "blocker",
+                "code": "draft_review_missing_claim_evidence",
+                "message": f"شاهد صفحه‌ای ادعای شماره {index} هنگام بازبینی متن نهایی در دسترس نیست.",
+            })
+            continue
+        supported_claims[index] = claim
+
+    normalized_sources = {
+        normalize_source_url(url) for url in source_urls if normalize_source_url(url)
+    }
+    normalized_body = _compact(draft_body)
+    if not isinstance(review_content, str) or (
+        review_content.count(_DRAFT_REVIEW_OPEN) != 1
+        or review_content.count(_DRAFT_REVIEW_CLOSE) != 1
+    ):
+        findings.append({
+            "severity": "blocker",
+            "code": "invalid_draft_semantic_review",
+            "message": "بازبینی متن نهایی نشانگرهای دقیق و یکتا ندارد.",
+        })
+        assertions: list[Any] = []
+        unmapped: list[Any] = []
+    else:
+        open_at = review_content.index(_DRAFT_REVIEW_OPEN)
+        start = open_at + len(_DRAFT_REVIEW_OPEN)
+        end = review_content.index(_DRAFT_REVIEW_CLOSE)
+        close_end = end + len(_DRAFT_REVIEW_CLOSE)
+        if end <= start or review_content[:open_at].strip() or review_content[close_end:].strip():
+            findings.append({
+                "severity": "blocker",
+                "code": "invalid_draft_semantic_review",
+                "message": "بازبینی متن نهایی نباید متن آزاد بیرون از JSON داشته باشد.",
+            })
+            assertions = []
+            unmapped = []
+        else:
+            try:
+                payload = json.loads(review_content[start:end].strip())
+            except (TypeError, ValueError):
+                payload = None
+            if (
+                not isinstance(payload, dict)
+                or set(payload) != {"assertions", "unmapped_assertions"}
+                or not isinstance(payload.get("assertions"), list)
+                or not isinstance(payload.get("unmapped_assertions"), list)
+            ):
+                findings.append({
+                    "severity": "blocker",
+                    "code": "invalid_draft_semantic_review",
+                    "message": "ساختار JSON بازبینی متن نهایی معتبر نیست.",
+                })
+                assertions = []
+                unmapped = []
+            else:
+                assertions = payload["assertions"]
+                unmapped = payload["unmapped_assertions"]
+
+    if len(assertions) > 20 or len(unmapped) > 20:
+        findings.append({
+            "severity": "blocker",
+            "code": "too_many_draft_assertions",
+            "message": "تعداد ادعاهای استخراج‌شده از متن نهایی از سقف ۲۰ بیشتر است.",
+        })
+
+    received_indices: set[int] = set()
+    supported_count = 0
+    for entry in assertions[:20]:
+        if not isinstance(entry, dict) or set(entry) != {
+            "assertion_index", "assertion", "claim_index", "verdict", "reason"
+        }:
+            findings.append({
+                "severity": "blocker",
+                "code": "invalid_draft_assertion",
+                "message": "هر ادعای متن نهایی باید assertion_index، assertion، claim_index، verdict و reason داشته باشد.",
+            })
+            continue
+        assertion_index = entry.get("assertion_index")
+        assertion = _compact(entry.get("assertion", ""))
+        claim_index = entry.get("claim_index")
+        verdict = entry.get("verdict")
+        reason = _compact(entry.get("reason", ""))
+        if (
+            not isinstance(assertion_index, int)
+            or isinstance(assertion_index, bool)
+            or assertion_index <= 0
+            or assertion_index in received_indices
+            or not isinstance(claim_index, int)
+            or isinstance(claim_index, bool)
+            or claim_index not in supported_claims
+            or verdict not in {"supported", "unsupported", "uncertain"}
+            or not assertion
+            or len(assertion) > 600
+            or assertion not in normalized_body
+            or not reason
+            or len(reason) > 500
+        ):
+            findings.append({
+                "severity": "blocker",
+                "code": "invalid_draft_assertion",
+                "message": "شماره، متن یا ارجاع ادعای متن نهایی معتبر نیست.",
+            })
+            continue
+        received_indices.add(assertion_index)
+        claim_url = normalize_source_url(supported_claims[claim_index].get("source_url", ""))
+        if claim_url not in normalized_sources:
+            findings.append({
+                "severity": "blocker",
+                "code": "draft_assertion_missing_source_url",
+                "message": f"ادعای شماره {assertion_index} در متن نهایی به URL منبع پشتیبانی‌شده ارجاع نداده است.",
+            })
+        if verdict != "supported":
+            findings.append({
+                "severity": "blocker",
+                "code": "draft_assertion_not_supported",
+                "message": f"بازبین دوم ادعای متن نهایی شماره {assertion_index} را {verdict} دانست: {reason[:300]}",
+            })
+        else:
+            supported_count += 1
+
+    if received_indices and received_indices != set(range(1, len(received_indices) + 1)):
+        findings.append({
+            "severity": "blocker",
+            "code": "nonsequential_draft_assertion_indices",
+            "message": "شماره‌گذاری ادعاهای متن نهایی پیوسته نیست.",
+        })
+
+    unmapped_count = 0
+    for entry in unmapped[:20]:
+        if not isinstance(entry, dict) or set(entry) != {"assertion", "verdict", "reason"}:
+            findings.append({
+                "severity": "blocker",
+                "code": "invalid_unmapped_draft_assertion",
+                "message": "ساختار ادعای بدون پشتوانه در متن نهایی معتبر نیست.",
+            })
+            continue
+        assertion = _compact(entry.get("assertion", ""))
+        verdict = entry.get("verdict")
+        reason = _compact(entry.get("reason", ""))
+        if (
+            not assertion
+            or len(assertion) > 600
+            or assertion not in normalized_body
+            or verdict not in {"unsupported", "uncertain"}
+            or not reason
+            or len(reason) > 500
+        ):
+            findings.append({
+                "severity": "blocker",
+                "code": "invalid_unmapped_draft_assertion",
+                "message": "متن یا وضعیت ادعای بدون پشتوانه در متن نهایی معتبر نیست.",
+            })
+            continue
+        unmapped_count += 1
+        findings.append({
+            "severity": "blocker",
+            "code": "unmapped_draft_assertion",
+            "message": f"ادعای factual متن نهایی به ادعای پشتیبانی‌شده‌ای نگاشت نشد: {assertion[:300]}؛ {reason[:300]}",
+        })
+
+    blockers = [item for item in findings if item["severity"] == "blocker"]
+    if blockers:
+        status = "blocked"
+    elif not assertions and not unmapped:
+        status = "no_factual_assertions_review_required"
+    else:
+        status = "draft_claims_supported_review_required"
+    return {
+        "status": status,
+        "findings": findings,
+        "assertion_count": len(received_indices),
+        "supported_count": supported_count,
+        "unmapped_assertion_count": unmapped_count,
+        "supported_claim_count": len(supported_claims),
+        "page_count": len(page_texts),
+        "semantic_entailment_verified": False,
+        "owner_review_required": True,
+        "review_method": "alternate-production-model",
+    }
