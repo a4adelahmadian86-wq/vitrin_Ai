@@ -457,3 +457,49 @@ def test_groq_draft_library_import_rejects_unmapped_final_draft_assertions(tmp_p
         app._save_delivery_to_content_library("mission-1", result)
 
     assert captured == {}
+
+
+
+def test_groq_draft_library_import_rejects_changed_page_snapshot(tmp_path):
+    app, result, captured, supported_url, lead_url = _delivery_fixture(
+        tmp_path, draft_sources=[]
+    )
+    app.missions.list_research_pages = lambda mission_id: [{
+        "url": supported_url,
+        "visible_text": "متن صفحه پس از بازبینی تغییر کرده است.",
+    }]
+
+    with pytest.raises(
+        desktop.OperationsError,
+        match="متن صفحات تحقیق پس از بازبینی تغییر کرده است",
+    ):
+        app._save_delivery_to_content_library("mission-1", result)
+
+    assert captured == {}
+
+
+@pytest.mark.parametrize(
+    ("draft_model", "review_model"),
+    [
+        ("unapproved/model", "openai/gpt-oss-20b"),
+        ("openai/gpt-oss-120b", "openai/gpt-oss-120b"),
+    ],
+)
+def test_groq_draft_library_import_rejects_unapproved_or_non_alternate_review_model(
+    tmp_path, draft_model, review_model
+):
+    app, result, captured, supported_url, lead_url = _delivery_fixture(
+        tmp_path, draft_sources=[]
+    )
+    final_stage = result["stages"][-1]
+    final_stage["model"] = draft_model
+    final_stage["draft_semantic_review_model"] = review_model
+    final_stage["quality_gate"]["draft_semantic_review"]["model"] = review_model
+
+    with pytest.raises(
+        desktop.OperationsError,
+        match="بازبینی مدل دوم برای ادعاهای متن نهایی",
+    ):
+        app._save_delivery_to_content_library("mission-1", result)
+
+    assert captured == {}
