@@ -516,13 +516,13 @@ def test_s02_semantic_review_uses_alternate_approved_model_for_page_claims():
     ledger = """[[VITRIN_CLAIM_EVIDENCE]]
 {"claims":[{"claim":"گزارش می‌گوید رشد سالانه ۱۲ درصد بوده است","source_url":"HTTPS://EXAMPLE.COM/report#source-fragment","evidence_quote":"این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است","kind":"direct_observation"}],"limitations":[]} 
 [[/VITRIN_CLAIM_EVIDENCE]]"""
-    result = executor._review_s02_semantics(
-        ledger,
-        [{
-            "url": "https://example.com/report#top",
-            "visible_text": "مقدمه. این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است. پایان.",
-        }],
-    )
+    page_records = [{
+        "url": "https://example.com/report#top",
+        "visible_text": "مقدمه. این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است. پایان.",
+    }]
+    result = executor._review_s02_semantics(ledger, page_records)
+    from vitrin_ai.quality import research_page_snapshot_sha256
+    assert result["result"]["page_snapshot_sha256"] == research_page_snapshot_sha256(page_records)
     assert provider.call["task_type"] == "quality_review"
     assert provider.call["evaluation_model"] == FAST_MODEL
     assert result["model"] == FAST_MODEL
