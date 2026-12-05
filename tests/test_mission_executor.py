@@ -322,6 +322,8 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
     assert provider.calls[1]["task_type"] == "research"
     assert "https://example.com/trends" in provider.calls[1]["prompt"]
     assert "VITRIN_CLAIM_EVIDENCE" in provider.calls[1]["prompt"]
+    assert "## الزام خروجی" not in provider.calls[1]["prompt"]
+    assert "در پایان، موارد قابل راستی‌آزمایی و مجهولات را فهرست کن" not in provider.calls[1]["prompt"]
     assert result["stages"][1]["stage_id"] == "S02"
     assert result["stages"][1]["quality_gate"]["status"] == "traceable_review_required"
     assert result["stages"][1]["quality_gate"]["claim_evidence"]["semantic_entailment_verified"] is False
