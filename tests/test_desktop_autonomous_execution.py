@@ -249,6 +249,7 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
             "owner_review_required": True,
             "review_method": "alternate-production-model",
             "model": "openai/gpt-oss-120b",
+            "page_snapshot_sha256": page_snapshot_hash,
         }
     elif semantic_status == "coverage_review_required":
         review = {
@@ -262,6 +263,7 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
             "owner_review_required": True,
             "review_method": "alternate-production-model",
             "model": "openai/gpt-oss-120b",
+            "page_snapshot_sha256": page_snapshot_hash,
         }
     else:
         review = {
@@ -273,6 +275,7 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
             "findings": [],
             "semantic_entailment_verified": False,
             "owner_review_required": True,
+            "page_snapshot_sha256": page_snapshot_hash,
         }
     if semantic_status in {"not_required", "coverage_review_required"}:
         factual_claims = [{
