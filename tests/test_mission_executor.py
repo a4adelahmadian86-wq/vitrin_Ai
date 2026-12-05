@@ -800,3 +800,22 @@ def test_final_draft_semantic_review_retains_usage_and_blocks_invalid_responses(
     assert result["result"]["status"] == "blocked"
     assert result["result"]["findings"][0]["code"] == expected_code
     assert result["usage"]["total_tokens"] == 50
+
+
+
+def test_s02_no_review_path_still_records_empty_page_snapshot_hash():
+    from vitrin_ai.quality import research_page_snapshot_sha256
+
+    provider = FakeProvider()
+    executor = GroqMissionExecutor.__new__(GroqMissionExecutor)
+    executor.provider = provider
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"سرنخ موضوعی","source_url":"https://example.com/lead","evidence_quote":"snippet عمومی","kind":"unverified_lead"}],"limitations":["snippet اثبات واقعیت نیست."]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+
+    result = executor._review_s02_semantics(ledger, [])
+
+    assert result["result"]["status"] == "not_required"
+    assert result["result"]["page_snapshot_sha256"] == research_page_snapshot_sha256([])
+    assert result["usage"]["total_tokens"] == 0
+    assert provider.calls == []
