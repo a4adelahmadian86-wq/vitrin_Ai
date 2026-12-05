@@ -321,6 +321,8 @@ def _validate_visual_brief(value: object, approved_copy: str) -> str:
         "سوژه اصلی",
         "ترکیب‌بندی",
         "نسبت تصویر",
+        "ابعاد پیشنهادی فایل",
+        "پرامپت آماده کپی",
         "پالت رنگ",
         "متن دقیق روی رسانه",
         "فضای امن متن فارسی",
@@ -343,8 +345,8 @@ def _validate_visual_brief(value: object, approved_copy: str) -> str:
 
     required = {
         "نوع رسانه", "هدف ارتباطی", "سوژه اصلی", "ترکیب‌بندی", "نسبت تصویر",
-        "پالت رنگ", "متن دقیق روی رسانه", "فضای امن متن فارسی", "متن جایگزین",
-        "نماها/فریم‌ها", "محدودیت‌ها",
+        "ابعاد پیشنهادی فایل", "پرامپت آماده کپی", "پالت رنگ", "متن دقیق روی رسانه",
+        "فضای امن متن فارسی", "متن جایگزین", "نماها/فریم‌ها", "محدودیت‌ها",
     }
     missing = required.difference(fields)
     if missing:
@@ -358,8 +360,27 @@ def _validate_visual_brief(value: object, approved_copy: str) -> str:
     media_type = fields["نوع رسانه"]
     if media_type not in {"تصویر ثابت", "ویدئوی کوتاه"}:
         raise ValueError("نوع رسانه باید «تصویر ثابت» یا «ویدئوی کوتاه» باشد.")
-    if fields["نسبت تصویر"] not in {"1:1", "4:5", "9:16", "16:9"}:
+    ratio = fields["نسبت تصویر"]
+    if ratio not in {"1:1", "4:5", "9:16", "16:9"}:
         raise ValueError("نسبت تصویر بریف باید یکی از 1:1، 4:5، 9:16 یا 16:9 باشد.")
+    dimensions = re.fullmatch(
+        r"\\s*(\\d{3,4})\\s*[x×]\\s*(\\d{3,4})\\s*(?:px)?\\s*",
+        fields["ابعاد پیشنهادی فایل"],
+        flags=re.IGNORECASE,
+    )
+    if not dimensions:
+        raise ValueError("ابعاد پیشنهادی فایل باید به شکل عرض×ارتفاع و برحسب پیکسل باشد.")
+    width, height = int(dimensions.group(1)), int(dimensions.group(2))
+    ratio_parts = {"1:1": (1, 1), "4:5": (4, 5), "9:16": (9, 16), "16:9": (16, 9)}
+    ratio_width, ratio_height = ratio_parts[ratio]
+    if (
+        width < 480 or height < 480 or width > 4096 or height > 4096
+        or width * ratio_height != height * ratio_width
+        or width * height > 16_000_000
+    ):
+        raise ValueError("ابعاد پیشنهادی فایل با نسبت تصویر یا سقف امن ابعاد سازگار نیست.")
+    if len(fields["پرامپت آماده کپی"]) < 30 or len(fields["پرامپت آماده کپی"]) > 800:
+        raise ValueError("پرامپت آماده کپی رسانه باید بین ۳۰ تا ۸۰۰ نویسه باشد.")
 
     overlay_text = fields["متن دقیق روی رسانه"].strip().strip("«»\"'")
     if overlay_text.casefold() not in {"ندارد", "بدون متن"}:
