@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import sys
 import os
+import io
+import warnings
 import hashlib
 import hmac
 import threading
@@ -10,6 +12,8 @@ import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
 from pathlib import Path
 from datetime import datetime
+
+from PIL import Image, ImageOps, ImageTk
 
 from .browser import (FirefoxProfile, EITAA_WEB, PROFILE_NAME, app_data_dir, AI_WEB_PROVIDERS, DEFAULT_AI_PROVIDER, probe_ai_provider)
 from .store import Store, DatabaseIntegrityError
@@ -71,6 +75,80 @@ def _eitaayar_file_method_ambiguity_note() -> str:
         "(بخش تفصیلی) استفاده می‌کند؛ آزمون getMe فقط هویت بات را بررسی می‌کند و "
         "کارکرد مسیر بارگذاری فایل را ثابت نمی‌کند. ارسال فایل با حساب مالک هنوز زنده تأیید نشده است."
     )
+
+
+_VERIFIED_IMAGE_FORMATS = {
+    "image/jpeg": "JPEG",
+    "image/png": "PNG",
+    "image/webp": "WEBP",
+    "image/gif": "GIF",
+}
+_MAX_EMBEDDED_PREVIEW_PIXELS = 12_000_000
+
+
+def _verified_media_preview_payload(asset: dict) -> tuple[Path, bytes, str]:
+    """Read a media attachment only after checking its approved manifest."""
+    if not isinstance(asset, dict):
+        raise ValueError("مشخصات رسانه تأییدشده معتبر نیست.")
+    raw_path = asset.get("path") or asset.get("stored_path")
+    expected_size = asset.get("size", asset.get("size_bytes"))
+    expected_sha256 = asset.get("sha256")
+    expected_mime = asset.get("mime_type")
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        raise ValueError("مسیر رسانه در نسخه تأییدشده موجود نیست.")
+    if type(expected_size) is not int or expected_size <= 0 or expected_size > 20 * 1024 * 1024:
+        raise ValueError("اندازه مرجع رسانه معتبر نیست یا از سقف ۲۰ مگابایت بیشتر است.")
+    if (
+        not isinstance(expected_sha256, str)
+        or len(expected_sha256) != 64
+        or any(char not in "0123456789abcdef" for char in expected_sha256)
+    ):
+        raise ValueError("هش مرجع رسانه معتبر نیست.")
+    path = Path(raw_path).expanduser().resolve(strict=True)
+    if not path.is_file():
+        raise ValueError("رسانه تأییدشده دیگر یک فایل معتبر نیست.")
+    payload = path.read_bytes()
+    actual_mime = detect_media_mime(path.name, payload)
+    if actual_mime is None:
+        raise ValueError("قالب یا امضای فایل جزو رسانه‌های مجاز ویترین نیست؛ بازکردن مسدود شد.")
+    if expected_mime and actual_mime != expected_mime:
+        raise ValueError("قالب واقعی فایل با نوع رسانه ثبت‌شده در نسخه تأییدشده یکسان نیست؛ بازکردن مسدود شد.")
+    if len(payload) != expected_size:
+        raise ValueError("اندازه فایل با نسخه تأییدشده یکسان نیست؛ پیش‌نمایش مسدود شد.")
+    actual_sha256 = hashlib.sha256(payload).hexdigest()
+    if not hmac.compare_digest(actual_sha256, expected_sha256):
+        raise ValueError("فایل پس از ثبت نسخه تأییدشده تغییر کرده است؛ پیش‌نمایش مسدود شد.")
+    return path, payload, actual_mime
+
+
+def _decode_embedded_image_preview(payload: bytes, mime_type: str):
+    """Decode only the first frame of a bounded, signature-verified image."""
+    expected_format = _VERIFIED_IMAGE_FORMATS.get(mime_type)
+    if expected_format is None:
+        raise ValueError("برای این نوع رسانه پیش‌نمایش تصویری داخلی تعریف نشده است.")
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(payload)) as source:
+                if source.format != expected_format:
+                    raise ValueError("قالب رمزگشایی‌شده تصویر با نوع رسانه تأییدشده یکسان نیست.")
+                width, height = source.size
+                if width <= 0 or height <= 0 or width * height > _MAX_EMBEDDED_PREVIEW_PIXELS:
+                    raise ValueError(
+                        "ابعاد تصویر برای پیش‌نمایش داخلی بیش از حد مجاز است؛ "
+                        "حداکثر ۱۲ مگاپیکسل پشتیبانی می‌شود."
+                    )
+                frame_count = int(getattr(source, "n_frames", 1))
+                source.seek(0)
+                image = ImageOps.exif_transpose(source).copy()
+                image.thumbnail((920, 560), Image.Resampling.LANCZOS)
+                image = image.convert("RGBA")
+                image.load()
+                return image, (width, height), frame_count
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError(f"رمزگشایی تصویر برای پیش‌نمایش امن ناموفق بود: {exc}") from exc
 
 
 def _refresh_content_tree_status(tree, operations, content_id: str) -> bool:
@@ -1524,7 +1602,7 @@ class VitrinApp:
                     )
                     refresh_assets(selected_id["value"])
                     return
-                self._open_verified_media_preview(asset, window)
+                self._show_verified_media_preview(asset, window)
             except (OperationsError, OSError) as exc:
                 messagebox.showerror("بازکردن رسانه", str(exc), parent=window)
 
@@ -1778,7 +1856,7 @@ class VitrinApp:
                     asset_name = str(asset.get("name") or "رسانه پیوست‌شده")
                     ttk.Button(
                         review, text=f"بازکردن و مشاهده: {asset_name}",
-                        command=lambda selected_asset=asset: self._open_verified_media_preview(
+                        command=lambda selected_asset=asset: self._show_verified_media_preview(
                             selected_asset, review
                         ),
                     ).pack(anchor="e", padx=16, pady=3)
@@ -3437,38 +3515,9 @@ class VitrinApp:
         self._show_approval_popup(item)
 
     def _open_verified_media_preview(self, asset: dict, parent) -> bool:
-        """Open the exact approved attachment only after verifying its saved manifest."""
+        """Open a verified non-embedded attachment in the Windows default application."""
         try:
-            if not isinstance(asset, dict):
-                raise ValueError("مشخصات رسانه تأییدشده معتبر نیست.")
-            raw_path = asset.get("path") or asset.get("stored_path")
-            expected_size = asset.get("size", asset.get("size_bytes"))
-            expected_sha256 = asset.get("sha256")
-            expected_mime = asset.get("mime_type")
-            if not isinstance(raw_path, str) or not raw_path.strip():
-                raise ValueError("مسیر رسانه در نسخه تأییدشده موجود نیست.")
-            if type(expected_size) is not int or expected_size <= 0 or expected_size > 20 * 1024 * 1024:
-                raise ValueError("اندازه مرجع رسانه معتبر نیست یا از سقف ۲۰ مگابایت بیشتر است.")
-            if (
-                not isinstance(expected_sha256, str)
-                or len(expected_sha256) != 64
-                or any(char not in "0123456789abcdef" for char in expected_sha256)
-            ):
-                raise ValueError("هش مرجع رسانه معتبر نیست.")
-            path = Path(raw_path).expanduser().resolve(strict=True)
-            if not path.is_file():
-                raise ValueError("رسانه تأییدشده دیگر یک فایل معتبر نیست.")
-            payload = path.read_bytes()
-            actual_mime = detect_media_mime(path.name, payload)
-            if actual_mime is None:
-                raise ValueError("قالب یا امضای فایل جزو رسانه‌های مجاز ویترین نیست؛ بازکردن مسدود شد.")
-            if expected_mime and actual_mime != expected_mime:
-                raise ValueError("قالب واقعی فایل با نوع رسانه ثبت‌شده در نسخه تأییدشده یکسان نیست؛ بازکردن مسدود شد.")
-            if len(payload) != expected_size:
-                raise ValueError("اندازه فایل با نسخه تأییدشده یکسان نیست؛ پیش‌نمایش مسدود شد.")
-            actual_sha256 = hashlib.sha256(payload).hexdigest()
-            if not hmac.compare_digest(actual_sha256, expected_sha256):
-                raise ValueError("فایل پس از ثبت نسخه تأییدشده تغییر کرده است؛ پیش‌نمایش مسدود شد.")
+            path, _payload, _mime_type = _verified_media_preview_payload(asset)
             opener = getattr(os, "startfile", None)
             if not callable(opener):
                 raise OSError("بازکردن رسانه با برنامه پیش‌فرض فقط در نسخه ویندوز پشتیبانی می‌شود.")
@@ -3476,6 +3525,67 @@ class VitrinApp:
             return True
         except (OSError, ValueError, TypeError) as exc:
             messagebox.showerror("بازکردن رسانه تأییدشده", str(exc), parent=parent)
+            return False
+
+    def _show_verified_media_preview(self, asset: dict, parent) -> bool:
+        """Show verified still images inside Vitrin; use the OS viewer for video/PDF."""
+        window = None
+        try:
+            path, payload, mime_type = _verified_media_preview_payload(asset)
+            if mime_type not in _VERIFIED_IMAGE_FORMATS:
+                opener = getattr(os, "startfile", None)
+                if not callable(opener):
+                    raise OSError("پیش‌نمایش ویدئو و PDF با برنامه پیش‌فرض فقط در ویندوز پشتیبانی می‌شود.")
+                opener(str(path))
+                return True
+
+            image, original_size, frame_count = _decode_embedded_image_preview(payload, mime_type)
+            try:
+                window = tk.Toplevel(parent)
+                window.title(f"پیش‌نمایش رسانه — {path.name}")
+                window.geometry("1000x720")
+                window.minsize(640, 480)
+                window.transient(parent)
+                content = ttk.Frame(window, padding=16)
+                content.pack(fill="both", expand=True)
+                ttk.Label(
+                    content, text=path.name, style="Title.TLabel"
+                ).pack(anchor="e", pady=(0, 6))
+                ttk.Label(
+                    content,
+                    text=(
+                        f"{original_size[0]:,} × {original_size[1]:,} پیکسل"
+                        f"  |  {len(payload):,} بایت"
+                        f"  |  SHA-256: {hashlib.sha256(payload).hexdigest()[:16]}…"
+                    ),
+                    style="Muted.TLabel",
+                ).pack(anchor="e", pady=(0, 10))
+                photo = ImageTk.PhotoImage(image, master=window)
+                image_label = ttk.Label(content, image=photo)
+                image_label.image = photo
+                image_label.pack(fill="both", expand=True)
+                note = (
+                    "فریم نخست نمایش داده شده است؛ پخش انیمیشن داخل ویترین انجام نمی‌شود."
+                    if frame_count > 1
+                    else "این پیش‌نمایش از همان بایت‌هایی ساخته شده که هش آن‌ها با نسخه تأییدشده تطبیق داده شد."
+                )
+                ttk.Label(
+                    content, text=note, style="Muted.TLabel", wraplength=920,
+                ).pack(anchor="e", pady=(8, 0))
+                ttk.Button(
+                    content, text="بستن", command=window.destroy,
+                ).pack(anchor="w", pady=(10, 0))
+                window.protocol("WM_DELETE_WINDOW", window.destroy)
+            finally:
+                image.close()
+            return True
+        except (OSError, ValueError, TypeError, tk.TclError) as exc:
+            if window is not None:
+                try:
+                    window.destroy()
+                except tk.TclError:
+                    pass
+            messagebox.showerror("پیش‌نمایش رسانه تأییدشده", str(exc), parent=parent)
             return False
 
     def _show_approval_popup(self, item):
@@ -3514,7 +3624,7 @@ class VitrinApp:
             asset_name = str(asset.get("name") or "رسانه پیوست‌شده")
             ttk.Button(
                 body, text=f"بازکردن و مشاهده: {asset_name}",
-                command=lambda selected_asset=asset: self._open_verified_media_preview(
+                command=lambda selected_asset=asset: self._show_verified_media_preview(
                     selected_asset, window
                 ),
             ).pack(anchor="e", pady=3)

@@ -246,6 +246,8 @@ def test_content_library_exposes_verified_preview_for_selected_media():
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
     }
     assert "preview_media" in nested
+    assert "_show_verified_media_preview" in inspect.getsource(desktop.VitrinApp._show_approval_popup)
+    assert "_show_verified_media_preview" in inspect.getsource(desktop.VitrinApp.open_content_library)
 
     preview_button = next(
         node for node in ast.walk(tree)
@@ -262,6 +264,219 @@ def test_content_library_exposes_verified_preview_for_selected_media():
     command = next(keyword.value for keyword in preview_button.keywords if keyword.arg == "command")
     assert isinstance(command, ast.Name)
     assert command.id == "preview_media"
+    assert "_show_verified_media_preview" in ast.unparse(nested["preview_media"])
+
+
+def _png_bytes_for_preview():
+    from io import BytesIO
+    from PIL import Image
+
+    stream = BytesIO()
+    Image.new("RGB", (32, 20), (20, 90, 160)).save(stream, format="PNG")
+    return stream.getvalue()
+
+
+def _fake_preview_widgets(monkeypatch):
+    created_windows = []
+    created_labels = []
+
+    class FakeWidget:
+        def __init__(self, *args, **kwargs):
+            self.args = args
+            self.kwargs = kwargs
+            self.image = None
+            self.packed = False
+            created_labels.append(self)
+
+        def pack(self, *args, **kwargs):
+            self.packed = True
+
+        def title(self, value):
+            self.window_title = value
+
+        def geometry(self, value):
+            self.window_geometry = value
+
+        def minsize(self, *args):
+            self.minimum_size = args
+
+        def transient(self, parent):
+            self.parent = parent
+
+        def protocol(self, *args):
+            self.protocol_args = args
+
+        def destroy(self):
+            self.destroyed = True
+
+    def create_window(parent):
+        window = FakeWidget(parent)
+        created_windows.append(window)
+        return window
+
+    monkeypatch.setattr(desktop.tk, "Toplevel", create_window)
+    monkeypatch.setattr(desktop.ttk, "Frame", FakeWidget)
+    monkeypatch.setattr(desktop.ttk, "Label", FakeWidget)
+    monkeypatch.setattr(desktop.ttk, "Button", FakeWidget)
+    photo = object()
+    monkeypatch.setattr(desktop.ImageTk, "PhotoImage", lambda image, master: photo)
+    return created_windows, created_labels, photo
+
+
+def test_embedded_preview_renders_verified_png_inside_vitrin(tmp_path, monkeypatch):
+    import hashlib
+
+    source = tmp_path / "approved.png"
+    payload = _png_bytes_for_preview()
+    source.write_bytes(payload)
+    windows, labels, photo = _fake_preview_widgets(monkeypatch)
+    opened_externally = []
+    monkeypatch.setattr(desktop.os, "startfile", lambda path: opened_externally.append(path), raising=False)
+    errors = []
+    monkeypatch.setattr(desktop.messagebox, "showerror", lambda *args, **kwargs: errors.append(args))
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+
+    result = app._show_verified_media_preview(
+        {
+            "stored_path": str(source),
+            "name": source.name,
+            "size_bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+            "mime_type": "image/png",
+        },
+        parent=object(),
+    )
+
+    assert result is True
+    assert len(windows) == 1
+    assert any(label.kwargs.get("image") is photo for label in labels)
+    assert opened_externally == []
+    assert errors == []
+
+
+def test_embedded_preview_rejects_changed_image_before_opening_window(tmp_path, monkeypatch):
+    import hashlib
+
+    source = tmp_path / "approved.png"
+    approved = _png_bytes_for_preview()
+    source.write_bytes(approved[:-1] + b"X")
+    windows, _labels, _photo = _fake_preview_widgets(monkeypatch)
+    errors = []
+    monkeypatch.setattr(desktop.messagebox, "showerror", lambda *args, **kwargs: errors.append(args))
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+
+    result = app._show_verified_media_preview(
+        {
+            "stored_path": str(source),
+            "name": source.name,
+            "size_bytes": len(approved),
+            "sha256": hashlib.sha256(approved).hexdigest(),
+            "mime_type": "image/png",
+        },
+        parent=object(),
+    )
+
+    assert result is False
+    assert windows == []
+    assert len(errors) == 1
+    assert "تغییر کرده" in errors[0][1]
+
+
+def test_embedded_preview_discloses_first_frame_for_animated_gif(tmp_path, monkeypatch):
+    from io import BytesIO
+    import hashlib
+    from PIL import Image
+
+    stream = BytesIO()
+    first = Image.new("RGB", (12, 12), "red")
+    second = Image.new("RGB", (12, 12), "blue")
+    first.save(stream, format="GIF", save_all=True, append_images=[second], duration=100, loop=0)
+    payload = stream.getvalue()
+    source = tmp_path / "animated.gif"
+    source.write_bytes(payload)
+    _windows, labels, _photo = _fake_preview_widgets(monkeypatch)
+    errors = []
+    monkeypatch.setattr(desktop.messagebox, "showerror", lambda *args, **kwargs: errors.append(args))
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+
+    result = app._show_verified_media_preview(
+        {
+            "stored_path": str(source),
+            "name": source.name,
+            "size_bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+            "mime_type": "image/gif",
+        },
+        parent=object(),
+    )
+
+    assert result is True
+    assert any("فریم نخست" in str(label.kwargs.get("text", "")) for label in labels)
+    assert errors == []
+
+
+def test_embedded_preview_uses_windows_viewer_for_pdf(tmp_path, monkeypatch):
+    import hashlib
+
+    source = tmp_path / "guide.pdf"
+    payload = b"%PDF-1.4\\n% verified preview fallback"
+    source.write_bytes(payload)
+    windows, _labels, _photo = _fake_preview_widgets(monkeypatch)
+    opened = []
+    monkeypatch.setattr(desktop.os, "startfile", lambda path: opened.append(path), raising=False)
+    errors = []
+    monkeypatch.setattr(desktop.messagebox, "showerror", lambda *args, **kwargs: errors.append(args))
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+
+    result = app._show_verified_media_preview(
+        {
+            "stored_path": str(source),
+            "name": source.name,
+            "size_bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+            "mime_type": "application/pdf",
+        },
+        parent=object(),
+    )
+
+    assert result is True
+    assert windows == []
+    assert opened == [str(source.resolve())]
+    assert errors == []
+
+
+def test_embedded_image_decoder_supports_jpeg_and_webp():
+    from io import BytesIO
+    from PIL import Image
+
+    for image_format, mime_type in (("JPEG", "image/jpeg"), ("WEBP", "image/webp")):
+        if image_format == "WEBP" and Image.registered_extensions().get(".webp") != "WEBP":
+            continue
+        stream = BytesIO()
+        Image.new("RGB", (24, 18), (120, 40, 210)).save(stream, format=image_format)
+        preview, original_size, frame_count = desktop._decode_embedded_image_preview(
+            stream.getvalue(), mime_type
+        )
+        try:
+            assert original_size == (24, 18)
+            assert preview.size == (24, 18)
+            assert frame_count == 1
+        finally:
+            preview.close()
+
+
+def test_embedded_image_preview_rejects_excessive_pixel_dimensions():
+    from io import BytesIO
+    from PIL import Image
+
+    stream = BytesIO()
+    Image.new("RGB", (3500, 3500), "white").save(stream, format="PNG")
+    try:
+        desktop._decode_embedded_image_preview(stream.getvalue(), "image/png")
+    except ValueError as exc:
+        assert "۱۲ مگاپیکسل" in str(exc)
+    else:
+        raise AssertionError("Oversized decoded image dimensions must be rejected.")
 
 
 def test_verified_media_preview_rejects_mime_metadata_mismatch(tmp_path, monkeypatch):
