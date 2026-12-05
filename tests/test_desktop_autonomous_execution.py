@@ -222,6 +222,14 @@ def test_content_cycle_snapshot_creates_channel_mission_and_hands_off_to_public_
 def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_supported_review_required"):
     supported_url = "https://example.com/reviewed-report"
     lead_url = "https://example.com/unverified-search-lead"
+    page_records = (
+        [{
+            "url": supported_url,
+            "visible_text": "این گزارش شاخص نمونه را ثبت می‌کند.",
+        }]
+        if semantic_status != "not_required" else []
+    )
+    page_snapshot_hash = desktop.research_page_snapshot_sha256(page_records)
     factual_claims = []
     if semantic_status == "model_supported_review_required":
         factual_claims.append({
@@ -240,6 +248,7 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
             "semantic_entailment_verified": False,
             "owner_review_required": True,
             "review_method": "alternate-production-model",
+            "model": "openai/gpt-oss-120b",
         }
     elif semantic_status == "coverage_review_required":
         review = {
@@ -252,6 +261,7 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
             "semantic_entailment_verified": False,
             "owner_review_required": True,
             "review_method": "alternate-production-model",
+            "model": "openai/gpt-oss-120b",
         }
     else:
         review = {
@@ -285,8 +295,10 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
         "title": "تحقیق عمومی",
         "artifact_path": str(s02_path),
         "artifact_sha256": hashlib.sha256(s02_bytes).hexdigest(),
+        "semantic_review_model": review.get("model"),
         "quality_gate": {
             "status": "traceable_review_required",
+            "page_snapshot_sha256": page_snapshot_hash,
             "claim_evidence": {
                 "status": "traceable_review_required",
                 "claim_count": len(factual_claims),
@@ -338,6 +350,7 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
                         "owner_review_required": True,
                         "review_method": "alternate-production-model",
                         "model": "openai/gpt-oss-120b",
+                        "page_snapshot_sha256": page_snapshot_hash,
                     },
                 },
             },
@@ -353,13 +366,7 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
             "brief": "",
         },
         list_research_sources=lambda mission_id: [{"url": lead_url, "snippet": "سرنخ"}],
-        list_research_pages=lambda mission_id: (
-            [{
-                "url": supported_url,
-                "visible_text": "این گزارش شاخص نمونه را ثبت می‌کند.",
-            }]
-            if semantic_status != "not_required" else []
-        ),
+        list_research_pages=lambda mission_id: page_records,
     )
     app.operations = SimpleNamespace(
         create_content_draft=lambda **kwargs: (captured.update(kwargs) or "draft-1")
@@ -444,6 +451,22 @@ def test_groq_draft_library_import_rejects_unmapped_final_draft_assertions(tmp_p
     })
 
     with pytest.raises(desktop.OperationsError, match="بازبینی مدل دوم برای ادعاهای متن نهایی"):
+        app._save_delivery_to_content_library("mission-1", result)
+
+    assert captured == {}
+
+
+
+def test_groq_draft_library_import_rejects_changed_research_page_snapshot(tmp_path):
+    app, result, captured, supported_url, lead_url = _delivery_fixture(
+        tmp_path, draft_sources=[]
+    )
+    app.missions.list_research_pages = lambda mission_id: [{
+        "url": supported_url,
+        "visible_text": "متن صفحه پس از بازبینی تغییر داده شده است.",
+    }]
+
+    with pytest.raises(desktop.OperationsError, match="متن صفحات تحقیق پس از بازبینی تغییر کرده است"):
         app._save_delivery_to_content_library("mission-1", result)
 
     assert captured == {}
