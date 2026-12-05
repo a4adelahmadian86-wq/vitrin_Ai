@@ -37,7 +37,7 @@ from .channel_analytics import (
 from .eitaayar import EitaaYarClient, EitaaYarTokenStore, EitaaYarError, EitaaYarPreflightError
 from .media import detect_media_mime
 from .local_time import local_wall_time_to_aware
-from .quality import normalize_source_url, parse_claim_ledger
+from .quality import normalize_source_url, parse_claim_ledger, research_page_snapshot_sha256
 
 
 def resource_path(relative: str) -> Path:
@@ -45,7 +45,9 @@ def resource_path(relative: str) -> Path:
     return base / relative
 
 
-def _validate_final_draft_review_metadata(stage_results: list[dict]) -> None:
+def _validate_final_draft_review_metadata(
+    stage_results: list[dict], page_records: list[dict]
+) -> None:
     if not stage_results or not isinstance(stage_results[-1], dict):
         raise OperationsError("نتیجه مرحله نهایی برای بررسی بازبینی ادعاها وجود ندارد.")
     final_stage = stage_results[-1]
@@ -68,6 +70,24 @@ def _validate_final_draft_review_metadata(stage_results: list[dict]) -> None:
     ):
         raise OperationsError(
             "بازبینی مدل دوم برای ادعاهای متن نهایی ثبت نشده یا معتبر نیست؛ پیش‌نویس وارد کتابخانه نشد."
+        )
+    s02_stage = next(
+        (stage for stage in stage_results if isinstance(stage, dict) and stage.get("stage_id") == "S02"),
+        None,
+    )
+    s02_gate = s02_stage.get("quality_gate") if isinstance(s02_stage, dict) else None
+    expected_page_hash = s02_gate.get("page_snapshot_sha256") if isinstance(s02_gate, dict) else None
+    try:
+        actual_page_hash = research_page_snapshot_sha256(page_records)
+    except ValueError as exc:
+        raise OperationsError("متن صفحات تحقیق برای کنترل تمامیت معتبر نیست.") from exc
+    if (
+        not isinstance(expected_page_hash, str)
+        or review.get("page_snapshot_sha256") != expected_page_hash
+        or actual_page_hash != expected_page_hash
+    ):
+        raise OperationsError(
+            "متن صفحات تحقیق پس از بازبینی تغییر کرده است؛ پیش‌نویس وارد کتابخانه نشد."
         )
     assertion_count = review.get("assertion_count")
     supported_count = review.get("supported_count")
@@ -1538,6 +1558,13 @@ class VitrinApp:
 
         draft_source = delivery_text
         stage_results = result.get("stages")
+        try:
+            research_sources = self.missions.list_research_sources(mission_id)
+            research_pages = self.missions.list_research_pages(mission_id)
+        except Exception as exc:
+            raise OperationsError(
+                "خواندن شواهد تحقیق ثبت‌شده ناموفق بود؛ پیش‌نویس بدون امکان ردیابی منابع وارد کتابخانه نمی‌شود."
+            ) from exc
         supported_s02_urls: set[str] | None = None
         if stage_results is not None:
             expected_stage_count = result.get("stage_count")
@@ -1586,7 +1613,7 @@ class VitrinApp:
             except UnicodeError as exc:
                 raise OperationsError("خروجی مرحله نهایی متن UTF-8 معتبر نیست.") from exc
             supported_s02_urls = _supported_s02_claim_urls(stage_results)
-            _validate_final_draft_review_metadata(stage_results)
+            _validate_final_draft_review_metadata(stage_results, research_pages)
 
         try:
             selected = extract_selected_topic_draft(draft_source)
@@ -1594,13 +1621,6 @@ class VitrinApp:
             raise OperationsError(str(exc)) from exc
 
         sources = [f"mission://{mission_id}"]
-        try:
-            research_sources = self.missions.list_research_sources(mission_id)
-            research_pages = self.missions.list_research_pages(mission_id)
-        except Exception as exc:
-            raise OperationsError(
-                "خواندن شواهد تحقیق ثبت‌شده ناموفق بود؛ پیش‌نویس بدون امکان ردیابی منابع وارد کتابخانه نمی‌شود."
-            ) from exc
         for line in mission.get("brief", "").splitlines():
             if line.startswith("منبع عمومی ایتا:"):
                 source_url = line.split(":", 1)[1].strip()
