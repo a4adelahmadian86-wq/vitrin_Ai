@@ -1,6 +1,7 @@
 """Deterministic output checks; these checks are not independent fact verification."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from datetime import datetime, timezone
@@ -33,6 +34,24 @@ def _normalize_url(value: str) -> str:
 def normalize_source_url(value: Any) -> str:
     """Public normalized URL comparison used by the second-model reviewer."""
     return _normalize_url(str(value or ""))
+
+
+def research_page_snapshot_sha256(
+    page_records: list[dict[str, Any]] | tuple[dict[str, Any], ...],
+) -> str:
+    """Hash the normalized URL/text snapshot used by research and draft reviewers."""
+    snapshot: list[dict[str, str]] = []
+    for page in page_records:
+        if not isinstance(page, dict):
+            raise ValueError("رکورد صفحه برای ساخت هش معتبر نیست.")
+        url = normalize_source_url(page.get("url", ""))
+        visible_text = _compact(page.get("visible_text", ""))
+        if not url or not visible_text:
+            raise ValueError("URL یا متن صفحه برای ساخت هش معتبر نیست.")
+        snapshot.append({"url": url, "visible_text": visible_text})
+    snapshot.sort(key=lambda item: (item["url"], item["visible_text"]))
+    payload = json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def _compact(value: Any) -> str:
