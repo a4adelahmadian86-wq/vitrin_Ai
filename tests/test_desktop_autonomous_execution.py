@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from types import SimpleNamespace
 
 from vitrin_ai import desktop
@@ -213,3 +214,150 @@ def test_content_cycle_snapshot_creates_channel_mission_and_hands_off_to_public_
     assert '"more_available": true' in created["brief"]
     assert ("research", "mission-content-cycle", False) in events
     assert ("scope", "مدیریت کانال") in events
+
+
+def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_supported_review_required"):
+    supported_url = "https://example.com/reviewed-report"
+    lead_url = "https://example.com/unverified-search-lead"
+    factual_claims = []
+    if semantic_status == "model_supported_review_required":
+        factual_claims.append({
+            "claim": "گزارش یک شاخص را ثبت کرده است",
+            "source_url": supported_url,
+            "evidence_quote": "این گزارش شاخص نمونه را ثبت می‌کند",
+            "kind": "direct_observation",
+        })
+        review = {
+            "status": semantic_status,
+            "review_count": 1,
+            "supported_count": 1,
+            "findings": [],
+            "semantic_entailment_verified": False,
+            "owner_review_required": True,
+        }
+    else:
+        review = {
+            "status": "not_required",
+            "review_count": 0,
+            "supported_count": 0,
+            "findings": [],
+            "semantic_entailment_verified": False,
+            "owner_review_required": True,
+        }
+    if semantic_status == "not_required":
+        factual_claims = [{
+            "claim": "سرنخ جست‌وجو",
+            "source_url": lead_url,
+            "evidence_quote": "این فقط یک snippet جست‌وجو است",
+            "kind": "unverified_lead",
+        }]
+    ledger = (
+        "[[VITRIN_CLAIM_EVIDENCE]]\n"
+        + json.dumps({"claims": factual_claims, "limitations": []}, ensure_ascii=False)
+        + "\n[[/VITRIN_CLAIM_EVIDENCE]]"
+    )
+    s02_path = tmp_path / "s02.md"
+    s02_path.write_text("# S02\n\n" + ledger, encoding="utf-8")
+    s02_bytes = s02_path.read_bytes()
+    s02_stage = {
+        "stage": 1,
+        "stage_id": "S02",
+        "title": "تحقیق عمومی",
+        "artifact_path": str(s02_path),
+        "artifact_sha256": hashlib.sha256(s02_bytes).hexdigest(),
+        "quality_gate": {
+            "status": "traceable_review_required",
+            "claim_evidence": {
+                "status": "traceable_review_required",
+                "semantic_entailment_verified": False,
+            },
+            "semantic_review": review,
+        },
+    }
+    draft_payload = {
+        "selected_topic": "موضوع آموزشی",
+        "title": "عنوان آموزشی",
+        "body": "عنوان آموزشی\n\nمتن عمومی برای انتشار",
+        "cta": "",
+        "hashtags": [],
+        "source_urls": draft_sources,
+        "visual_brief": "",
+    }
+    draft_text = (
+        "[[VITRIN_SELECTED_TOPIC_DRAFT]]\n"
+        + json.dumps(draft_payload, ensure_ascii=False)
+        + "\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+    )
+    final_path = tmp_path / "final.md"
+    final_path.write_text(draft_text, encoding="utf-8")
+    final_bytes = final_path.read_bytes()
+    result = {
+        "artifact_path": str(final_path),
+        "artifact_sha256": hashlib.sha256(final_bytes).hexdigest(),
+        "stage_count": 2,
+        "stages": [
+            s02_stage,
+            {
+                "stage": 2,
+                "title": "تولید پیش‌نویس",
+                "artifact_path": str(final_path),
+                "artifact_sha256": hashlib.sha256(final_bytes).hexdigest(),
+                "quality_gate": {"status": "passed"},
+            },
+        ],
+    }
+    captured = {}
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.missions = SimpleNamespace(
+        get=lambda mission_id: {
+            "id": mission_id,
+            "scope": "channel_content",
+            "plan": ["تحقیق عمومی", "تولید پیش‌نویس"],
+            "brief": "",
+        },
+        list_research_sources=lambda mission_id: [{"url": lead_url, "snippet": "سرنخ"}],
+        list_research_pages=lambda mission_id: [{
+            "url": supported_url,
+            "visible_text": "این گزارش شاخص نمونه را ثبت می‌کند.",
+        }],
+    )
+    app.operations = SimpleNamespace(
+        create_content_draft=lambda **kwargs: (captured.update(kwargs) or "draft-1")
+    )
+    return app, result, captured, supported_url, lead_url
+
+
+def test_groq_draft_library_import_attaches_only_second_model_reviewed_sources(tmp_path):
+    app, result, captured, supported_url, lead_url = _delivery_fixture(
+        tmp_path, draft_sources=["https://EXAMPLE.com/reviewed-report#claim"]
+    )
+
+    draft_id = app._save_delivery_to_content_library("mission-1", result)
+
+    assert draft_id == "draft-1"
+    assert captured["sources"] == ["mission://mission-1", supported_url]
+    assert lead_url not in captured["sources"]
+
+
+def test_groq_draft_library_import_rejects_registered_but_unreviewed_lead_url(tmp_path):
+    app, result, captured, supported_url, lead_url = _delivery_fixture(
+        tmp_path, draft_sources=["https://example.com/unverified-search-lead"]
+    )
+
+    with pytest.raises(desktop.OperationsError, match="بازبینی مدل دوم"):
+        app._save_delivery_to_content_library("mission-1", result)
+
+    assert captured == {}
+
+
+def test_groq_draft_library_import_does_not_promote_unverified_leads_when_no_claims_exist(tmp_path):
+    app, result, captured, supported_url, lead_url = _delivery_fixture(
+        tmp_path, draft_sources=[], semantic_status="not_required"
+    )
+
+    draft_id = app._save_delivery_to_content_library("mission-1", result)
+
+    assert draft_id == "draft-1"
+    assert captured["sources"] == ["mission://mission-1"]
+    assert lead_url not in captured["sources"]
+    assert supported_url not in captured["sources"]

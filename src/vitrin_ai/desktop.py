@@ -37,11 +37,120 @@ from .channel_analytics import (
 from .eitaayar import EitaaYarClient, EitaaYarTokenStore, EitaaYarError, EitaaYarPreflightError
 from .media import detect_media_mime
 from .local_time import local_wall_time_to_aware
+from .quality import normalize_source_url, parse_claim_ledger
 
 
 def resource_path(relative: str) -> Path:
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
     return base / relative
+
+
+def _supported_s02_claim_urls(stage_results: list[dict]) -> set[str]:
+    """Return only URLs belonging to claims accepted by the second-model review."""
+    s02_stages = [
+        stage for stage in stage_results
+        if isinstance(stage, dict) and stage.get("stage_id") == "S02"
+    ]
+    if len(s02_stages) != 1:
+        raise OperationsError(
+            "مرحله تحقیق S02 در سوابق مأموریت یکتا نیست؛ ورود پیش‌نویس مسدود شد."
+        )
+    stage = s02_stages[0]
+    gate = stage.get("quality_gate")
+    if not isinstance(gate, dict) or gate.get("status") != "traceable_review_required":
+        raise OperationsError(
+            "کنترل ردیابی شواهد مرحله تحقیق معتبر نیست؛ پیش‌نویس وارد کتابخانه نشد."
+        )
+    claim_gate = gate.get("claim_evidence")
+    review = gate.get("semantic_review")
+    if (
+        not isinstance(claim_gate, dict)
+        or claim_gate.get("status") != "traceable_review_required"
+        or claim_gate.get("semantic_entailment_verified") is not False
+        or not isinstance(review, dict)
+        or review.get("semantic_entailment_verified") is not False
+        or review.get("owner_review_required") is not True
+        or review.get("status") not in {
+            "not_required", "model_supported_review_required"
+        }
+    ):
+        raise OperationsError(
+            "بازبینی معنایی مدل دوم برای مرحله تحقیق ثبت نشده یا معتبر نیست؛ "
+            "پیش‌نویس وارد کتابخانه نشد."
+        )
+
+    try:
+        artifact_path = Path(stage["artifact_path"])
+        artifact = artifact_path.read_bytes()
+        expected_hash = stage["artifact_sha256"]
+    except (KeyError, TypeError, OSError) as exc:
+        raise OperationsError(
+            "فایل شواهد مرحله تحقیق پیدا نشد؛ ورود پیش‌نویس مسدود شد."
+        ) from exc
+    if (
+        not isinstance(expected_hash, str)
+        or len(expected_hash) != 64
+        or any(char not in "0123456789abcdef" for char in expected_hash)
+        or hashlib.sha256(artifact).hexdigest() != expected_hash
+    ):
+        raise OperationsError(
+            "تمامیت فایل شواهد مرحله تحقیق تأیید نشد؛ پیش‌نویس وارد کتابخانه نشد."
+        )
+    try:
+        artifact_text = artifact.decode("utf-8")
+    except UnicodeError as exc:
+        raise OperationsError("فایل شواهد مرحله تحقیق UTF-8 معتبر نیست.") from exc
+
+    open_marker = "[[VITRIN_CLAIM_EVIDENCE]]"
+    close_marker = "[[/VITRIN_CLAIM_EVIDENCE]]"
+    if artifact_text.count(open_marker) != 1 or artifact_text.count(close_marker) != 1:
+        raise OperationsError(
+            "دفتر شواهد مرحله تحقیق در فایل تأییدشده پیدا نشد؛ پیش‌نویس وارد کتابخانه نشد."
+        )
+    start = artifact_text.index(open_marker)
+    end = artifact_text.index(close_marker)
+    close_end = end + len(close_marker)
+    if end <= start:
+        raise OperationsError("ترتیب نشانگرهای دفتر شواهد معتبر نیست.")
+    ledger, error = parse_claim_ledger(artifact_text[start:close_end])
+    if error or ledger is None:
+        raise OperationsError(
+            f"دفتر شواهد مرحله تحقیق قابل‌خواندن نیست: {error or 'ساختار نامعتبر'}"
+        )
+
+    factual_claims = [
+        claim for claim in ledger["claims"]
+        if isinstance(claim, dict)
+        and claim.get("kind") in {"direct_observation", "inference"}
+    ]
+    review_count = review.get("review_count", 0)
+    supported_count = review.get("supported_count", 0)
+    if review["status"] == "not_required":
+        if factual_claims or review_count != 0 or supported_count != 0:
+            raise OperationsError(
+                "وضعیت بازبینی بدون ادعای factual با دفتر شواهد سازگار نیست."
+            )
+        return set()
+    if (
+        not factual_claims
+        or review_count != len(factual_claims)
+        or supported_count != len(factual_claims)
+        or review.get("findings") != []
+    ):
+        raise OperationsError(
+            "بازبینی مدل دوم همه ادعاهای factual را به‌طور کامل پشتیبانی نکرده است."
+        )
+
+    supported_urls = {
+        normalize_source_url(claim.get("source_url"))
+        for claim in factual_claims
+    }
+    supported_urls.discard("")
+    if not supported_urls:
+        raise OperationsError(
+            "برای ادعاهای factual پشتیبانی‌شده URL معتبر ثبت نشده است."
+        )
+    return supported_urls
 
 
 def _eitaayar_media_conversion_note(assets) -> str:
@@ -1361,6 +1470,7 @@ class VitrinApp:
 
         draft_source = delivery_text
         stage_results = result.get("stages")
+        supported_s02_urls: set[str] | None = None
         if stage_results is not None:
             expected_stage_count = result.get("stage_count")
             plan = mission.get("plan") or []
@@ -1407,6 +1517,7 @@ class VitrinApp:
                 draft_source = stage_payload.decode("utf-8")
             except UnicodeError as exc:
                 raise OperationsError("خروجی مرحله نهایی متن UTF-8 معتبر نیست.") from exc
+            supported_s02_urls = _supported_s02_claim_urls(stage_results)
 
         try:
             selected = extract_selected_topic_draft(draft_source)
@@ -1415,8 +1526,8 @@ class VitrinApp:
 
         sources = [f"mission://{mission_id}"]
         try:
-            sources.extend(item["url"] for item in self.missions.list_research_sources(mission_id))
-            sources.extend(item["url"] for item in self.missions.list_research_pages(mission_id))
+            research_sources = self.missions.list_research_sources(mission_id)
+            research_pages = self.missions.list_research_pages(mission_id)
         except Exception as exc:
             raise OperationsError(
                 "خواندن شواهد تحقیق ثبت‌شده ناموفق بود؛ پیش‌نویس بدون امکان ردیابی منابع وارد کتابخانه نمی‌شود."
@@ -1426,15 +1537,31 @@ class VitrinApp:
                 source_url = line.split(":", 1)[1].strip()
                 if source_url.startswith("https://eitaa.com/"):
                     sources.append(source_url)
-        known_sources = set(sources)
-        unverified_sources = [
-            url for url in selected["source_urls"] if url not in known_sources
-        ]
-        if unverified_sources:
-            raise OperationsError(
-                "پیش‌نویس به منبعی ارجاع داده که در شواهد ثبت‌شده این مأموریت وجود ندارد؛ "
-                "لینک تأییدنشده به کتابخانه وارد نشد."
-            )
+
+        if supported_s02_urls is None:
+            # Manual ChatGPT Web handoff has no executor stage ledger; retain its
+            # existing membership check, but do not call it semantic verification.
+            sources.extend(item["url"] for item in research_sources)
+            sources.extend(item["url"] for item in research_pages)
+            known_sources = set(sources)
+            unverified_sources = [
+                url for url in selected["source_urls"] if url not in known_sources
+            ]
+            if unverified_sources:
+                raise OperationsError(
+                    "پیش‌نویس به منبعی ارجاع داده که در شواهد ثبت‌شده این مأموریت وجود ندارد؛ "
+                    "لینک تأییدنشده به کتابخانه وارد نشد."
+                )
+        else:
+            normalized_selected = {
+                normalize_source_url(url) for url in selected["source_urls"]
+            }
+            if "" in normalized_selected or not normalized_selected.issubset(supported_s02_urls):
+                raise OperationsError(
+                    "پیش‌نویس به منبعی ارجاع داده که ادعای factual آن از بازبینی مدل دوم عبور نکرده است؛ "
+                    "لینک سرنخ یا منبع تأییدنشده وارد کتابخانه نشد."
+                )
+            sources.extend(sorted(normalized_selected))
 
         body = selected["body"]
         extras = []
