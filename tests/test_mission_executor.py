@@ -10,6 +10,19 @@ from vitrin_ai.store import Store
 from vitrin_ai.research import SearchResult
 
 
+def _provider_content(kwargs, fallback):
+    if "VITRIN_CLAIM_EVIDENCE" not in kwargs.get("prompt", ""):
+        return fallback
+    return (
+        "[[VITRIN_CLAIM_EVIDENCE]]\n"
+        + json.dumps({
+            "claims": [],
+            "limitations": ["این یک خروجی آزمایشی است؛ در این آزمون منبع عمومی کافی ثبت نشده است."],
+        }, ensure_ascii=False)
+        + "\n[[/VITRIN_CLAIM_EVIDENCE]]"
+    )
+
+
 class FakeProvider:
     def __init__(self, *, ready=True):
         self.ready = ready
@@ -20,9 +33,10 @@ class FakeProvider:
 
     def complete(self, **kwargs):
         self.calls.append(kwargs)
+        content = _provider_content(kwargs, "# نتیجه\n\nاین یک خروجی آزمایشی است.")
         return {
             "model": "openai/gpt-oss-120b",
-            "content": "# نتیجه\n\nاین یک خروجی آزمایشی است.",
+            "content": content,
             "usage": {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30},
         }
 
@@ -158,7 +172,7 @@ def test_failed_stage_is_resumable_and_completed_stages_are_not_repeated(tmp_pat
                 raise RuntimeError("simulated provider failure")
             return {
                 "model": "openai/gpt-oss-120b",
-                "content": "خروجی مرحله",
+                "content": _provider_content(kwargs, "خروجی مرحله"),
                 "usage": {"prompt_tokens": 1, "completion_tokens": 2, "total_tokens": 3},
             }
 
@@ -244,7 +258,7 @@ def test_tampered_prior_stage_artifact_blocks_resume_and_marks_current_stage_fai
                 raise RuntimeError("simulated temporary failure")
             return {
                 "model": "openai/gpt-oss-120b",
-                "content": "خروجی مرحله با متن کافی برای ادامه روند.",
+                "content": _provider_content(kwargs, "خروجی مرحله با متن کافی برای ادامه روند."),
                 "usage": {"prompt_tokens": 1, "completion_tokens": 2, "total_tokens": 3},
             }
 
@@ -299,7 +313,6 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
             response = super().complete(**kwargs)
             if kwargs["task_type"] == "research":
                 response["content"] = (
-                    "دفتر شواهد تحقیق\n"
                     "[[VITRIN_CLAIM_EVIDENCE]]\n"
                     + json.dumps({
                         "claims": [{
@@ -323,6 +336,10 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
     assert provider.calls[1]["task_type"] == "research"
     assert "https://example.com/trends" in provider.calls[1]["prompt"]
     assert "VITRIN_CLAIM_EVIDENCE" in provider.calls[1]["prompt"]
+    assert "## الزام خروجی" not in provider.calls[1]["prompt"]
+    assert "در پایان، موارد قابل راستی‌آزمایی و مجهولات را فهرست کن" not in provider.calls[1]["prompt"]
+    assert "مسدود به علت نبود داده/دسترسی" not in provider.calls[1]["prompt"]
+    assert "limitations دفتر شواهد" in provider.calls[1]["prompt"]
     assert result["stages"][1]["stage_id"] == "S02"
     assert result["stages"][1]["quality_gate"]["status"] == "traceable_review_required"
     assert result["stages"][1]["quality_gate"]["claim_evidence"]["semantic_entailment_verified"] is False

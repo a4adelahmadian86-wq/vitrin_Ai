@@ -40,12 +40,19 @@ def test_s02_blocks_uncited_findings_when_approved_sources_are_available():
 
 
 def test_s02_approved_sources_are_not_marked_as_independently_verified():
+    content = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"گزارش یک شاخص را ثبت کرده است","source_url":"https://approved.example/report","evidence_quote":"این گزارش شاخص نمونه را ثبت می‌کند","kind":"direct_observation"}],"limitations":[]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
     result = validate_stage_output(
         "S02",
-        "گزارش مستند بر پایه https://approved.example/report",
+        content,
         {"https://approved.example/report"},
+        page_records=[{
+            "url": "https://approved.example/report",
+            "visible_text": "این گزارش شاخص نمونه را ثبت می‌کند.",
+        }],
     )
-    assert result["status"] == "passed"
+    assert result["status"] == "traceable_review_required"
     assert result["independent_fact_check"] is False
     assert result["owner_review_required"] is True
 
@@ -112,3 +119,61 @@ def test_s02_with_registered_sources_requires_claim_ledger():
     )
     assert result["status"] == "blocked"
     assert any(item["code"] == "invalid_claim_evidence_ledger" for item in result["findings"])
+
+
+
+def test_claim_ledger_rejects_untracked_prose_outside_markers():
+    from vitrin_ai.quality import validate_claim_evidence
+
+    content = """یک خلاصه factual خارج از دفتر
+[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[],"limitations":["منبع فقط snippet دارد و برای گزارش واقعیت کافی نیست"]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    result = validate_claim_evidence(
+        content,
+        [{"url": "https://example.com/search", "snippet": "سرنخ کوتاه"}],
+        [],
+    )
+    assert result["status"] == "blocked"
+    assert any(item["code"] == "invalid_claim_evidence_ledger" for item in result["findings"])
+
+
+def test_claim_ledger_allows_empty_claims_only_with_explicit_limitations():
+    from vitrin_ai.quality import validate_claim_evidence
+
+    content = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[],"limitations":["منابع موجود فقط snippet هستند و هیچ ادعای factual از آن‌ها پذیرفته نشد."]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    result = validate_claim_evidence(
+        content,
+        [{"url": "https://example.com/search", "snippet": "سرنخ کوتاه"}],
+        [],
+    )
+    assert result["status"] == "traceable_review_required"
+    assert result["claim_count"] == 0
+    assert result["owner_review_required"] is True
+
+
+def test_claim_ledger_rejects_empty_findings_without_a_reason():
+    from vitrin_ai.quality import validate_claim_evidence
+
+    content = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[],"limitations":[]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    result = validate_claim_evidence(content, [], [])
+    assert result["status"] == "blocked"
+
+
+def test_claim_ledger_rejects_inference_based_only_on_search_snippet():
+    from vitrin_ai.quality import validate_claim_evidence
+
+    content = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"یک استنباط درباره روند","source_url":"https://example.com/search","evidence_quote":"این فقط یک snippet کوتاه از نتیجه جست‌وجو است","kind":"inference"}],"limitations":[]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    result = validate_claim_evidence(
+        content,
+        [{"url": "https://example.com/search", "snippet": "این فقط یک snippet کوتاه از نتیجه جست‌وجو است"}],
+        [],
+    )
+    assert result["status"] == "blocked"
+    assert any(item["code"] == "inference_requires_captured_page" for item in result["findings"])
