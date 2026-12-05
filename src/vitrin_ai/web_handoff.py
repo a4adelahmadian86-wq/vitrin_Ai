@@ -5,6 +5,7 @@ import json
 import zipfile
 from pathlib import Path
 from typing import Any
+import os
 from xml.etree import ElementTree
 
 from .missions import MISSION_SCOPES, MissionError, SUPPORTED_MISSION_SCOPES
@@ -26,6 +27,11 @@ class WebAIHandoff:
 
     MAX_FILE_CHARS = 40_000
     MAX_TOTAL_CONTEXT = 100_000
+    MAX_TEXT_FILE_BYTES = 2 * 1024 * 1024
+    MAX_DOCX_FILE_BYTES = 20 * 1024 * 1024
+    MAX_DOCX_XML_BYTES = 2 * 1024 * 1024
+    MAX_DOCX_TOTAL_UNCOMPRESSED_BYTES = 10 * 1024 * 1024
+    MAX_DOCX_ENTRIES = 256
     MIN_RESPONSE_CHARS = 300
 
     def __init__(self, store, output_root: Path):
@@ -34,10 +40,46 @@ class WebAIHandoff:
         self.output_root = Path(output_root)
 
     @staticmethod
-    def _extract_docx(path: Path) -> str:
-        with zipfile.ZipFile(path) as archive:
-            raw = archive.read("word/document.xml")
-        root = ElementTree.fromstring(raw)
+    def _hash_stream(handle) -> tuple[str, int]:
+        digest = hashlib.sha256()
+        size = 0
+        handle.seek(0)
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+            size += len(chunk)
+        handle.seek(0)
+        return digest.hexdigest(), size
+
+    @classmethod
+    def _extract_docx(cls, handle, *, archive_size: int) -> str:
+        if archive_size > cls.MAX_DOCX_FILE_BYTES:
+            raise WebAIHandoffError("فایل DOCX از سقف ۲۰ مگابایت پردازش امن بزرگ‌تر است.")
+        try:
+            with zipfile.ZipFile(handle, "r") as archive:
+                infos = archive.infolist()
+                if not infos or len(infos) > cls.MAX_DOCX_ENTRIES:
+                    raise WebAIHandoffError("تعداد اجزای داخلی DOCX از سقف امن بیشتر است.")
+                if sum(info.file_size for info in infos) > cls.MAX_DOCX_TOTAL_UNCOMPRESSED_BYTES:
+                    raise WebAIHandoffError("حجم بازشده اجزای DOCX از سقف امن بیشتر است.")
+                documents = [info for info in infos if info.filename == "word/document.xml"]
+                if len(documents) != 1:
+                    raise WebAIHandoffError("ساختار DOCX معتبر نیست؛ سند اصلی یکتا پیدا نشد.")
+                document = documents[0]
+                if document.file_size > cls.MAX_DOCX_XML_BYTES:
+                    raise WebAIHandoffError("حجم XML اصلی DOCX از سقف ۲ مگابایت پردازش امن بیشتر است.")
+                with archive.open(document, "r") as xml_file:
+                    raw = xml_file.read(cls.MAX_DOCX_XML_BYTES + 1)
+                if len(raw) != document.file_size or len(raw) > cls.MAX_DOCX_XML_BYTES:
+                    raise WebAIHandoffError("حجم واقعی XML DOCX با اندازه ثبت‌شده سازگار نیست.")
+        except WebAIHandoffError:
+            raise
+        except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, RuntimeError,
+                ValueError, NotImplementedError, EOFError) as exc:
+            raise WebAIHandoffError("ساختار DOCX معتبر نیست یا استخراج امن آن ممکن نشد.") from exc
+        try:
+            root = ElementTree.fromstring(raw)
+        except ElementTree.ParseError as exc:
+            raise WebAIHandoffError("XML سند DOCX معتبر نیست.") from exc
         ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
         paragraphs = []
         for paragraph in root.findall(".//w:p", ns):
@@ -49,22 +91,47 @@ class WebAIHandoff:
     def _read_attachments(self, mission: dict[str, Any]) -> str:
         chunks: list[str] = []
         total = 0
+        supported_text = {".md", ".txt", ".csv", ".json", ".yaml", ".yml", ".xml", ".html"}
         for item in mission["attachments"]:
             path = Path(item["stored_path"])
             if not path.is_file():
                 raise WebAIHandoffError(f"فایل مستندات پیدا نشد: {item['name']}")
-            if hashlib.sha256(path.read_bytes()).hexdigest() != item["sha256"]:
-                raise WebAIHandoffError(f"محتوای فایل پس از ثبت تغییر کرده است: {item['name']}")
             suffix = path.suffix.lower()
-            if suffix == ".docx":
-                text = self._extract_docx(path)
-            elif suffix in {".md", ".txt", ".csv", ".json", ".yaml", ".yml", ".xml", ".html"}:
-                text = path.read_text(encoding="utf-8-sig")
-            else:
+            if suffix != ".docx" and suffix not in supported_text:
                 raise WebAIHandoffError(
                     f"قالب فایل «{item['name']}» هنوز استخراج متن آزموده‌شده ندارد؛ "
                     "برای جلوگیری از نادیده‌گرفتن مستندات، آماده‌سازی متوقف شد."
                 )
+            try:
+                with path.open("rb") as handle:
+                    opened_size = os.fstat(handle.fileno()).st_size
+                    if suffix == ".docx" and opened_size > self.MAX_DOCX_FILE_BYTES:
+                        raise WebAIHandoffError("فایل DOCX از سقف ۲۰ مگابایت پردازش امن بزرگ‌تر است.")
+                    if suffix != ".docx" and opened_size > self.MAX_TEXT_FILE_BYTES:
+                        raise WebAIHandoffError("فایل متنی از سقف ۲ مگابایت پردازش امن بزرگ‌تر است.")
+                    actual_hash, actual_size = self._hash_stream(handle)
+                    if actual_hash != item.get("sha256"):
+                        raise WebAIHandoffError(f"محتوای فایل پس از ثبت تغییر کرده است: {item['name']}")
+                    expected_size = item.get("size_bytes")
+                    if expected_size is not None and (
+                        type(expected_size) is not int or actual_size != expected_size
+                    ):
+                        raise WebAIHandoffError(f"اندازه فایل پس از ثبت تغییر کرده است: {item['name']}")
+                    if suffix == ".docx":
+                        text = self._extract_docx(handle, archive_size=actual_size)
+                    else:
+                        handle.seek(0)
+                        raw = handle.read(self.MAX_TEXT_FILE_BYTES + 1)
+                        if len(raw) > self.MAX_TEXT_FILE_BYTES:
+                            raise WebAIHandoffError("فایل متنی از سقف ۲ مگابایت پردازش امن بزرگ‌تر است.")
+                        text = raw.decode("utf-8-sig")
+                    final_hash, final_size = self._hash_stream(handle)
+                    if final_hash != actual_hash or final_size != actual_size:
+                        raise WebAIHandoffError(f"فایل هنگام استخراج متن تغییر کرد: {item['name']}")
+            except WebAIHandoffError:
+                raise
+            except (OSError, UnicodeError, ValueError) as exc:
+                raise WebAIHandoffError(f"خواندن امن فایل «{item['name']}» ناموفق بود.") from exc
             text = text[:self.MAX_FILE_CHARS]
             total += len(text)
             if total > self.MAX_TOTAL_CONTEXT:
