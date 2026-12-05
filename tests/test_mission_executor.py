@@ -382,6 +382,11 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
     assert result["stages"][1]["stage_id"] == "S02"
     assert result["stages"][1]["quality_gate"]["status"] == "traceable_review_required"
     assert result["stages"][1]["quality_gate"]["claim_evidence"]["semantic_entailment_verified"] is False
+    from vitrin_ai.quality import research_page_snapshot_sha256
+    assert (
+        result["stages"][-1]["quality_gate"]["draft_semantic_review"]["page_snapshot_sha256"]
+        == research_page_snapshot_sha256(missions.list_research_pages(mission_id))
+    )
     assert "- تحقیق S02:" in Path(result["artifact_path"]).read_text(encoding="utf-8")
     assert result["stage_count"] == len(missions.get(mission_id)["plan"])
     store.close()
