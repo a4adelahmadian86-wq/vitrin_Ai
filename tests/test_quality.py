@@ -545,7 +545,7 @@ def test_final_draft_review_checks_factual_statements_in_media_brief():
     )
 
     assert result["status"] == "draft_claims_supported_review_required"
-    assert result["supported_assertion_count"] == 1
+    assert result["supported_count"] == 1
 
 
 def test_final_draft_review_blocks_unregistered_url_in_media_brief():
