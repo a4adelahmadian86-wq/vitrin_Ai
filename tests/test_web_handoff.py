@@ -92,7 +92,7 @@ def test_validate_attachment_path_rejects_invalid_docx_and_non_utf8_text_before_
     invalid_docx = tmp_path / "broken.docx"
     invalid_docx.write_bytes(b"not a zip archive")
     invalid_text = tmp_path / "broken.txt"
-    invalid_text.write_bytes(b"\\xff\\xfe\\x00")
+    invalid_text.write_bytes(b"\xff\xfe\x00")
 
     with pytest.raises(ChatGPTWebHandoffError, match="ساختار DOCX معتبر نیست"):
         ChatGPTWebHandoff.validate_attachment_path(invalid_docx, inspect_content=True)
