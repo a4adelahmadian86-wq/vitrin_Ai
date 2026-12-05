@@ -616,3 +616,101 @@ def test_s02_semantic_review_blocks_when_second_model_finds_unlisted_fact():
         item["code"] == "unlisted_source_claim"
         for item in result["result"]["findings"]
     )
+
+
+
+def test_final_draft_semantic_review_maps_post_claim_to_supported_ledger_claim():
+    from vitrin_ai.ai_provider import FAST_MODEL, PRIMARY_MODEL
+
+    class ReviewProvider:
+        def __init__(self):
+            self.call = None
+
+        def selected_model(self):
+            return PRIMARY_MODEL
+
+        def complete(self, **kwargs):
+            self.call = kwargs
+            return {
+                "model": FAST_MODEL,
+                "content": (
+                    "[[VITRIN_DRAFT_SEMANTIC_REVIEW]]\n"
+                    + json.dumps({
+                        "assertions": [{
+                            "assertion_index": 1,
+                            "assertion": "این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است.",
+                            "claim_index": 1,
+                            "verdict": "supported",
+                            "reason": "مقدار و نسبت‌دادن ادعا با شاهد یکسان است.",
+                        }],
+                        "unmapped_assertions": [],
+                    }, ensure_ascii=False)
+                    + "\n[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"
+                ),
+                "usage": {"prompt_tokens": 30, "completion_tokens": 20, "total_tokens": 50},
+            }
+
+    executor = GroqMissionExecutor.__new__(GroqMissionExecutor)
+    provider = ReviewProvider()
+    executor.provider = provider
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"گزارش رشد سالانه ۱۲ درصد را ثبت کرده است","source_url":"https://example.com/report","evidence_quote":"این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است","kind":"direct_observation"}],"limitations":[]} 
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    result = executor._review_final_draft_semantics(
+        "عنوان پست\n\nاین گزارش رشد سالانه ۱۲ درصد را ثبت کرده است.",
+        ledger,
+        [{
+            "url": "https://example.com/report",
+            "visible_text": "این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است.",
+        }],
+        ["https://example.com/report"],
+        PRIMARY_MODEL,
+    )
+    assert provider.call["evaluation_model"] == FAST_MODEL
+    assert "supported_claims" in provider.call["prompt"]
+    assert result["result"]["status"] == "draft_claims_supported_review_required"
+    assert result["usage"]["total_tokens"] == 50
+
+
+def test_final_draft_semantic_review_blocks_unmapped_post_claim():
+    from vitrin_ai.ai_provider import FAST_MODEL, PRIMARY_MODEL
+
+    class ReviewProvider:
+        def selected_model(self):
+            return PRIMARY_MODEL
+
+        def complete(self, **kwargs):
+            return {
+                "model": FAST_MODEL,
+                "content": (
+                    "[[VITRIN_DRAFT_SEMANTIC_REVIEW]]\n"
+                    + json.dumps({
+                        "assertions": [],
+                        "unmapped_assertions": [{
+                            "assertion": "فروش شرکت در سال گذشته ۱۸ درصد رشد کرد.",
+                            "verdict": "unsupported",
+                            "reason": "دفتر شواهد ادعای پشتیبانی‌شده‌ای برای آن ندارد.",
+                        }],
+                    }, ensure_ascii=False)
+                    + "\n[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"
+                ),
+                "usage": {"prompt_tokens": 30, "completion_tokens": 20, "total_tokens": 50},
+            }
+
+    executor = GroqMissionExecutor.__new__(GroqMissionExecutor)
+    executor.provider = ReviewProvider()
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[],"limitations":["هیچ ادعای factual پشتیبانی‌شده‌ای ثبت نشده است."]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    result = executor._review_final_draft_semantics(
+        "عنوان پست\n\nفروش شرکت در سال گذشته ۱۸ درصد رشد کرد.",
+        ledger,
+        [],
+        [],
+        PRIMARY_MODEL,
+    )
+    assert result["result"]["status"] == "blocked"
+    assert any(
+        item["code"] == "unmapped_draft_assertion"
+        for item in result["result"]["findings"]
+    )
