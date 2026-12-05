@@ -390,6 +390,7 @@ def validate_semantic_review(
             or isinstance(index, bool)
             or index not in expected_indices
             or index in received
+            or not isinstance(verdict, str)
             or verdict not in {"supported", "unsupported", "uncertain"}
             or not isinstance(reason, str)
             or not reason.strip()
@@ -652,6 +653,7 @@ def validate_final_draft_review(
             or not isinstance(claim_index, int)
             or isinstance(claim_index, bool)
             or claim_index not in supported_claims
+            or not isinstance(verdict, str)
             or verdict not in {"supported", "unsupported", "uncertain"}
             or not assertion
             or len(assertion) > 600
@@ -705,6 +707,7 @@ def validate_final_draft_review(
             not assertion
             or len(assertion) > 600
             or assertion not in normalized_body
+            or not isinstance(verdict, str)
             or verdict not in {"unsupported", "uncertain"}
             or not reason
             or len(reason) > 500
