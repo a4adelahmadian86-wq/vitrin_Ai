@@ -56,11 +56,16 @@ jobs:
           }
           Stop-Process -Id $app.Id -Force
 
+      # Avoid filling Actions artifact storage with a duplicate EXE for every pull request.
+      # Keep a short-lived convenience artifact only for explicit release commits; the
+      # versioned GitHub Release below remains the durable download for owners.
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]')
+        continue-on-error: true
         with:
           name: Vitrin-Windows-EXE
           path: dist/Vitrin.exe
-          retention-days: 90
+          retention-days: 7
       - name: Read package version
         id: version
         shell: pwsh

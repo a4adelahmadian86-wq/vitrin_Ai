@@ -69,6 +69,90 @@ def test_prepare_fails_closed_when_attachment_hash_changed(tmp_path):
         store.close()
 
 
+
+def test_prepare_hashes_text_attachments_without_loading_whole_file(tmp_path, monkeypatch):
+    source = tmp_path / "brand-guide.md"
+    source.write_text("# راهنمای برند\n" + ("لحن روشن و دقیق. " * 2000), encoding="utf-8")
+    store, manager, mission_id = make_mission(tmp_path, attachment=source)
+    try:
+        def forbidden_read_bytes(_path):
+            raise AssertionError("Web handoff must hash attachments incrementally.")
+
+        monkeypatch.setattr(Path, "read_bytes", forbidden_read_bytes)
+        prompt = ChatGPTWebHandoff(store, tmp_path / "deliveries").prepare(mission_id)
+        assert "راهنمای برند" in prompt
+        assert "لحن روشن و دقیق" in prompt
+    finally:
+        store.close()
+
+
+def test_prepare_rejects_oversized_text_attachment_before_reading_it(tmp_path):
+    source = tmp_path / "large-guide.txt"
+    source.write_bytes(b"x" * (ChatGPTWebHandoff.MAX_TEXT_FILE_BYTES + 1))
+    store, manager, mission_id = make_mission(tmp_path, attachment=source)
+    try:
+        with pytest.raises(ChatGPTWebHandoffError, match="سقف ۲ مگابایت"):
+            ChatGPTWebHandoff(store, tmp_path / "deliveries").prepare(mission_id)
+        assert manager.get(mission_id)["status"] == "waiting_for_executor"
+    finally:
+        store.close()
+
+
+def test_prepare_extracts_docx_with_bounded_xml(tmp_path):
+    import zipfile
+
+    source = tmp_path / "brand-guide.docx"
+    xml = (
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        "<w:body><w:p><w:r><w:t>راهنمای برند DOCX</w:t></w:r></w:p></w:body></w:document>"
+    )
+    with zipfile.ZipFile(source, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("word/document.xml", xml)
+    store, manager, mission_id = make_mission(tmp_path, attachment=source)
+    try:
+        prompt = ChatGPTWebHandoff(store, tmp_path / "deliveries").prepare(mission_id)
+        assert "راهنمای برند DOCX" in prompt
+    finally:
+        store.close()
+
+
+def test_prepare_rejects_docx_expansion_beyond_xml_limit(tmp_path):
+    import zipfile
+
+    source = tmp_path / "oversized.docx"
+    xml = (
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        "<w:body><w:p><w:r><w:t>"
+        + ("x" * (ChatGPTWebHandoff.MAX_DOCX_XML_BYTES + 1))
+        + "</w:t></w:r></w:p></w:body></w:document>"
+    )
+    with zipfile.ZipFile(source, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("word/document.xml", xml)
+    store, manager, mission_id = make_mission(tmp_path, attachment=source)
+    try:
+        with pytest.raises(ChatGPTWebHandoffError, match="XML اصلی DOCX"):
+            ChatGPTWebHandoff(store, tmp_path / "deliveries").prepare(mission_id)
+        assert manager.get(mission_id)["status"] == "waiting_for_executor"
+    finally:
+        store.close()
+
+
+def test_prepare_rejects_docx_with_excessive_archive_entries(tmp_path):
+    import zipfile
+
+    source = tmp_path / "many-parts.docx"
+    with zipfile.ZipFile(source, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("word/document.xml", "<document/>")
+        for index in range(ChatGPTWebHandoff.MAX_DOCX_ENTRIES):
+            archive.writestr(f"extra/{index}.xml", "<x/>")
+    store, manager, mission_id = make_mission(tmp_path, attachment=source)
+    try:
+        with pytest.raises(ChatGPTWebHandoffError, match="اجزای داخلی DOCX"):
+            ChatGPTWebHandoff(store, tmp_path / "deliveries").prepare(mission_id)
+    finally:
+        store.close()
+
+
 def test_deliver_imports_owner_returned_response_and_records_hash(tmp_path):
     store, manager, mission_id = make_mission(tmp_path)
     try:

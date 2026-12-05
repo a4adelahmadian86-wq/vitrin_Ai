@@ -69,6 +69,30 @@ def test_channel_content_accepts_brief_and_reference_asset_for_revision(tmp_path
     store.close()
 
 
+
+def test_mission_attachment_is_copied_and_hashed_incrementally(tmp_path, monkeypatch):
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    source = tmp_path / "brand-guide.md"
+    payload = b"# Brand guide\n" + b"brand voice " * 1000
+    source.write_bytes(payload)
+    expected_hash = hashlib.sha256(payload).hexdigest()
+
+    def forbidden_read_bytes(_path):
+        raise AssertionError("Mission attachment hashing must not load the whole file.")
+
+    monkeypatch.setattr(Path, "read_bytes", forbidden_read_bytes)
+    store = Store(tmp_path / "vitrin.sqlite3")
+    try:
+        missions = MissionManager(store)
+        mission_id = missions.create(scope="channel_content", attachment_paths=[str(source)])
+        attachment = missions.get(mission_id)["attachments"][0]
+        assert attachment["size_bytes"] == len(payload)
+        assert attachment["sha256"] == expected_hash
+        assert Path(attachment["stored_path"]).stat().st_size == len(payload)
+    finally:
+        store.close()
+
+
 def test_project_creation_is_rejected_even_with_brief_and_attachment(tmp_path: Path, monkeypatch):
     monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
     store = Store(tmp_path / "vitrin.sqlite3")

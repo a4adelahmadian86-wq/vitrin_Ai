@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import uuid
 from pathlib import Path
@@ -214,19 +215,40 @@ class MissionManager:
                 source = Path(raw).expanduser().resolve(strict=True)
                 if not source.is_file():
                     raise MissionError(f"فایل پیوست معتبر نیست: {source.name}")
-                size = source.stat().st_size
+                source_stat = source.stat()
+                size = source_stat.st_size
                 total_bytes += size
                 if size > 100 * 1024 * 1024 or total_bytes > 300 * 1024 * 1024:
                     raise MissionError("حجم پیوست‌ها بیش از حد مجاز است (۱۰۰ مگابایت برای هر فایل و ۳۰۰ مگابایت مجموع).")
                 base.mkdir(parents=True, exist_ok=True)
                 target = base / f"{len(copied)+1:02d}_{source.name}"
-                shutil.copy2(source, target)
-                digest = hashlib.sha256(target.read_bytes()).hexdigest()
+                digest = hashlib.sha256()
+                copied_size = 0
+                with source.open("rb") as source_file, target.open("xb") as target_file:
+                    opened_stat = os.fstat(source_file.fileno())
+                    if (
+                        opened_stat.st_size != source_stat.st_size
+                        or opened_stat.st_mtime_ns != source_stat.st_mtime_ns
+                    ):
+                        raise MissionError("فایل پیوست پیش از کپی تغییر کرد؛ مأموریت ثبت نشد.")
+                    for chunk in iter(lambda: source_file.read(1024 * 1024), b""):
+                        copied_size += len(chunk)
+                        if copied_size > size or copied_size > 100 * 1024 * 1024:
+                            raise MissionError("فایل پیوست هنگام کپی تغییر کرد یا از سقف مجاز گذشت.")
+                        target_file.write(chunk)
+                        digest.update(chunk)
+                    final_stat = os.fstat(source_file.fileno())
+                if (
+                    copied_size != size
+                    or final_stat.st_size != source_stat.st_size
+                    or final_stat.st_mtime_ns != opened_stat.st_mtime_ns
+                ):
+                    raise MissionError("فایل پیوست هنگام کپی تغییر کرد؛ مأموریت ثبت نشد.")
                 copied.append({
                     "name": source.name,
                     "stored_path": str(target),
-                    "size_bytes": size,
-                    "sha256": digest,
+                    "size_bytes": copied_size,
+                    "sha256": digest.hexdigest(),
                 })
             now = utc_now()
             plan = PLAN_TEMPLATES[scope]
