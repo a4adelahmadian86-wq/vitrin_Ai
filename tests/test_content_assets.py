@@ -8,10 +8,18 @@ from vitrin_ai.operations import BusinessOperations, OperationsError
 from vitrin_ai.store import Store
 
 
-def _png_bytes(color=(20, 40, 60)):
+def _image_bytes(image_format, color=(20, 40, 60)):
     stream = io.BytesIO()
-    Image.new("RGB", (4, 3), color).save(stream, format="PNG")
+    Image.new("RGB", (4, 3), color).save(stream, format=image_format)
     return stream.getvalue()
+
+
+def _png_bytes(color=(20, 40, 60)):
+    return _image_bytes("PNG", color)
+
+
+def _jpeg_bytes(color=(20, 40, 60)):
+    return _image_bytes("JPEG", color)
 
 
 def make_operations(tmp_path, monkeypatch):

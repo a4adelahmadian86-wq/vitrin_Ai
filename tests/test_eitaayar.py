@@ -10,10 +10,14 @@ from PIL import Image
 from vitrin_ai.eitaayar import EitaaYarClient, EitaaYarError, EitaaYarPreflightError, _safe_upload_filename
 
 
-def _png_bytes(color=(20, 40, 60)):
+def _image_bytes(image_format, color=(20, 40, 60)):
     stream = io.BytesIO()
-    Image.new("RGB", (4, 3), color).save(stream, format="PNG")
+    Image.new("RGB", (4, 3), color).save(stream, format=image_format)
     return stream.getvalue()
+
+
+def _png_bytes(color=(20, 40, 60)):
+    return _image_bytes("PNG", color)
 
 
 class FakeResponse:
@@ -253,7 +257,7 @@ def test_send_file_rejects_mismatched_returned_caption(tmp_path):
         ("cover.jpeg", b"\xff\xd8\xff" + b"jpeg payload", "image/jpeg"),
         ("cover.png", _png_bytes(), "image/png"),
         ("cover.webp", b"RIFF" + b"\x00\x00\x00\x00" + b"WEBP" + b"payload", "image/webp"),
-        ("animation.gif", b"GIF89a" + b"gif payload", "image/gif"),
+        ("animation.gif", _image_bytes("GIF"), "image/gif"),
         ("clip.mp4", b"\x00\x00\x00\x18ftypisom" + b"mp4 payload", "video/mp4"),
         ("guide.pdf", b"%PDF-1.7\n" + b"pdf payload", "application/pdf"),
     ],
