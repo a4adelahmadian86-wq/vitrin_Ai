@@ -1,4 +1,13 @@
+import io
+
 import pytest
+from PIL import Image
+
+
+def _png_bytes(color=(20, 40, 60)):
+    stream = io.BytesIO()
+    Image.new("RGB", (4, 3), color).save(stream, format="PNG")
+    return stream.getvalue()
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -135,7 +144,7 @@ def test_scheduled_publication_snapshots_one_media_hash(tmp_path, monkeypatch):
     store, operations, content_id = make_ready_draft(tmp_path, monkeypatch, body="کپشن کوتاه")
     try:
         source = tmp_path / "cover.png"
-        source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"approved media bytes")
+        source.write_bytes(_png_bytes())
         operations.add_content_asset(content_id, source)
         operations.record_content_qa(
             content_id, {key: True for key in operations.CONTENT_QA_CHECKS}
@@ -156,8 +165,8 @@ def test_scheduled_publication_rejects_multiple_media_and_long_caption(tmp_path,
     try:
         source_a = tmp_path / "a.png"
         source_b = tmp_path / "b.png"
-        source_a.write_bytes(b"\x89PNG\r\n\x1a\n" + b"a")
-        source_b.write_bytes(b"\x89PNG\r\n\x1a\n" + b"b")
+        source_a.write_bytes(_png_bytes())
+        source_b.write_bytes(_png_bytes())
         operations.add_content_asset(content_id, source_a)
         operations.record_content_qa(
             content_id, {key: True for key in operations.CONTENT_QA_CHECKS}
@@ -186,7 +195,7 @@ def test_media_change_invalidates_scheduled_publication(tmp_path, monkeypatch):
     store, operations, content_id = make_ready_draft(tmp_path, monkeypatch, body="کپشن")
     try:
         source = tmp_path / "cover.png"
-        source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"image")
+        source.write_bytes(_png_bytes())
         asset_id = operations.add_content_asset(content_id, source)
         operations.record_content_qa(
             content_id, {key: True for key in operations.CONTENT_QA_CHECKS}

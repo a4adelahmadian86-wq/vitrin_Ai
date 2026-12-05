@@ -4,9 +4,18 @@ import io
 import json
 import urllib.error
 
+from PIL import Image
+
 import pytest
 
 from vitrin_ai.eitaayar import EitaaYarClient, EitaaYarError, EitaaYarPreflightError, _safe_upload_filename
+
+
+
+def _png_bytes(color=(20, 40, 60)):
+    stream = io.BytesIO()
+    Image.new("RGB", (4, 3), color).save(stream, format="PNG")
+    return stream.getvalue()
 
 
 class FakeResponse:
@@ -110,7 +119,7 @@ def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
         "message_id": 91, "chat": {"id": -10, "username": "my_channel", "type": "public"}
     }}).encode(), url))
     source = tmp_path / "cover.png"
-    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"test image payload")
+    source.write_bytes(_png_bytes())
     result = EitaaYarClient(token, opener=opener).send_file(
         "@my_channel", source, caption="کپشن", title="عنوان",
         date=1790000000, disable_notification=True,
@@ -134,8 +143,8 @@ def test_send_file_rejects_bytes_changed_after_approval_before_network_request(t
     token = "bot123456:abcdefghijklmnop"
     opener = FakeOpener()
     source = tmp_path / "cover.png"
-    approved_bytes = b"\x89PNG\r\n\x1a\n" + b"approved image bytes"
-    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"replacement image bytes")
+    approved_bytes = _png_bytes((1, 2, 3))
+    source.write_bytes(_png_bytes((4, 5, 6)))
     import hashlib
 
     approved_hash = hashlib.sha256(approved_bytes).hexdigest()
@@ -150,7 +159,7 @@ def test_send_file_rejects_malformed_expected_hash_before_network_request(tmp_pa
     token = "bot123456:abcdefghijklmnop"
     opener = FakeOpener()
     source = tmp_path / "cover.png"
-    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"valid image bytes")
+    source.write_bytes(_png_bytes())
     with pytest.raises(EitaaYarPreflightError, match="هش مرجع رسانه معتبر نیست"):
         EitaaYarClient(token, opener=opener).send_file(
             "my_channel", source, expected_sha256="not-a-sha256"
@@ -171,7 +180,7 @@ def test_send_file_rejects_mislabeled_media_before_network_request(tmp_path):
 def test_send_file_rejects_invalid_scheduled_timestamp(tmp_path):
     token = "bot123456:abcdefghijklmnop"
     source = tmp_path / "cover.png"
-    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"test image payload")
+    source.write_bytes(_png_bytes())
     client = EitaaYarClient(token, opener=FakeOpener())
     with pytest.raises(EitaaYarError, match="timestamp مثبت"):
         client.send_file("my_channel", source, date=0)
@@ -214,7 +223,7 @@ def test_send_file_rejects_private_destination(tmp_path):
         "chat": {"id": 10, "username": "my_channel", "type": "private"},
     }}).encode(), url))
     source = tmp_path / "cover.png"
-    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"test image payload")
+    source.write_bytes(_png_bytes())
     with pytest.raises(EitaaYarError, match="کانال عمومی"):
         EitaaYarClient(token, opener=opener).send_file("my_channel", source)
 
@@ -230,7 +239,7 @@ def test_send_file_rejects_mismatched_returned_caption(tmp_path):
         },
     }, "sendFile"))
     source = tmp_path / "cover.png"
-    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"test image payload")
+    source.write_bytes(_png_bytes())
 
     with pytest.raises(EitaaYarError, match="کپشن بازگشتی"):
         EitaaYarClient(token, opener=opener).send_file(
@@ -244,7 +253,7 @@ def test_send_file_rejects_mismatched_returned_caption(tmp_path):
     [
         ("cover.jpg", b"\xff\xd8\xff" + b"jpeg payload", "image/jpeg"),
         ("cover.jpeg", b"\xff\xd8\xff" + b"jpeg payload", "image/jpeg"),
-        ("cover.png", b"\x89PNG\r\n\x1a\n" + b"png payload", "image/png"),
+        ("cover.png", _png_bytes(), "image/png"),
         ("cover.webp", b"RIFF" + b"\x00\x00\x00\x00" + b"WEBP" + b"payload", "image/webp"),
         ("animation.gif", b"GIF89a" + b"gif payload", "image/gif"),
         ("clip.mp4", b"\x00\x00\x00\x18ftypisom" + b"mp4 payload", "video/mp4"),
@@ -294,7 +303,7 @@ def test_send_file_missing_file_and_non_text_caption_are_preflight_failures(tmp_
     assert opener.request is None
 
     source = tmp_path / "cover.png"
-    source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"valid image bytes")
+    source.write_bytes(_png_bytes())
     with pytest.raises(EitaaYarPreflightError, match="باید متن"):
         client.send_file("my_channel", source, caption=None)
     assert opener.request is None

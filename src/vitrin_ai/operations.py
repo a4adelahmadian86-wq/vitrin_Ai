@@ -12,7 +12,7 @@ from typing import Any
 
 from .store import utc_now
 from .browser import app_data_dir
-from .media import detect_media_mime
+from .media import MediaValidationError, validate_media_payload
 
 
 class OperationsError(ValueError):
@@ -928,12 +928,12 @@ class BusinessOperations:
             payload = source.read_bytes()
             if len(payload) != size or not payload:
                 raise OperationsError("اندازه رسانه هنگام خواندن تغییر کرده یا فایل خالی است.")
-            mime = detect_media_mime(source.name, payload)
-            if mime is None:
+            try:
+                mime = validate_media_payload(source.name, payload)
+            except MediaValidationError as exc:
                 raise OperationsError(
-                    "قالب رسانه پشتیبانی نمی‌شود یا محتوای واقعی فایل با پسوند آن سازگار نیست؛ "
-                    "تصویر JPG/PNG/WEBP/GIF، ویدئوی MP4 یا PDF معتبر انتخاب کن."
-                )
+                    f"{exc} تصویر باید واقعاً قابل رمزگشایی باشد؛ MP4 و PDF در این نسخه فقط امضای فایل دارند."
+                ) from exc
             folder = app_data_dir() / "content-assets" / content_id
             folder.mkdir(parents=True, exist_ok=True)
             asset_id = uuid.uuid4().hex
@@ -1002,7 +1002,9 @@ class BusinessOperations:
             return (
                 len(payload) == int(asset["size_bytes"])
                 and hashlib.sha256(payload).hexdigest() == asset["sha256"]
-                and detect_media_mime(asset["name"], payload) == asset["mime_type"]
+                and validate_media_payload(
+                    asset["name"], payload, expected_mime=asset["mime_type"]
+                ) == asset["mime_type"]
             )
         except (KeyError, OSError, TypeError, ValueError):
             return False

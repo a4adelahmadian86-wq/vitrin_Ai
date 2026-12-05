@@ -1,6 +1,15 @@
 from pathlib import Path
 
+import io
+
 import pytest
+from PIL import Image
+
+
+def _png_bytes(color=(20, 40, 60)):
+    stream = io.BytesIO()
+    Image.new("RGB", (4, 3), color).save(stream, format="PNG")
+    return stream.getvalue()
 
 from vitrin_ai.operations import BusinessOperations, OperationsError
 from vitrin_ai.store import Store
@@ -20,7 +29,7 @@ def test_content_asset_is_copied_hashed_and_listed(tmp_path, monkeypatch):
     store, operations, draft_id = make_operations(tmp_path, monkeypatch)
     try:
         source = tmp_path / "cover.png"
-        source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"test image payload")
+        source.write_bytes(_png_bytes())
         asset_id = operations.add_content_asset(draft_id, source)
         assets = operations.list_content_assets(draft_id)
         assert len(assets) == 1
@@ -28,7 +37,7 @@ def test_content_asset_is_copied_hashed_and_listed(tmp_path, monkeypatch):
         assert asset["id"] == asset_id
         assert asset["name"] == "cover.png"
         assert Path(asset["stored_path"]).is_file()
-        assert Path(asset["stored_path"]).read_bytes() == b"\x89PNG\r\n\x1a\n" + b"test image payload"
+        assert Path(asset["stored_path"]).read_bytes() == _png_bytes()
         assert operations.verify_content_asset(asset)
         assert asset["sha256"]
     finally:
@@ -56,7 +65,7 @@ def test_content_asset_verification_rejects_mismatched_mime_metadata(tmp_path, m
     store, operations, draft_id = make_operations(tmp_path, monkeypatch)
     try:
         source = tmp_path / "cover.png"
-        source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"test image payload")
+        source.write_bytes(_png_bytes())
         operations.add_content_asset(draft_id, source)
         asset = operations.list_content_assets(draft_id)[0]
         assert operations.verify_content_asset(asset)
@@ -102,7 +111,7 @@ def test_adding_or_removing_media_invalidates_previous_content_qa(tmp_path, monk
         assert operations.get_content_draft(draft_id)["qa_status"] == "passed"
 
         source = tmp_path / "cover.png"
-        source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"test image payload")
+        source.write_bytes(_png_bytes())
         asset_id = operations.add_content_asset(draft_id, source)
         assert operations.get_content_draft(draft_id)["qa_status"] == "draft"
 
