@@ -30,6 +30,11 @@ def _normalize_url(value: str) -> str:
         return ""
 
 
+def normalize_source_url(value: Any) -> str:
+    """Public normalized URL comparison used by the second-model reviewer."""
+    return _normalize_url(str(value or ""))
+
+
 def _compact(value: Any) -> str:
     return " ".join(str(value or "").split())
 

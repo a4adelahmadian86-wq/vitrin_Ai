@@ -474,7 +474,7 @@ def test_s02_semantic_review_uses_alternate_approved_model_for_page_claims():
     result = executor._review_s02_semantics(
         ledger,
         [{
-            "url": "https://example.com/report",
+            "url": "https://example.com/report#top",
             "visible_text": "مقدمه. این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است. پایان.",
         }],
     )

@@ -11,7 +11,7 @@ from .ai_provider import AIProviderError, FAST_MODEL, MAX_PROMPT_CHARS, PRIMARY_
 from .missions import MISSION_SCOPES, MissionManager, SUPPORTED_MISSION_SCOPES
 from .store import utc_now
 from .workflow import STAGES, SPECIALIST_DETAILS
-from .quality import parse_claim_ledger, validate_semantic_review, validate_stage_output
+from .quality import normalize_source_url, parse_claim_ledger, validate_semantic_review, validate_stage_output
 
 
 TASK_TYPES = {
@@ -378,7 +378,7 @@ class GroqMissionExecutor:
                 continue
             source_url = str(claim.get("source_url", ""))
             page = next(
-                (item for item in page_records if item.get("url") == source_url),
+                (item for item in page_records if normalize_source_url(item.get("url")) == source_url),
                 None,
             )
             if page is None:
