@@ -234,20 +234,37 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
             "status": semantic_status,
             "review_count": 1,
             "supported_count": 1,
+            "unlisted_claim_count": 0,
+            "page_count": 1,
             "findings": [],
             "semantic_entailment_verified": False,
             "owner_review_required": True,
+            "review_method": "alternate-production-model",
+        }
+    elif semantic_status == "coverage_review_required":
+        review = {
+            "status": "coverage_review_required",
+            "review_count": 0,
+            "supported_count": 0,
+            "unlisted_claim_count": 0,
+            "page_count": 1,
+            "findings": [],
+            "semantic_entailment_verified": False,
+            "owner_review_required": True,
+            "review_method": "alternate-production-model",
         }
     else:
         review = {
             "status": "not_required",
             "review_count": 0,
             "supported_count": 0,
+            "unlisted_claim_count": 0,
+            "page_count": 0,
             "findings": [],
             "semantic_entailment_verified": False,
             "owner_review_required": True,
         }
-    if semantic_status == "not_required":
+    if semantic_status in {"not_required", "coverage_review_required"}:
         factual_claims = [{
             "claim": "سرنخ جست‌وجو",
             "source_url": lead_url,
@@ -322,10 +339,13 @@ def _delivery_fixture(tmp_path, *, draft_sources, semantic_status="model_support
             "brief": "",
         },
         list_research_sources=lambda mission_id: [{"url": lead_url, "snippet": "سرنخ"}],
-        list_research_pages=lambda mission_id: [{
-            "url": supported_url,
-            "visible_text": "این گزارش شاخص نمونه را ثبت می‌کند.",
-        }],
+        list_research_pages=lambda mission_id: (
+            [{
+                "url": supported_url,
+                "visible_text": "این گزارش شاخص نمونه را ثبت می‌کند.",
+            }]
+            if semantic_status != "not_required" else []
+        ),
     )
     app.operations = SimpleNamespace(
         create_content_draft=lambda **kwargs: (captured.update(kwargs) or "draft-1")
@@ -371,7 +391,7 @@ def test_groq_draft_library_import_rejects_tampered_s02_evidence_artifact(tmp_pa
 
 def test_groq_draft_library_import_does_not_promote_unverified_leads_when_no_claims_exist(tmp_path):
     app, result, captured, supported_url, lead_url = _delivery_fixture(
-        tmp_path, draft_sources=[], semantic_status="not_required"
+        tmp_path, draft_sources=[], semantic_status="coverage_review_required"
     )
 
     draft_id = app._save_delivery_to_content_library("mission-1", result)

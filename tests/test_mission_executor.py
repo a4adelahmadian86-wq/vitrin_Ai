@@ -461,6 +461,7 @@ def test_s02_semantic_review_uses_alternate_approved_model_for_page_claims():
                             "verdict": "supported",
                             "reason": "متن صفحه همان مقدار را صریحاً ثبت کرده است.",
                         }],
+                        "unlisted_claims": [],
                     }, ensure_ascii=False)
                     + "\n[[/VITRIN_SEMANTIC_REVIEW]]"
                 ),
@@ -506,6 +507,7 @@ def test_s02_semantic_review_matches_normalized_claim_and_page_urls():
                             "verdict": "supported",
                             "reason": "نقل‌قول در متن صفحه وجود دارد.",
                         }],
+                        "unlisted_claims": [],
                     }, ensure_ascii=False)
                     + "\n[[/VITRIN_SEMANTIC_REVIEW]]"
                 ),
@@ -525,3 +527,92 @@ def test_s02_semantic_review_matches_normalized_claim_and_page_urls():
         }],
     )
     assert result["result"]["status"] == "model_supported_review_required"
+
+
+
+def test_s02_semantic_review_scans_pages_even_when_ledger_has_no_factual_claims():
+    from vitrin_ai.ai_provider import FAST_MODEL, PRIMARY_MODEL
+
+    class ReviewProvider:
+        def __init__(self):
+            self.call = None
+
+        def selected_model(self):
+            return PRIMARY_MODEL
+
+        def complete(self, **kwargs):
+            self.call = kwargs
+            return {
+                "model": FAST_MODEL,
+                "content": (
+                    "[[VITRIN_SEMANTIC_REVIEW]]\n"
+                    + json.dumps({"reviews": [], "unlisted_claims": []}, ensure_ascii=False)
+                    + "\n[[/VITRIN_SEMANTIC_REVIEW]]"
+                ),
+                "usage": {"prompt_tokens": 20, "completion_tokens": 10, "total_tokens": 30},
+            }
+
+    executor = GroqMissionExecutor.__new__(GroqMissionExecutor)
+    provider = ReviewProvider()
+    executor.provider = provider
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"سرنخ اولیه","source_url":"https://example.com/report","evidence_quote":"گزارش سالانه نمونه","kind":"unverified_lead"}],"limitations":[]} 
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    result = executor._review_s02_semantics(
+        ledger,
+        [{
+            "url": "https://example.com/report",
+            "visible_text": "گزارش سالانه نمونه، بدون گزاره factual مرتبط دیگر.",
+        }],
+        mission_title="تحقیق درباره موضوع آموزشی",
+    )
+    assert provider.call["evaluation_model"] == FAST_MODEL
+    assert "captured_pages" in provider.call["prompt"]
+    assert result["result"]["status"] == "coverage_review_required"
+    assert result["usage"]["total_tokens"] == 30
+
+
+def test_s02_semantic_review_blocks_when_second_model_finds_unlisted_fact():
+    from vitrin_ai.ai_provider import FAST_MODEL, PRIMARY_MODEL
+
+    class ReviewProvider:
+        def selected_model(self):
+            return PRIMARY_MODEL
+
+        def complete(self, **kwargs):
+            return {
+                "model": FAST_MODEL,
+                "content": (
+                    "[[VITRIN_SEMANTIC_REVIEW]]\n"
+                    + json.dumps({
+                        "reviews": [],
+                        "unlisted_claims": [{
+                            "source_url": "https://example.com/report",
+                            "claim": "رشد درآمد در سال گذشته ۱۸ درصد بوده است",
+                            "evidence_quote": "رشد درآمد در سال گذشته ۱۸ درصد بوده است",
+                            "reason": "این گزاره factual در دفتر ثبت نشده است.",
+                        }],
+                    }, ensure_ascii=False)
+                    + "\n[[/VITRIN_SEMANTIC_REVIEW]]"
+                ),
+                "usage": {"prompt_tokens": 20, "completion_tokens": 20, "total_tokens": 40},
+            }
+
+    executor = GroqMissionExecutor.__new__(GroqMissionExecutor)
+    executor.provider = ReviewProvider()
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"سرنخ اولیه","source_url":"https://example.com/report","evidence_quote":"گزارش سالانه نمونه","kind":"unverified_lead"}],"limitations":[]} 
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    result = executor._review_s02_semantics(
+        ledger,
+        [{
+            "url": "https://example.com/report",
+            "visible_text": "گزارش سالانه نمونه؛ رشد درآمد در سال گذشته ۱۸ درصد بوده است.",
+        }],
+        mission_title="تحقیق درباره موضوع آموزشی",
+    )
+    assert result["result"]["status"] == "blocked"
+    assert any(
+        item["code"] == "unlisted_source_claim"
+        for item in result["result"]["findings"]
+    )

@@ -192,7 +192,7 @@ def test_semantic_review_accepts_second_model_support_but_never_calls_it_verifie
     from vitrin_ai.quality import validate_semantic_review
 
     review = """[[VITRIN_SEMANTIC_REVIEW]]
-{"reviews":[{"claim_index":1,"verdict":"supported","reason":"متن صفحه همان شاخص و مقدار را صریحاً بیان می‌کند."}]}
+{"reviews":[{"claim_index":1,"verdict":"supported","reason":"متن صفحه همان شاخص و مقدار را صریحاً بیان می‌کند."}],"unlisted_claims":[]}
 [[/VITRIN_SEMANTIC_REVIEW]]"""
     result = validate_semantic_review(review, _ledger_with_factual_claim())
     assert result["status"] == "model_supported_review_required"
@@ -205,7 +205,7 @@ def test_semantic_review_blocks_unsupported_or_uncertain_claims(verdict):
     from vitrin_ai.quality import validate_semantic_review
 
     review = f"""[[VITRIN_SEMANTIC_REVIEW]]
-{{"reviews":[{{"claim_index":1,"verdict":"{verdict}","reason":"شاهد برای همه اجزای ادعا کافی نیست."}}]}}
+{{"reviews":[{{"claim_index":1,"verdict":"{verdict}","reason":"شاهد برای همه اجزای ادعا کافی نیست."}}],"unlisted_claims":[]}}
 [[/VITRIN_SEMANTIC_REVIEW]]"""
     result = validate_semantic_review(review, _ledger_with_factual_claim())
     assert result["status"] == "blocked"
@@ -233,3 +233,66 @@ def test_semantic_review_is_not_called_for_unverified_leads_only():
     result = validate_semantic_review("", ledger)
     assert result["status"] == "not_required"
     assert result["review_count"] == 0
+
+
+def test_semantic_review_blocks_material_page_claim_omitted_from_ledger():
+    from vitrin_ai.quality import validate_semantic_review
+
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"سرنخ اولیه","source_url":"https://example.com/report","evidence_quote":"گزارش سالانه نمونه","kind":"unverified_lead"}],"limitations":[]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    page_records = [{
+        "url": "https://example.com/report",
+        "visible_text": "گزارش سالانه نمونه، رشد درآمد شرکت در سال گذشته ۱۸ درصد بوده است.",
+    }]
+    review = """[[VITRIN_SEMANTIC_REVIEW]]
+{"reviews":[],"unlisted_claims":[{"source_url":"https://example.com/report","claim":"رشد درآمد شرکت در سال گذشته ۱۸ درصد بوده است","evidence_quote":"رشد درآمد شرکت در سال گذشته ۱۸ درصد بوده است","reason":"این گزاره factual و مرتبط در دفتر claims ثبت نشده است."}]}
+[[/VITRIN_SEMANTIC_REVIEW]]"""
+    result = validate_semantic_review(review, ledger, page_records=page_records)
+    assert result["status"] == "blocked"
+    assert any(item["code"] == "unlisted_source_claim" for item in result["findings"])
+    assert result["semantic_entailment_verified"] is False
+
+
+def test_semantic_review_runs_page_coverage_when_ledger_has_no_factual_claims():
+    from vitrin_ai.quality import validate_semantic_review
+
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[{"claim":"سرنخ اولیه","source_url":"https://example.com/report","evidence_quote":"گزارش سالانه نمونه","kind":"unverified_lead"}],"limitations":[]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    review = """[[VITRIN_SEMANTIC_REVIEW]]
+{"reviews":[],"unlisted_claims":[]}
+[[/VITRIN_SEMANTIC_REVIEW]]"""
+    result = validate_semantic_review(
+        review,
+        ledger,
+        page_records=[{
+            "url": "https://example.com/report",
+            "visible_text": "گزارش سالانه نمونه، بدون گزاره factual مرتبط دیگر.",
+        }],
+    )
+    assert result["status"] == "coverage_review_required"
+    assert result["review_count"] == 0
+    assert result["unlisted_claim_count"] == 0
+    assert result["page_count"] == 1
+
+
+def test_semantic_review_rejects_unlisted_claim_quote_not_in_captured_page():
+    from vitrin_ai.quality import validate_semantic_review
+
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[],"limitations":["در این آزمون ادعای مستند ثبت نشده است."]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    review = """[[VITRIN_SEMANTIC_REVIEW]]
+{"reviews":[],"unlisted_claims":[{"source_url":"https://example.com/report","claim":"ادعای ساختگی","evidence_quote":"این نقل‌قول در صفحه نیست","reason":"دلیل"}]}
+[[/VITRIN_SEMANTIC_REVIEW]]"""
+    result = validate_semantic_review(
+        review,
+        ledger,
+        page_records=[{
+            "url": "https://example.com/report",
+            "visible_text": "متن واقعی صفحه.",
+        }],
+    )
+    assert result["status"] == "blocked"
+    assert any(item["code"] == "unlisted_claim_quote_not_found" for item in result["findings"])
