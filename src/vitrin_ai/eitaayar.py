@@ -40,12 +40,28 @@ class EitaaYarBot:
 
 @dataclass(frozen=True)
 class EitaaYarSendResult:
-    message_id: int | str | None
+    message_id: int | str
     chat_id: int | str | None
     chat_username: str
     chat_type: str
     text: str
     raw: dict[str, Any]
+
+
+def _require_message_id(result: dict[str, Any]) -> int | str:
+    """Require the documented message identity before reporting a send as accepted."""
+    message_id = result.get("message_id")
+    if (
+        isinstance(message_id, bool)
+        or not isinstance(message_id, (int, str))
+        or (isinstance(message_id, int) and message_id <= 0)
+        or (isinstance(message_id, str) and not message_id.strip())
+    ):
+        raise EitaaYarError(
+            "پاسخ ایتایار شناسه پیام معتبر برنگرداند؛ نتیجه انتشار نامشخص است. "
+            "کانال را دستی بررسی کن و درخواست را تکرار نکن."
+        )
+    return message_id
 
 
 def _safe_upload_filename(original_name: str) -> str:
@@ -150,7 +166,8 @@ class EitaaYarClient:
         })
         result = data.get("result")
         if not isinstance(result, dict):
-            raise EitaaYarError("پاسخ ارسال ایتایار شناسه پیام را برنگرداند.")
+            raise EitaaYarError("پاسخ ارسال ایتایار ساختار نتیجه معتبر ندارد؛ وضعیت انتشار نامشخص است.")
+        message_id = _require_message_id(result)
         chat = result.get("chat") if isinstance(result.get("chat"), dict) else {}
         returned_username = str(chat.get("username") or "").lstrip("@")
         chat_type = str(chat.get("type") or "").strip().lower()
@@ -163,7 +180,7 @@ class EitaaYarClient:
         if returned_text is not None and returned_text != text:
             raise EitaaYarError("متن بازگشتی با متن تأییدشده یکسان نیست؛ وضعیت انتشار نیازمند بررسی دستی است.")
         return EitaaYarSendResult(
-            message_id=result.get("message_id"),
+            message_id=message_id,
             chat_id=chat.get("id"),
             chat_username=returned_username,
             chat_type=chat_type,
@@ -263,8 +280,9 @@ class EitaaYarClient:
         except (UnicodeError, json.JSONDecodeError):
             raise EitaaYarError("پاسخ ارسال فایل JSON معتبر نیست.") from None
         if not isinstance(data, dict) or data.get("ok") is not True or not isinstance(data.get("result"), dict):
-            raise EitaaYarError("ایتایار ارسال فایل را تأیید نکرد.")
+            raise EitaaYarError("ایتایار ارسال فایل را تأیید نکرد؛ وضعیت انتشار نامشخص است.")
         result = data["result"]
+        message_id = _require_message_id(result)
         chat = result.get("chat") if isinstance(result.get("chat"), dict) else {}
         returned_username = str(chat.get("username") or "").lstrip("@")
         chat_type = str(chat.get("type") or "").strip().lower()
@@ -279,7 +297,7 @@ class EitaaYarClient:
                 "کپشن بازگشتی با کپشن تأییدشده یکسان نیست؛ نتیجه انتشار باید دستی بررسی شود و درخواست تکرار نمی‌شود."
             )
         return EitaaYarSendResult(
-            message_id=result.get("message_id"), chat_id=chat.get("id"),
+            message_id=message_id, chat_id=chat.get("id"),
             chat_username=returned_username, chat_type=chat_type,
             text=caption, raw=result,
         )
