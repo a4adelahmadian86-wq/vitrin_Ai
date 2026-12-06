@@ -236,12 +236,12 @@ class WebAIHandoff:
             return ""
         sources = self.db.execute(
             """SELECT query,engine,title,url,snippet,collected_at,evidence_level
-               FROM mission_research_sources WHERE mission_id=? ORDER BY collected_at DESC LIMIT 6""",
+               FROM mission_research_sources WHERE mission_id=? ORDER BY collected_at DESC,url DESC LIMIT 6""",
             (mission_id,),
         ).fetchall()
         pages = self.db.execute(
             """SELECT query,engine,title,url,visible_text,collected_at,evidence_level
-               FROM mission_research_pages WHERE mission_id=? ORDER BY collected_at DESC LIMIT 2""",
+               FROM mission_research_pages WHERE mission_id=? ORDER BY collected_at DESC,url DESC LIMIT 2""",
             (mission_id,),
         ).fetchall()
         if not sources and not pages:
@@ -398,18 +398,25 @@ class WebAIHandoff:
                     "پیش‌نویس ساختاریافته کانال معتبر نیست؛ مأموریت در انتظار پاسخ می‌ماند. "
                     f"جزئیات: {exc}"
                 ) from exc
+            source_records = [
+                dict(item) for item in self.db.execute(
+                    """SELECT query,engine,title,url,snippet,collected_at,evidence_level
+                       FROM mission_research_sources WHERE mission_id=?
+                       ORDER BY collected_at DESC,url DESC LIMIT 6""",
+                    (mission_id,),
+                ).fetchall()
+            ]
+            page_records = [
+                dict(item) for item in self.db.execute(
+                    """SELECT query,engine,title,url,visible_text,collected_at,evidence_level
+                       FROM mission_research_pages WHERE mission_id=?
+                       ORDER BY collected_at DESC,url DESC LIMIT 2""",
+                    (mission_id,),
+                ).fetchall()
+            ]
             known_sources = {
-                row["url"] for row in self.db.execute(
-                    "SELECT url FROM mission_research_sources WHERE mission_id=?",
-                    (mission_id,),
-                ).fetchall()
+                item["url"] for item in source_records + page_records
             }
-            known_sources.update(
-                row["url"] for row in self.db.execute(
-                    "SELECT url FROM mission_research_pages WHERE mission_id=?",
-                    (mission_id,),
-                ).fetchall()
-            )
             for line in mission.get("brief", "").splitlines():
                 if line.startswith("منبع عمومی ایتا:"):
                     source_url = line.split(":", 1)[1].strip()
@@ -451,18 +458,6 @@ class WebAIHandoff:
                     f"جزئیات: {exc}"
                 ) from exc
 
-            source_records = [
-                dict(item) for item in self.db.execute(
-                    "SELECT url,snippet FROM mission_research_sources WHERE mission_id=?",
-                    (mission_id,),
-                ).fetchall()
-            ]
-            page_records = [
-                dict(item) for item in self.db.execute(
-                    "SELECT url,visible_text FROM mission_research_pages WHERE mission_id=?",
-                    (mission_id,),
-                ).fetchall()
-            ]
             claim_evidence = validate_claim_evidence(
                 ledger_block, source_records, page_records
             )
