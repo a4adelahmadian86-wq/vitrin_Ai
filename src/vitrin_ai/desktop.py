@@ -4197,6 +4197,7 @@ class VitrinApp:
             if item["qa_status"] != "passed":
                 raise EitaaYarError("وضعیت QA دیگر موفق نیست.")
             self.operations.validate_content_disclosure(item["content_id"])
+            self.operations.validate_content_claim_review(item["content_id"])
             body_digest = hashlib.sha256(item["body"].encode("utf-8")).hexdigest()
             if body_digest != item["approved_body_sha256"]:
                 raise EitaaYarError("متن پس از تأیید زمان‌بندی تغییر کرده است.")
