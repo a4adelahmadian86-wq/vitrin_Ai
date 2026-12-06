@@ -569,3 +569,117 @@ def test_final_draft_review_blocks_unregistered_url_in_media_brief():
         item["code"] == "draft_body_url_missing_source_registration"
         for item in result["findings"]
     )
+
+
+
+def test_final_draft_review_blocks_numeric_claims_missing_from_assertion_review():
+    from vitrin_ai.quality import validate_final_draft_review
+
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[],"limitations":["ادعای عددی پشتیبانی‌شده‌ای ثبت نشده است."]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    review = """[[VITRIN_DRAFT_SEMANTIC_REVIEW]]
+{"assertions":[],"unmapped_assertions":[]}
+[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"""
+    result = validate_final_draft_review(
+        review,
+        "عنوان پست\\n\\nفروش در سال ۲۰۲۶ رشد ۱۸ درصدی داشت.",
+        ledger,
+    )
+
+    assert result["status"] == "blocked"
+    tokens = [
+        item["message"]
+        for item in result["findings"]
+        if item["code"] == "final_numeric_token_unmapped"
+    ]
+    assert any("۲۰۲۶" in message for message in tokens)
+    assert any("۱۸ درصد" in message for message in tokens)
+
+
+def test_final_draft_review_does_not_treat_list_numbers_as_factual_claims():
+    from vitrin_ai.quality import validate_final_draft_review
+
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[],"limitations":["این پست فقط فهرستی عمومی و بدون ادعای factual است."]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    review = """[[VITRIN_DRAFT_SEMANTIC_REVIEW]]
+{"assertions":[],"unmapped_assertions":[]}
+[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"""
+    result = validate_final_draft_review(
+        review,
+        "عنوان پست\\n\\n۱. نکته اول\\n۲. نکته دوم\\n۳. نکته سوم",
+        ledger,
+    )
+
+    assert result["status"] == "no_factual_assertions_review_required"
+
+
+def test_final_draft_review_ignores_digits_inside_registered_urls():
+    from vitrin_ai.quality import validate_final_draft_review
+
+    url = "https://example.com/report-2026"
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[],"limitations":["در متن ادعای factual ثبت نشده است."]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    review = """[[VITRIN_DRAFT_SEMANTIC_REVIEW]]
+{"assertions":[],"unmapped_assertions":[]}
+[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"""
+    result = validate_final_draft_review(
+        review,
+        f"عنوان پست\\n\\nبرای مشاهده صفحه: {url}",
+        ledger,
+        source_urls=[url],
+    )
+
+    assert result["status"] == "no_factual_assertions_review_required"
+
+
+def test_final_draft_review_requires_each_number_in_copy_to_be_reviewed():
+    from vitrin_ai.quality import validate_final_draft_review
+
+    url = "https://example.com/report"
+    claim = "گزارش رشد سالانه ۱۲ درصد را ثبت کرده است"
+    quote = "این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است."
+    ledger = (
+        "[[VITRIN_CLAIM_EVIDENCE]]\\n"
+        + json.dumps({
+            "claims": [{
+                "claim": claim,
+                "source_url": url,
+                "evidence_quote": quote,
+                "kind": "direct_observation",
+            }],
+            "limitations": [],
+        }, ensure_ascii=False)
+        + "\\n[[/VITRIN_CLAIM_EVIDENCE]]"
+    )
+    body = "عنوان پست\\n\\nاین گزارش رشد سالانه ۱۲ درصد را ثبت کرده است و در سال ۲۰۲۵ منتشر شد."
+    review = (
+        "[[VITRIN_DRAFT_SEMANTIC_REVIEW]]\\n"
+        + json.dumps({
+            "assertions": [{
+                "assertion_index": 1,
+                "assertion": claim,
+                "claim_index": 1,
+                "verdict": "supported",
+                "reason": "نقل‌قول صفحه رشد ۱۲ درصدی را پشتیبانی می‌کند.",
+            }],
+            "unmapped_assertions": [],
+        }, ensure_ascii=False)
+        + "\\n[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"
+    )
+    result = validate_final_draft_review(
+        review,
+        body,
+        ledger,
+        page_records=[{"url": url, "visible_text": quote}],
+        source_urls=[url],
+    )
+
+    assert result["status"] == "blocked"
+    assert any(
+        item["code"] == "final_numeric_token_unmapped"
+        and "۲۰۲۵" in item["message"]
+        for item in result["findings"]
+    )
