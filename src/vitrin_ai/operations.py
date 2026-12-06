@@ -959,7 +959,7 @@ class BusinessOperations:
                 mime = validate_media_payload(source.name, payload)
             except MediaValidationError as exc:
                 raise OperationsError(
-                    f"{exc} تصویر باید واقعاً قابل رمزگشایی باشد؛ MP4 و PDF در این نسخه فقط امضای فایل دارند."
+                    f"{exc} تصویر باید واقعاً قابل رمزگشایی باشد؛ MP4 و PDF فقط بررسی ساختاری محدود دارند و رمزگشایی کامل یا پویش بدافزار انجام نمی‌شود."
                 ) from exc
             folder = app_data_dir() / "content-assets" / content_id
             folder.mkdir(parents=True, exist_ok=True)
