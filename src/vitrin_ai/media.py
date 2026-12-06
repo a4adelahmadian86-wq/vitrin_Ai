@@ -98,25 +98,27 @@ def _validate_pdf_container(payload: bytes) -> None:
         raise MediaValidationError("نشانگرهای پایانی PDF ناقص‌اند؛ احتمالاً فایل بریده شده است.")
 
     offset_text = tail[startxref_at + len(b"startxref"):eof_at]
-    offset_match = re.fullmatch(rb"[\\x00\\x09\\x0a\\x0c\\x0d\\x20]*(\\d+)[\\x00\\x09\\x0a\\x0c\\x0d\\x20]*", offset_text)
+    offset_match = re.fullmatch(
+        rb"[\x00\x09\x0a\x0c\x0d\x20]*(\d+)[\x00\x09\x0a\x0c\x0d\x20]*",
+        offset_text,
+    )
     if offset_match is None:
         raise MediaValidationError("مقدار startxref در PDF عددی یا کامل نیست.")
     xref_offset = int(offset_match.group(1))
-    if xref_offset < 0 or xref_offset >= len(payload):
+    if xref_offset >= len(payload):
         raise MediaValidationError("نشانی startxref خارج از محدوده فایل PDF است.")
 
     target = payload[xref_offset:xref_offset + 2048]
-    if target.startswith(b"xref") and target[4:5] in {b" ", b"\\t", b"\\r", b"\\n"}:
+    if target.startswith(b"xref") and target[4:5] in {b" ", b"\t", b"\r", b"\n"}:
         return
-    object_header = re.match(rb"\\s*\\d+\\s+\\d+\\s+obj\\b", target)
-    if object_header and re.search(rb"/Type\\s*/XRef\\b", target) and re.search(
-        rb"\\bstream(?:\\r\\n|\\n|\\r)", target
+    object_header = re.match(rb"\s*\d+\s+\d+\s+obj\b", target)
+    if object_header and re.search(rb"/Type\s*/XRef\b", target) and re.search(
+        rb"\bstream(?:\r\n|\n|\r)", target
     ):
         return
     raise MediaValidationError(
         "نشانی startxref به جدول xref یا شیء xref-stream معتبر اشاره نمی‌کند."
     )
-
 
 def validate_media_payload(
     filename: str | Path, payload: bytes, *, expected_mime: str | None = None
