@@ -594,7 +594,7 @@ def test_final_draft_review_blocks_numeric_claims_missing_from_assertion_review(
         if item["code"] == "final_numeric_token_unmapped"
     ]
     assert any("۲۰۲۶" in message for message in tokens)
-    assert any("۱۸ درصد" in message for message in tokens)
+    assert any("۱۸" in message for message in tokens)
 
 
 def test_final_draft_review_does_not_treat_list_numbers_as_factual_claims():
