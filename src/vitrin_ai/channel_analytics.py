@@ -376,7 +376,7 @@ def _validate_visual_brief(value: object, approved_copy: str) -> str:
     if (
         width < 480 or height < 480 or width > 4096 or height > 4096
         or width * ratio_height != height * ratio_width
-        or width * height > 16_000_000
+        or width * height > 12_000_000
     ):
         raise ValueError("ابعاد پیشنهادی فایل با نسبت تصویر یا سقف امن ابعاد سازگار نیست.")
     if len(fields["پرامپت آماده کپی"]) < 30 or len(fields["پرامپت آماده کپی"]) > 800:
@@ -397,23 +397,36 @@ def _validate_visual_brief(value: object, approved_copy: str) -> str:
         raise ValueError("در بریف رسانه URL خارجی قرار نده؛ منابع فقط در source_urls ثبت می‌شوند.")
 
     scenes_value = fields["نماها/فریم‌ها"]
+    audio_value = fields.get("موسیقی/صدا", "")
+    if audio_value and len(audio_value) > 300:
+        raise ValueError("توضیح موسیقی/صدا نباید بیش از ۳۰۰ نویسه باشد.")
     if media_type == "تصویر ثابت":
-        if "قاب ثابت" not in scenes_value:
-            raise ValueError("برای تصویر ثابت، بخش نماها/فریم‌ها باید «یک قاب ثابت» را مشخص کند.")
+        if scenes_value.strip() != "یک قاب ثابت":
+            raise ValueError("برای تصویر ثابت، بخش نماها/فریم‌ها باید دقیقاً «یک قاب ثابت» باشد.")
     else:
-        if not fields.get("موسیقی/صدا"):
+        if not audio_value:
             raise ValueError("برای ویدئوی کوتاه، وضعیت موسیقی/صدا را مشخص کن.")
         scenes = re.findall(
-            r"(?m)^[ \t]*(\d+)\)[ \t]*(\d+)[ \t]*[-–][ \t]*(\d+)[ \t]*ثانیه[ \t]*:[ \t]*(.+)$",
+            r"(?m)^[ \\t]*(\\d+)\\)[ \\t]*(\\d+)[ \\t]*[-–][ \\t]*(\\d+)[ \\t]*ثانیه[ \\t]*:[ \\t]*(.+)$",
             brief,
         )
-        if not 2 <= len(scenes) <= 5:
-            raise ValueError("سناریوی ویدئو باید ۲ تا ۵ نمای زمان‌بندی‌شده داشته باشد.")
+        numbered_lines = [
+            line for line in scenes_value.splitlines()
+            if re.match(r"^[ \\t]*\\d+\\)", line)
+        ]
+        if not 2 <= len(scenes) <= 5 or len(numbered_lines) != len(scenes):
+            raise ValueError("سناریوی ویدئو باید ۲ تا ۵ نمای زمان‌بندی‌شده معتبر داشته باشد.")
         previous_end = 0
-        for _index, start_text, end_text, description in scenes:
+        for expected_number, (number_text, start_text, end_text, description) in enumerate(scenes, start=1):
             start, end = int(start_text), int(end_text)
-            if start != previous_end or end <= start or end > 30 or not description.strip():
-                raise ValueError("زمان‌بندی نماهای ویدئو باید پیوسته و حداکثر ۳۰ ثانیه باشد.")
+            if (
+                int(number_text) != expected_number
+                or start != previous_end
+                or end <= start
+                or end > 30
+                or not description.strip()
+            ):
+                raise ValueError("شماره‌گذاری و زمان‌بندی نماهای ویدئو باید پیوسته و حداکثر ۳۰ ثانیه باشد.")
             previous_end = end
     return brief
 
