@@ -766,7 +766,7 @@ def validate_final_draft_review(
         "page_count": len(page_texts),
         "semantic_entailment_verified": False,
         "owner_review_required": True,
-        "review_method": "alternate-production-model",
+        "review_method": review_method,
     }
 
 
