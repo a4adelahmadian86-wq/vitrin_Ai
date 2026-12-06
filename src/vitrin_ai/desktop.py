@@ -1754,7 +1754,7 @@ class VitrinApp:
                 final_review_block,
                 body,
                 ledger_block,
-                page_records=research_pages,
+                page_records=manual_pages,
                 source_urls=selected["source_urls"],
                 media_brief=selected["visual_brief"],
                 review_method="same-model-self-review",
