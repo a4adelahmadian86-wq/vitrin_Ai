@@ -408,7 +408,7 @@ def _validate_visual_brief(value: object, approved_copy: str) -> str:
             raise ValueError("برای ویدئوی کوتاه، وضعیت موسیقی/صدا را مشخص کن.")
         scenes = re.findall(
             r"(?m)^[ \t]*(\d+)\)[ \t]*(\d+)[ \t]*[-–][ \t]*(\d+)[ \t]*ثانیه[ \t]*:[ \t]*(.+)$",
-            brief,
+            scenes_value,
         )
         numbered_lines = [
             line for line in scenes_value.splitlines()
