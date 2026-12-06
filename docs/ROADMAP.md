@@ -132,6 +132,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [ ] Finalize brand positioning, voice, visual identity, and character based on source materials and owner decisions.
 - [ ] Build research-to-content workflow with source verification and IP checks.
 - [x] Add structured S02 claim-to-source traceability, alternate-model review of research claims and final-post assertions, bounded page-coverage checks, page-snapshot integrity, and reviewed-source-only draft import; these are model-assisted checks, not independent verification, exhaustive extraction, source-truth validation, or IP/right clearance.
+- [x] Bind each mission-imported draft's claim review to the exact title, body, source list, and media brief; any edit invalidates QA and scheduled approvals and blocks immediate or scheduled publication until a newly reviewed version is imported.
 - [x] Implement the editorial calendar, content drafts, owner-managed media attachments and QA; still-image previews are embedded, while actual AI media generation and post-render OCR remain manual and MP4/PDF previews open externally.
 - [x] Require structured image/video briefs with copy-ready prompts, ratio-consistent pixel dimensions, bounded video storyboards, accessible alt text and approved-copy-only overlay text; final claim review also audits factual statements and URLs in the media brief.
 - [x] Implement exact destination/text/media-hash approval and hash-verified opening of attached media in the Windows default app before approval.
