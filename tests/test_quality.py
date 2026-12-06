@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from vitrin_ai.quality import extract_urls, validate_stage_output
@@ -495,5 +497,75 @@ def test_final_draft_review_blocks_non_string_unmapped_verdict():
     assert result["status"] == "blocked"
     assert any(
         item["code"] == "invalid_unmapped_draft_assertion"
+        for item in result["findings"]
+    )
+
+
+
+def test_final_draft_review_checks_factual_statements_in_media_brief():
+    from vitrin_ai.quality import validate_final_draft_review
+
+    claim = "گزارش فروش شرکت در سال گذشته رشد ۱۲ درصدی را ثبت کرده است"
+    quote = "این گزارش فروش شرکت در سال گذشته رشد ۱۲ درصدی را ثبت کرده است."
+    ledger = (
+        "[[VITRIN_CLAIM_EVIDENCE]]\n"
+        + json.dumps({
+            "claims": [{
+                "claim": claim,
+                "source_url": "https://example.com/report",
+                "evidence_quote": quote,
+                "kind": "direct_observation",
+            }],
+            "limitations": [],
+        }, ensure_ascii=False)
+        + "\n[[/VITRIN_CLAIM_EVIDENCE]]"
+    )
+    media_brief = "سوژه اصلی: نمودار فروش شرکت در سال گذشته رشد ۱۲ درصدی را نشان می‌دهد."
+    review = (
+        "[[VITRIN_DRAFT_SEMANTIC_REVIEW]]\n"
+        + json.dumps({
+            "assertions": [{
+                "assertion_index": 1,
+                "assertion": "نمودار فروش شرکت در سال گذشته رشد ۱۲ درصدی را نشان می‌دهد.",
+                "claim_index": 1,
+                "verdict": "supported",
+                "reason": "مقدار و بازه زمانی با شاهد صفحه سازگار است.",
+            }],
+            "unmapped_assertions": [],
+        }, ensure_ascii=False)
+        + "\n[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"
+    )
+    result = validate_final_draft_review(
+        review,
+        "عنوان پست\n\nمتن عمومی بدون ادعای عددی.",
+        ledger,
+        page_records=[{"url": "https://example.com/report", "visible_text": quote}],
+        source_urls=["https://example.com/report"],
+        media_brief=media_brief,
+    )
+
+    assert result["status"] == "draft_claims_supported_review_required"
+    assert result["supported_count"] == 1
+
+
+def test_final_draft_review_blocks_unregistered_url_in_media_brief():
+    from vitrin_ai.quality import validate_final_draft_review
+
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[],"limitations":["هیچ ادعای factual پشتیبانی‌شده‌ای ثبت نشده است."]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    review = """[[VITRIN_DRAFT_SEMANTIC_REVIEW]]
+{"assertions":[],"unmapped_assertions":[]}
+[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"""
+    result = validate_final_draft_review(
+        review,
+        "عنوان پست\\n\\nمتن عمومی.",
+        ledger,
+        media_brief="پرامپت رسانه: از https://unregistered.example/image استفاده کن.",
+    )
+
+    assert result["status"] == "blocked"
+    assert any(
+        item["code"] == "draft_body_url_missing_source_registration"
         for item in result["findings"]
     )

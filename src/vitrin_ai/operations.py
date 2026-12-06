@@ -1353,6 +1353,7 @@ class BusinessOperations:
         "sources_and_claims_verified",
         "facts_and_numbers_checked",
         "media_and_font_rights_cleared",
+        "media_matches_approved_brief",
         "privacy_and_consent_checked",
         "brand_voice_checked",
         "proofread_and_formatted",

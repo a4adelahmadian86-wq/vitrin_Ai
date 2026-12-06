@@ -55,7 +55,21 @@ class FakeProvider:
                     "cta": "",
                     "hashtags": [],
                     "source_urls": [],
-                    "visual_brief": "تصویر ساده و بدون آمار یا ادعای ساختگی",
+                    "visual_brief": (
+                        "نوع رسانه: تصویر ثابت\n"
+                        "هدف ارتباطی: نمایش یک نکته کاربردی بدون ادعای بیرونی\n"
+                        "سوژه اصلی: میز کار ساده با لپ‌تاپ\n"
+                        "ترکیب‌بندی: قاب عمودی و خلوت با سوژه در مرکز\n"
+                        "نسبت تصویر: 4:5\n"
+                        "ابعاد پیشنهادی فایل: 1080×1350 px\n"
+                        "پرامپت آماده کپی: یک تصویر مینیمال از میز کار و لپ‌تاپ با نور نرم بساز؛ بدون نوشته داخل تصویر.\n"
+                        "پالت رنگ: آبی و خاکستری خنثی\n"
+                        "متن دقیق روی رسانه: ندارد\n"
+                        "فضای امن متن فارسی: نیاز نیست\n"
+                        "متن جایگزین: میز کار ساده با لپ‌تاپ در پس‌زمینه روشن\n"
+                        "نماها/فریم‌ها: یک قاب ثابت\n"
+                        "محدودیت‌ها: بدون لوگوی ساختگی، آمار یا سبک دارای حق نشر."
+                    ),
                 }, ensure_ascii=False)
                 + "\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
             )
@@ -379,6 +393,8 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
     assert "unverified_lead فقط سرنخ انتخاب موضوع است" in final_draft_call["prompt"]
     assert "source_urls فقط URLهای ادعاهای factual پشتیبانی‌شده باشد" in final_draft_call["prompt"]
     assert provider.calls[-1]["task_type"] == "quality_review"
+    assert '"media_brief":' in provider.calls[-1]["prompt"]
+    assert "متن دقیق روی رسانه: ندارد" in provider.calls[-1]["prompt"]
     assert result["stages"][1]["stage_id"] == "S02"
     assert result["stages"][1]["quality_gate"]["status"] == "traceable_review_required"
     assert result["stages"][1]["quality_gate"]["claim_evidence"]["semantic_entailment_verified"] is False
@@ -468,8 +484,8 @@ def test_channel_content_final_draft_contract_uses_real_prompt_newlines(tmp_path
         assert "[[VITRIN_SELECTED_TOPIC_DRAFT]]\n{" in prompt
         assert "[[/VITRIN_SELECTED_TOPIC_DRAFT]]\n" in prompt
         assert '"visual_brief": "..."' in prompt
-        assert "پرامپت آماده کپی برای ابزار تولید" in prompt
-        assert "متن جایگزین دسترس‌پذیر (alt text)" in prompt
+        assert "پرامپت آماده کپی" in prompt
+        assert "متن جایگزین" in prompt
         assert "متن فارسی را داخل تصویر رسم کند" in prompt
         assert "این‌ها پیشنهاد تولیدند، نه ادعای محدودیت رسمی ایتا" in prompt
         assert "وانمود نکن فایل رسانه واقعاً تولید یا ذخیره شده است" in prompt
