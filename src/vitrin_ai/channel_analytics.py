@@ -407,12 +407,12 @@ def _validate_visual_brief(value: object, approved_copy: str) -> str:
         if not audio_value:
             raise ValueError("برای ویدئوی کوتاه، وضعیت موسیقی/صدا را مشخص کن.")
         scenes = re.findall(
-            r"(?m)^[ \\t]*(\\d+)\\)[ \\t]*(\\d+)[ \\t]*[-–][ \\t]*(\\d+)[ \\t]*ثانیه[ \\t]*:[ \\t]*(.+)$",
+            r"(?m)^[ \t]*(\d+)\)[ \t]*(\d+)[ \t]*[-–][ \t]*(\d+)[ \t]*ثانیه[ \t]*:[ \t]*(.+)$",
             brief,
         )
         numbered_lines = [
             line for line in scenes_value.splitlines()
-            if re.match(r"^[ \\t]*\\d+\\)", line)
+            if re.match(r"^[ \t]*\d+\)", line)
         ]
         if not 2 <= len(scenes) <= 5 or len(numbered_lines) != len(scenes):
             raise ValueError("سناریوی ویدئو باید ۲ تا ۵ نمای زمان‌بندی‌شده معتبر داشته باشد.")
