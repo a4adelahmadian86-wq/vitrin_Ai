@@ -56,6 +56,9 @@ def test_approved_eitaayar_send_runs_in_background_and_is_one_shot(monkeypatch):
         def validate_content_disclosure(self, content_id):
             return None
 
+        def validate_content_claim_review(self, content_id):
+            return None
+
         def list_content_drafts(self):
             return [{"id": "draft-1", "body": item["message"], "qa_status": "passed"}]
 
