@@ -583,7 +583,7 @@ def test_final_draft_review_blocks_numeric_claims_missing_from_assertion_review(
 [[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"""
     result = validate_final_draft_review(
         review,
-        "عنوان پست\\n\\nفروش در سال ۲۰۲۶ رشد ۱۸ درصدی داشت.",
+        "عنوان پست\n\nفروش در سال ۲۰۲۶ رشد ۱۸ درصدی داشت.",
         ledger,
     )
 
@@ -608,7 +608,7 @@ def test_final_draft_review_does_not_treat_list_numbers_as_factual_claims():
 [[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"""
     result = validate_final_draft_review(
         review,
-        "عنوان پست\\n\\n۱. نکته اول\\n۲. نکته دوم\\n۳. نکته سوم",
+        "عنوان پست\n\n۱. نکته اول\n۲. نکته دوم\n۳. نکته سوم",
         ledger,
     )
 
@@ -627,7 +627,7 @@ def test_final_draft_review_ignores_digits_inside_registered_urls():
 [[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"""
     result = validate_final_draft_review(
         review,
-        f"عنوان پست\\n\\nبرای مشاهده صفحه: {url}",
+        f"عنوان پست\n\nبرای مشاهده صفحه: {url}",
         ledger,
         source_urls=[url],
     )
@@ -642,7 +642,7 @@ def test_final_draft_review_requires_each_number_in_copy_to_be_reviewed():
     claim = "گزارش رشد سالانه ۱۲ درصد را ثبت کرده است"
     quote = "این گزارش رشد سالانه ۱۲ درصد را ثبت کرده است."
     ledger = (
-        "[[VITRIN_CLAIM_EVIDENCE]]\\n"
+        "[[VITRIN_CLAIM_EVIDENCE]]\n"
         + json.dumps({
             "claims": [{
                 "claim": claim,
@@ -652,11 +652,11 @@ def test_final_draft_review_requires_each_number_in_copy_to_be_reviewed():
             }],
             "limitations": [],
         }, ensure_ascii=False)
-        + "\\n[[/VITRIN_CLAIM_EVIDENCE]]"
+        + "\n[[/VITRIN_CLAIM_EVIDENCE]]"
     )
-    body = "عنوان پست\\n\\nاین گزارش رشد سالانه ۱۲ درصد را ثبت کرده است و در سال ۲۰۲۵ منتشر شد."
+    body = "عنوان پست\n\nاین گزارش رشد سالانه ۱۲ درصد را ثبت کرده است و در سال ۲۰۲۵ منتشر شد."
     review = (
-        "[[VITRIN_DRAFT_SEMANTIC_REVIEW]]\\n"
+        "[[VITRIN_DRAFT_SEMANTIC_REVIEW]]\n"
         + json.dumps({
             "assertions": [{
                 "assertion_index": 1,
@@ -667,7 +667,7 @@ def test_final_draft_review_requires_each_number_in_copy_to_be_reviewed():
             }],
             "unmapped_assertions": [],
         }, ensure_ascii=False)
-        + "\\n[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"
+        + "\n[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"
     )
     result = validate_final_draft_review(
         review,
