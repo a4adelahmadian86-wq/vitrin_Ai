@@ -516,3 +516,107 @@ def test_groq_draft_library_import_rejects_mismatched_s02_review_snapshot_hash(t
         app._save_delivery_to_content_library("mission-1", result)
 
     assert captured == {}
+
+
+
+def test_manual_web_delivery_import_revalidates_all_review_blocks(tmp_path):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    captured = {}
+    app.missions = SimpleNamespace(
+        get=lambda mission_id: {
+            "scope": "channel_content",
+            "brief": "",
+            "plan": [],
+        },
+        list_research_sources=lambda mission_id: [],
+        list_research_pages=lambda mission_id: [],
+    )
+    app.operations = SimpleNamespace(
+        create_content_draft=lambda **kwargs: captured.update(kwargs) or "draft-web-1"
+    )
+    response = (
+        "# گزارش دستی\\n"
+        + "[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+        + json.dumps({
+            "selected_topic": "موضوع عمومی",
+            "title": "عنوان عمومی",
+            "body": "عنوان عمومی\\n\\nمتن عمومی بدون ادعای factual",
+            "cta": "",
+            "hashtags": [],
+            "source_urls": [],
+            "visual_brief": "",
+        }, ensure_ascii=False)
+        + "\\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+        + "\\n[[VITRIN_CLAIM_EVIDENCE]]\\n"
+        + json.dumps({
+            "claims": [],
+            "limitations": ["در این پیش‌نویس ادعای factual ثبت نشده است."],
+        }, ensure_ascii=False)
+        + "\\n[[/VITRIN_CLAIM_EVIDENCE]]"
+        + "\\n[[VITRIN_SEMANTIC_REVIEW]]\\n"
+        + json.dumps({"reviews": [], "unlisted_claims": []}, ensure_ascii=False)
+        + "\\n[[/VITRIN_SEMANTIC_REVIEW]]"
+        + "\\n[[VITRIN_DRAFT_SEMANTIC_REVIEW]]\\n"
+        + json.dumps({"assertions": [], "unmapped_assertions": []}, ensure_ascii=False)
+        + "\\n[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"
+    )
+    artifact = tmp_path / "web-delivery.md"
+    artifact.write_text(response, encoding="utf-8")
+    payload = artifact.read_bytes()
+    result = {
+        "artifact_path": str(artifact),
+        "artifact_sha256": hashlib.sha256(payload).hexdigest(),
+        "model": "ChatGPT Web",
+        "review_method": "same-model-self-review",
+        "claim_evidence_status": "traceable_review_required",
+        "research_review_status": "not_required",
+        "final_draft_review_status": "no_factual_assertions_review_required",
+    }
+
+    draft_id = app._save_delivery_to_content_library("mission-web", result)
+
+    assert draft_id == "draft-web-1"
+    assert captured["title"] == "عنوان عمومی"
+    assert captured["body"] == "عنوان عمومی\\n\\nمتن عمومی بدون ادعای factual"
+    assert captured["visual_brief"] == ""
+
+
+def test_manual_web_delivery_import_rejects_missing_review_block(tmp_path):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.missions = SimpleNamespace(
+        get=lambda mission_id: {
+            "scope": "channel_content",
+            "brief": "",
+            "plan": [],
+        },
+        list_research_sources=lambda mission_id: [],
+        list_research_pages=lambda mission_id: [],
+    )
+    app.operations = SimpleNamespace(
+        create_content_draft=lambda **kwargs: pytest.fail("invalid manual delivery was imported")
+    )
+    response = (
+        "[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+        + json.dumps({
+            "selected_topic": "موضوع عمومی",
+            "title": "عنوان عمومی",
+            "body": "عنوان عمومی\\n\\nمتن عمومی",
+            "cta": "",
+            "hashtags": [],
+            "source_urls": [],
+            "visual_brief": "",
+        }, ensure_ascii=False)
+        + "\\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+    )
+    artifact = tmp_path / "missing-review.md"
+    artifact.write_text(response, encoding="utf-8")
+    payload = artifact.read_bytes()
+    result = {
+        "artifact_path": str(artifact),
+        "artifact_sha256": hashlib.sha256(payload).hexdigest(),
+        "model": "ChatGPT Web",
+        "review_method": "same-model-self-review",
+    }
+
+    with pytest.raises(desktop.OperationsError, match="بلوک بازبینی"):
+        app._save_delivery_to_content_library("mission-web", result)
