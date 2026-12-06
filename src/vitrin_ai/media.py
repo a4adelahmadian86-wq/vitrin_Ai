@@ -1,7 +1,7 @@
 """Bounded media signature, container and still-image decoding checks.
 
 Image files are decoded within explicit pixel/frame budgets before storage or upload.
-MP4/PDF receive lightweight structural checks, not full decoding or malware scanning.
+MP4/PDF receive bounded ISO-BMFF box and PDF xref-pointer checks, not full decoding or malware scanning.
 """
 from __future__ import annotations
 
