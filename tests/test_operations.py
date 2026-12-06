@@ -719,3 +719,40 @@ def test_claim_review_digest_covers_title_and_source_registration(
     with pytest.raises(OperationsError, match="پس از بازبینی ادعاها تغییر کرده است"):
         ops.validate_content_claim_review(draft_id)
     store.close()
+
+
+
+def test_legacy_content_draft_table_migrates_claim_review_columns():
+    import sqlite3
+    from types import SimpleNamespace
+
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    connection.execute(
+        """CREATE TABLE content_drafts (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            body TEXT NOT NULL,
+            channel TEXT NOT NULL DEFAULT 'eitaa',
+            sources_json TEXT NOT NULL DEFAULT '[]',
+            qa_status TEXT NOT NULL DEFAULT 'draft',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )"""
+    )
+
+    BusinessOperations(SimpleNamespace(db=connection))
+
+    columns = {
+        row["name"] for row in connection.execute("PRAGMA table_info(content_drafts)")
+    }
+    assert {
+        "visual_brief",
+        "claim_review_required",
+        "claim_review_sha256",
+    }.issubset(columns)
+    legacy_defaults = connection.execute(
+        "SELECT claim_review_required,claim_review_sha256 FROM content_drafts"
+    ).fetchall()
+    assert legacy_defaults == []
+    connection.close()
