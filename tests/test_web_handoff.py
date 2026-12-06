@@ -614,7 +614,7 @@ def test_manual_channel_handoff_validates_claims_against_pages_and_records_self_
                 "reason": "عدد و بازه زمانی در شاهد صفحه آمده است.",
             }],
             draft_title="گزارش فروش سالانه",
-            draft_body="گزارش فروش سالانه\\n\\n" + claim_text,
+            draft_body="گزارش فروش سالانه\n\n" + claim_text,
         )
         handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
         handoff.prepare(mission_id)
@@ -669,7 +669,7 @@ def test_manual_channel_handoff_blocks_unsupported_research_claim(tmp_path):
                 "reason": "منبع برای این برداشت پشتیبانی کافی ندارد.",
             }],
             draft_title="گزارش شاخص",
-            draft_body="گزارش شاخص\\n\\n" + claim_text,
+            draft_body="گزارش شاخص\n\n" + claim_text,
         )
         handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
         handoff.prepare(mission_id)
