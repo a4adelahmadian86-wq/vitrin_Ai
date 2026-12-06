@@ -136,7 +136,7 @@ This roadmap is governed by «سند جامع شناخت مسئله و نیاز�
 - [x] Implement the editorial calendar, content drafts, owner-managed media attachments and QA; still-image previews are embedded, while actual AI media generation and post-render OCR remain manual and MP4/PDF previews open externally.
 - [x] Require structured image/video briefs with copy-ready prompts, ratio-consistent pixel dimensions, bounded video storyboards, accessible alt text and approved-copy-only overlay text; final claim review also audits factual statements and URLs in the media brief.
 - [x] Implement exact destination/text/media-hash approval and hash-verified opening of attached media in the Windows default app before approval.
-- [x] Add embedded previews for verified still images (JPG/JPEG, PNG, WEBP, GIF) with a 12-megapixel decode cap; animated images show their first frame only. MP4 receives bounded ISO-BMFF top-level box checks and PDF receives terminal-marker checks, but neither is fully decoded or malware-scanned; both use the verified Windows-default-app preview fallback.
+- [x] Add embedded previews for verified still images (JPG/JPEG, PNG, WEBP, GIF) with a 12-megapixel decode cap; animated images show their first frame only. MP4 receives bounded ISO-BMFF top-level box checks requiring ftyp/moov/mdat; PDF receives bounded numeric startxref-target checks for xref tables or xref streams. Neither format is fully decoded or malware-scanned; both use the verified Windows-default-app preview fallback.
 - [ ] Complete the live Eitaa delivery/permission pilot.
 **Exit:** tested content pipeline; publishing remains disabled until the Eitaa gate is passed.
 
