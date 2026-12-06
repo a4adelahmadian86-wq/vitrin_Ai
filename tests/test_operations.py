@@ -690,3 +690,32 @@ def test_manual_drafts_without_machine_claim_review_keep_existing_workflow(tmp_p
     assert ops.get_content_draft(draft_id)["claim_review_required"] == 0
     ops.validate_content_claim_review(draft_id)
     store.close()
+
+
+
+@pytest.mark.parametrize(
+    ("changed_title", "changed_sources"),
+    [
+        ("عنوان تازه با ادعای جدید", ["https://example.com/reviewed"]),
+        ("عنوان بررسی‌شده", ["https://example.com/another-source"]),
+    ],
+)
+def test_claim_review_digest_covers_title_and_source_registration(
+    tmp_path: Path, changed_title: str, changed_sources: list[str]
+):
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(
+        title="عنوان بررسی‌شده",
+        body="متن بررسی‌شده",
+        sources=["https://example.com/reviewed"],
+        claim_reviewed=True,
+    )
+    ops.update_content_draft(
+        draft_id,
+        title=changed_title,
+        body="متن بررسی‌شده",
+        sources=changed_sources,
+    )
+    with pytest.raises(OperationsError, match="پس از بازبینی ادعاها تغییر کرده است"):
+        ops.validate_content_claim_review(draft_id)
+    store.close()
