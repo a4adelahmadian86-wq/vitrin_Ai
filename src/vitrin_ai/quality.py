@@ -645,14 +645,14 @@ def validate_final_draft_review(
                 assertions = payload["assertions"]
                 unmapped = payload["unmapped_assertions"]
 
-    numeric_scan_text = re.sub(r"https?://[^\\s<>]+", " ", draft_body)
+    numeric_scan_text = re.sub(r"https?://[^\s<>]+", " ", draft_body)
     numeric_scan_text = re.sub(
-        r"(?m)^\\s*[0-9۰-۹٠-٩]+[.)،-]\\s*",
+        r"(?m)^\s*[0-9۰-۹٠-٩]+[.)،-]\s*",
         "",
         numeric_scan_text,
     )
     numeric_tokens = set(re.findall(
-        r"(?<![\\w/])[0-9۰-۹٠-٩]+(?:[.,٫٬/:-][0-9۰-۹٠-٩]+)*(?:\\s*[%٪])?",
+        r"(?<![\w/])[0-9۰-۹٠-٩]+(?:[.,٫٬/:-][0-9۰-۹٠-٩]+)*(?:\s*[%٪])?",
         numeric_scan_text,
     ))
     assertion_texts = [
