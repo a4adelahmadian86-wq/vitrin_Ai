@@ -106,3 +106,28 @@ def test_validate_media_payload_checks_pdf_terminal_structure():
     assert validate_media_payload("document.pdf", valid_pdf) == "application/pdf"
     with pytest.raises(MediaValidationError, match="نشانگرهای پایانی PDF"):
         validate_media_payload("truncated.pdf", b"%PDF-1.7\\n1 0 obj\\n<<>>\\nendobj\\n")
+
+
+
+def test_validate_media_payload_rejects_fragmented_mp4_without_initial_movie_metadata():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    ftyp = _mp4_box(b"ftyp", b"isom\\x00\\x00\\x00\\x00isom")
+    moof = _mp4_box(b"moof", b"mfhd\\x00\\x00\\x00\\x00")
+    mdat = _mp4_box(b"mdat", b"fragment-data")
+
+    with pytest.raises(MediaValidationError, match="moov"):
+        validate_media_payload("fragment-without-init.mp4", ftyp + moof + mdat)
+
+
+def test_validate_media_payload_accepts_fragmented_mp4_with_movie_metadata():
+    from vitrin_ai.media import validate_media_payload
+
+    ftyp = _mp4_box(b"ftyp", b"isom\\x00\\x00\\x00\\x00isom")
+    moov = _mp4_box(b"moov", b"mvhd\\x00\\x00\\x00\\x00")
+    moof = _mp4_box(b"moof", b"mfhd\\x00\\x00\\x00\\x00")
+    mdat = _mp4_box(b"mdat", b"fragment-data")
+
+    assert validate_media_payload(
+        "fragmented.mp4", ftyp + moov + moof + mdat, expected_mime="video/mp4"
+    ) == "video/mp4"
