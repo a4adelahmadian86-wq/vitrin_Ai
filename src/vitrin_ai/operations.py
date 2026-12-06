@@ -160,6 +160,8 @@ class BusinessOperations:
             channel TEXT NOT NULL DEFAULT 'eitaa',
             sources_json TEXT NOT NULL DEFAULT '[]',
             visual_brief TEXT NOT NULL DEFAULT '',
+            claim_review_required INTEGER NOT NULL DEFAULT 0 CHECK(claim_review_required IN (0,1)),
+            claim_review_sha256 TEXT NOT NULL DEFAULT '',
             qa_status TEXT NOT NULL DEFAULT 'draft'
                 CHECK(qa_status IN ('draft','needs_review','passed','blocked')),
             created_at TEXT NOT NULL, updated_at TEXT NOT NULL
