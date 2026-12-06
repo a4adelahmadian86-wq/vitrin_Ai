@@ -1121,10 +1121,22 @@ class VitrinApp:
                 draft_note = f"\n\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
             except (OperationsError, OSError, KeyError, ValueError) as exc:
                 draft_note = f"\n\nذخیره در کتابخانه محتوا انجام نشد: {exc}"
+            if result.get("review_method") == "same-model-self-review":
+                draft_note += (
+                    "\n\nروش بازبینی: خودبازبینی همان مدل وب؛ این بررسی مستقل نیست "
+                    "و بازبینی مالک همچنان الزامی است."
+                )
             window.destroy()
             self.refresh_missions()
             self.refresh()
-            self.mission_status.configure(text="پاسخ سرویس وب ثبت شد؛ خروجی به‌صورت پیش‌نویس داخلی ذخیره شد.")
+            self.mission_status.configure(
+                text=(
+                    "پاسخ سرویس وب ثبت شد؛ خودبازبینی همان مدل انجام شده، "
+                    "اما راستی‌آزمایی مستقل نیست و بازبینی مالک لازم است."
+                    if result.get("review_method") == "same-model-self-review"
+                    else "پاسخ سرویس وب ثبت شد؛ خروجی به‌صورت پیش‌نویس داخلی ذخیره شد."
+                )
+            )
             messagebox.showinfo(
                 "خروجی ثبت شد",
                 f"فایل تحویل ذخیره شد:\n{result['artifact_path']}\n\nSHA-256: {result['artifact_sha256']}"
