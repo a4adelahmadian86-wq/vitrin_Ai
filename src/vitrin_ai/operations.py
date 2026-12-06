@@ -6,6 +6,7 @@ import sqlite3
 import unicodedata
 import uuid
 import hashlib
+import hmac
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -159,6 +160,8 @@ class BusinessOperations:
             channel TEXT NOT NULL DEFAULT 'eitaa',
             sources_json TEXT NOT NULL DEFAULT '[]',
             visual_brief TEXT NOT NULL DEFAULT '',
+            claim_review_required INTEGER NOT NULL DEFAULT 0 CHECK(claim_review_required IN (0,1)),
+            claim_review_sha256 TEXT NOT NULL DEFAULT '',
             qa_status TEXT NOT NULL DEFAULT 'draft'
                 CHECK(qa_status IN ('draft','needs_review','passed','blocked')),
             created_at TEXT NOT NULL, updated_at TEXT NOT NULL
@@ -234,6 +237,14 @@ class BusinessOperations:
         if "visual_brief" not in draft_columns:
             self.db.execute(
                 "ALTER TABLE content_drafts ADD COLUMN visual_brief TEXT NOT NULL DEFAULT ''"
+            )
+        if "claim_review_required" not in draft_columns:
+            self.db.execute(
+                "ALTER TABLE content_drafts ADD COLUMN claim_review_required INTEGER NOT NULL DEFAULT 0"
+            )
+        if "claim_review_sha256" not in draft_columns:
+            self.db.execute(
+                "ALTER TABLE content_drafts ADD COLUMN claim_review_sha256 TEXT NOT NULL DEFAULT ''"
             )
         revision_columns = {
             row["name"] for row in self.db.execute("PRAGMA table_info(content_draft_revisions)")
@@ -888,21 +899,37 @@ class BusinessOperations:
     def create_content_draft(
         self, *, title: str, body: str, channel: str = "eitaa",
         sources: list[str] | None = None, visual_brief: str = "",
+        claim_reviewed: bool = False,
     ) -> str:
         content_id = str(uuid.uuid4())
         now = utc_now()
         if not isinstance(channel, str) or not channel.strip():
             raise OperationsError("نام کانال نباید خالی باشد.")
+        if type(claim_reviewed) is not bool:
+            raise OperationsError("وضعیت بازبینی ادعاهای محتوا معتبر نیست.")
+        normalized_title = self._required(title, "عنوان محتوا")
+        normalized_body = self._required(body, "متن محتوا")
         normalized_sources = self._normalize_content_sources(sources)
         normalized_visual_brief = self._normalize_visual_brief(visual_brief)
-        self.db.execute(
-            "INSERT INTO content_drafts(id,title,body,channel,sources_json,visual_brief,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)",
-            (content_id, self._required(title, "عنوان محتوا"),
-             self._required(body, "متن محتوا"), channel.strip(),
-             json.dumps(normalized_sources, ensure_ascii=False),
-             normalized_visual_brief, now, now),
+        claim_review_sha256 = (
+            self._content_claim_review_digest(
+                normalized_title, normalized_body, normalized_sources, normalized_visual_brief
+            )
+            if claim_reviewed else ""
         )
-        self._event("content_draft.created", content_id, channel.strip())
+        self.db.execute(
+            """INSERT INTO content_drafts
+               (id,title,body,channel,sources_json,visual_brief,claim_review_required,
+                claim_review_sha256,created_at,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (content_id, normalized_title, normalized_body, channel.strip(),
+             json.dumps(normalized_sources, ensure_ascii=False), normalized_visual_brief,
+             int(claim_reviewed), claim_review_sha256, now, now),
+        )
+        self._event(
+            "content_draft.created", content_id,
+            f"{channel.strip()}; claim_review_required={claim_reviewed}",
+        )
         return content_id
 
     def _invalidate_content_qa_for_media_change(self, content_id: str, detail: str) -> None:
@@ -1057,6 +1084,44 @@ class BusinessOperations:
             draft["body"], draft.get("visual_brief", "")
         )
 
+    @staticmethod
+    def _content_claim_review_digest(
+        title: str, body: str, sources: list[str], visual_brief: str
+    ) -> str:
+        payload = json.dumps(
+            {
+                "title": title,
+                "body": body,
+                "sources": sources,
+                "visual_brief": visual_brief,
+            },
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+    def validate_content_claim_review(self, content_id: str) -> None:
+        """Reject publication when a mission-reviewed draft changed after claim review."""
+        draft = self.get_content_draft(content_id)
+        if draft is None:
+            raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
+        if not draft.get("claim_review_required"):
+            return
+        expected = draft.get("claim_review_sha256", "")
+        actual = self._content_claim_review_digest(
+            draft["title"], draft["body"], draft["sources"], draft.get("visual_brief", "")
+        )
+        if (
+            not isinstance(expected, str)
+            or len(expected) != 64
+            or not hmac.compare_digest(expected, actual)
+        ):
+            raise OperationsError(
+                "متن، عنوان، منابع یا بریف رسانه پس از بازبینی ادعاها تغییر کرده است؛ "
+                "برای انتشار، نسخه تازه را از مسیر تولید و بازبینی محتوا وارد کن."
+            )
+
     def update_content_draft(
         self, content_id: str, *, title: str, body: str,
         sources: list[str] | None = None, visual_brief: str | None = None,
@@ -1089,6 +1154,7 @@ class BusinessOperations:
             current["title"] != normalized_title
             or current["body"] != normalized_body
             or current["sources"] != normalized_sources
+            or current.get("visual_brief", "") != normalized_visual_brief
         )
         self.db.execute(
             """UPDATE content_drafts
@@ -1138,6 +1204,7 @@ class BusinessOperations:
         if draft is None:
             raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
         self.validate_content_disclosure(content_id)
+        self.validate_content_claim_review(content_id)
         if draft["qa_status"] != "passed":
             raise OperationsError("برنامه‌ریزی انتشار فقط برای محتوای دارای QA کامل و موفق مجاز است.")
         if owner_confirmed is not True:

@@ -384,6 +384,7 @@ def test_groq_draft_library_import_attaches_only_second_model_reviewed_sources(t
     draft_id = app._save_delivery_to_content_library("mission-1", result)
 
     assert draft_id == "draft-1"
+    assert captured["claim_reviewed"] is True
     assert captured["sources"] == ["mission://mission-1", supported_url]
     assert lead_url not in captured["sources"]
 
@@ -579,6 +580,7 @@ def test_manual_web_delivery_import_revalidates_all_review_blocks(tmp_path):
     assert captured["title"] == "عنوان عمومی"
     assert captured["body"] == "عنوان عمومی\n\nمتن عمومی بدون ادعای factual"
     assert captured["visual_brief"] == ""
+    assert captured["claim_reviewed"] is True
 
 
 def test_manual_web_delivery_import_rejects_missing_review_block(tmp_path):

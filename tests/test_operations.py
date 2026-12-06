@@ -636,3 +636,123 @@ def test_legacy_passed_qa_cannot_schedule_undisclosed_hypothetical_sample(tmp_pa
         ops.plan_content_publication(draft_id, future, owner_confirmed=True)
 
     store.close()
+
+
+
+def test_claim_review_digest_is_invalidated_by_any_publication_content_edit(tmp_path: Path):
+    from datetime import datetime, timedelta
+
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(
+        title="عنوان بررسی‌شده",
+        body="متن بررسی‌شده",
+        sources=["https://example.com/reviewed"],
+        visual_brief="تصویر بدون ادعای factual",
+        claim_reviewed=True,
+    )
+    draft = ops.get_content_draft(draft_id)
+    assert draft["claim_review_required"] == 1
+    assert len(draft["claim_review_sha256"]) == 64
+    ops.validate_content_claim_review(draft_id)
+
+    ops.record_content_qa(
+        draft_id, {key: True for key in ops.CONTENT_QA_CHECKS}
+    )
+    ops.update_content_draft(
+        draft_id,
+        title="عنوان بررسی‌شده",
+        body="متن بررسی‌شده",
+        sources=["https://example.com/reviewed"],
+        visual_brief="تصویر با ادعای factual جدید درباره فروش",
+    )
+    assert ops.get_content_draft(draft_id)["qa_status"] == "draft"
+    with pytest.raises(OperationsError, match="پس از بازبینی ادعاها تغییر کرده است"):
+        ops.validate_content_claim_review(draft_id)
+
+    # Even if the ordinary owner checklist is later marked passed, the
+    # machine-reviewed evidence snapshot remains stale and blocks scheduling.
+    ops.record_content_qa(
+        draft_id, {key: True for key in ops.CONTENT_QA_CHECKS}
+    )
+    future = (
+        datetime.now().astimezone() + timedelta(days=2)
+    ).isoformat(timespec="minutes")
+    with pytest.raises(OperationsError, match="پس از بازبینی ادعاها تغییر کرده است"):
+        ops.plan_content_publication(draft_id, future, owner_confirmed=True)
+    store.close()
+
+
+def test_manual_drafts_without_machine_claim_review_keep_existing_workflow(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(
+        title="پیش‌نویس دستی", body="متن دستی بدون ارجاع factual"
+    )
+    assert ops.get_content_draft(draft_id)["claim_review_required"] == 0
+    ops.validate_content_claim_review(draft_id)
+    store.close()
+
+
+
+@pytest.mark.parametrize(
+    ("changed_title", "changed_sources"),
+    [
+        ("عنوان تازه با ادعای جدید", ["https://example.com/reviewed"]),
+        ("عنوان بررسی‌شده", ["https://example.com/another-source"]),
+    ],
+)
+def test_claim_review_digest_covers_title_and_source_registration(
+    tmp_path: Path, changed_title: str, changed_sources: list[str]
+):
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(
+        title="عنوان بررسی‌شده",
+        body="متن بررسی‌شده",
+        sources=["https://example.com/reviewed"],
+        claim_reviewed=True,
+    )
+    ops.update_content_draft(
+        draft_id,
+        title=changed_title,
+        body="متن بررسی‌شده",
+        sources=changed_sources,
+    )
+    with pytest.raises(OperationsError, match="پس از بازبینی ادعاها تغییر کرده است"):
+        ops.validate_content_claim_review(draft_id)
+    store.close()
+
+
+
+def test_legacy_content_draft_table_migrates_claim_review_columns():
+    import sqlite3
+    from types import SimpleNamespace
+
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    connection.execute(
+        """CREATE TABLE content_drafts (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            body TEXT NOT NULL,
+            channel TEXT NOT NULL DEFAULT 'eitaa',
+            sources_json TEXT NOT NULL DEFAULT '[]',
+            qa_status TEXT NOT NULL DEFAULT 'draft',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )"""
+    )
+
+    BusinessOperations(SimpleNamespace(db=connection))
+
+    columns = {
+        row["name"] for row in connection.execute("PRAGMA table_info(content_drafts)")
+    }
+    assert {
+        "visual_brief",
+        "claim_review_required",
+        "claim_review_sha256",
+    }.issubset(columns)
+    legacy_defaults = connection.execute(
+        "SELECT claim_review_required,claim_review_sha256 FROM content_drafts"
+    ).fetchall()
+    assert legacy_defaults == []
+    connection.close()

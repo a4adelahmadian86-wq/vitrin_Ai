@@ -1791,6 +1791,7 @@ class VitrinApp:
             channel="eitaa",
             sources=list(dict.fromkeys(sources)),
             visual_brief=selected["visual_brief"],
+            claim_reviewed=True,
         )
 
     def open_content_library(self):
@@ -2084,7 +2085,15 @@ class VitrinApp:
             if not selected_id["value"]:
                 return
             draft = self.operations.get_content_draft(selected_id["value"])
-            if not draft or draft["qa_status"] != "passed":
+            if not draft:
+                messagebox.showerror("پیش‌نویس", "پیش‌نویس انتخاب‌شده دیگر وجود ندارد.", parent=window)
+                return
+            try:
+                self.operations.validate_content_claim_review(selected_id["value"])
+            except OperationsError as exc:
+                messagebox.showerror("بازبینی ادعاها منقضی شده است", str(exc), parent=window)
+                return
+            if draft["qa_status"] != "passed":
                 messagebox.showwarning(
                     "QA لازم است", "برای برنامه‌ریزی انتشار، ابتدا همه معیارهای QA باید تأیید شوند.",
                     parent=window,
@@ -4062,6 +4071,8 @@ class VitrinApp:
                 raise EitaaYarError(
                     "نسخه دقیق متن و رسانه دیگر در کتابخانه با وضعیت QA موفق وجود ندارد؛ ارسال مسدود شد."
                 )
+            for matching_draft in matching_drafts:
+                self.operations.validate_content_claim_review(matching_draft["id"])
             token = self.eitaayar_token_store.load()
             # Persist the one-shot marker before starting network I/O. If the
             # process stops or the result becomes ambiguous, this approval can
@@ -4186,6 +4197,7 @@ class VitrinApp:
             if item["qa_status"] != "passed":
                 raise EitaaYarError("وضعیت QA دیگر موفق نیست.")
             self.operations.validate_content_disclosure(item["content_id"])
+            self.operations.validate_content_claim_review(item["content_id"])
             body_digest = hashlib.sha256(item["body"].encode("utf-8")).hexdigest()
             if body_digest != item["approved_body_sha256"]:
                 raise EitaaYarError("متن پس از تأیید زمان‌بندی تغییر کرده است.")

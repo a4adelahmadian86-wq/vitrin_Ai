@@ -56,6 +56,9 @@ def test_approved_eitaayar_send_runs_in_background_and_is_one_shot(monkeypatch):
         def validate_content_disclosure(self, content_id):
             return None
 
+        def validate_content_claim_review(self, content_id):
+            return None
+
         def list_content_drafts(self):
             return [{"id": "draft-1", "body": item["message"], "qa_status": "passed"}]
 
@@ -209,6 +212,9 @@ def test_scheduled_publication_is_blocked_until_public_channel_is_verified():
         def validate_content_disclosure(self, content_id):
             return None
 
+        def validate_content_claim_review(self, content_id):
+            return None
+
         def get_content_calendar_item(self, schedule_id):
             return {
                 "id": schedule_id,
@@ -280,6 +286,9 @@ def test_scheduled_publication_worker_start_failure_is_marked_ambiguous(monkeypa
 
     class Operations:
         def validate_content_disclosure(self, content_id):
+            return None
+
+        def validate_content_claim_review(self, content_id):
             return None
 
         def get_content_calendar_item(self, schedule_id):
