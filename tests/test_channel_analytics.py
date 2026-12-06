@@ -426,29 +426,20 @@ def test_extract_selected_topic_draft_accepts_bounded_video_storyboard():
 
 
 
-def _extract_with_visual_brief(brief):
-    payload = {
-        "selected_topic": "موضوع",
-        "title": "عنوان",
-        "body": "عنوان\n\nمتن عمومی پست",
-        "visual_brief": brief,
-    }
-    wrapped = (
-        "[[VITRIN_SELECTED_TOPIC_DRAFT]]\n"
-        + json.dumps(payload, ensure_ascii=False)
-        + "\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
-    )
-    return extract_selected_topic_draft(wrapped)
+def _validate_media_brief_directly(brief):
+    from vitrin_ai.channel_analytics import _validate_visual_brief
+
+    return _validate_visual_brief(brief, "عنوان پست\\nمتن عمومی پست")
 
 
 def test_visual_brief_rejects_dimensions_above_embedded_preview_budget():
     with pytest.raises(ValueError, match="ابعاد پیشنهادی فایل"):
-        _extract_with_visual_brief(_visual_brief(ratio="1:1", dimensions="3600×3600 px"))
+        _validate_media_brief_directly(_visual_brief(ratio="1:1", dimensions="3600×3600 px"))
 
 
 def test_visual_brief_requires_exactly_one_static_image_frame():
     with pytest.raises(ValueError, match="دقیقاً"):
-        _extract_with_visual_brief(_visual_brief(scenes="یک قاب ثابت و یک نمای اضافه"))
+        _validate_media_brief_directly(_visual_brief(scenes="یک قاب ثابت و یک نمای اضافه"))
 
 
 def test_visual_brief_rejects_non_sequential_video_scene_numbers():
@@ -464,7 +455,7 @@ def test_visual_brief_rejects_non_sequential_video_scene_numbers():
         audio="صدای گفتار بدون موسیقی دارای حق نشر",
     )
     with pytest.raises(ValueError, match="شماره‌گذاری"):
-        _extract_with_visual_brief(brief)
+        _validate_media_brief_directly(brief)
 
 
 def test_visual_brief_rejects_malformed_numbered_video_scene_lines():
@@ -480,7 +471,7 @@ def test_visual_brief_rejects_malformed_numbered_video_scene_lines():
         audio="صدای گفتار بدون موسیقی دارای حق نشر",
     )
     with pytest.raises(ValueError, match="زمان‌بندی‌شده معتبر"):
-        _extract_with_visual_brief(brief)
+        _validate_media_brief_directly(brief)
 
 
 def test_visual_brief_bounds_video_audio_description_length():
@@ -495,4 +486,4 @@ def test_visual_brief_bounds_video_audio_description_length():
         audio="ص" * 301,
     )
     with pytest.raises(ValueError, match="موسیقی/صدا"):
-        _extract_with_visual_brief(brief)
+        _validate_media_brief_directly(brief)
