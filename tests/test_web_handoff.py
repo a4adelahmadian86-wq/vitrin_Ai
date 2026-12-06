@@ -682,3 +682,71 @@ def test_manual_channel_handoff_blocks_unsupported_research_claim(tmp_path):
         assert manager.get(mission_id)["status"] == "waiting_for_web_response"
     finally:
         store.close()
+
+
+
+def test_manual_handoff_rejects_claims_from_pages_not_in_bounded_prompt_context(tmp_path):
+    from vitrin_ai.research import PageEvidence, SearchResult
+
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        records = []
+        for label, day in (("قدیمی", "01"), ("میانی", "02"), ("جدید", "03")):
+            url = f"https://example.com/page-{day}"
+            quote = f"متن دقیق صفحه {label} درباره یک شاخص"
+            source = SearchResult(
+                query="شاخص",
+                engine="duckduckgo",
+                title=f"سرنخ {label}",
+                url=url,
+                snippet=f"snippet {label}",
+                collected_at=f"2026-12-{day}T04:00:00+00:00",
+            )
+            page = PageEvidence(
+                query="شاخص",
+                engine="duckduckgo",
+                title=f"صفحه {label}",
+                url=url,
+                visible_text=quote,
+                collected_at=source.collected_at,
+            )
+            records.append((source, page, quote))
+        manager.save_research_sources(mission_id, [item[0] for item in records])
+        manager.save_research_pages(mission_id, [item[1] for item in records])
+
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        prompt = handoff.prepare(mission_id)
+        assert "متن دقیق صفحه قدیمی" not in prompt
+        assert "متن دقیق صفحه میانی" in prompt
+        assert "متن دقیق صفحه جدید" in prompt
+
+        old_source, _old_page, old_quote = records[0]
+        claim_text = "صفحه قدیمی یک شاخص را گزارش کرده است."
+        response = structured_post_response(
+            source_urls=[old_source.url],
+            claims=[{
+                "claim": claim_text,
+                "source_url": old_source.url,
+                "evidence_quote": old_quote,
+                "kind": "direct_observation",
+            }],
+            research_reviews=[{
+                "claim_index": 1,
+                "verdict": "supported",
+                "reason": "این متن در صفحه‌ای که مدل دیده ثبت شده است.",
+            }],
+            assertions=[{
+                "assertion_index": 1,
+                "assertion": claim_text,
+                "claim_index": 1,
+                "verdict": "supported",
+                "reason": "شاهد ادعا در صفحه آمده است.",
+            }],
+            draft_title="گزارش شاخص",
+            draft_body="گزارش شاخص\\n\\n" + claim_text,
+        )
+        with pytest.raises(ChatGPTWebHandoffError, match="دفتر شواهد"):
+            handoff.deliver(mission_id, response)
+        assert manager.get(mission_id)["status"] == "waiting_for_web_response"
+    finally:
+        store.close()
