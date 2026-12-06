@@ -102,11 +102,63 @@ def test_validate_media_payload_rejects_incomplete_mp4_container(payload):
 def test_validate_media_payload_checks_pdf_terminal_structure():
     from vitrin_ai.media import MediaValidationError, validate_media_payload
 
-    valid_pdf = b"%PDF-1.7\\n1 0 obj\\n<< /Type /Catalog >>\\nendobj\\nstartxref\\n9\\n%%EOF\\n"
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n"
+        + b"0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+    )
+    trailer = (
+        b"trailer\n<< /Size 2 /Root 1 0 R >>\nstartxref\n"
+        + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    valid_pdf = header + catalog + xref + trailer
     assert validate_media_payload("document.pdf", valid_pdf) == "application/pdf"
     with pytest.raises(MediaValidationError, match="نشانگرهای پایانی PDF"):
-        validate_media_payload("truncated.pdf", b"%PDF-1.7\\n1 0 obj\\n<<>>\\nendobj\\n")
+        validate_media_payload("truncated.pdf", b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\n")
 
+
+def test_validate_media_payload_rejects_pdf_startxref_outside_file_or_not_numeric():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    xref = b"xref\n0 1\n0000000000 65535 f \n"
+    for suffix in (
+        b"startxref\nnot-a-number\n%%EOF\n",
+        b"startxref\n999999\n%%EOF\n",
+    ):
+        with pytest.raises(MediaValidationError):
+            validate_media_payload("bad-xref.pdf", header + xref + suffix)
+
+
+def test_validate_media_payload_rejects_pdf_startxref_pointing_to_non_xref_object():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    payload = (
+        header + catalog
+        + b"startxref\n" + str(len(header)).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="جدول xref"):
+        validate_media_payload("wrong-target.pdf", payload)
+
+
+def test_validate_media_payload_accepts_pdf_xref_stream_target():
+    from vitrin_ai.media import validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    xref_stream = (
+        b"1 0 obj\n<< /Type /XRef /Size 1 /W [1 2 1] >>\n"
+        b"stream\n\x00\x00\xff\nendstream\nendobj\n"
+    )
+    payload = (
+        header + xref_stream
+        + b"startxref\n" + str(len(header)).encode("ascii") + b"\n%%EOF\n"
+    )
+    assert validate_media_payload("xref-stream.pdf", payload) == "application/pdf"
 
 
 def test_validate_media_payload_rejects_fragmented_mp4_without_initial_movie_metadata():
