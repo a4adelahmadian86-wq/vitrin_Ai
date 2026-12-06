@@ -754,19 +754,22 @@ def test_manual_handoff_rejects_claims_from_pages_not_in_bounded_prompt_context(
 
 
 def test_manual_handoff_refuses_to_truncate_research_evidence_before_review(tmp_path):
-    from vitrin_ai.research import PageEvidence
+    from vitrin_ai.research import SearchResult
 
     store, manager, mission_id = make_mission(tmp_path)
     try:
-        page = PageEvidence(
-            query="موضوع",
-            engine="duckduckgo",
-            title="صفحه طولانی",
-            url="https://example.com/long-page",
-            visible_text="متن صفحه " * 2200,
-            collected_at="2026-12-06T04:00:00+00:00",
-        )
-        manager.save_research_pages(mission_id, [page])
+        sources = [
+            SearchResult(
+                query="موضوع",
+                engine="duckduckgo",
+                title=f"منبع {index}",
+                url=f"https://example.com/source-{index}",
+                snippet=(f"متن منبع {index} " * 500),
+                collected_at=f"2026-12-06T04:0{index}:00+00:00",
+            )
+            for index in range(6)
+        ]
+        manager.save_research_sources(mission_id, sources)
         handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
         with pytest.raises(ChatGPTWebHandoffError, match="سقف ۱۸٬۰۰۰ نویسه"):
             handoff.prepare(mission_id)
