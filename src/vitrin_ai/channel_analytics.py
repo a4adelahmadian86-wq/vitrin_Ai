@@ -407,7 +407,7 @@ def _validate_visual_brief(value: object, approved_copy: str) -> str:
                 if following_separator and following_label.strip() in labels:
                     break
                 scene_parts.append(following_line.strip())
-            scenes_value = "\\n".join(part for part in scene_parts if part).strip()
+            scenes_value = "\n".join(part for part in scene_parts if part).strip()
             break
     audio_value = fields.get("موسیقی/صدا", "")
     if audio_value and len(audio_value) > 300:
