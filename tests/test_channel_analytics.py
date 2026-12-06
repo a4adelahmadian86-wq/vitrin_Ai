@@ -423,3 +423,76 @@ def test_extract_selected_topic_draft_accepts_bounded_video_storyboard():
     result = extract_selected_topic_draft(wrapped)
     assert "ویدئوی کوتاه" in result["visual_brief"]
     assert "3) 5-8 ثانیه" in result["visual_brief"]
+
+
+
+def _extract_with_visual_brief(brief):
+    payload = {
+        "selected_topic": "موضوع",
+        "title": "عنوان",
+        "body": "عنوان\\n\\nمتن عمومی پست",
+        "visual_brief": brief,
+    }
+    wrapped = (
+        "[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+        + json.dumps(payload, ensure_ascii=False)
+        + "\\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+    )
+    return extract_selected_topic_draft(wrapped)
+
+
+def test_visual_brief_rejects_dimensions_above_embedded_preview_budget():
+    with pytest.raises(ValueError, match="ابعاد پیشنهادی فایل"):
+        _extract_with_visual_brief(_visual_brief(ratio="1:1", dimensions="3600×3600 px"))
+
+
+def test_visual_brief_requires_exactly_one_static_image_frame():
+    with pytest.raises(ValueError, match="دقیقاً"):
+        _extract_with_visual_brief(_visual_brief(scenes="یک قاب ثابت و یک نمای اضافه"))
+
+
+def test_visual_brief_rejects_non_sequential_video_scene_numbers():
+    brief = _visual_brief(
+        media_type="ویدئوی کوتاه",
+        ratio="9:16",
+        dimensions="1080×1920 px",
+        scenes=(
+            "\\n1) 0-2 ثانیه: نمایش مسئله"
+            "\\n3) 2-5 ثانیه: نمایش راه‌حل"
+            "\\n4) 5-8 ثانیه: پایان"
+        ),
+        audio="صدای گفتار بدون موسیقی دارای حق نشر",
+    )
+    with pytest.raises(ValueError, match="شماره‌گذاری"):
+        _extract_with_visual_brief(brief)
+
+
+def test_visual_brief_rejects_malformed_numbered_video_scene_lines():
+    brief = _visual_brief(
+        media_type="ویدئوی کوتاه",
+        ratio="9:16",
+        dimensions="1080×1920 px",
+        scenes=(
+            "\\n1) 0-2 ثانیه: نمایش مسئله"
+            "\\n2) 2-5 ثانیه: نمایش راه‌حل"
+            "\\n3) 5-8: پایان بدون قالب زمان معتبر"
+        ),
+        audio="صدای گفتار بدون موسیقی دارای حق نشر",
+    )
+    with pytest.raises(ValueError, match="زمان‌بندی‌شده معتبر"):
+        _extract_with_visual_brief(brief)
+
+
+def test_visual_brief_bounds_video_audio_description_length():
+    brief = _visual_brief(
+        media_type="ویدئوی کوتاه",
+        ratio="9:16",
+        dimensions="1080×1920 px",
+        scenes=(
+            "\\n1) 0-2 ثانیه: نمایش مسئله"
+            "\\n2) 2-5 ثانیه: نمایش راه‌حل"
+        ),
+        audio="ص" * 301,
+    )
+    with pytest.raises(ValueError, match="موسیقی/صدا"):
+        _extract_with_visual_brief(brief)
