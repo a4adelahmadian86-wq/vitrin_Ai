@@ -13,8 +13,8 @@ from vitrin_ai.web_handoff import ChatGPTWebHandoff, ChatGPTWebHandoffError
 def structured_post_response(source_urls=None, heading="# نتیجه"):
     payload = {
         "selected_topic": "آموزش کاربردی هوش مصنوعی",
-        "title": "۵ کاربرد هوش مصنوعی",
-        "body": "۵ کاربرد هوش مصنوعی\n\nمتن کامل پست با توضیح، CTA و هشتگ",
+        "title": "آشنایی با کاربردهای هوش مصنوعی",
+        "body": "آشنایی با کاربردهای هوش مصنوعی\n\nمتن کامل پست با توضیح، CTA و هشتگ",
         "cta": "نظر خود را بنویسید",
         "hashtags": ["هوش_مصنوعی"],
         "source_urls": list(source_urls or []),
@@ -39,6 +39,18 @@ def structured_post_response(source_urls=None, heading="# نتیجه"):
         + "\n[[VITRIN_SELECTED_TOPIC_DRAFT]]\n"
         + json.dumps(payload, ensure_ascii=False)
         + "\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+        + "\n[[VITRIN_CLAIM_EVIDENCE]]\n"
+        + json.dumps({
+            "claims": [],
+            "limitations": ["در نمونه آزمایشی ادعای factual بیرونی ثبت نشده است."],
+        }, ensure_ascii=False)
+        + "\n[[/VITRIN_CLAIM_EVIDENCE]]"
+        + "\n[[VITRIN_SEMANTIC_REVIEW]]\n"
+        + json.dumps({"reviews": [], "unlisted_claims": []}, ensure_ascii=False)
+        + "\n[[/VITRIN_SEMANTIC_REVIEW]]"
+        + "\n[[VITRIN_DRAFT_SEMANTIC_REVIEW]]\n"
+        + json.dumps({"assertions": [], "unmapped_assertions": []}, ensure_ascii=False)
+        + "\n[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"
     )
 
 
