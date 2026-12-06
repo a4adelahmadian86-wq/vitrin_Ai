@@ -40,6 +40,29 @@ from .local_time import local_wall_time_to_aware
 from .quality import normalize_source_url, parse_claim_ledger, research_page_snapshot_sha256
 
 
+CONTENT_QA_LABELS = {
+    "sources_and_claims_verified": "منابع و ادعاها بررسی شده‌اند",
+    "facts_and_numbers_checked": "واقعیت‌ها و اعداد بررسی شده‌اند",
+    "media_and_font_rights_cleared": "حقوق رسانه و قلم بررسی شده است",
+    "media_matches_approved_brief": "رسانه با بریف تأییدشده مطابقت دارد",
+    "privacy_and_consent_checked": "حریم خصوصی و رضایت رعایت شده است",
+    "brand_voice_checked": "لحن برند رعایت شده است",
+    "proofread_and_formatted": "متن و قالب‌بندی بازبینی شده است",
+    "platform_policy_checked": "سیاست‌های پلتفرم بررسی شده‌اند",
+}
+
+CONTENT_QA_QUESTIONS = (
+    ("sources_and_claims_verified", "منابع و ادعاهای factual بررسی و راستی‌آزمایی شده‌اند؟"),
+    ("facts_and_numbers_checked", "اعداد، تاریخ‌ها و اطلاعات با منبع اولیه تطبیق داده شده‌اند؟"),
+    ("media_and_font_rights_cleared", "حق استفاده از تصویر، ویدئو، موسیقی و فونت روشن است؟"),
+    ("media_matches_approved_brief", "فایل پیوست‌شده با بریف رسانهٔ تأییدشده مطابقت دارد؟"),
+    ("privacy_and_consent_checked", "حریم خصوصی و رضایت اشخاص/مشتری رعایت شده است؟"),
+    ("brand_voice_checked", "محتوا با هویت و لحن برند سازگار است؟"),
+    ("proofread_and_formatted", "املاء، نگارش و قالب‌بندی بازبینی شده است؟"),
+    ("platform_policy_checked", "قواعد پلتفرم و محدودیت‌های ضداسپم بررسی شده‌اند؟"),
+)
+
+
 def resource_path(relative: str) -> Path:
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[2]))
     return base / relative
@@ -1754,15 +1777,7 @@ class VitrinApp:
         asset_tree.column("hash", width=330, anchor="w")
         asset_tree.pack(fill="x", pady=(0, 6))
         selected_id = {"value": None}
-        qa_labels = {
-            "sources_and_claims_verified": "منابع و ادعاها بررسی شده‌اند",
-            "facts_and_numbers_checked": "واقعیت‌ها و اعداد بررسی شده‌اند",
-            "media_and_font_rights_cleared": "حقوق رسانه و قلم بررسی شده است",
-            "privacy_and_consent_checked": "حریم خصوصی و رضایت رعایت شده است",
-            "brand_voice_checked": "لحن برند رعایت شده است",
-            "proofread_and_formatted": "متن و قالب‌بندی بازبینی شده است",
-            "platform_policy_checked": "سیاست‌های پلتفرم بررسی شده‌اند",
-        }
+        qa_labels = CONTENT_QA_LABELS
 
         def refresh_tree(select_id=None):
             for item in tree.get_children():
@@ -3562,15 +3577,7 @@ class VitrinApp:
         )
         if not content_id:
             return
-        criteria = [
-            ("sources_and_claims_verified", "منابع و ادعاهای factual بررسی و راستی‌آزمایی شده‌اند؟"),
-            ("facts_and_numbers_checked", "اعداد، تاریخ‌ها و اطلاعات با منبع اولیه تطبیق داده شده‌اند؟"),
-            ("media_and_font_rights_cleared", "حق استفاده از تصویر، ویدئو، موسیقی و فونت روشن است؟"),
-            ("privacy_and_consent_checked", "حریم خصوصی و رضایت اشخاص/مشتری رعایت شده است؟"),
-            ("brand_voice_checked", "محتوا با هویت و لحن برند سازگار است؟"),
-            ("proofread_and_formatted", "املاء، نگارش و قالب‌بندی بازبینی شده است؟"),
-            ("platform_policy_checked", "قواعد پلتفرم و محدودیت‌های ضداسپم بررسی شده‌اند؟"),
-        ]
+        criteria = CONTENT_QA_QUESTIONS
         checks = {}
         for key, question in criteria:
             checks[key] = messagebox.askyesno(
