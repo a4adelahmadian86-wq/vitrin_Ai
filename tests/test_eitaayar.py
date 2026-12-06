@@ -47,6 +47,36 @@ def _pdf_bytes():
     )
     return header + catalog + xref + trailer
 
+
+class FakeResponse:
+    def __init__(self, data, url):
+        self.data = data
+        self.url = url
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def read(self, size=-1):
+        return self.data[:size]
+
+    def geturl(self):
+        return self.url
+
+
+class FakeOpener:
+    def __init__(self, response=None, error=None):
+        self.response, self.error, self.request = response, error, None
+
+    def open(self, request, timeout):
+        self.request = request
+        if self.error:
+            raise self.error
+        return self.response
+
+
 def response(payload, method, token="bot123456:abcdefghijklmnop"):
     url = f"https://eitaayar.ir/api/{token}/{method}"
     return FakeResponse(json.dumps(payload).encode(), url)
