@@ -439,6 +439,10 @@ def test_channel_content_handoff_includes_structured_draft_contract(tmp_path):
         assert "نوع رسانه" in prompt
         assert "ابعاد پیشنهادی فایل" in prompt
         assert "پرامپت آماده کپی" in prompt
+        assert "[[VITRIN_CLAIM_EVIDENCE]]" in prompt
+        assert "[[VITRIN_SEMANTIC_REVIEW]]" in prompt
+        assert "[[VITRIN_DRAFT_SEMANTIC_REVIEW]]" in prompt
+        assert "same-model-self-review" in prompt
         assert "تولید دستی تصویر/ویدئو" in prompt
         assert "این فعلاً توسط کارفرما نبوده و خودمون فرضی ساختیم" in prompt
         assert "عنوان را دوباره تکرار نکن" in prompt
