@@ -33,28 +33,19 @@ def _mp4_bytes():
 
 
 def _pdf_bytes():
-    return b"%PDF-1.7\\n1 0 obj\\n<< /Type /Catalog >>\\nendobj\\nstartxref\\n9\\n%%EOF\\n"
-
-
-class FakeResponse:
-    def __init__(self, data, url):
-        self.data = data
-        self.url = url
-    def __enter__(self): return self
-    def __exit__(self, *args): return False
-    def read(self, size=-1): return self.data[:size]
-    def geturl(self): return self.url
-
-
-class FakeOpener:
-    def __init__(self, response=None, error=None):
-        self.response, self.error, self.request = response, error, None
-    def open(self, request, timeout):
-        self.request = request
-        if self.error:
-            raise self.error
-        return self.response
-
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n"
+        + b"0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+    )
+    trailer = (
+        b"trailer\n<< /Size 2 /Root 1 0 R >>\nstartxref\n"
+        + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    return header + catalog + xref + trailer
 
 def response(payload, method, token="bot123456:abcdefghijklmnop"):
     url = f"https://eitaayar.ir/api/{token}/{method}"
