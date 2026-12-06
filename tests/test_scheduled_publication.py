@@ -210,7 +210,7 @@ def test_media_change_invalidates_scheduled_publication(tmp_path, monkeypatch):
         store.close()
 
 
-def test_visual_brief_only_edit_preserves_qa_and_approved_schedule(tmp_path, monkeypatch):
+def test_visual_brief_only_edit_invalidates_qa_and_approved_schedule(tmp_path, monkeypatch):
     store, operations, content_id = make_ready_draft(tmp_path, monkeypatch)
     try:
         draft = operations.get_content_draft(content_id)
@@ -228,9 +228,9 @@ def test_visual_brief_only_edit_preserves_qa_and_approved_schedule(tmp_path, mon
 
         updated = operations.get_content_draft(content_id)
         scheduled = operations.get_content_calendar_item(schedule_id)
-        assert updated["qa_status"] == "passed"
+        assert updated["qa_status"] == "draft"
         assert updated["visual_brief"] == "تصویر آموزشی مینیمال با فضای خالی برای تیتر"
-        assert scheduled["status"] == "planned"
+        assert scheduled["status"] == "cancelled"
         assert scheduled["publication_state"] == "ready"
         assert scheduled["approved_body_sha256"]
     finally:
@@ -253,3 +253,10 @@ def test_scheduled_dispatch_rechecks_hypothetical_disclosure_before_send():
 
     source = inspect.getsource(desktop.VitrinApp._dispatch_scheduled_content)
     assert 'validate_content_disclosure(item["content_id"])' in source
+
+
+def test_scheduled_dispatch_rechecks_claim_review_freshness():
+    import inspect
+
+    source = inspect.getsource(desktop.VitrinApp._dispatch_scheduled_content)
+    assert 'validate_content_claim_review(item["content_id"])' in source
