@@ -6,6 +6,7 @@ import sqlite3
 import unicodedata
 import uuid
 import hashlib
+import hmac
 from datetime import datetime
 from pathlib import Path
 from typing import Any
