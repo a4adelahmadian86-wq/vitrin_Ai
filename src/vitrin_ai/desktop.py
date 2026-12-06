@@ -1671,10 +1671,20 @@ class VitrinApp:
                     sources.append(source_url)
 
         if supported_s02_urls is None:
-            # Manual ChatGPT Web handoff has no executor stage ledger; retain its
-            # existing membership check, but do not call it semantic verification.
-            sources.extend(item["url"] for item in research_sources)
-            sources.extend(item["url"] for item in research_pages)
+            # Manual web prompts include only the six newest search leads and two
+            # newest captured pages; revalidate against that exact bounded evidence set.
+            manual_sources = sorted(
+                research_sources,
+                key=lambda item: (str(item.get("collected_at", "")), str(item.get("url", ""))),
+                reverse=True,
+            )[:6]
+            manual_pages = sorted(
+                research_pages,
+                key=lambda item: (str(item.get("collected_at", "")), str(item.get("url", ""))),
+                reverse=True,
+            )[:2]
+            sources.extend(item["url"] for item in manual_sources)
+            sources.extend(item["url"] for item in manual_pages)
             known_sources = set(sources)
             unverified_sources = [
                 url for url in selected["source_urls"] if url not in known_sources
@@ -1723,7 +1733,7 @@ class VitrinApp:
                     f"جزئیات: {exc}"
                 ) from exc
             claim_evidence = validate_claim_evidence(
-                ledger_block, research_sources, research_pages
+                ledger_block, manual_sources, manual_pages
             )
             if claim_evidence["status"] == "blocked":
                 raise OperationsError(
@@ -1733,7 +1743,7 @@ class VitrinApp:
             research_review = validate_semantic_review(
                 research_review_block,
                 ledger_block,
-                page_records=research_pages,
+                page_records=manual_pages,
                 review_method="same-model-self-review",
             )
             if research_review["status"] == "blocked":
