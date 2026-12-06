@@ -645,6 +645,32 @@ def validate_final_draft_review(
                 assertions = payload["assertions"]
                 unmapped = payload["unmapped_assertions"]
 
+    numeric_scan_text = re.sub(r"https?://[^\\s<>]+", " ", draft_body)
+    numeric_scan_text = re.sub(
+        r"(?m)^\\s*[0-9۰-۹٠-٩]+[.)،-]\\s*",
+        "",
+        numeric_scan_text,
+    )
+    numeric_tokens = set(re.findall(
+        r"(?<![\\w/])[0-9۰-۹٠-٩]+(?:[.,٫٬/:-][0-9۰-۹٠-٩]+)*(?:\\s*[%٪])?",
+        numeric_scan_text,
+    ))
+    assertion_texts = [
+        _compact(entry.get("assertion", ""))
+        for entry in assertions
+        if isinstance(entry, dict) and isinstance(entry.get("assertion"), str)
+    ]
+    for token in sorted(numeric_tokens):
+        if not any(token in assertion_text for assertion_text in assertion_texts):
+            findings.append({
+                "severity": "blocker",
+                "code": "final_numeric_token_unmapped",
+                "message": (
+                    "عدد یا تاریخ موجود در متن نهایی در فهرست ادعاهای بازبینی‌شده نگاشت نشده است: "
+                    f"{token[:80]}"
+                ),
+            })
+
     if len(assertions) > 20 or len(unmapped) > 20:
         findings.append({
             "severity": "blocker",
