@@ -535,30 +535,30 @@ def test_manual_web_delivery_import_revalidates_all_review_blocks(tmp_path):
         create_content_draft=lambda **kwargs: captured.update(kwargs) or "draft-web-1"
     )
     response = (
-        "# گزارش دستی\\n"
-        + "[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+        "# گزارش دستی\n"
+        + "[[VITRIN_SELECTED_TOPIC_DRAFT]]\n"
         + json.dumps({
             "selected_topic": "موضوع عمومی",
             "title": "عنوان عمومی",
-            "body": "عنوان عمومی\\n\\nمتن عمومی بدون ادعای factual",
+            "body": "عنوان عمومی\n\nمتن عمومی بدون ادعای factual",
             "cta": "",
             "hashtags": [],
             "source_urls": [],
             "visual_brief": "",
         }, ensure_ascii=False)
-        + "\\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
-        + "\\n[[VITRIN_CLAIM_EVIDENCE]]\\n"
+        + "\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+        + "\n[[VITRIN_CLAIM_EVIDENCE]]\n"
         + json.dumps({
             "claims": [],
             "limitations": ["در این پیش‌نویس ادعای factual ثبت نشده است."],
         }, ensure_ascii=False)
-        + "\\n[[/VITRIN_CLAIM_EVIDENCE]]"
-        + "\\n[[VITRIN_SEMANTIC_REVIEW]]\\n"
+        + "\n[[/VITRIN_CLAIM_EVIDENCE]]"
+        + "\n[[VITRIN_SEMANTIC_REVIEW]]\n"
         + json.dumps({"reviews": [], "unlisted_claims": []}, ensure_ascii=False)
-        + "\\n[[/VITRIN_SEMANTIC_REVIEW]]"
-        + "\\n[[VITRIN_DRAFT_SEMANTIC_REVIEW]]\\n"
+        + "\n[[/VITRIN_SEMANTIC_REVIEW]]"
+        + "\n[[VITRIN_DRAFT_SEMANTIC_REVIEW]]\n"
         + json.dumps({"assertions": [], "unmapped_assertions": []}, ensure_ascii=False)
-        + "\\n[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"
+        + "\n[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"
     )
     artifact = tmp_path / "web-delivery.md"
     artifact.write_text(response, encoding="utf-8")
@@ -577,7 +577,7 @@ def test_manual_web_delivery_import_revalidates_all_review_blocks(tmp_path):
 
     assert draft_id == "draft-web-1"
     assert captured["title"] == "عنوان عمومی"
-    assert captured["body"] == "عنوان عمومی\\n\\nمتن عمومی بدون ادعای factual"
+    assert captured["body"] == "عنوان عمومی\n\nمتن عمومی بدون ادعای factual"
     assert captured["visual_brief"] == ""
 
 
@@ -596,17 +596,17 @@ def test_manual_web_delivery_import_rejects_missing_review_block(tmp_path):
         create_content_draft=lambda **kwargs: pytest.fail("invalid manual delivery was imported")
     )
     response = (
-        "[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+        "[[VITRIN_SELECTED_TOPIC_DRAFT]]\n"
         + json.dumps({
             "selected_topic": "موضوع عمومی",
             "title": "عنوان عمومی",
-            "body": "عنوان عمومی\\n\\nمتن عمومی",
+            "body": "عنوان عمومی\n\nمتن عمومی",
             "cta": "",
             "hashtags": [],
             "source_urls": [],
             "visual_brief": "",
         }, ensure_ascii=False)
-        + "\\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+        + "\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
     )
     artifact = tmp_path / "missing-review.md"
     artifact.write_text(response, encoding="utf-8")
