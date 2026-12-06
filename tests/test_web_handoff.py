@@ -743,7 +743,7 @@ def test_manual_handoff_rejects_claims_from_pages_not_in_bounded_prompt_context(
                 "reason": "شاهد ادعا در صفحه آمده است.",
             }],
             draft_title="گزارش شاخص",
-            draft_body="گزارش شاخص\\n\\n" + claim_text,
+            draft_body="گزارش شاخص\n\n" + claim_text,
         )
         with pytest.raises(ChatGPTWebHandoffError, match="دفتر شواهد"):
             handoff.deliver(mission_id, response)
