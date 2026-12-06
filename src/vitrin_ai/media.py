@@ -80,8 +80,10 @@ def _validate_mp4_container(payload: bytes) -> None:
         raise MediaValidationError("پایان ساختار MP4 با اندازه فایل سازگار نیست.")
     if b"ftyp" not in box_types[:4] or b"mdat" not in box_types:
         raise MediaValidationError("جعبه شناسایی یا داده رسانه‌ای MP4 پیدا نشد.")
-    if not ({b"moov", b"moof"} & set(box_types)):
-        raise MediaValidationError("ساختار MP4 فاقد جعبه فهرست یا قطعه رسانه‌ای است.")
+    if b"moov" not in box_types:
+        raise MediaValidationError(
+            "ساختار MP4 فاقد جعبه moov برای فراداده و فهرست ترک‌های رسانه است."
+        )
 
 
 def _validate_pdf_container(payload: bytes) -> None:
