@@ -430,13 +430,13 @@ def _extract_with_visual_brief(brief):
     payload = {
         "selected_topic": "موضوع",
         "title": "عنوان",
-        "body": "عنوان\\n\\nمتن عمومی پست",
+        "body": "عنوان\n\nمتن عمومی پست",
         "visual_brief": brief,
     }
     wrapped = (
-        "[[VITRIN_SELECTED_TOPIC_DRAFT]]\\n"
+        "[[VITRIN_SELECTED_TOPIC_DRAFT]]\n"
         + json.dumps(payload, ensure_ascii=False)
-        + "\\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+        + "\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
     )
     return extract_selected_topic_draft(wrapped)
 
@@ -457,9 +457,9 @@ def test_visual_brief_rejects_non_sequential_video_scene_numbers():
         ratio="9:16",
         dimensions="1080×1920 px",
         scenes=(
-            "\\n1) 0-2 ثانیه: نمایش مسئله"
-            "\\n3) 2-5 ثانیه: نمایش راه‌حل"
-            "\\n4) 5-8 ثانیه: پایان"
+            "\n1) 0-2 ثانیه: نمایش مسئله"
+            "\n3) 2-5 ثانیه: نمایش راه‌حل"
+            "\n4) 5-8 ثانیه: پایان"
         ),
         audio="صدای گفتار بدون موسیقی دارای حق نشر",
     )
@@ -473,9 +473,9 @@ def test_visual_brief_rejects_malformed_numbered_video_scene_lines():
         ratio="9:16",
         dimensions="1080×1920 px",
         scenes=(
-            "\\n1) 0-2 ثانیه: نمایش مسئله"
-            "\\n2) 2-5 ثانیه: نمایش راه‌حل"
-            "\\n3) 5-8: پایان بدون قالب زمان معتبر"
+            "\n1) 0-2 ثانیه: نمایش مسئله"
+            "\n2) 2-5 ثانیه: نمایش راه‌حل"
+            "\n3) 5-8: پایان بدون قالب زمان معتبر"
         ),
         audio="صدای گفتار بدون موسیقی دارای حق نشر",
     )
@@ -489,8 +489,8 @@ def test_visual_brief_bounds_video_audio_description_length():
         ratio="9:16",
         dimensions="1080×1920 px",
         scenes=(
-            "\\n1) 0-2 ثانیه: نمایش مسئله"
-            "\\n2) 2-5 ثانیه: نمایش راه‌حل"
+            "\n1) 0-2 ثانیه: نمایش مسئله"
+            "\n2) 2-5 ثانیه: نمایش راه‌حل"
         ),
         audio="ص" * 301,
     )
