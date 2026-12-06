@@ -397,6 +397,18 @@ def _validate_visual_brief(value: object, approved_copy: str) -> str:
         raise ValueError("در بریف رسانه URL خارجی قرار نده؛ منابع فقط در source_urls ثبت می‌شوند.")
 
     scenes_value = fields["نماها/فریم‌ها"]
+    brief_lines = brief.splitlines()
+    for line_index, line in enumerate(brief_lines):
+        label, separator, first_value = line.partition(":")
+        if separator and label.strip() == "نماها/فریم‌ها":
+            scene_parts = [first_value.strip()]
+            for following_line in brief_lines[line_index + 1:]:
+                following_label, following_separator, _ = following_line.partition(":")
+                if following_separator and following_label.strip() in labels:
+                    break
+                scene_parts.append(following_line.strip())
+            scenes_value = "\\n".join(part for part in scene_parts if part).strip()
+            break
     audio_value = fields.get("موسیقی/صدا", "")
     if audio_value and len(audio_value) > 300:
         raise ValueError("توضیح موسیقی/صدا نباید بیش از ۳۰۰ نویسه باشد.")
