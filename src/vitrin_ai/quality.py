@@ -280,8 +280,12 @@ def validate_semantic_review(
     review_content: str,
     ledger_content: str,
     page_records: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
+    *,
+    review_method: str = "alternate-production-model",
 ) -> dict[str, Any]:
-    """Validate claim verdicts and a second-model scan for material unlisted page claims."""
+    """Validate claim verdicts and a model review scan for material unlisted page claims."""
+    if review_method not in {"alternate-production-model", "same-model-self-review"}:
+        raise ValueError("روش بازبینی معنایی معتبر نیست.")
     ledger, ledger_error = _parse_claim_ledger(ledger_content)
     if ledger_error or ledger is None:
         return {
@@ -293,6 +297,7 @@ def validate_semantic_review(
             }],
             "semantic_entailment_verified": False,
             "owner_review_required": True,
+            "review_method": review_method,
         }
 
     expected_indices = {
@@ -320,6 +325,7 @@ def validate_semantic_review(
             "page_count": 0,
             "semantic_entailment_verified": False,
             "owner_review_required": True,
+            "review_method": review_method,
         }
 
     findings: list[dict[str, str]] = []
@@ -336,6 +342,7 @@ def validate_semantic_review(
             }],
             "semantic_entailment_verified": False,
             "owner_review_required": True,
+            "review_method": review_method,
         }
     open_at = review_content.index(_SEMANTIC_REVIEW_OPEN)
     start = open_at + len(_SEMANTIC_REVIEW_OPEN)
@@ -351,6 +358,7 @@ def validate_semantic_review(
             }],
             "semantic_entailment_verified": False,
             "owner_review_required": True,
+            "review_method": review_method,
         }
     try:
         payload = json.loads(review_content[start:end].strip())
@@ -501,7 +509,7 @@ def validate_semantic_review(
         "page_count": len(page_texts),
         "semantic_entailment_verified": False,
         "owner_review_required": True,
-        "review_method": "alternate-production-model",
+        "review_method": review_method,
     }
 
 
@@ -517,8 +525,12 @@ def validate_final_draft_review(
     page_records: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
     source_urls: list[str] | tuple[str, ...] = (),
     media_brief: str = "",
+    *,
+    review_method: str = "alternate-production-model",
 ) -> dict[str, Any]:
     """Check factual assertions in the final post and media brief against reviewed claims."""
+    if review_method not in {"alternate-production-model", "same-model-self-review"}:
+        raise ValueError("روش بازبینی متن نهایی معتبر نیست.")
     ledger, ledger_error = _parse_claim_ledger(ledger_content)
     if ledger_error or ledger is None:
         return {
@@ -530,6 +542,7 @@ def validate_final_draft_review(
             }],
             "semantic_entailment_verified": False,
             "owner_review_required": True,
+            "review_method": review_method,
         }
 
     page_texts: dict[str, str] = {}
@@ -753,5 +766,29 @@ def validate_final_draft_review(
         "page_count": len(page_texts),
         "semantic_entailment_verified": False,
         "owner_review_required": True,
-        "review_method": "alternate-production-model",
+        "review_method": review_method,
     }
+
+
+
+def extract_tagged_block(content: str, block_type: str) -> str:
+    """Extract exactly one supported evidence/review block from a larger AI response."""
+    markers = {
+        "claim_evidence": (_LEDGER_OPEN, _LEDGER_CLOSE),
+        "research_review": (_SEMANTIC_REVIEW_OPEN, _SEMANTIC_REVIEW_CLOSE),
+        "final_draft_review": (_DRAFT_REVIEW_OPEN, _DRAFT_REVIEW_CLOSE),
+    }
+    if block_type not in markers:
+        raise ValueError("نوع بلوک ساختاریافته پشتیبانی نمی‌شود.")
+    if not isinstance(content, str):
+        raise ValueError("پاسخ هوش مصنوعی متنی نیست.")
+    open_marker, close_marker = markers[block_type]
+    if content.count(open_marker) != 1 or content.count(close_marker) != 1:
+        raise ValueError(f"پاسخ باید دقیقاً یک بلوک {block_type} داشته باشد.")
+    open_at = content.index(open_marker)
+    start = open_at + len(open_marker)
+    end = content.index(close_marker)
+    close_end = end + len(close_marker)
+    if end <= start:
+        raise ValueError(f"ترتیب نشانگرهای بلوک {block_type} معتبر نیست.")
+    return content[open_at:close_end]

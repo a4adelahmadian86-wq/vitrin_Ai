@@ -37,7 +37,15 @@ from .channel_analytics import (
 from .eitaayar import EitaaYarClient, EitaaYarTokenStore, EitaaYarError, EitaaYarPreflightError
 from .media import detect_media_mime
 from .local_time import local_wall_time_to_aware
-from .quality import normalize_source_url, parse_claim_ledger, research_page_snapshot_sha256
+from .quality import (
+    normalize_source_url,
+    parse_claim_ledger,
+    research_page_snapshot_sha256,
+    extract_tagged_block,
+    validate_claim_evidence,
+    validate_semantic_review,
+    validate_final_draft_review,
+)
 
 
 CONTENT_QA_LABELS = {
@@ -1113,10 +1121,22 @@ class VitrinApp:
                 draft_note = f"\n\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
             except (OperationsError, OSError, KeyError, ValueError) as exc:
                 draft_note = f"\n\nذخیره در کتابخانه محتوا انجام نشد: {exc}"
+            if result.get("review_method") == "same-model-self-review":
+                draft_note += (
+                    "\n\nروش بازبینی: خودبازبینی همان مدل وب؛ این بررسی مستقل نیست "
+                    "و بازبینی مالک همچنان الزامی است."
+                )
             window.destroy()
             self.refresh_missions()
             self.refresh()
-            self.mission_status.configure(text="پاسخ سرویس وب ثبت شد؛ خروجی به‌صورت پیش‌نویس داخلی ذخیره شد.")
+            self.mission_status.configure(
+                text=(
+                    "پاسخ سرویس وب ثبت شد؛ خودبازبینی همان مدل انجام شده، "
+                    "اما راستی‌آزمایی مستقل نیست و بازبینی مالک لازم است."
+                    if result.get("review_method") == "same-model-self-review"
+                    else "پاسخ سرویس وب ثبت شد؛ خروجی به‌صورت پیش‌نویس داخلی ذخیره شد."
+                )
+            )
             messagebox.showinfo(
                 "خروجی ثبت شد",
                 f"فایل تحویل ذخیره شد:\n{result['artifact_path']}\n\nSHA-256: {result['artifact_sha256']}"
@@ -1663,10 +1683,20 @@ class VitrinApp:
                     sources.append(source_url)
 
         if supported_s02_urls is None:
-            # Manual ChatGPT Web handoff has no executor stage ledger; retain its
-            # existing membership check, but do not call it semantic verification.
-            sources.extend(item["url"] for item in research_sources)
-            sources.extend(item["url"] for item in research_pages)
+            # Manual web prompts include only the six newest search leads and two
+            # newest captured pages; revalidate against that exact bounded evidence set.
+            manual_sources = sorted(
+                research_sources,
+                key=lambda item: (str(item.get("collected_at", "")), str(item.get("url", ""))),
+                reverse=True,
+            )[:6]
+            manual_pages = sorted(
+                research_pages,
+                key=lambda item: (str(item.get("collected_at", "")), str(item.get("url", ""))),
+                reverse=True,
+            )[:2]
+            sources.extend(item["url"] for item in manual_sources)
+            sources.extend(item["url"] for item in manual_pages)
             known_sources = set(sources)
             unverified_sources = [
                 url for url in selected["source_urls"] if url not in known_sources
@@ -1698,6 +1728,62 @@ class VitrinApp:
             body = body.rstrip() + "\n\n" + "\n".join(extras)
         if len(body) > 4000:
             raise OperationsError("پیش‌نویس موضوع منتخب پس از افزودن CTA و هشتگ‌ها بیش از ۴۰۰۰ نویسه شد.")
+
+        if supported_s02_urls is None:
+            if result.get("review_method") != "same-model-self-review":
+                raise OperationsError(
+                    "روش خودبازبینی پاسخ وب ثبت نشده است؛ پیش‌نویس وارد کتابخانه نشد."
+                )
+            try:
+                ledger_block = extract_tagged_block(draft_source, "claim_evidence")
+                research_review_block = extract_tagged_block(draft_source, "research_review")
+                final_review_block = extract_tagged_block(draft_source, "final_draft_review")
+            except ValueError as exc:
+                raise OperationsError(
+                    "دفتر شواهد یا بلوک بازبینی در فایل تحویل کامل نیست؛ "
+                    "پیش‌نویس وارد کتابخانه نشد. "
+                    f"جزئیات: {exc}"
+                ) from exc
+            claim_evidence = validate_claim_evidence(
+                ledger_block, manual_sources, manual_pages
+            )
+            if claim_evidence["status"] == "blocked":
+                raise OperationsError(
+                    "دفتر شواهد پاسخ وب از کنترل منبع و نقل‌قول عبور نکرد؛ "
+                    "پیش‌نویس وارد کتابخانه نشد."
+                )
+            research_review = validate_semantic_review(
+                research_review_block,
+                ledger_block,
+                page_records=manual_pages,
+                review_method="same-model-self-review",
+            )
+            if research_review["status"] == "blocked":
+                raise OperationsError(
+                    "خودبازبینی ادعاهای تحقیق پاسخ وب معتبر نیست؛ پیش‌نویس وارد کتابخانه نشد."
+                )
+            final_review = validate_final_draft_review(
+                final_review_block,
+                body,
+                ledger_block,
+                page_records=manual_pages,
+                source_urls=selected["source_urls"],
+                media_brief=selected["visual_brief"],
+                review_method="same-model-self-review",
+            )
+            if final_review["status"] == "blocked":
+                raise OperationsError(
+                    "خودبازبینی ادعاهای متن نهایی یا بریف رسانه معتبر نیست؛ "
+                    "پیش‌نویس وارد کتابخانه نشد."
+                )
+            if (
+                result.get("claim_evidence_status") != claim_evidence["status"]
+                or result.get("research_review_status") != research_review["status"]
+                or result.get("final_draft_review_status") != final_review["status"]
+            ):
+                raise OperationsError(
+                    "وضعیت بازبینی ثبت‌شده با محتوای فایل تحویل سازگار نیست؛ پیش‌نویس وارد کتابخانه نشد."
+                )
 
         return self.operations.create_content_draft(
             title=selected["title"],

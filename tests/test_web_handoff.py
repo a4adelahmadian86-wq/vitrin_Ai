@@ -10,15 +10,27 @@ from vitrin_ai.store import Store
 from vitrin_ai.web_handoff import ChatGPTWebHandoff, ChatGPTWebHandoffError
 
 
-def structured_post_response(source_urls=None, heading="# نتیجه"):
+def structured_post_response(
+    source_urls=None,
+    heading="# نتیجه",
+    *,
+    claims=None,
+    research_reviews=None,
+    unlisted_claims=None,
+    assertions=None,
+    unmapped_assertions=None,
+    draft_title="آشنایی با کاربردهای هوش مصنوعی",
+    draft_body=None,
+    visual_brief=None,
+):
     payload = {
         "selected_topic": "آموزش کاربردی هوش مصنوعی",
-        "title": "۵ کاربرد هوش مصنوعی",
-        "body": "۵ کاربرد هوش مصنوعی\n\nمتن کامل پست با توضیح، CTA و هشتگ",
+        "title": draft_title,
+        "body": draft_body or draft_title + "\n\nمتن کامل پست با توضیح، CTA و هشتگ",
         "cta": "نظر خود را بنویسید",
         "hashtags": ["هوش_مصنوعی"],
         "source_urls": list(source_urls or []),
-        "visual_brief": (
+        "visual_brief": visual_brief if visual_brief is not None else (
             "نوع رسانه: تصویر ثابت\n"
             "هدف ارتباطی: معرفی کاربردهای عملی هوش مصنوعی\n"
             "سوژه اصلی: میز کار ساده با یک لپ‌تاپ و نمودارهای انتزاعی\n"
@@ -39,6 +51,27 @@ def structured_post_response(source_urls=None, heading="# نتیجه"):
         + "\n[[VITRIN_SELECTED_TOPIC_DRAFT]]\n"
         + json.dumps(payload, ensure_ascii=False)
         + "\n[[/VITRIN_SELECTED_TOPIC_DRAFT]]"
+        + "\n[[VITRIN_CLAIM_EVIDENCE]]\n"
+        + json.dumps({
+            "claims": list(claims or []),
+            "limitations": (
+                ["در نمونه آزمایشی ادعای factual بیرونی ثبت نشده است."]
+                if not claims else []
+            ),
+        }, ensure_ascii=False)
+        + "\n[[/VITRIN_CLAIM_EVIDENCE]]"
+        + "\n[[VITRIN_SEMANTIC_REVIEW]]\n"
+        + json.dumps({
+            "reviews": list(research_reviews or []),
+            "unlisted_claims": list(unlisted_claims or []),
+        }, ensure_ascii=False)
+        + "\n[[/VITRIN_SEMANTIC_REVIEW]]"
+        + "\n[[VITRIN_DRAFT_SEMANTIC_REVIEW]]\n"
+        + json.dumps({
+            "assertions": list(assertions or []),
+            "unmapped_assertions": list(unmapped_assertions or []),
+        }, ensure_ascii=False)
+        + "\n[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"
     )
 
 
@@ -406,6 +439,10 @@ def test_channel_content_handoff_includes_structured_draft_contract(tmp_path):
         assert "نوع رسانه" in prompt
         assert "ابعاد پیشنهادی فایل" in prompt
         assert "پرامپت آماده کپی" in prompt
+        assert "[[VITRIN_CLAIM_EVIDENCE]]" in prompt
+        assert "[[VITRIN_SEMANTIC_REVIEW]]" in prompt
+        assert "[[VITRIN_DRAFT_SEMANTIC_REVIEW]]" in prompt
+        assert "خودبازبینی همان مدل وب" in prompt
         assert "تولید دستی تصویر/ویدئو" in prompt
         assert "این فعلاً توسط کارفرما نبوده و خودمون فرضی ساختیم" in prompt
         assert "عنوان را دوباره تکرار نکن" in prompt
@@ -516,3 +553,226 @@ def test_channel_profile_editor_has_a_scrollable_body():
         and node.value.id == "ttk"
         for node in ast.walk(editor)
     )
+
+
+
+def test_manual_channel_handoff_requires_all_evidence_and_review_blocks(tmp_path):
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        handoff.prepare(mission_id)
+        response = structured_post_response().replace(
+            "[[VITRIN_DRAFT_SEMANTIC_REVIEW]]", ""
+        ).replace("[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]", "")
+        with pytest.raises(ChatGPTWebHandoffError, match="بلوک‌های بازبینی معنایی"):
+            handoff.deliver(mission_id, response)
+        assert manager.get(mission_id)["status"] == "waiting_for_web_response"
+    finally:
+        store.close()
+
+
+def test_manual_channel_handoff_validates_claims_against_pages_and_records_self_review(tmp_path):
+    from vitrin_ai.research import PageEvidence, SearchResult
+
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        url = "https://example.com/annual-report"
+        claim_text = "گزارش فروش در سال گذشته رشد ۱۲ درصدی را ثبت کرده است."
+        quote = "گزارش فروش در سال گذشته رشد ۱۲ درصدی را ثبت کرده است."
+        source = SearchResult(
+            query="گزارش فروش",
+            engine="duckduckgo",
+            title="گزارش سالانه",
+            url=url,
+            snippet="سرنخ جست‌وجوی ثبت‌شده",
+            collected_at="2026-12-06T04:00:00+00:00",
+        )
+        page = PageEvidence(
+            query=source.query,
+            engine=source.engine,
+            title=source.title,
+            url=url,
+            visible_text="خلاصه صفحه. " + quote + " جزئیات تکمیلی.",
+            collected_at=source.collected_at,
+        )
+        manager.save_research_sources(mission_id, [source])
+        manager.save_research_pages(mission_id, [page])
+        response = structured_post_response(
+            source_urls=[url],
+            claims=[{
+                "claim": claim_text,
+                "source_url": url,
+                "evidence_quote": quote,
+                "kind": "direct_observation",
+            }],
+            research_reviews=[{
+                "claim_index": 1,
+                "verdict": "supported",
+                "reason": "ادعا با نقل‌قول صفحه ثبت‌شده سازگار است.",
+            }],
+            assertions=[{
+                "assertion_index": 1,
+                "assertion": claim_text,
+                "claim_index": 1,
+                "verdict": "supported",
+                "reason": "عدد و بازه زمانی در شاهد صفحه آمده است.",
+            }],
+            draft_title="گزارش فروش سالانه",
+            draft_body="گزارش فروش سالانه\n\n" + claim_text,
+        )
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        handoff.prepare(mission_id)
+        result = handoff.deliver(mission_id, response)
+
+        assert result["claim_evidence_status"] == "traceable_review_required"
+        assert result["research_review_status"] == "model_supported_review_required"
+        assert result["final_draft_review_status"] == "draft_claims_supported_review_required"
+        assert result["review_method"] == "same-model-self-review"
+        assert manager.get(mission_id)["status"] == "completed"
+    finally:
+        store.close()
+
+
+def test_manual_channel_handoff_blocks_unsupported_research_claim(tmp_path):
+    from vitrin_ai.research import PageEvidence, SearchResult
+
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        url = "https://example.com/report"
+        claim_text = "گزارش یک شاخص را ثبت کرده است."
+        quote = "این گزارش شاخص نمونه را ثبت می‌کند."
+        source = SearchResult(
+            query="گزارش شاخص",
+            engine="duckduckgo",
+            title="گزارش",
+            url=url,
+            snippet="سرنخ ثبت‌شده",
+            collected_at="2026-12-06T04:00:00+00:00",
+        )
+        page = PageEvidence(
+            query=source.query,
+            engine=source.engine,
+            title=source.title,
+            url=url,
+            visible_text=quote,
+            collected_at=source.collected_at,
+        )
+        manager.save_research_sources(mission_id, [source])
+        manager.save_research_pages(mission_id, [page])
+        response = structured_post_response(
+            source_urls=[url],
+            claims=[{
+                "claim": claim_text,
+                "source_url": url,
+                "evidence_quote": quote,
+                "kind": "direct_observation",
+            }],
+            research_reviews=[{
+                "claim_index": 1,
+                "verdict": "unsupported",
+                "reason": "منبع برای این برداشت پشتیبانی کافی ندارد.",
+            }],
+            draft_title="گزارش شاخص",
+            draft_body="گزارش شاخص\n\n" + claim_text,
+        )
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        handoff.prepare(mission_id)
+        with pytest.raises(ChatGPTWebHandoffError, match="خودبازبینی ادعاهای تحقیق"):
+            handoff.deliver(mission_id, response)
+        assert manager.get(mission_id)["status"] == "waiting_for_web_response"
+    finally:
+        store.close()
+
+
+
+def test_manual_handoff_rejects_claims_from_pages_not_in_bounded_prompt_context(tmp_path):
+    from vitrin_ai.research import PageEvidence, SearchResult
+
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        records = []
+        for label, day in (("قدیمی", "01"), ("میانی", "02"), ("جدید", "03")):
+            url = f"https://example.com/page-{day}"
+            quote = f"متن دقیق صفحه {label} درباره یک شاخص"
+            source = SearchResult(
+                query="شاخص",
+                engine="duckduckgo",
+                title=f"سرنخ {label}",
+                url=url,
+                snippet=f"snippet {label}",
+                collected_at=f"2026-12-{day}T04:00:00+00:00",
+            )
+            page = PageEvidence(
+                query="شاخص",
+                engine="duckduckgo",
+                title=f"صفحه {label}",
+                url=url,
+                visible_text=quote,
+                collected_at=source.collected_at,
+            )
+            records.append((source, page, quote))
+        manager.save_research_sources(mission_id, [item[0] for item in records])
+        manager.save_research_pages(mission_id, [item[1] for item in records])
+
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        prompt = handoff.prepare(mission_id)
+        assert "متن دقیق صفحه قدیمی" not in prompt
+        assert "متن دقیق صفحه میانی" in prompt
+        assert "متن دقیق صفحه جدید" in prompt
+
+        old_source, _old_page, old_quote = records[0]
+        claim_text = "صفحه قدیمی یک شاخص را گزارش کرده است."
+        response = structured_post_response(
+            source_urls=[old_source.url],
+            claims=[{
+                "claim": claim_text,
+                "source_url": old_source.url,
+                "evidence_quote": old_quote,
+                "kind": "direct_observation",
+            }],
+            research_reviews=[{
+                "claim_index": 1,
+                "verdict": "supported",
+                "reason": "این متن در صفحه‌ای که مدل دیده ثبت شده است.",
+            }],
+            assertions=[{
+                "assertion_index": 1,
+                "assertion": claim_text,
+                "claim_index": 1,
+                "verdict": "supported",
+                "reason": "شاهد ادعا در صفحه آمده است.",
+            }],
+            draft_title="گزارش شاخص",
+            draft_body="گزارش شاخص\n\n" + claim_text,
+        )
+        with pytest.raises(ChatGPTWebHandoffError, match="دفتر شواهد"):
+            handoff.deliver(mission_id, response)
+        assert manager.get(mission_id)["status"] == "waiting_for_web_response"
+    finally:
+        store.close()
+
+
+
+def test_manual_handoff_refuses_to_truncate_research_evidence_before_review(tmp_path):
+    from vitrin_ai.research import SearchResult
+
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        sources = [
+            SearchResult(
+                query="موضوع",
+                engine="duckduckgo",
+                title=f"منبع {index}",
+                url=f"https://example.com/source-{index}",
+                snippet=(f"متن منبع {index} " * 500),
+                collected_at=f"2026-12-06T04:0{index}:00+00:00",
+            )
+            for index in range(6)
+        ]
+        manager.save_research_sources(mission_id, sources)
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        with pytest.raises(ChatGPTWebHandoffError, match="سقف ۱۸٬۰۰۰ نویسه"):
+            handoff.prepare(mission_id)
+        assert manager.get(mission_id)["status"] == "waiting_for_executor"
+    finally:
+        store.close()
