@@ -152,6 +152,35 @@ def test_timeout_is_not_retried_and_reported_ambiguous():
     assert opener.request is not None
 
 
+def test_http_server_error_after_send_is_reported_ambiguous_without_retry():
+    token = "bot123456:abcdefghijklmnop"
+    url = f"https://eitaayar.ir/api/{token}/sendMessage"
+    opener = FakeOpener(error=urllib.error.HTTPError(url, 503, "service unavailable", {}, io.BytesIO()))
+    with pytest.raises(EitaaYarError, match="نتیجه نامشخص.*تکرار نکن"):
+        EitaaYarClient(token, opener=opener).send_message("my_channel", "متن")
+    assert opener.request is not None
+
+
+def test_http_client_error_is_reported_as_rejected_not_ambiguous():
+    token = "bot123456:abcdefghijklmnop"
+    url = f"https://eitaayar.ir/api/{token}/sendMessage"
+    opener = FakeOpener(error=urllib.error.HTTPError(url, 400, "bad request", {}, io.BytesIO()))
+    with pytest.raises(EitaaYarError, match="درخواست را نپذیرفت"):
+        EitaaYarClient(token, opener=opener).send_message("my_channel", "متن")
+    assert opener.request is not None
+
+
+def test_http_server_error_during_file_send_is_reported_ambiguous_without_retry(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    url = f"https://eitaayar.ir/api/{token}/sendFile"
+    source = tmp_path / "cover.png"
+    source.write_bytes(_png_bytes())
+    opener = FakeOpener(error=urllib.error.HTTPError(url, 502, "bad gateway", {}, io.BytesIO()))
+    with pytest.raises(EitaaYarError, match="نتیجه نامشخص.*تکرار نکن"):
+        EitaaYarClient(token, opener=opener).send_file("my_channel", source)
+    assert opener.request is not None
+
+
 def test_redirect_is_not_followed():
     opener = FakeOpener(error=urllib.error.URLError("redirect refused"))
     client = EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener)
