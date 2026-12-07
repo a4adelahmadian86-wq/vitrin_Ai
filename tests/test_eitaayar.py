@@ -117,6 +117,19 @@ def test_send_message_form_encodes_channel_and_verifies_response():
     assert b"%D8%B3%D9%84%D8%A7" in opener.request.data
 
 
+def test_send_message_requires_documented_message_id_after_network_response():
+    token = "bot123456:abcdefghijklmnop"
+    for result in (
+        {"chat": {"id": -10, "username": "my_channel", "type": "public"}, "text": "سلام"},
+        {"message_id": None, "chat": {"id": -10, "username": "my_channel", "type": "public"}, "text": "سلام"},
+        {"message_id": 0, "chat": {"id": -10, "username": "my_channel", "type": "public"}, "text": "سلام"},
+    ):
+        opener = FakeOpener(response({"ok": True, "result": result}, "sendMessage"))
+        with pytest.raises(EitaaYarError, match="نتیجه انتشار نامشخص"):
+            EitaaYarClient(token, opener=opener).send_message("my_channel", "سلام")
+        assert opener.request is not None
+
+
 def test_send_message_rejects_non_success_and_text_mismatch():
     opener = FakeOpener(response({"ok": False, "description": "denied"}, "sendMessage"))
     client = EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener)
@@ -252,6 +265,21 @@ def test_send_message_rejects_private_or_mismatched_destination():
         }, "sendMessage"))
         with pytest.raises(EitaaYarError, match="کانال عمومی"):
             EitaaYarClient(token, opener=opener).send_message("my_channel", "سلام")
+
+
+def test_send_file_requires_documented_message_id_after_network_response(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    url = f"https://eitaayar.ir/api/{token}/sendFile"
+    source = tmp_path / "cover.png"
+    source.write_bytes(_png_bytes())
+    for result in (
+        {"chat": {"id": -10, "username": "my_channel", "type": "public"}, "caption": "کپشن"},
+        {"message_id": "", "chat": {"id": -10, "username": "my_channel", "type": "public"}, "caption": "کپشن"},
+    ):
+        opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": result}).encode(), url))
+        with pytest.raises(EitaaYarError, match="نتیجه انتشار نامشخص"):
+            EitaaYarClient(token, opener=opener).send_file("my_channel", source, caption="کپشن")
+        assert opener.request is not None
 
 
 def test_send_file_rejects_private_destination(tmp_path):
