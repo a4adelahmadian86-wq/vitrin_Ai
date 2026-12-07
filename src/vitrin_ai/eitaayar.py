@@ -123,6 +123,11 @@ class EitaaYarClient:
                     raise EitaaYarError("تغییرمسیر API ایتایار رد شد.")
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
         except urllib.error.HTTPError as exc:
+            if 500 <= exc.code <= 599:
+                raise EitaaYarError(
+                    f"سرور ایتایار خطای HTTP {exc.code} برگرداند؛ ممکن است عملیات پیش از خطا انجام شده باشد. "
+                    "نتیجه نامشخص است؛ کانال را دستی بررسی کن و درخواست را تکرار نکن."
+                ) from None
             raise EitaaYarError(f"API ایتایار درخواست را نپذیرفت (HTTP {exc.code}).") from None
         except (urllib.error.URLError, TimeoutError, OSError):
             raise EitaaYarError(
@@ -268,6 +273,11 @@ class EitaaYarClient:
                     raise EitaaYarError("تغییرمسیر API ایتایار رد شد.")
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
         except urllib.error.HTTPError as exc:
+            if 500 <= exc.code <= 599:
+                raise EitaaYarError(
+                    f"سرور ایتایار هنگام ارسال فایل خطای HTTP {exc.code} برگرداند؛ ممکن است فایل دریافت شده باشد. "
+                    "نتیجه نامشخص است؛ کانال را دستی بررسی کن و درخواست را تکرار نکن."
+                ) from None
             raise EitaaYarError(f"API ایتایار ارسال فایل را نپذیرفت (HTTP {exc.code}).") from None
         except (urllib.error.URLError, TimeoutError, OSError):
             raise EitaaYarError(
