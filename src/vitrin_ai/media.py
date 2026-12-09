@@ -145,7 +145,7 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
         limit = min(len(payload), current_offset + max_section_bytes)
         if not payload.startswith(b"xref", current_offset):
             raise MediaValidationError(
-                "xref-stream یا قالب cross-reference پشتیبانی‌نشده است؛ فقط جدول xref کامل پذیرفته می‌شود."
+                "نشانی startxref به جدول xref کلاسیک اشاره نمی‌کند؛ xref-stream یا قالب cross-reference پشتیبانی‌نشده است."
             )
         if current_offset + 4 >= limit or payload[current_offset + 4:current_offset + 5] not in {
             b" ", b"\t", b"\r", b"\n"
@@ -193,7 +193,7 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
                         or int(header.group(2)) != generation
                     ):
                         raise MediaValidationError(
-                            "نشانی مدخل فعال باید دقیقاً ابتدای سرآیند شیء و مطابق شماره و نسل آن باشد."
+                            "نشانی مدخل فعال باید دقیقاً ابتدای سرآیند شیء و مطابق شماره شیء یا نسل اعلام‌شده باشد."
                         )
 
         if not saw_trailer:
