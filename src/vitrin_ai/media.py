@@ -131,14 +131,20 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
     saw_trailer = False
 
     def read_line(position: int) -> tuple[bytes, int]:
-        end = payload.find(b"\n", position, min(limit, position + 256))
-        if end < 0:
+        line_limit = min(limit, position + 256)
+        lf = payload.find(b"\\n", position, line_limit)
+        cr = payload.find(b"\\r", position, line_limit)
+        endings = [value for value in (lf, cr) if value >= 0]
+        if not endings:
             raise MediaValidationError("سطر جدول xref در PDF ناقص یا بیش از حد بلند است.")
+        end = min(endings)
         line = payload[position:end]
-        if line.endswith(b"\r"):
-            line = line[:-1]
-        return line, end + 1
+        next_position = end + 1
+        if payload[end:end + 2] == b"\\r\\n":
+            next_position = end + 2
+        return line, next_position
 
+    entries_by_number: dict[int, tuple[int, bytes]] = {}
     while cursor < limit:
         line, cursor = read_line(cursor)
         stripped = line.strip(b"\x00\x09\x0c\x20")
@@ -161,9 +167,14 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
             if entry is None:
                 raise MediaValidationError("یکی از مدخل‌های ثابت‌عرض جدول xref در PDF خراب است.")
             object_offset = int(entry.group(1))
+            generation = int(entry.group(2))
+            object_number = first_object + _
+            if object_number in entries_by_number:
+                raise MediaValidationError("بازه‌های زیرجدول جدول xref در PDF هم‌پوشانی دارند.")
+            entries_by_number[object_number] = (generation, entry.group(3))
             if entry.group(3) == b"n":
                 if object_offset >= len(payload) or not re.match(
-                    rb"\s*\d+\s+\d+\s+obj\b",
+                    rb"\\s*\\d+\\s+\\d+\\s+obj\\b",
                     payload[object_offset:object_offset + 64],
                 ):
                     raise MediaValidationError("نشانی یکی از اشیای فعال جدول xref خارج از شیء معتبر است.")
@@ -177,14 +188,24 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
     if dictionary_start < 0 or dictionary_end < 0:
         raise MediaValidationError("دیکشنری trailer جدول xref در PDF ناقص است.")
     trailer = trailer_window[dictionary_start:dictionary_end + 2]
-    size_match = re.search(rb"/Size\s+(\d+)\b", trailer)
-    root_match = re.search(rb"/Root\s+\d+\s+\d+\s+R\b", trailer)
+    size_match = re.search(rb"/Size\\s+(\\d+)\\b", trailer)
+    root_match = re.search(rb"/Root\\s+(\\d+)\\s+(\\d+)\\s+R\\b", trailer)
+    root_is_active = False
+    if root_match is not None:
+        root_number, root_generation = (int(value) for value in root_match.groups())
+        root_entry = entries_by_number.get(root_number)
+        root_is_active = (
+            root_entry is not None
+            and root_entry[0] == root_generation
+            and root_entry[1] == b"n"
+        )
     if (
         size_match is None
         or int(size_match.group(1)) <= highest_object_number
-        or root_match is None
+        or not root_is_active
     ):
         raise MediaValidationError("مقادیر /Size یا /Root در trailer جدول xref معتبر نیستند.")
+
 
 def validate_media_payload(
     filename: str | Path, payload: bytes, *, expected_mime: str | None = None

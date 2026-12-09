@@ -157,6 +157,45 @@ def test_validate_media_payload_rejects_malformed_pdf_xref_tables(xref_body):
     with pytest.raises(MediaValidationError):
         validate_media_payload("malformed-xref.pdf", payload)
 
+@pytest.mark.parametrize("eol", [b"\\n", b"\\r", b"\\r\\n"])
+def test_validate_media_payload_accepts_pdf_xref_line_endings(eol):
+    from vitrin_ai.media import validate_media_payload
+
+    header = b"%PDF-1.7" + eol
+    catalog = b"1 0 obj" + eol + b"<< /Type /Catalog >>" + eol + b"endobj" + eol
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref" + eol + b"0 2" + eol
+        + b"0000000000 65535 f " + eol
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n " + eol
+    )
+    trailer = (
+        b"trailer" + eol + b"<< /Size 2 /Root 1 0 R >>" + eol
+        + b"startxref" + eol + str(xref_offset).encode("ascii")
+        + eol + b"%%EOF" + eol
+    )
+    assert validate_media_payload("line-endings.pdf", header + catalog + xref + trailer) == "application/pdf"
+
+
+def test_validate_media_payload_rejects_pdf_trailer_root_not_present_as_active_xref_entry():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\\n"
+    catalog = b"1 0 obj\\n<< /Type /Catalog >>\\nendobj\\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\\n0 2\\n"
+        + b"0000000000 65535 f \\n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \\n"
+    )
+    trailer = (
+        b"trailer\\n<< /Size 2 /Root 0 65535 R >>\\nstartxref\\n"
+        + str(xref_offset).encode("ascii") + b"\\n%%EOF\\n"
+    )
+    with pytest.raises(MediaValidationError, match="/Root"):
+        validate_media_payload("bad-root.pdf", header + catalog + xref + trailer)
+
+
 def test_validate_media_payload_rejects_pdf_startxref_pointing_to_non_xref_object():
     from vitrin_ai.media import MediaValidationError, validate_media_payload
 
