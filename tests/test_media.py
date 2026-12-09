@@ -287,14 +287,14 @@ def test_validate_media_payload_rejects_pdf_startxref_pointing_to_non_xref_objec
 def test_validate_media_payload_rejects_unvalidated_pdf_xref_stream_target():
     from vitrin_ai.media import MediaValidationError, validate_media_payload
 
-    header = b"%PDF-1.7\\n"
+    header = b"%PDF-1.7\n"
     xref_stream = (
-        b"1 0 obj\\n<< /Type /XRef /Size 1 /W [1 2 1] >>\\n"
-        b"stream\\n\\x00\\x00\\xff\\nendstream\\nendobj\\n"
+        b"1 0 obj\n<< /Type /XRef /Size 1 /W [1 2 1] >>\n"
+        b"stream\n\x00\x00\xff\nendstream\nendobj\n"
     )
     payload = (
         header + xref_stream
-        + b"startxref\\n" + str(len(header)).encode("ascii") + b"\\n%%EOF\\n"
+        + b"startxref\n" + str(len(header)).encode("ascii") + b"\n%%EOF\n"
     )
     with pytest.raises(MediaValidationError, match="xref-stream"):
         validate_media_payload("xref-stream.pdf", payload)
