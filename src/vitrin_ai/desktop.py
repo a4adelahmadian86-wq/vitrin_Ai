@@ -1806,7 +1806,7 @@ class VitrinApp:
         )
         ttk.Label(
             window,
-            text="خروجی مأموریت‌ها پس از بررسی هش فایل به‌صورت پیش‌نویس محلی ذخیره می‌شود. ویرایش، تاریخچه نسخه و چک‌لیست QA ثبت می‌شود. انتشار زمان‌بندی‌شده فقط پس از QA کامل و تأیید جداگانه و صریح مالک فعال می‌شود؛ برای اجرای آن ویترین باید در زمان مقرر باز و آنلاین باشد. هیچ زمان‌بندی بدون تأیید شما منتشر نمی‌شود.",
+            text="خروجی مأموریت‌ها پس از بررسی هش فایل به‌صورت پیش‌نویس محلی ذخیره می‌شود. ویرایش، تاریخچه نسخه و چک‌لیست QA ثبت می‌شود. پیش‌نویس‌های تولیدشده با هوش مصنوعی پس از کنترل خودکار شواهد به مرحله بازبینی نهایی مالک می‌رسند؛ نیازی به چک‌لیست دستی جداگانه نیست. پیش‌نویس‌های دستی همچنان به QA نیاز دارند. تأیید انتشار، تصمیم نهایی مالک است؛ برای اجرای زمان‌بندی، ویترین باید در موعد مقرر باز و آنلاین باشد.",
             style="Muted.TLabel", justify="right", wraplength=1060,
         ).pack(anchor="e", padx=18, pady=(0, 12))
         body = ttk.Frame(window)
@@ -2093,9 +2093,11 @@ class VitrinApp:
             except OperationsError as exc:
                 messagebox.showerror("بازبینی ادعاها منقضی شده است", str(exc), parent=window)
                 return
-            if draft["qa_status"] != "passed":
+            if not self.operations.content_is_ready_for_owner_approval(draft):
                 messagebox.showwarning(
-                    "QA لازم است", "برای برنامه‌ریزی انتشار، ابتدا همه معیارهای QA باید تأیید شوند.",
+                    "بازبینی لازم است",
+                    "برای ادامه، پیش‌نویس باید از بازبینی خودکار ادعاها عبور کرده باشد "
+                    "یا چک‌لیست دستی QA آن کامل شده باشد.",
                     parent=window,
                 )
                 return
@@ -2131,7 +2133,7 @@ class VitrinApp:
             ttk.Entry(dialog, textvariable=time_var, justify="right").pack(fill="x", padx=16, pady=(4, 10))
             ttk.Label(
                 dialog,
-                text="با تأیید نهایی، همین متن و رسانه در موعد مقرر منتشر می‌شود. ویترین باید باز و آنلاین باشد؛ "
+                text="با تأیید نهایی، همین متن و رسانه در موعد مقرر منتشر می‌شود؛ این همان تأیید نهایی مالک است. بازبینی مدل مستقل از خود مدل نیست؛ صحت منابع، حقوق رسانه و رضایت اشخاص را در همین مرحله بررسی کن. ویترین باید باز و آنلاین باشد؛ "
                      "اگر بیش از ۱۵ دقیقه از موعد بگذرد، انتشار خودکار متوقف می‌شود.",
                 style="Muted.TLabel", wraplength=430, justify="right",
             ).pack(anchor="e", padx=16, pady=4)
@@ -2390,10 +2392,11 @@ class VitrinApp:
             if not selected_id["value"]:
                 return
             draft = self.operations.get_content_draft(selected_id["value"])
-            if not draft or draft["qa_status"] != "passed":
+            if not self.operations.content_is_ready_for_owner_approval(draft):
                 messagebox.showwarning(
-                    "کنترل کیفیت لازم است",
-                    "برای ارسال به کانال، ابتدا همه موارد چک‌لیست QA را تأیید کن.",
+                    "بازبینی لازم است",
+                    "برای ارسال، پیش‌نویس باید از بازبینی خودکار ادعاها عبور کرده باشد "
+                    "یا چک‌لیست دستی QA آن کامل شده باشد.",
                     parent=window,
                 )
                 return
@@ -4059,7 +4062,10 @@ class VitrinApp:
             approved_hashes = sorted(asset["sha256"] for asset in approved_assets)
             matching_drafts = []
             for draft in self.operations.list_content_drafts():
-                if draft["body"] != item["message"] or draft["qa_status"] != "passed":
+                if (
+                    draft["body"] != item["message"]
+                    or not self.operations.content_is_ready_for_owner_approval(draft)
+                ):
                     continue
                 current_assets = self.operations.list_content_assets(draft["id"])
                 if sorted(asset["sha256"] for asset in current_assets) != approved_hashes:
@@ -4199,8 +4205,8 @@ class VitrinApp:
             return
         try:
             configured_channel = self._require_verified_eitaayar_channel(item["destination"])
-            if item["qa_status"] != "passed":
-                raise EitaaYarError("وضعیت QA دیگر موفق نیست.")
+            if not self.operations.content_is_ready_for_owner_approval(item):
+                raise EitaaYarError("بازبینی محتوا پس از تأیید دیگر معتبر نیست.")
             self.operations.validate_content_disclosure(item["content_id"])
             self.operations.validate_content_claim_review(item["content_id"])
             body_digest = hashlib.sha256(item["body"].encode("utf-8")).hexdigest()

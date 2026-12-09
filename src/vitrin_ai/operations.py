@@ -920,11 +920,12 @@ class BusinessOperations:
         self.db.execute(
             """INSERT INTO content_drafts
                (id,title,body,channel,sources_json,visual_brief,claim_review_required,
-                claim_review_sha256,created_at,updated_at)
-               VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                claim_review_sha256,qa_status,created_at,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
             (content_id, normalized_title, normalized_body, channel.strip(),
              json.dumps(normalized_sources, ensure_ascii=False), normalized_visual_brief,
-             int(claim_reviewed), claim_review_sha256, now, now),
+             int(claim_reviewed), claim_review_sha256,
+             "needs_review" if claim_reviewed else "draft", now, now),
         )
         self._event(
             "content_draft.created", content_id,
@@ -935,7 +936,10 @@ class BusinessOperations:
     def _invalidate_content_qa_for_media_change(self, content_id: str, detail: str) -> None:
         now = utc_now()
         cursor = self.db.execute(
-            "UPDATE content_drafts SET qa_status='draft',updated_at=? WHERE id=? AND qa_status<>'draft'",
+            """UPDATE content_drafts
+               SET qa_status=CASE WHEN claim_review_required=1 THEN 'needs_review' ELSE 'draft' END,
+                   updated_at=?
+               WHERE id=? AND qa_status<>'draft'""",
             (now, content_id),
         )
         if cursor.rowcount:
@@ -1076,6 +1080,18 @@ class BusinessOperations:
         item["sources"] = json.loads(item.pop("sources_json"))
         return item
 
+    @staticmethod
+    def content_is_ready_for_owner_approval(draft: dict[str, Any] | None) -> bool:
+        """Allow a final owner decision after AI preflight, without a separate manual QA gate."""
+        if not isinstance(draft, dict):
+            return False
+        if draft.get("qa_status") == "passed":
+            return True
+        return (
+            draft.get("qa_status") == "needs_review"
+            and draft.get("claim_review_required") == 1
+        )
+
     def validate_content_disclosure(self, content_id: str) -> None:
         draft = self.get_content_draft(content_id)
         if draft is None:
@@ -1205,8 +1221,11 @@ class BusinessOperations:
             raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
         self.validate_content_disclosure(content_id)
         self.validate_content_claim_review(content_id)
-        if draft["qa_status"] != "passed":
-            raise OperationsError("برنامه‌ریزی انتشار فقط برای محتوای دارای QA کامل و موفق مجاز است.")
+        if not self.content_is_ready_for_owner_approval(draft):
+            raise OperationsError(
+                "برای برنامه‌ریزی، پیش‌نویس باید از بازبینی خودکار ادعاها عبور کرده باشد "
+                "یا چک‌لیست دستی QA آن کامل شده باشد."
+            )
         if owner_confirmed is not True:
             raise OperationsError("ثبت زمان انتشار نیازمند تأیید صریح مالک است.")
         if not isinstance(scheduled_at, str):
