@@ -3986,6 +3986,11 @@ class VitrinApp:
                     or not self.operations.content_is_ready_for_owner_approval(draft)
                 ):
                     continue
+                try:
+                    self.operations.validate_content_disclosure(draft["id"])
+                    self.operations.validate_content_claim_review(draft["id"])
+                except OperationsError:
+                    continue
                 current_assets = self.operations.list_content_assets(draft["id"])
                 if sorted(asset["sha256"] for asset in current_assets) != approved_hashes:
                     continue
