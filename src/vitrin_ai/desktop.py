@@ -1872,10 +1872,12 @@ class VitrinApp:
             labels = {"draft": "پیش‌نویس", "needs_review": "نیازمند بازبینی",
                       "passed": "QA موفق", "blocked": "مسدود"}
             for item in self.operations.list_content_drafts():
+                qa_label = labels.get(item["qa_status"], item["qa_status"])
+                if item["qa_status"] == "needs_review" and item.get("claim_review_required") == 1:
+                    qa_label = "آماده تأیید نهایی مالک"
                 tree.insert(
                     "", "end", iid=item["id"], text=item["title"],
-                    values=(labels.get(item["qa_status"], item["qa_status"]),
-                            item["updated_at"][:16]),
+                    values=(qa_label, item["updated_at"][:16]),
                 )
             if select_id and tree.exists(select_id):
                 tree.selection_set(select_id)
@@ -2384,7 +2386,7 @@ class VitrinApp:
                    style="Accent.TButton").pack(anchor="e", pady=(4, 4))
         controls = ttk.Frame(right)
         controls.pack(fill="x", pady=4)
-        ttk.Button(controls, text="QA دستی (اختیاری)", command=run_qa).pack(side="right", padx=4)
+        ttk.Button(controls, text="QA دستی", command=run_qa).pack(side="right", padx=4)
         ttk.Button(controls, text="تاریخچه نسخه‌ها", command=show_revision_history).pack(side="right", padx=4)
         ttk.Button(controls, text="افزودن به تقویم", command=plan_schedule).pack(side="right", padx=4)
         ttk.Button(controls, text="افزودن رسانه", command=add_media).pack(side="right", padx=4)
@@ -3975,7 +3977,8 @@ class VitrinApp:
             )
             for draft in self.operations.list_content_drafts():
                 if (
-                    draft["body"] != item["message"]
+                    draft["channel"] != "eitaa"
+                    or draft["body"] != item["message"]
                     or not self.operations.content_is_ready_for_owner_approval(draft)
                 ):
                     continue
@@ -3984,9 +3987,10 @@ class VitrinApp:
                     continue
                 if all(self.operations.verify_content_asset(asset) for asset in current_assets):
                     publication_drafts.append(draft)
-            source_urls = sorted({
-                url for draft in publication_drafts for url in draft.get("sources", [])
-            })
+            source_urls = (
+                sorted(set(publication_drafts[0].get("sources", [])))
+                if len(publication_drafts) == 1 else []
+            )
             if source_urls:
                 ttk.Label(
                     body,
@@ -3999,8 +4003,11 @@ class VitrinApp:
                 "حقوق استفاده از رسانه و رضایت اشخاص با مالک است. "
                 "API ایتایار پیش از ارسال متد رسمی getChat برای راستی‌آزمایی کانال ندارد؛ شناسه مقصد را با پنل ایتایار تطبیق بده."
             )
-            if not publication_drafts:
-                approval_note += " پیش‌نویس منطبق و قابل انتشار پیدا نشد؛ دکمه تأیید غیرفعال خواهد بود."
+            if len(publication_drafts) != 1:
+                approval_note += (
+                    " پیش‌نویس یکتای منطبق با متن و رسانه پیدا نشد؛ "
+                    "تا رفع ابهام دکمه تأیید غیرفعال خواهد بود."
+                )
             if item.get("attachments"):
                 approval_note += (
                     " بایت‌های فایل اصلی پیش از بارگذاری با هش نمایش‌داده‌شده تطبیق داده می‌شود؛ "
@@ -4021,7 +4028,7 @@ class VitrinApp:
             command=lambda: self._popup_decide(item["id"], "approved", window),
         )
         approve_button.pack(side="right", padx=4)
-        if str(item["destination"]).startswith("eitaayar:") and not publication_drafts:
+        if str(item["destination"]).startswith("eitaayar:") and len(publication_drafts) != 1:
             approve_button.configure(state="disabled")
         ttk.Button(controls, text="رد درخواست",
                    command=lambda: self._popup_decide(item["id"], "rejected", window)).pack(side="right", padx=4)
@@ -4111,12 +4118,11 @@ class VitrinApp:
                 if all(self.operations.verify_content_asset(asset) for asset in current_assets):
                     self.operations.validate_content_disclosure(draft["id"])
                     matching_drafts.append(draft)
-            if not matching_drafts:
+            if len(matching_drafts) != 1:
                 raise EitaaYarError(
-                    "نسخه دقیق متن و رسانه دیگر در کتابخانه با وضعیت QA موفق وجود ندارد؛ ارسال مسدود شد."
+                    "باید دقیقاً یک پیش‌نویس ایتای منطبق با متن و رسانه تأییدشده وجود داشته باشد؛ ارسال مسدود شد."
                 )
-            for matching_draft in matching_drafts:
-                self.operations.validate_content_claim_review(matching_draft["id"])
+            self.operations.validate_content_claim_review(matching_drafts[0]["id"])
             token = self.eitaayar_token_store.load()
             # Persist the one-shot marker before starting network I/O. If the
             # process stops or the result becomes ambiguous, this approval can
