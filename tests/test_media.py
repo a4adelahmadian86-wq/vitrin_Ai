@@ -542,6 +542,7 @@ def test_pdf_xref_rejects_unsupported_hybrid_xref_stream_reference():
         b"/Info << /Root 1 0 R >>",
         b"% /Root 1 0 R\n",
         b"/Root 1 0 R /Root 1 0 R",
+        b"/Root 1 0 R /R#6fot 1 0 R",
     ],
 )
 def test_pdf_xref_does_not_accept_root_tokens_inside_comments_strings_or_duplicates(trailer_extra):
