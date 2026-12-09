@@ -245,6 +245,7 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
     visited: set[int] = set()
     first_entries: dict[int, tuple[int, bytes]] = {}
     latest_root: tuple[int, int] | None = None
+    latest_size: int | None = None
     current_offset = xref_offset
     sections = 0
 
@@ -346,6 +347,10 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
         size = int(size_value[1])
         if size <= highest_object_number or size > 2**31:
             raise MediaValidationError("مقدار /Size در trailer جدول xref معتبر نیست.")
+        if latest_size is None:
+            latest_size = size
+        elif size > latest_size:
+            raise MediaValidationError("مقدار /Size در revision قبلی از /Size نسخه جدیدتر بیشتر است.")
         if root_value is None or root_value[0] != "reference":
             raise MediaValidationError("مقدار /Root در trailer جدول xref وجود ندارد یا معتبر نیست.")
         root_match_value = root_value[1]
@@ -367,6 +372,8 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
     if latest_root is None:
         raise MediaValidationError("هیچ ارجاع /Root معتبری در زنجیره trailerهای PDF پیدا نشد.")
     root_number, root_generation = latest_root
+    if latest_size is None or root_number >= latest_size:
+        raise MediaValidationError("شماره شیء /Root خارج از محدوده /Size نسخه نهایی PDF است.")
     root_entry = first_entries.get(root_number)
     if root_entry is None or root_entry != (root_generation, b"n"):
         raise MediaValidationError("شیء /Root در زنجیره xref به‌عنوان شیء فعال با نسل صحیح ثبت نشده است.")

@@ -524,3 +524,32 @@ def test_pdf_xref_trailer_parser_accepts_id_array_and_other_indirect_references(
         + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
     )
     assert validate_media_payload("trailer-id-array.pdf", payload) == "application/pdf"
+
+
+def test_pdf_xref_rejects_latest_size_smaller_than_previous_revision_size():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    info = b"2 0 obj\n<< /Producer (test) >>\nendobj\n"
+    old_xref_offset = len(header) + len(catalog) + len(info)
+    old_xref = (
+        b"xref\n0 3\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + f"{len(header) + len(catalog):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 3 /Root 1 0 R >>\n"
+    )
+    old_revision = header + catalog + info + old_xref
+    extra = b"3 0 obj\n<< /Producer (new) >>\nendobj\n"
+    new_xref_offset = len(old_revision) + len(extra)
+    new_xref = (
+        b"xref\n0 1\n0000000000 65535 f \n"
+        + b"trailer\n<< /Size 2 /Root 1 0 R /Prev "
+        + str(old_xref_offset).encode("ascii") + b" >>\n"
+    )
+    payload = (
+        old_revision + extra + new_xref
+        + b"startxref\n" + str(new_xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="/Size"):
+        validate_media_payload("shrinking-size.pdf", payload)
