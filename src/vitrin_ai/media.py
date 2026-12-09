@@ -109,6 +109,131 @@ def _validate_pdf_container(payload: bytes) -> None:
     _validate_pdf_xref_table(payload, xref_offset)
 
 
+def _parse_pdf_trailer_dictionary(data: bytes) -> list[tuple[bytes, tuple[str, object]]]:
+    """Parse a bounded PDF dictionary, ignoring names inside strings, comments and nested values."""
+    whitespace = b"\x00\x09\x0a\x0c\x0d\x20"
+    delimiters = b"()<>[]{}/%"
+    budget = [0]
+
+    def skip_space_comments(position: int) -> int:
+        while position < len(data):
+            byte = data[position:position + 1]
+            if byte in (b"\x00", b"\x09", b"\x0a", b"\x0c", b"\x0d", b"\x20"):
+                position += 1
+                continue
+            if byte == b"%":
+                while position < len(data) and data[position:position + 1] not in (b"\r", b"\n"):
+                    position += 1
+                continue
+            break
+        return position
+
+    def read_name(position: int) -> tuple[bytes, int]:
+        if data[position:position + 1] != b"/":
+            raise MediaValidationError("کلید دیکشنری trailer در PDF نامعتبر است.")
+        end = position + 1
+        while end < len(data):
+            byte = data[end:end + 1]
+            if byte in whitespace or byte in delimiters:
+                break
+            end += 1
+        if end == position + 1:
+            raise MediaValidationError("نام خالی در دیکشنری trailer PDF مجاز نیست.")
+        return data[position + 1:end], end
+
+    def read_regular(position: int) -> tuple[bytes, int]:
+        end = position
+        while end < len(data):
+            byte = data[end:end + 1]
+            if byte in whitespace or byte in delimiters:
+                break
+            end += 1
+        if end == position:
+            raise MediaValidationError("توکن نامعتبر در دیکشنری trailer PDF دیده شد.")
+        return data[position:end], end
+
+    def parse_object(position: int, depth: int = 0) -> tuple[tuple[str, object], int]:
+        budget[0] += 1
+        if budget[0] > 2048 or depth > 24:
+            raise MediaValidationError("دیکشنری trailer PDF بیش از حد پیچیده است.")
+        position = skip_space_comments(position)
+        if position >= len(data):
+            raise MediaValidationError("مقدار دیکشنری trailer PDF ناقص است.")
+
+        if data.startswith(b"<<", position):
+            position += 2
+            entries: list[tuple[bytes, tuple[str, object]]] = []
+            while True:
+                position = skip_space_comments(position)
+                if data.startswith(b">>", position):
+                    return ("dictionary", entries), position + 2
+                if position >= len(data) or data[position:position + 1] != b"/":
+                    raise MediaValidationError("ساختار دیکشنری تو در تو در trailer PDF نامعتبر است.")
+                key, position = read_name(position)
+                value, position = parse_object(position, depth + 1)
+                entries.append((key, value))
+
+        if data[position:position + 1] == b"[":
+            position += 1
+            while True:
+                position = skip_space_comments(position)
+                if position >= len(data):
+                    raise MediaValidationError("آرایه در دیکشنری trailer PDF بسته نشده است.")
+                if data[position:position + 1] == b"]":
+                    return ("array", None), position + 1
+                _value, position = parse_object(position, depth + 1)
+
+        if data[position:position + 1] == b"(":
+            position += 1
+            nesting = 1
+            while position < len(data) and nesting:
+                byte = data[position:position + 1]
+                if byte == b"\\":
+                    position += 2
+                    continue
+                if byte == b"(":
+                    nesting += 1
+                elif byte == b")":
+                    nesting -= 1
+                position += 1
+            if nesting:
+                raise MediaValidationError("رشتهٔ literal در دیکشنری trailer PDF بسته نشده است.")
+            return ("string", None), position
+
+        if data[position:position + 1] == b"<" and not data.startswith(b"<<", position):
+            end = data.find(b">", position + 1)
+            if end < 0:
+                raise MediaValidationError("رشتهٔ hexadecimal در دیکشنری trailer PDF بسته نشده است.")
+            return ("hex-string", None), end + 1
+
+        if data[position:position + 1] == b"/":
+            name, end = read_name(position)
+            return ("name", name), end
+
+        token, end = read_regular(position)
+        if re.fullmatch(rb"[0-9]+", token):
+            number = int(token)
+            probe = skip_space_comments(end)
+            if probe < len(data):
+                second, second_end = read_regular(probe)
+                if re.fullmatch(rb"[0-9]+", second):
+                    probe_two = skip_space_comments(second_end)
+                    if probe_two < len(data):
+                        third, third_end = read_regular(probe_two)
+                        if third == b"R":
+                            return ("reference", (number, int(second))), third_end
+            return ("integer", number), end
+        if token in (b"true", b"false", b"null"):
+            return ("keyword", token), end
+        return ("keyword", token), end
+
+    position = skip_space_comments(0)
+    value, end = parse_object(position)
+    if value[0] != "dictionary":
+        raise MediaValidationError("trailer در PDF باید با یک دیکشنری آغاز شود.")
+    return value[1]
+
+
 def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
     """Parse classic xref tables and a bounded, cycle-free /Prev chain."""
     max_section_bytes = 2_097_152
@@ -199,35 +324,38 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
         if not saw_trailer:
             raise MediaValidationError("جدول xref فاقد بخش trailer معتبر است.")
         trailer_window = payload[cursor:min(limit, cursor + 4096)]
-        dictionary_start = trailer_window.find(b"<<")
-        dictionary_end = trailer_window.find(b">>", dictionary_start + 2) if dictionary_start >= 0 else -1
-        if dictionary_start < 0 or dictionary_end < 0:
-            raise MediaValidationError("دیکشنری trailer جدول xref در PDF ناقص است.")
-        trailer = trailer_window[dictionary_start:dictionary_end + 2]
-        if re.search(rb"/XRefStm\b", trailer):
+        trailer_entries = _parse_pdf_trailer_dictionary(trailer_window)
+        structural: dict[bytes, tuple[str, object]] = {}
+        for key, value in trailer_entries:
+            if key in (b"Size", b"Root", b"Prev", b"XRefStm"):
+                if key in structural:
+                    raise MediaValidationError("کلید ساختاری تکراری در trailer جدول xref PDF وجود دارد.")
+                structural[key] = value
+
+        size_value = structural.get(b"Size")
+        root_value = structural.get(b"Root")
+        prev_value = structural.get(b"Prev")
+        if b"XRefStm" in structural:
             raise MediaValidationError("PDF hybrid-reference با /XRefStm پشتیبانی نمی‌شود.")
-        size_match = re.search(rb"/Size[ \t\r\n]+(\d+)\b", trailer)
-        root_match = re.search(rb"/Root[ \t\r\n]+(\d+)[ \t\r\n]+(\d+)[ \t\r\n]+R\b", trailer)
-        prev_match = re.search(rb"/Prev[ \t\r\n]+(\d+)\b", trailer)
-        if re.search(rb"/Prev\b", trailer) and prev_match is None:
-            raise MediaValidationError("مقدار /Prev در trailer جدول xref معتبر نیست.")
-        if root_match is None:
-            raise MediaValidationError("مقدار /Root در trailer جدول xref وجود ندارد یا معتبر نیست.")
-        if (
-            size_match is None
-            or int(size_match.group(1)) <= highest_object_number
-            or int(size_match.group(1)) > 2**31
-        ):
+        if size_value is None or size_value[0] != "integer":
             raise MediaValidationError("مقدار /Size در trailer جدول xref معتبر نیست.")
-        if latest_root is None and root_match is not None:
-            latest_root = tuple(int(value) for value in root_match.groups())
+        size = int(size_value[1])
+        if size <= highest_object_number or size > 2**31:
+            raise MediaValidationError("مقدار /Size در trailer جدول xref معتبر نیست.")
+        if root_value is None or root_value[0] != "reference":
+            raise MediaValidationError("مقدار /Root در trailer جدول xref وجود ندارد یا معتبر نیست.")
+        root_match_value = root_value[1]
+        if latest_root is None:
+            latest_root = (int(root_match_value[0]), int(root_match_value[1]))
+        if prev_value is not None and prev_value[0] != "integer":
+            raise MediaValidationError("مقدار /Prev در trailer جدول xref معتبر نیست.")
         for number, entry in section_entries.items():
             if number not in first_entries:
                 first_entries[number] = entry
 
-        if prev_match is None:
+        if prev_value is None:
             break
-        previous_offset = int(prev_match.group(1))
+        previous_offset = int(prev_value[1])
         if previous_offset >= current_offset or previous_offset in visited:
             raise MediaValidationError("نشانی /Prev باید به بخش قبلیِ عقب‌تر و بدون چرخه اشاره کند.")
         current_offset = previous_offset
