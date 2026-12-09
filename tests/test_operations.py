@@ -864,3 +864,24 @@ def test_media_change_keeps_ai_preflighted_draft_at_final_owner_review(tmp_path:
     assert draft["qa_status"] == "needs_review"
     assert ops.content_is_ready_for_owner_approval(draft) is True
     store.close()
+
+
+def test_media_change_does_not_clear_an_explicit_qa_block(tmp_path: Path):
+    import io
+    from PIL import Image
+
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(
+        title="پست مسدودشده", body="متن مسدودشده", claim_reviewed=True
+    )
+    ops.set_content_qa(draft_id, "blocked", "ریسک حقوق رسانه حل نشده است.")
+    source = tmp_path / "blocked-cover.png"
+    image = io.BytesIO()
+    Image.new("RGB", (8, 8), "white").save(image, format="PNG")
+    source.write_bytes(image.getvalue())
+
+    ops.add_content_asset(draft_id, source)
+    draft = ops.get_content_draft(draft_id)
+    assert draft["qa_status"] == "blocked"
+    assert ops.content_is_ready_for_owner_approval(draft) is False
+    store.close()

@@ -937,7 +937,11 @@ class BusinessOperations:
         now = utc_now()
         cursor = self.db.execute(
             """UPDATE content_drafts
-               SET qa_status=CASE WHEN claim_review_required=1 THEN 'needs_review' ELSE 'draft' END,
+               SET qa_status=CASE
+                   WHEN qa_status='blocked' THEN 'blocked'
+                   WHEN claim_review_required=1 THEN 'needs_review'
+                   ELSE 'draft'
+               END,
                    updated_at=?
                WHERE id=? AND qa_status<>'draft'""",
             (now, content_id),
