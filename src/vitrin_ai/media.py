@@ -191,8 +191,8 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
                     )
                 in_use_entries += 1
 
-    if not saw_trailer or in_use_entries == 0:
-        raise MediaValidationError("جدول xref فاقد مدخل فعال یا بخش trailer معتبر است.")
+    if not saw_trailer:
+        raise MediaValidationError("جدول xref فاقد بخش trailer معتبر است.")
     trailer_window = payload[cursor:min(limit, cursor + 2048)]
     dictionary_start = trailer_window.find(b"<<")
     dictionary_end = trailer_window.find(b">>", dictionary_start + 2) if dictionary_start >= 0 else -1
@@ -201,19 +201,39 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
     trailer = trailer_window[dictionary_start:dictionary_end + 2]
     size_match = re.search(rb"/Size\s+(\d+)\b", trailer)
     root_match = re.search(rb"/Root\s+(\d+)\s+(\d+)\s+R\b", trailer)
+    prev_match = re.search(rb"/Prev\s+(\d+)\b", trailer)
+    has_valid_prev = False
+    if prev_match is not None:
+        prev_offset = int(prev_match.group(1))
+        if prev_offset >= xref_offset or prev_offset >= len(payload):
+            raise MediaValidationError("نشانی /Prev در trailer جدول xref معتبر نیست.")
+        prev_target = payload[prev_offset:prev_offset + 2048]
+        previous_table = (
+            prev_target.startswith(b"xref")
+            and prev_target[4:5] in {b" ", b"\\t", b"\\r", b"\\n"}
+        )
+        previous_stream = (
+            re.match(rb"\\s*\\d+\\s+\\d+\\s+obj\\b", prev_target)
+            and re.search(rb"/Type\\s*/XRef\\b", prev_target)
+            and re.search(rb"\\bstream(?:\\r\\n|\\n|\\r)", prev_target)
+        )
+        has_valid_prev = bool(previous_table or previous_stream)
+        if not has_valid_prev:
+            raise MediaValidationError("نشانی /Prev به بخش cross-reference قبلی اشاره نمی‌کند.")
+
     root_is_active = False
     if root_match is not None:
         root_number, root_generation = (int(value) for value in root_match.groups())
         root_entry = entries_by_number.get(root_number)
         root_is_active = (
-            root_entry is not None
-            and root_entry[0] == root_generation
-            and root_entry[1] == b"n"
+            has_valid_prev if root_entry is None
+            else root_entry[0] == root_generation and root_entry[1] == b"n"
         )
     if (
         size_match is None
         or int(size_match.group(1)) <= highest_object_number
         or not root_is_active
+        or (in_use_entries == 0 and not has_valid_prev)
     ):
         raise MediaValidationError("مقادیر /Size یا /Root در trailer جدول xref معتبر نیستند.")
 
