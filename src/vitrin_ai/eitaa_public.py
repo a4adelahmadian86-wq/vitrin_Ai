@@ -76,24 +76,27 @@ class _ChannelHTMLParser(HTMLParser):
             and "etme_widget_message" in classes
             and "etme_widget_message_wrap" not in classes
         ):
-            raw_id = (values.get("data-post", "") or "").strip()
-            if raw_id.startswith("/"):
-                raw_id = raw_id[1:]
-            path_parts = raw_id.split("/")
-            post_channel = path_parts[0] if path_parts else ""
-            if post_channel.startswith("@"):
-                post_channel = post_channel[1:]
-            if (
-                len(path_parts) == 2
-                and all(path_parts)
-                and post_channel == self.username
-                and re.fullmatch(r"[0-9]+", path_parts[-1])
-            ):
-                self.current = {
-                    "id": int(path_parts[-1]), "text": [], "views_text": [],
-                    "views": None, "date": "", "photos": [],
-                }
-                self.message_depth = depth
+            raw_id = values.get("data-post", "") or ""
+            if isinstance(raw_id, str) and raw_id == raw_id.strip():
+                if raw_id.startswith("/"):
+                    raw_id = raw_id[1:]
+                path_parts = raw_id.split("/")
+                post_channel = path_parts[0] if path_parts else ""
+                if post_channel.startswith("@"):
+                    post_channel = post_channel[1:]
+                post_id_text = path_parts[-1] if len(path_parts) == 2 else ""
+                if (
+                    len(path_parts) == 2
+                    and all(path_parts)
+                    and post_channel == self.username
+                    and re.fullmatch(r"[0-9]{1,20}", post_id_text)
+                    and int(post_id_text) > 0
+                ):
+                    self.current = {
+                        "id": int(post_id_text), "text": [], "views_text": [],
+                        "views": None, "date": "", "photos": [],
+                    }
+                    self.message_depth = depth
 
         if self.current is not None:
             if tag == "br" and self.capture == "text":

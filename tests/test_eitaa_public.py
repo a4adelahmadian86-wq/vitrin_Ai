@@ -179,6 +179,10 @@ def test_public_channel_username_rejects_repeated_at_prefix(username):
         "sample_channel/125/extra",
         "//sample_channel/125",
         "@@sample_channel/125",
+        " sample_channel/125",
+        "sample_channel/125 ",
+        "sample_channel/0",
+        "sample_channel/123456789012345678901",
     ],
 )
 def test_public_parser_rejects_noncanonical_post_identity(data_post):
