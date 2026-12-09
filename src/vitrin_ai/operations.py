@@ -1227,8 +1227,7 @@ class BusinessOperations:
         self.validate_content_claim_review(content_id)
         if not self.content_is_ready_for_owner_approval(draft):
             raise OperationsError(
-                "برای برنامه‌ریزی، پیش‌نویس باید از بازبینی خودکار ادعاها عبور کرده باشد "
-                "یا چک‌لیست دستی QA آن کامل شده باشد."
+                "برای برنامه‌ریزی، پیش‌نویس باید QA کامل داشته باشد یا از بازبینی خودکار ادعاها عبور کرده باشد."
             )
         if owner_confirmed is not True:
             raise OperationsError("ثبت زمان انتشار نیازمند تأیید صریح مالک است.")
