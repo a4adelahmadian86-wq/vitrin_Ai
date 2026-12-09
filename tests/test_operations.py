@@ -830,6 +830,11 @@ def test_manual_draft_still_requires_qa_before_final_owner_approval(tmp_path: Pa
     draft = ops.get_content_draft(draft_id)
     assert draft["qa_status"] == "draft"
     assert ops.content_is_ready_for_owner_approval(draft) is False
+    ops.set_content_qa(draft_id, "needs_review", "بازبینی دستی هنوز کامل نشده است.")
+    draft = ops.get_content_draft(draft_id)
+    assert draft["qa_status"] == "needs_review"
+    assert draft["claim_review_required"] == 0
+    assert ops.content_is_ready_for_owner_approval(draft) is False
     scheduled = (
         datetime.now().astimezone() + timedelta(minutes=3)
     ).isoformat(timespec="minutes")
