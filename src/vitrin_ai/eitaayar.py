@@ -174,7 +174,14 @@ class EitaaYarClient:
             raise EitaaYarError("پاسخ ارسال ایتایار ساختار نتیجه معتبر ندارد؛ وضعیت انتشار نامشخص است.")
         message_id = _require_message_id(result)
         chat = result.get("chat") if isinstance(result.get("chat"), dict) else {}
-        returned_username = str(chat.get("username") or "").lstrip("@")
+        raw_returned_username = chat.get("username")
+        returned_username = (
+            raw_returned_username[1:]
+            if isinstance(raw_returned_username, str)
+            and raw_returned_username.startswith("@")
+            and not raw_returned_username.startswith("@@")
+            else raw_returned_username
+        )
         chat_type = str(chat.get("type") or "").strip().lower()
         if chat_type != "public" or returned_username != destination:
             raise EitaaYarError(
