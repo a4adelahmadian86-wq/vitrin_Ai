@@ -275,9 +275,10 @@ def test_scheduled_dispatch_stops_before_channel_or_token_access_without_owner_a
         get_content_calendar_item=lambda schedule_id: item
     )
     app.mission_status = Status()
-    app._require_verified_eitaayar_channel = lambda value: (
-        (_ for _ in ()).throw(AssertionError("Channel verification must not run."))
-    )
+    def unexpected_channel_check(value):
+        raise AssertionError("Channel verification must not run.")
+
+    app._require_verified_eitaayar_channel = unexpected_channel_check
     app._dispatch_scheduled_content("schedule-1")
 
     assert messages
