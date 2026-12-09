@@ -173,11 +173,22 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
                 raise MediaValidationError("بازه‌های زیرجدول جدول xref در PDF هم‌پوشانی دارند.")
             entries_by_number[object_number] = (generation, entry.group(3))
             if entry.group(3) == b"n":
-                if object_offset >= len(payload) or not re.match(
-                    rb"\s*\d+\s+\d+\s+obj\b",
-                    payload[object_offset:object_offset + 64],
+                object_header = (
+                    re.match(
+                        rb"\s*(\d+)\s+(\d+)\s+obj\b",
+                        payload[object_offset:object_offset + 64],
+                    )
+                    if object_offset < len(payload)
+                    else None
+                )
+                if (
+                    object_header is None
+                    or int(object_header.group(1)) != object_number
+                    or int(object_header.group(2)) != generation
                 ):
-                    raise MediaValidationError("نشانی یکی از اشیای فعال جدول xref خارج از شیء معتبر است.")
+                    raise MediaValidationError(
+                        "نشانی مدخل فعال جدول xref به شیء یا نسل اعلام‌شده اشاره نمی‌کند."
+                    )
                 in_use_entries += 1
 
     if not saw_trailer or in_use_entries == 0:

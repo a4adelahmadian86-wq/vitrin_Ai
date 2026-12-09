@@ -177,6 +177,28 @@ def test_validate_media_payload_accepts_pdf_xref_line_endings(eol):
     assert validate_media_payload("line-endings.pdf", header + catalog + xref + trailer) == "application/pdf"
 
 
+def test_validate_media_payload_rejects_pdf_xref_offset_for_different_object_number():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\\n"
+    object_one = b"1 0 obj\\n<< /Type /Pages >>\\nendobj\\n"
+    object_two_offset = len(header) + len(object_one)
+    object_two = b"2 0 obj\\n<< /Type /Catalog >>\\nendobj\\n"
+    xref_offset = len(header) + len(object_one) + len(object_two)
+    xref = (
+        b"xref\\n0 3\\n"
+        + b"0000000000 65535 f \\n"
+        + f"{object_two_offset:010d}".encode("ascii") + b" 00000 n \\n"
+        + f"{object_two_offset:010d}".encode("ascii") + b" 00000 n \\n"
+    )
+    trailer = (
+        b"trailer\\n<< /Size 3 /Root 1 0 R >>\\nstartxref\\n"
+        + str(xref_offset).encode("ascii") + b"\\n%%EOF\\n"
+    )
+    with pytest.raises(MediaValidationError, match="شیء یا نسل"):
+        validate_media_payload("wrong-object-offset.pdf", header + object_one + object_two + xref + trailer)
+
+
 def test_validate_media_payload_rejects_pdf_trailer_root_not_present_as_active_xref_entry():
     from vitrin_ai.media import MediaValidationError, validate_media_payload
 
