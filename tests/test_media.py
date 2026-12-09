@@ -455,3 +455,22 @@ def test_pdf_xref_rejects_prev_cycle_to_current_section():
     )
     with pytest.raises(MediaValidationError, match="/Prev"):
         validate_media_payload("cyclic-prev.pdf", payload)
+
+
+def test_pdf_xref_rejects_unsupported_hybrid_xref_stream_reference():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 2 /Root 1 0 R /XRefStm 123 >>\n"
+    )
+    payload = (
+        header + catalog + xref
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="XRefStm"):
+        validate_media_payload("hybrid-xref.pdf", payload)
