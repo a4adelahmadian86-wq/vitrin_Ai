@@ -283,3 +283,66 @@ def test_scheduled_dispatch_stops_before_channel_or_token_access_without_owner_a
 
     assert messages
     assert "تأیید صریح مالک" in messages[-1]
+
+
+def test_scheduled_dispatch_accepts_ai_preflighted_draft_for_final_owner_approved_send():
+    body = "متن بازبینی‌شده"
+    item = {
+        "id": "schedule-ai-reviewed",
+        "status": "planned",
+        "publication_state": "ready",
+        "owner_approved": 1,
+        "destination": "channel",
+        "title": "پست بازبینی‌شده",
+        "qa_status": "needs_review",
+        "claim_review_required": 1,
+        "content_id": "draft-ai-reviewed",
+        "body": body,
+        "approved_body_sha256": hashlib.sha256(body.encode("utf-8")).hexdigest(),
+        "attachments": [],
+    }
+    calls = []
+    failures = []
+
+    class Operations:
+        content_is_ready_for_owner_approval = staticmethod(
+            desktop.BusinessOperations.content_is_ready_for_owner_approval
+        )
+
+        def get_content_calendar_item(self, schedule_id):
+            return item
+
+        def validate_content_disclosure(self, content_id):
+            calls.append(("disclosure", content_id))
+
+        def validate_content_claim_review(self, content_id):
+            calls.append(("claims", content_id))
+
+        def list_content_assets(self, content_id):
+            return []
+
+        def begin_scheduled_publication(self, schedule_id):
+            calls.append(("begin", schedule_id))
+            return True
+
+        def fail_scheduled_publication(self, schedule_id, error, *, ambiguous):
+            failures.append((schedule_id, error, ambiguous))
+
+    class Status:
+        def configure(self, **kwargs):
+            calls.append(("status", kwargs["text"]))
+
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.operations = Operations()
+    app.mission_status = Status()
+    app._require_verified_eitaayar_channel = lambda destination: "channel"
+    app.eitaayar_token_store = SimpleNamespace(
+        load=lambda: (_ for _ in ()).throw(OSError("test stop before network"))
+    )
+
+    app._dispatch_scheduled_content("schedule-ai-reviewed")
+
+    assert ("claims", "draft-ai-reviewed") in calls
+    assert ("begin", "schedule-ai-reviewed") in calls
+    assert failures
+    assert failures[0][2] is False
