@@ -211,6 +211,25 @@ def test_validate_media_payload_accepts_incremental_pdf_with_inherited_root_entr
     assert validate_media_payload("incremental.pdf", updated_pdf) == "application/pdf"
 
 
+def test_validate_media_payload_rejects_invalid_incremental_pdf_prev_pointer():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n"
+        + b"0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+    )
+    trailer = (
+        b"trailer\n<< /Size 2 /Root 1 0 R /Prev 999999 >>\n"
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="/Prev"):
+        validate_media_payload("bad-prev.pdf", header + catalog + xref + trailer)
+
+
 def test_validate_media_payload_rejects_pdf_xref_offset_for_different_object_number():
     from vitrin_ai.media import MediaValidationError, validate_media_payload
 

@@ -202,6 +202,8 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
     size_match = re.search(rb"/Size\s+(\d+)\b", trailer)
     root_match = re.search(rb"/Root\s+(\d+)\s+(\d+)\s+R\b", trailer)
     prev_match = re.search(rb"/Prev\s+(\d+)\b", trailer)
+    if re.search(rb"/Prev\b", trailer) and prev_match is None:
+        raise MediaValidationError("مقدار /Prev در trailer جدول xref معتبر نیست.")
     has_valid_prev = False
     if prev_match is not None:
         prev_offset = int(prev_match.group(1))
