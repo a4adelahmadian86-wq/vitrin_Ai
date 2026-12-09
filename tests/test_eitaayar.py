@@ -457,14 +457,18 @@ def test_send_message_rejects_noncanonical_returned_channel_username(returned_us
         )
 
 
-def test_send_file_rejects_noncanonical_returned_channel_username(tmp_path):
+@pytest.mark.parametrize(
+    "returned_username",
+    ["@@my_channel", "@@@my_channel", " my_channel", "my_channel ", None, 123],
+)
+def test_send_file_rejects_noncanonical_returned_channel_username(tmp_path, returned_username):
     source = tmp_path / "cover.png"
     source.write_bytes(_png_bytes())
     opener = FakeOpener(response({
         "ok": True,
         "result": {
             "message_id": 102,
-            "chat": {"id": -10, "username": "@@my_channel", "type": "public"},
+            "chat": {"id": -10, "username": returned_username, "type": "public"},
             "caption": "کپشن",
         },
     }, "sendFile"))
