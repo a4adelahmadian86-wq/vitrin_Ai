@@ -379,3 +379,31 @@ def test_pdf_xref_rejects_generation_above_pdf_limit():
     )
     with pytest.raises(MediaValidationError):
         validate_media_payload("bad-generation.pdf", payload)
+
+
+def test_pdf_xref_rejects_malformed_root_reference_even_when_previous_revision_has_root():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    old_xref_offset = len(header) + len(catalog)
+    old_xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 2 /Root 1 0 R >>\n"
+    )
+    old_revision = header + catalog + old_xref
+    extra = b"2 0 obj\n<< /Producer (test) >>\nendobj\n"
+    new_xref_offset = len(old_revision) + len(extra)
+    new_xref = (
+        b"xref\n2 1\n"
+        + f"{len(old_revision):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 3 /Root malformed /Prev "
+        + str(old_xref_offset).encode("ascii") + b" >>\n"
+    )
+    payload = (
+        old_revision + extra + new_xref
+        + b"startxref\n" + str(new_xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="/Root"):
+        validate_media_payload("malformed-root.pdf", payload)
