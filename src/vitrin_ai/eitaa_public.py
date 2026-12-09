@@ -76,10 +76,13 @@ class _ChannelHTMLParser(HTMLParser):
             and "etme_widget_message" in classes
             and "etme_widget_message_wrap" not in classes
         ):
-            raw_id = values.get("data-post", "")
-            path_parts = [part for part in raw_id.split("/") if part]
+            raw_id = (values.get("data-post", "") or "").strip()
+            if raw_id.startswith("/"):
+                raw_id = raw_id[1:]
+            path_parts = raw_id.split("/")
             if (
                 len(path_parts) == 2
+                and all(path_parts)
                 and path_parts[0].lstrip("@") == self.username
                 and path_parts[-1].isdigit()
             ):
