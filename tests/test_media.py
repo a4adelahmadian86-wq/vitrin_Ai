@@ -180,32 +180,32 @@ def test_validate_media_payload_accepts_pdf_xref_line_endings(eol):
 def test_validate_media_payload_accepts_incremental_pdf_with_inherited_root_entry():
     from vitrin_ai.media import validate_media_payload
 
-    header = b"%PDF-1.7\\n"
-    catalog = b"1 0 obj\\n<< /Type /Catalog >>\\nendobj\\n"
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
     first_xref_offset = len(header) + len(catalog)
     first_xref = (
-        b"xref\\n0 2\\n"
-        + b"0000000000 65535 f \\n"
-        + f"{len(header):010d}".encode("ascii") + b" 00000 n \\n"
+        b"xref\n0 2\n"
+        + b"0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
     )
     first_trailer = (
-        b"trailer\\n<< /Size 2 /Root 1 0 R >>\\nstartxref\\n"
-        + str(first_xref_offset).encode("ascii") + b"\\n%%EOF\\n"
+        b"trailer\n<< /Size 2 /Root 1 0 R >>\nstartxref\n"
+        + str(first_xref_offset).encode("ascii") + b"\n%%EOF\n"
     )
     prior_revision = header + catalog + first_xref + first_trailer
 
     info_offset = len(prior_revision)
-    info_object = b"2 0 obj\\n<< /Producer (Vitrin test) >>\\nendobj\\n"
+    info_object = b"2 0 obj\n<< /Producer (Vitrin test) >>\nendobj\n"
     second_xref_offset = info_offset + len(info_object)
     second_xref = (
-        b"xref\\n2 1\\n"
-        + f"{info_offset:010d}".encode("ascii") + b" 00000 n \\n"
+        b"xref\n2 1\n"
+        + f"{info_offset:010d}".encode("ascii") + b" 00000 n \n"
     )
     second_trailer = (
-        b"trailer\\n<< /Size 3 /Root 1 0 R /Prev "
+        b"trailer\n<< /Size 3 /Root 1 0 R /Prev "
         + str(first_xref_offset).encode("ascii")
-        + b" >>\\nstartxref\\n"
-        + str(second_xref_offset).encode("ascii") + b"\\n%%EOF\\n"
+        + b" >>\nstartxref\n"
+        + str(second_xref_offset).encode("ascii") + b"\n%%EOF\n"
     )
     updated_pdf = prior_revision + info_object + second_xref + second_trailer
     assert validate_media_payload("incremental.pdf", updated_pdf) == "application/pdf"

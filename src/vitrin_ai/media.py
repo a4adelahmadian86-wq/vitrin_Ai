@@ -210,12 +210,12 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
         prev_target = payload[prev_offset:prev_offset + 2048]
         previous_table = (
             prev_target.startswith(b"xref")
-            and prev_target[4:5] in {b" ", b"\\t", b"\\r", b"\\n"}
+            and prev_target[4:5] in {b" ", b"\t", b"\r", b"\n"}
         )
         previous_stream = (
-            re.match(rb"\\s*\\d+\\s+\\d+\\s+obj\\b", prev_target)
-            and re.search(rb"/Type\\s*/XRef\\b", prev_target)
-            and re.search(rb"\\bstream(?:\\r\\n|\\n|\\r)", prev_target)
+            re.match(rb"\s*\d+\s+\d+\s+obj\b", prev_target)
+            and re.search(rb"/Type\s*/XRef\b", prev_target)
+            and re.search(rb"\bstream(?:\r\n|\n|\r)", prev_target)
         )
         has_valid_prev = bool(previous_table or previous_stream)
         if not has_valid_prev:
