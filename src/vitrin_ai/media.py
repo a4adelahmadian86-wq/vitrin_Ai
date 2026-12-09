@@ -132,15 +132,15 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
 
     def read_line(position: int) -> tuple[bytes, int]:
         line_limit = min(limit, position + 256)
-        lf = payload.find(b"\\n", position, line_limit)
-        cr = payload.find(b"\\r", position, line_limit)
+        lf = payload.find(b"\n", position, line_limit)
+        cr = payload.find(b"\r", position, line_limit)
         endings = [value for value in (lf, cr) if value >= 0]
         if not endings:
             raise MediaValidationError("سطر جدول xref در PDF ناقص یا بیش از حد بلند است.")
         end = min(endings)
         line = payload[position:end]
         next_position = end + 1
-        if payload[end:end + 2] == b"\\r\\n":
+        if payload[end:end + 2] == b"\r\n":
             next_position = end + 2
         return line, next_position
 
@@ -174,7 +174,7 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
             entries_by_number[object_number] = (generation, entry.group(3))
             if entry.group(3) == b"n":
                 if object_offset >= len(payload) or not re.match(
-                    rb"\\s*\\d+\\s+\\d+\\s+obj\\b",
+                    rb"\s*\d+\s+\d+\s+obj\b",
                     payload[object_offset:object_offset + 64],
                 ):
                     raise MediaValidationError("نشانی یکی از اشیای فعال جدول xref خارج از شیء معتبر است.")
@@ -188,8 +188,8 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
     if dictionary_start < 0 or dictionary_end < 0:
         raise MediaValidationError("دیکشنری trailer جدول xref در PDF ناقص است.")
     trailer = trailer_window[dictionary_start:dictionary_end + 2]
-    size_match = re.search(rb"/Size\\s+(\\d+)\\b", trailer)
-    root_match = re.search(rb"/Root\\s+(\\d+)\\s+(\\d+)\\s+R\\b", trailer)
+    size_match = re.search(rb"/Size\s+(\d+)\b", trailer)
+    root_match = re.search(rb"/Root\s+(\d+)\s+(\d+)\s+R\b", trailer)
     root_is_active = False
     if root_match is not None:
         root_number, root_generation = (int(value) for value in root_match.groups())
