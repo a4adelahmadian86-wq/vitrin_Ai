@@ -2133,17 +2133,11 @@ class VitrinApp:
             ttk.Entry(dialog, textvariable=date_var, justify="right").pack(fill="x", padx=16, pady=(4, 10))
             ttk.Label(dialog, text="ساعت محلی (۲۴ ساعته)", style="Section.TLabel").pack(anchor="e", padx=16)
             ttk.Entry(dialog, textvariable=time_var, justify="right").pack(fill="x", padx=16, pady=(4, 10))
-            review_note = "این تأیید، تصمیم نهایی مالک برای همین متن، رسانه و زمان است. "
-            if draft.get("claim_review_required") == 1:
-                review_note += "کنترل ساختاری شواهد و خودبازبینی مدل انجام شده، اما خودبازبینی مستقل نیست. "
-            else:
-                review_note += "چک‌لیست دستی QA این پیش‌نویس تکمیل شده است. "
-            review_note += (
-                "صحت نهایی منابع، حقوق استفاده از رسانه و رضایت اشخاص را بررسی کن. "
-                "ویترین باید باز و آنلاین باشد؛ اگر بیش از ۱۵ دقیقه از موعد بگذرد، انتشار خودکار متوقف می‌شود."
+            review_note = (
+                "این پنجره فقط برای انتخاب زمان است و هنوز هیچ زمان‌بندی یا مجوز انتشاری ثبت نمی‌کند. "
+                "پس از ادامه، پنجره بازبینی نهایی متن، منابع، مقصد و رسانه را نشان می‌دهد؛ "
+                "فقط تأیید همان پنجره زمان‌بندی را ثبت می‌کند."
             )
-            if draft.get("sources"):
-                review_note += "\nمنابع ثبت‌شده: " + " | ".join(draft["sources"])
             ttk.Label(
                 dialog, text=review_note,
                 style="Muted.TLabel", wraplength=430, justify="right",
