@@ -480,6 +480,8 @@ def test_pdf_xref_rejects_unsupported_hybrid_xref_stream_reference():
     "trailer_extra",
     [
         b"/Info (/Root 1 0 R)",
+        b"/Info <2F526F6F74203120302052>",
+        b"/Info [/Root 1 0 R]",
         b"/Info << /Root 1 0 R >>",
         b"% /Root 1 0 R\n",
         b"/Root 1 0 R /Root 1 0 R",
