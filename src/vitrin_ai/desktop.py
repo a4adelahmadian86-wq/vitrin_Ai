@@ -4108,7 +4108,8 @@ class VitrinApp:
             matching_drafts = []
             for draft in self.operations.list_content_drafts():
                 if (
-                    draft["body"] != item["message"]
+                    draft["channel"] != "eitaa"
+                    or draft["body"] != item["message"]
                     or not self.operations.content_is_ready_for_owner_approval(draft)
                 ):
                     continue
