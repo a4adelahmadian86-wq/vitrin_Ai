@@ -1340,8 +1340,7 @@ class BusinessOperations:
                 self.db.execute(
                     """UPDATE content_calendar SET publication_state='expired',
                        publication_error=?,updated_at=?
-                       WHERE id=? AND status='planned' AND publication_state='ready'
-                 AND owner_approved=1""",
+                       WHERE id=? AND status='planned' AND publication_state='ready'""",
                     ("موعد انتشار بیش از ۱۵ دقیقه گذشته بود؛ برای جلوگیری از انتشار دیرهنگام متوقف شد.", utc_now(), item["id"]),
                 )
                 self._event("content_calendar.expired", item["id"], "late_schedule")
@@ -1355,7 +1354,8 @@ class BusinessOperations:
         cursor = self.db.execute(
             """UPDATE content_calendar SET publication_state='sending',
                attempted_at=?,publication_error='',updated_at=?
-               WHERE id=? AND status='planned' AND publication_state='ready'""",
+               WHERE id=? AND status='planned' AND publication_state='ready'
+                 AND owner_approved=1""",
             (now, now, schedule_id),
         )
         if cursor.rowcount != 1:
