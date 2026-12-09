@@ -3,7 +3,7 @@
 Image files are decoded within explicit pixel/frame budgets before storage or upload.
 MP4 receives bounded top-level ISO-BMFF box checks. PDF receives bounded classic-xref
 revision-chain checks; xref streams and hybrid references are rejected until fully parsed.
-These checks are not full media decoding or malware scanning.
+These checks are not a full PDF parser, full media decoder or malware scanner.
 """
 from __future__ import annotations
 
