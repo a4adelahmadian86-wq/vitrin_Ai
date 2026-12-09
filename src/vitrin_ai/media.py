@@ -316,6 +316,10 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
                     raise MediaValidationError("نسل یا شماره مدخل جدول xref در PDF معتبر نیست.")
                 section_entries[object_number] = (generation, state)
                 if state == b"n":
+                    if object_offset >= current_offset:
+                        raise MediaValidationError(
+                            "نشانی شیء فعال باید پیش از جدول xref همان revision قرار داشته باشد."
+                        )
                     if object_offset >= len(payload):
                         raise MediaValidationError("نشانی شیء فعال جدول xref خارج از محدوده فایل است.")
                     header = re.match(rb"(\d+)[ \t]+(\d+)[ \t]+obj\b", payload[object_offset:object_offset + 64])

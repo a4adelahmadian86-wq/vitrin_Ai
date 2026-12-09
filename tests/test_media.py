@@ -553,3 +553,23 @@ def test_pdf_xref_rejects_latest_size_smaller_than_previous_revision_size():
     )
     with pytest.raises(MediaValidationError, match="/Size"):
         validate_media_payload("shrinking-size.pdf", payload)
+
+
+def test_pdf_xref_rejects_active_object_offset_after_its_xref_table():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    xref_offset = len(header)
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{xref_offset + len(xref) + len(catalog):010d}".encode("ascii")
+        + b" 00000 n \n"
+        + b"trailer\n<< /Size 2 /Root 1 0 R >>\n"
+    )
+    payload = (
+        header + xref + catalog
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="پیش از جدول xref"):
+        validate_media_payload("object-after-xref.pdf", payload)
