@@ -214,14 +214,18 @@ def _parse_pdf_trailer_dictionary(data: bytes) -> list[tuple[bytes, tuple[str, o
         if re.fullmatch(rb"[0-9]+", token):
             number = int(token)
             probe = skip_space_comments(end)
-            if probe < len(data):
+            if probe < len(data) and data[probe:probe + 1] in b"0123456789":
                 second, second_end = read_regular(probe)
                 if re.fullmatch(rb"[0-9]+", second):
                     probe_two = skip_space_comments(second_end)
-                    if probe_two < len(data):
-                        third, third_end = read_regular(probe_two)
-                        if third == b"R":
-                            return ("reference", (number, int(second))), third_end
+                    if data.startswith(b"R", probe_two):
+                        after_reference = probe_two + 1
+                        if (
+                            after_reference == len(data)
+                            or data[after_reference:after_reference + 1] in whitespace
+                            or data[after_reference:after_reference + 1] in delimiters
+                        ):
+                            return ("reference", (number, int(second))), after_reference
             return ("integer", number), end
         if token in (b"true", b"false", b"null"):
             return ("keyword", token), end
