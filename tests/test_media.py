@@ -133,6 +133,30 @@ def test_validate_media_payload_rejects_pdf_startxref_outside_file_or_not_numeri
             validate_media_payload("bad-xref.pdf", header + xref + suffix)
 
 
+
+
+@pytest.mark.parametrize(
+    "xref_body",
+    [
+        b"xref\nnot-a-subsection\ntrailer\n<< /Size 2 /Root 1 0 R >>\n",
+        b"xref\n0 2\n0000000000 65535 f \nbroken-entry\ntrailer\n<< /Size 2 /Root 1 0 R >>\n",
+        b"xref\n0 2\n0000000000 65535 f \n9999999999 00000 n \ntrailer\n<< /Size 2 /Root 1 0 R >>\n",
+        b"xref\n0 2\n0000000000 65535 f \n0000000009 00000 n \ntrailer\n<< /Size 1 /Root 1 0 R >>\n",
+    ],
+)
+def test_validate_media_payload_rejects_malformed_pdf_xref_tables(xref_body):
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    payload = (
+        header + catalog + xref_body
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError):
+        validate_media_payload("malformed-xref.pdf", payload)
+
 def test_validate_media_payload_rejects_pdf_startxref_pointing_to_non_xref_object():
     from vitrin_ai.media import MediaValidationError, validate_media_payload
 
