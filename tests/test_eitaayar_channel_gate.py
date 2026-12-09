@@ -336,9 +336,11 @@ def test_scheduled_dispatch_accepts_ai_preflighted_draft_for_final_owner_approve
     app.operations = Operations()
     app.mission_status = Status()
     app._require_verified_eitaayar_channel = lambda destination: "channel"
-    app.eitaayar_token_store = SimpleNamespace(
-        load=lambda: (_ for _ in ()).throw(OSError("test stop before network"))
-    )
+
+    def stop_before_network():
+        raise OSError("test stop before network")
+
+    app.eitaayar_token_store = SimpleNamespace(load=stop_before_network)
 
     app._dispatch_scheduled_content("schedule-ai-reviewed")
 
