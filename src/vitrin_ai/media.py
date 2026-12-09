@@ -108,8 +108,9 @@ def _validate_pdf_container(payload: bytes) -> None:
     if xref_offset >= len(payload):
         raise MediaValidationError("نشانی startxref خارج از محدوده فایل PDF است.")
 
-    target = payload[xref_offset:xref_offset + 2048]
+    target = payload[xref_offset:xref_offset + 2_097_152]
     if target.startswith(b"xref") and target[4:5] in {b" ", b"\t", b"\r", b"\n"}:
+        _validate_pdf_xref_table(payload, xref_offset)
         return
     object_header = re.match(rb"\s*\d+\s+\d+\s+obj\b", target)
     if object_header and re.search(rb"/Type\s*/XRef\b", target) and re.search(
@@ -119,6 +120,71 @@ def _validate_pdf_container(payload: bytes) -> None:
     raise MediaValidationError(
         "نشانی startxref به جدول xref یا شیء xref-stream معتبر اشاره نمی‌کند."
     )
+
+
+def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
+    """Validate bounded xref subsections, fixed-width entries and trailer references."""
+    limit = min(len(payload), xref_offset + 2_097_152)
+    cursor = xref_offset + 4
+    in_use_entries = 0
+    highest_object_number = 0
+    saw_trailer = False
+
+    def read_line(position: int) -> tuple[bytes, int]:
+        end = payload.find(b"\n", position, min(limit, position + 256))
+        if end < 0:
+            raise MediaValidationError("سطر جدول xref در PDF ناقص یا بیش از حد بلند است.")
+        line = payload[position:end]
+        if line.endswith(b"\r"):
+            line = line[:-1]
+        return line, end + 1
+
+    while cursor < limit:
+        line, cursor = read_line(cursor)
+        stripped = line.strip(b"\x00\x09\x0c\x20")
+        if not stripped:
+            continue
+        if stripped == b"trailer":
+            saw_trailer = True
+            break
+        subsection = re.fullmatch(rb"(\d+)[ \t]+(\d+)", stripped)
+        if subsection is None:
+            raise MediaValidationError("سرآیند زیرجدول جدول xref در PDF معتبر نیست.")
+        first_object, entry_count = (int(value) for value in subsection.groups())
+        if entry_count < 1 or entry_count > 100_000 or first_object + entry_count > 2**31:
+            raise MediaValidationError("تعداد یا بازه مدخل‌های جدول xref در PDF معتبر نیست.")
+        highest_object_number = max(highest_object_number, first_object + entry_count - 1)
+
+        for _ in range(entry_count):
+            entry_line, cursor = read_line(cursor)
+            entry = re.fullmatch(rb"(\d{10})[ \t](\d{5})[ \t]([nf])[ \t]?", entry_line)
+            if entry is None:
+                raise MediaValidationError("یکی از مدخل‌های ثابت‌عرض جدول xref در PDF خراب است.")
+            object_offset = int(entry.group(1))
+            if entry.group(3) == b"n":
+                if object_offset >= len(payload) or not re.match(
+                    rb"\s*\d+\s+\d+\s+obj\b",
+                    payload[object_offset:object_offset + 64],
+                ):
+                    raise MediaValidationError("نشانی یکی از اشیای فعال جدول xref خارج از شیء معتبر است.")
+                in_use_entries += 1
+
+    if not saw_trailer or in_use_entries == 0:
+        raise MediaValidationError("جدول xref فاقد مدخل فعال یا بخش trailer معتبر است.")
+    trailer_window = payload[cursor:min(limit, cursor + 2048)]
+    dictionary_start = trailer_window.find(b"<<")
+    dictionary_end = trailer_window.find(b">>", dictionary_start + 2) if dictionary_start >= 0 else -1
+    if dictionary_start < 0 or dictionary_end < 0:
+        raise MediaValidationError("دیکشنری trailer جدول xref در PDF ناقص است.")
+    trailer = trailer_window[dictionary_start:dictionary_end + 2]
+    size_match = re.search(rb"/Size\s+(\d+)\b", trailer)
+    root_match = re.search(rb"/Root\s+\d+\s+\d+\s+R\b", trailer)
+    if (
+        size_match is None
+        or int(size_match.group(1)) <= highest_object_number
+        or root_match is None
+    ):
+        raise MediaValidationError("مقادیر /Size یا /Root در trailer جدول xref معتبر نیستند.")
 
 def validate_media_payload(
     filename: str | Path, payload: bytes, *, expected_mime: str | None = None
