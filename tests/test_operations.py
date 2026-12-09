@@ -885,3 +885,19 @@ def test_media_change_does_not_clear_an_explicit_qa_block(tmp_path: Path):
     assert draft["qa_status"] == "blocked"
     assert ops.content_is_ready_for_owner_approval(draft) is False
     store.close()
+
+
+def test_set_content_qa_cannot_reset_an_explicit_block(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(
+        title="پست مسدودشده", body="متن نیازمند اصلاح"
+    )
+    checks = {key: True for key in ops.CONTENT_QA_CHECKS}
+    checks["media_and_font_rights_cleared"] = False
+    ops.record_content_qa(draft_id, checks, notes="حقوق رسانه تأیید نشده است.")
+    draft = ops.get_content_draft(draft_id)
+    assert draft["qa_status"] == "blocked"
+    with pytest.raises(OperationsError, match="چک‌لیست کامل و موفق"):
+        ops.set_content_qa(draft_id, "needs_review")
+    assert ops.get_content_draft(draft_id)["qa_status"] == "blocked"
+    store.close()

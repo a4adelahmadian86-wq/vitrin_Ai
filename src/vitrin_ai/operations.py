@@ -1457,9 +1457,15 @@ class BusinessOperations:
     def set_content_qa(self, content_id: str, status: str) -> None:
         if status != "needs_review":
             raise OperationsError("وضعیت «گذرانده» یا «مسدود» فقط از طریق ثبت چک‌لیست کامل QA مجاز است.")
-        row = self.db.execute("SELECT id FROM content_drafts WHERE id=?", (content_id,)).fetchone()
+        row = self.db.execute(
+            "SELECT id,qa_status FROM content_drafts WHERE id=?", (content_id,)
+        ).fetchone()
         if not row:
             raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
+        if row["qa_status"] == "blocked":
+            raise OperationsError(
+                "وضعیت QA مسدود فقط با ثبت دوباره چک‌لیست کامل و موفق قابل رفع است."
+            )
         now = utc_now()
         self.db.execute(
             "UPDATE content_drafts SET qa_status=?,updated_at=? WHERE id=?",
