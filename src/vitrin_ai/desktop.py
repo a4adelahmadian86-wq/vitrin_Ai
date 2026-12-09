@@ -2413,8 +2413,9 @@ class VitrinApp:
                 return
             try:
                 self.operations.validate_content_disclosure(selected_id["value"])
+                self.operations.validate_content_claim_review(selected_id["value"])
             except OperationsError as exc:
-                messagebox.showerror("افشای نمونه‌کار فرضی", str(exc), parent=window)
+                messagebox.showerror("بازبینی محتوا", str(exc), parent=window)
                 return
             channel = self.store.get_setting("eitaayar_channel_id", "").strip()
             if not channel or not self.eitaayar_token_store.path.is_file():
