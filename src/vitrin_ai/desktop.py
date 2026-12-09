@@ -2171,6 +2171,21 @@ class VitrinApp:
                     review, text=f"مقصد دقیق: ایتا / {channel}    |    زمان محلی: {local_time:%Y-%m-%d %H:%M}",
                     style="Section.TLabel", wraplength=850, justify="right",
                 ).pack(anchor="e", padx=16, pady=(14, 8))
+                final_review_note = (
+                    "کنترل ساختاری شواهد و خودبازبینی مدل انجام شده، اما خودبازبینی مستقل نیست. "
+                    if draft.get("claim_review_required") == 1
+                    else "چک‌لیست دستی QA این پیش‌نویس تکمیل شده است. "
+                )
+                final_review_note += (
+                    "تأیید، تصمیم نهایی مالک برای همین متن، رسانه، مقصد و زمان است. "
+                    "صحت ادعاها، حقوق استفاده از رسانه و رضایت اشخاص را پیش از تأیید بررسی کن."
+                )
+                if draft.get("sources"):
+                    final_review_note += "\nمنابع ثبت‌شده:\n" + "\n".join(draft["sources"])
+                ttk.Label(
+                    review, text=final_review_note, style="Muted.TLabel",
+                    wraplength=850, justify="right",
+                ).pack(anchor="e", padx=16, pady=(0, 8))
                 ttk.Label(review, text=f"عنوان: {draft['title']}", style="Title.TLabel").pack(
                     anchor="e", padx=16, pady=4
                 )
