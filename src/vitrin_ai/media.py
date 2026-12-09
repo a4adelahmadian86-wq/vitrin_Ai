@@ -204,7 +204,7 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
         if dictionary_start < 0 or dictionary_end < 0:
             raise MediaValidationError("دیکشنری trailer جدول xref در PDF ناقص است.")
         trailer = trailer_window[dictionary_start:dictionary_end + 2]
-        if re.search(rb"/XRefStm\\b", trailer):
+        if re.search(rb"/XRefStm\b", trailer):
             raise MediaValidationError("PDF hybrid-reference با /XRefStm پشتیبانی نمی‌شود.")
         size_match = re.search(rb"/Size[ \t\r\n]+(\d+)\b", trailer)
         root_match = re.search(rb"/Root[ \t\r\n]+(\d+)[ \t\r\n]+(\d+)[ \t\r\n]+R\b", trailer)
