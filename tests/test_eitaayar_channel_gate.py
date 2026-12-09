@@ -255,3 +255,30 @@ def test_stale_no_send_result_cannot_restore_verification_after_settings_save(mo
     assert settings["eitaayar_verified_revision"] == ""
     assert settings["eitaayar_verified_token_sha256"] == ""
     assert "نتیجه قدیمی نادیده گرفته شد" in status[-1]
+
+
+def test_scheduled_dispatch_stops_before_channel_or_token_access_without_owner_approval():
+    item = {
+        "id": "schedule-1",
+        "status": "planned",
+        "publication_state": "ready",
+        "owner_approved": 0,
+    }
+    messages = []
+
+    class Status:
+        def configure(self, **kwargs):
+            messages.append(kwargs["text"])
+
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.operations = SimpleNamespace(
+        get_content_calendar_item=lambda schedule_id: item
+    )
+    app.mission_status = Status()
+    app._require_verified_eitaayar_channel = lambda value: (
+        (_ for _ in ()).throw(AssertionError("Channel verification must not run."))
+    )
+    app._dispatch_scheduled_content("schedule-1")
+
+    assert messages
+    assert "تأیید صریح مالک" in messages[-1]
