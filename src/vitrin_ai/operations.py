@@ -1290,7 +1290,7 @@ class BusinessOperations:
 
     def get_content_calendar_item(self, schedule_id: str) -> dict[str, Any] | None:
         row = self.db.execute(
-            """SELECT c.*, d.title, d.body, d.channel, d.qa_status
+            """SELECT c.*, d.title, d.body, d.channel, d.qa_status, d.claim_review_required
                FROM content_calendar c JOIN content_drafts d ON d.id=c.content_id
                WHERE c.id=?""",
             (schedule_id,),
@@ -1304,7 +1304,7 @@ class BusinessOperations:
     def list_content_calendar(self, *, include_cancelled: bool = False) -> list[dict[str, Any]]:
         where = "" if include_cancelled else "WHERE c.status<>'cancelled'"
         rows = self.db.execute(
-            f"""SELECT c.*, d.title, d.body, d.channel, d.qa_status
+            f"""SELECT c.*, d.title, d.body, d.channel, d.qa_status, d.claim_review_required
                 FROM content_calendar c JOIN content_drafts d ON d.id=c.content_id
                 {where} ORDER BY c.scheduled_at ASC"""
         )
