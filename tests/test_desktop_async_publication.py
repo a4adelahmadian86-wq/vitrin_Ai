@@ -53,6 +53,13 @@ def test_approved_eitaayar_send_runs_in_background_and_is_one_shot(monkeypatch):
             events.append((event_type, entity_id, detail))
 
     class Operations:
+        @staticmethod
+        def content_is_ready_for_owner_approval(draft):
+            return draft.get("qa_status") == "passed" or (
+                draft.get("qa_status") == "needs_review"
+                and draft.get("claim_review_required") == 1
+            )
+
         def validate_content_disclosure(self, content_id):
             return None
 
@@ -60,7 +67,10 @@ def test_approved_eitaayar_send_runs_in_background_and_is_one_shot(monkeypatch):
             return None
 
         def list_content_drafts(self):
-            return [{"id": "draft-1", "body": item["message"], "qa_status": "passed"}]
+            return [{
+                "id": "draft-1", "channel": "eitaa", "body": item["message"],
+                "qa_status": "passed", "claim_review_required": 0,
+            }]
 
         def list_content_assets(self, content_id):
             return []
@@ -209,6 +219,13 @@ def test_scheduled_publication_is_blocked_until_public_channel_is_verified():
             return values.get(key, default)
 
     class Operations:
+        @staticmethod
+        def content_is_ready_for_owner_approval(draft):
+            return draft.get("qa_status") == "passed" or (
+                draft.get("qa_status") == "needs_review"
+                and draft.get("claim_review_required") == 1
+            )
+
         def validate_content_disclosure(self, content_id):
             return None
 
@@ -220,8 +237,11 @@ def test_scheduled_publication_is_blocked_until_public_channel_is_verified():
                 "id": schedule_id,
                 "status": "planned",
                 "publication_state": "ready",
+                "owner_approved": 1,
                 "destination": "channel",
                 "title": "پست زمان‌بندی",
+                "qa_status": "passed",
+                "claim_review_required": 0,
             }
 
         def begin_scheduled_publication(self, schedule_id):
@@ -261,9 +281,11 @@ def test_scheduled_publication_worker_start_failure_is_marked_ambiguous(monkeypa
         "id": "schedule-worker-start-failure",
         "status": "planned",
         "publication_state": "ready",
+        "owner_approved": 1,
         "destination": "channel",
         "title": "پست زمان‌بندی‌شده",
         "qa_status": "passed",
+        "claim_review_required": 0,
         "body": body,
         "approved_body_sha256": hashlib.sha256(body.encode("utf-8")).hexdigest(),
         "content_id": "draft-1",
@@ -285,6 +307,13 @@ def test_scheduled_publication_worker_start_failure_is_marked_ambiguous(monkeypa
             return values.get(key, default)
 
     class Operations:
+        @staticmethod
+        def content_is_ready_for_owner_approval(draft):
+            return draft.get("qa_status") == "passed" or (
+                draft.get("qa_status") == "needs_review"
+                and draft.get("claim_review_required") == 1
+            )
+
         def validate_content_disclosure(self, content_id):
             return None
 
