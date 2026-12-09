@@ -2345,8 +2345,8 @@ class VitrinApp:
             calendar_tree.heading("result", text="شناسه پیام")
             calendar_tree.column("#0", width=300, anchor="e")
             calendar_tree.column("date", width=180, anchor="center")
-            calendar_tree.column("state", width=150, anchor="center")
-            calendar_tree.column("qa", width=90, anchor="center")
+            calendar_tree.column("state", width=260, anchor="center")
+            calendar_tree.column("qa", width=150, anchor="center")
             calendar_tree.column("result", width=180, anchor="center")
             calendar_tree.pack(fill="both", expand=True, padx=16, pady=8)
             state_labels = {
@@ -2359,12 +2359,32 @@ class VitrinApp:
                 "expired": "منقضی",
             }
             for item in self.operations.list_content_calendar():
+                state_label = state_labels.get(
+                    item["publication_state"], item["publication_state"]
+                )
+                if item["publication_state"] == "ready":
+                    state_label = (
+                        "منتظر موعد؛ تأیید مالک ثبت شده"
+                        if item.get("owner_approved") == 1
+                        else "فاقد تأیید مالک؛ ارسال مسدود"
+                    )
+                qa_label = {
+                    "draft": "پیش‌نویس",
+                    "needs_review": "نیازمند QA دستی",
+                    "passed": "QA موفق",
+                    "blocked": "مسدود",
+                }.get(item["qa_status"], item["qa_status"])
+                if (
+                    item["qa_status"] == "needs_review"
+                    and item.get("claim_review_required") == 1
+                ):
+                    qa_label = "آماده تأیید نهایی"
                 calendar_tree.insert(
                     "", "end", iid=item["id"], text=item["title"],
                     values=(
                         item["scheduled_at"],
-                        state_labels.get(item["publication_state"], item["publication_state"]),
-                        item["qa_status"],
+                        state_label,
+                        qa_label,
                         item["published_message_id"] or "—",
                     ),
                 )
