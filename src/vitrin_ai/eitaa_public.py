@@ -80,11 +80,12 @@ class _ChannelHTMLParser(HTMLParser):
             if raw_id.startswith("/"):
                 raw_id = raw_id[1:]
             path_parts = raw_id.split("/")
+            channel_part = path_parts[0][1:] if path_parts and path_parts[0].startswith("@") else (path_parts[0] if path_parts else "")
             if (
                 len(path_parts) == 2
                 and all(path_parts)
-                and path_parts[0].lstrip("@") == self.username
-                and path_parts[-1].isdigit()
+                and channel_part == self.username
+                and re.fullmatch(r"[0-9]+", path_parts[-1]) is not None
             ):
                 self.current = {
                     "id": int(path_parts[-1]), "text": [], "views_text": [],
@@ -235,7 +236,9 @@ class PublicEitaaChannelReader:
     def validate_username(username: str) -> str:
         if not isinstance(username, str):
             raise PublicChannelError("شناسه عمومی کانال معتبر نیست.")
-        normalized = username.strip().lstrip("@")
+        normalized = username.strip()
+        if normalized.startswith("@"):
+            normalized = normalized[1:]
         if not re.fullmatch(r"[A-Za-z0-9_]{3,64}", normalized):
             raise PublicChannelError("شناسه کانال عمومی باید فقط شامل حروف انگلیسی، عدد یا زیرخط باشد.")
         return normalized
