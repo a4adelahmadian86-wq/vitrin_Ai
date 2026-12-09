@@ -561,11 +561,16 @@ def test_pdf_xref_rejects_active_object_offset_after_its_xref_table():
     header = b"%PDF-1.7\n"
     xref_offset = len(header)
     catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
-    xref = (
+    xref_template = (
         b"xref\n0 2\n0000000000 65535 f \n"
-        + f"{xref_offset + len(xref) + len(catalog):010d}".encode("ascii")
-        + b" 00000 n \n"
+        + b"0000000000 00000 n \n"
         + b"trailer\n<< /Size 2 /Root 1 0 R >>\n"
+    )
+    object_offset = xref_offset + len(xref_template)
+    xref = xref_template.replace(
+        b"0000000000 00000 n",
+        f"{object_offset:010d}".encode("ascii") + b" 00000 n",
+        1,
     )
     payload = (
         header + xref + catalog
