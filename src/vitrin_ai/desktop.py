@@ -2137,7 +2137,7 @@ class VitrinApp:
                 "ویترین باید باز و آنلاین باشد؛ اگر بیش از ۱۵ دقیقه از موعد بگذرد، انتشار خودکار متوقف می‌شود."
             )
             if draft.get("sources"):
-                review_note += "\\nمنابع ثبت‌شده: " + " | ".join(draft["sources"])
+                review_note += "\nمنابع ثبت‌شده: " + " | ".join(draft["sources"])
             ttk.Label(
                 dialog, text=review_note,
                 style="Muted.TLabel", wraplength=430, justify="right",
@@ -3990,7 +3990,7 @@ class VitrinApp:
             if source_urls:
                 ttk.Label(
                     body,
-                    text="منابع ثبت‌شده برای این پیش‌نویس:\\n" + "\\n".join(source_urls),
+                    text="منابع ثبت‌شده برای این پیش‌نویس:\n" + "\n".join(source_urls),
                     style="Muted.TLabel", wraplength=700, justify="right",
                 ).pack(anchor="e", fill="x", pady=6)
             approval_note = (
