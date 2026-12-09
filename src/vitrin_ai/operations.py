@@ -1304,7 +1304,11 @@ class BusinessOperations:
             raise OperationsError("زمان بررسی زمان‌بندی باید منطقه زمانی داشته باشد.")
         due = []
         for item in self.list_content_calendar():
-            if item["status"] != "planned" or item["publication_state"] != "ready":
+            if (
+                item["status"] != "planned"
+                or item["publication_state"] != "ready"
+                or item.get("owner_approved") != 1
+            ):
                 continue
             try:
                 scheduled = datetime.fromisoformat(item["scheduled_at"])
@@ -1336,7 +1340,8 @@ class BusinessOperations:
                 self.db.execute(
                     """UPDATE content_calendar SET publication_state='expired',
                        publication_error=?,updated_at=?
-                       WHERE id=? AND status='planned' AND publication_state='ready'""",
+                       WHERE id=? AND status='planned' AND publication_state='ready'
+                 AND owner_approved=1""",
                     ("موعد انتشار بیش از ۱۵ دقیقه گذشته بود؛ برای جلوگیری از انتشار دیرهنگام متوقف شد.", utc_now(), item["id"]),
                 )
                 self._event("content_calendar.expired", item["id"], "late_schedule")

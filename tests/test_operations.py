@@ -756,3 +756,31 @@ def test_legacy_content_draft_table_migrates_claim_review_columns():
     ).fetchall()
     assert legacy_defaults == []
     connection.close()
+
+
+def test_scheduled_publication_cannot_run_when_owner_approval_flag_is_missing(tmp_path: Path):
+    from datetime import datetime, timedelta
+
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(title="زمان‌بندی بدون مجوز", body="متن")
+    ops.record_content_qa(
+        draft_id, {key: True for key in ops.CONTENT_QA_CHECKS}
+    )
+    scheduled = (datetime.now().astimezone() + timedelta(minutes=2)).isoformat(timespec="minutes")
+    schedule_id = ops.plan_content_publication(
+        draft_id, scheduled, owner_confirmed=True, destination="my_channel"
+    )
+    ops.db.execute(
+        "UPDATE content_calendar SET owner_approved=0 WHERE id=?",
+        (schedule_id,),
+    )
+    ops.db.commit()
+
+    due_time = datetime.fromisoformat(scheduled) + timedelta(seconds=1)
+    assert ops.list_due_content_calendar(now=due_time) == []
+    assert ops.begin_scheduled_publication(schedule_id) is False
+    item = ops.get_content_calendar_item(schedule_id)
+    assert item is not None
+    assert item["publication_state"] == "ready"
+    assert item["owner_approved"] == 0
+    store.close()
