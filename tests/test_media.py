@@ -474,3 +474,50 @@ def test_pdf_xref_rejects_unsupported_hybrid_xref_stream_reference():
     )
     with pytest.raises(MediaValidationError, match="XRefStm"):
         validate_media_payload("hybrid-xref.pdf", payload)
+
+
+@pytest.mark.parametrize(
+    "trailer_extra",
+    [
+        b"/Info (/Root 1 0 R)",
+        b"% /Root 1 0 R\n",
+        b"/Root 1 0 R /Root 1 0 R",
+    ],
+)
+def test_pdf_xref_does_not_accept_root_tokens_inside_comments_strings_or_duplicates(trailer_extra):
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 2 "
+        + trailer_extra
+        + b" >>\n"
+    )
+    payload = (
+        header + catalog + xref
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="/Root|کلید ساختاری تکراری"):
+        validate_media_payload("fake-root-token.pdf", payload)
+
+
+def test_pdf_xref_trailer_parser_accepts_id_array_and_other_indirect_references():
+    from vitrin_ai.media import validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 2 /Root 1 0 R /Info 1 0 R /ID [<ABCD> <EF01>] >>\n"
+    )
+    payload = (
+        header + catalog + xref
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    assert validate_media_payload("trailer-id-array.pdf", payload) == "application/pdf"
