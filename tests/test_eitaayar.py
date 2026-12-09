@@ -69,8 +69,10 @@ class FakeResponse:
 class FakeOpener:
     def __init__(self, response=None, error=None):
         self.response, self.error, self.request = response, error, None
+        self.calls = 0
 
     def open(self, request, timeout):
+        self.calls += 1
         self.request = request
         if self.error:
             raise self.error
@@ -150,6 +152,7 @@ def test_timeout_is_not_retried_and_reported_ambiguous():
     with pytest.raises(EitaaYarError, match="نتیجه عملیات نامشخص"):
         client.send_message("my_channel", "متن")
     assert opener.request is not None
+    assert opener.calls == 1
 
 
 def test_http_server_error_after_send_is_reported_ambiguous_without_retry():
@@ -159,6 +162,7 @@ def test_http_server_error_after_send_is_reported_ambiguous_without_retry():
     with pytest.raises(EitaaYarError, match="نتیجه نامشخص.*تکرار نکن"):
         EitaaYarClient(token, opener=opener).send_message("my_channel", "متن")
     assert opener.request is not None
+    assert opener.calls == 1
 
 
 def test_http_client_error_is_reported_as_rejected_not_ambiguous():
@@ -179,6 +183,7 @@ def test_http_server_error_during_file_send_is_reported_ambiguous_without_retry(
     with pytest.raises(EitaaYarError, match="نتیجه نامشخص.*تکرار نکن"):
         EitaaYarClient(token, opener=opener).send_file("my_channel", source)
     assert opener.request is not None
+    assert opener.calls == 1
 
 
 def test_redirect_is_not_followed():
