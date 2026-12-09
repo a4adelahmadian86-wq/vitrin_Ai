@@ -76,12 +76,18 @@ class _ChannelHTMLParser(HTMLParser):
             and "etme_widget_message" in classes
             and "etme_widget_message_wrap" not in classes
         ):
-            raw_id = values.get("data-post", "")
-            path_parts = [part for part in raw_id.split("/") if part]
+            raw_id = (values.get("data-post", "") or "").strip()
+            if raw_id.startswith("/"):
+                raw_id = raw_id[1:]
+            path_parts = raw_id.split("/")
+            post_channel = path_parts[0] if path_parts else ""
+            if post_channel.startswith("@"):
+                post_channel = post_channel[1:]
             if (
-                len(path_parts) >= 2
-                and path_parts[-2].lstrip("@") == self.username
-                and path_parts[-1].isdigit()
+                len(path_parts) == 2
+                and all(path_parts)
+                and post_channel == self.username
+                and re.fullmatch(r"[0-9]+", path_parts[-1])
             ):
                 self.current = {
                     "id": int(path_parts[-1]), "text": [], "views_text": [],
@@ -232,7 +238,9 @@ class PublicEitaaChannelReader:
     def validate_username(username: str) -> str:
         if not isinstance(username, str):
             raise PublicChannelError("شناسه عمومی کانال معتبر نیست.")
-        normalized = username.strip().lstrip("@")
+        normalized = username.strip()
+        if normalized.startswith("@"):
+            normalized = normalized[1:]
         if not re.fullmatch(r"[A-Za-z0-9_]{3,64}", normalized):
             raise PublicChannelError("شناسه کانال عمومی باید فقط شامل حروف انگلیسی، عدد یا زیرخط باشد.")
         return normalized
