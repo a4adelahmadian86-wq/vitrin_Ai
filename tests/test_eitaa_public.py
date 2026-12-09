@@ -45,7 +45,7 @@ def test_public_channel_parser_extracts_only_public_post_metadata():
 def test_public_channel_username_is_strictly_validated():
     reader = PublicEitaaChannelReader()
     assert reader.validate_username("@sample_channel") == "sample_channel"
-    for invalid in ("https://evil.example/channel", "a/b", "two words", "", "x"):
+    for invalid in ("https://evil.example/channel", "a/b", "two words", "", "x", "@@sample_channel", "@@@sample_channel"):
         with pytest.raises(PublicChannelError):
             reader.validate_username(invalid)
 
@@ -165,5 +165,24 @@ def test_public_channel_parser_ignores_posts_owned_by_another_channel():
     <div class="etme_widget_message" data-post="sample_channel//125">
       <div class="etme_widget_message_text">پست با جداکننده تکراری</div>
     </div>
+    <div class="etme_widget_message" data-post="@@sample_channel/126">
+      <div class="etme_widget_message_text">پست با پیشوند @ تکراری</div>
+    </div>
+    <div class="etme_widget_message" data-post="sample_channel/۱۲۷">
+      <div class="etme_widget_message_text">شناسه با رقم غیرلاتین</div>
+    </div>
+    <div class="etme_widget_message" data-post="sample_channel/128">
+      <div class="etme_widget_message_text">پست با شناسه ASCII</div>
+    </div>
     """)
-    assert parser.posts == []
+    assert [post.post_id for post in parser.posts] == [128]
+
+
+def test_public_channel_parser_accepts_exactly_one_optional_at_prefix():
+    parser = _ChannelHTMLParser("sample_channel")
+    parser.feed("""
+    <div class="etme_widget_message" data-post="@sample_channel/129">
+      <div class="etme_widget_message_text">پست معتبر</div>
+    </div>
+    """)
+    assert [post.post_id for post in parser.posts] == [129]
