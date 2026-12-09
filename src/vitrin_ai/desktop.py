@@ -2131,10 +2131,15 @@ class VitrinApp:
             ttk.Entry(dialog, textvariable=date_var, justify="right").pack(fill="x", padx=16, pady=(4, 10))
             ttk.Label(dialog, text="ساعت محلی (۲۴ ساعته)", style="Section.TLabel").pack(anchor="e", padx=16)
             ttk.Entry(dialog, textvariable=time_var, justify="right").pack(fill="x", padx=16, pady=(4, 10))
+            review_note = (
+                "این تأیید، تصمیم نهایی مالک برای همین متن، رسانه و زمان است. "
+                "خودبازبینی مدل مستقل نیست؛ صحت منابع، حقوق استفاده از رسانه و رضایت اشخاص را بررسی کن. "
+                "ویترین باید باز و آنلاین باشد؛ اگر بیش از ۱۵ دقیقه از موعد بگذرد، انتشار خودکار متوقف می‌شود."
+            )
+            if draft.get("sources"):
+                review_note += "\\nمنابع ثبت‌شده: " + " | ".join(draft["sources"])
             ttk.Label(
-                dialog,
-                text="با تأیید نهایی، همین متن و رسانه در موعد مقرر منتشر می‌شود؛ این همان تأیید نهایی مالک است. بازبینی مدل مستقل از خود مدل نیست؛ صحت منابع، حقوق رسانه و رضایت اشخاص را در همین مرحله بررسی کن. ویترین باید باز و آنلاین باشد؛ "
-                     "اگر بیش از ۱۵ دقیقه از موعد بگذرد، انتشار خودکار متوقف می‌شود.",
+                dialog, text=review_note,
                 style="Muted.TLabel", wraplength=430, justify="right",
             ).pack(anchor="e", padx=16, pady=4)
 
@@ -2379,7 +2384,7 @@ class VitrinApp:
                    style="Accent.TButton").pack(anchor="e", pady=(4, 4))
         controls = ttk.Frame(right)
         controls.pack(fill="x", pady=4)
-        ttk.Button(controls, text="کنترل کیفیت", command=run_qa).pack(side="right", padx=4)
+        ttk.Button(controls, text="QA دستی (اختیاری)", command=run_qa).pack(side="right", padx=4)
         ttk.Button(controls, text="تاریخچه نسخه‌ها", command=show_revision_history).pack(side="right", padx=4)
         ttk.Button(controls, text="افزودن به تقویم", command=plan_schedule).pack(side="right", padx=4)
         ttk.Button(controls, text="افزودن رسانه", command=add_media).pack(side="right", padx=4)
@@ -3177,7 +3182,7 @@ class VitrinApp:
         ttk.Button(actions, text="فعال‌سازی خدمت آزموده", command=self.approve_offer_dialog).pack(side="right", padx=4)
         ttk.Button(actions, text="ثبت سرنخ", command=self.add_lead_dialog).pack(side="right", padx=4)
         ttk.Button(actions, text="پیش‌نویس محتوا", command=self.add_content_draft_dialog).pack(side="right", padx=4)
-        ttk.Button(actions, text="بازبینی QA محتوا", command=self.record_content_qa_dialog).pack(side="right", padx=4)
+        ttk.Button(actions, text="QA دستی محتوا", command=self.record_content_qa_dialog).pack(side="right", padx=4)
         ttk.Button(actions, text="همگام‌سازی شواهد W02", command=self.import_w02_evidence_dialog).pack(side="left", padx=4)
         ttk.Button(actions, text="به‌روزرسانی", command=self.refresh_operations).pack(side="left", padx=4)
         actions2 = ttk.Frame(self.operations_tab)
@@ -3963,11 +3968,39 @@ class VitrinApp:
                     selected_asset, window
                 ),
             ).pack(anchor="e", pady=3)
+        publication_drafts = []
         if str(item["destination"]).startswith("eitaayar:"):
+            approved_hashes = sorted(
+                str(asset.get("sha256") or "") for asset in attachments
+            )
+            for draft in self.operations.list_content_drafts():
+                if (
+                    draft["body"] != item["message"]
+                    or not self.operations.content_is_ready_for_owner_approval(draft)
+                ):
+                    continue
+                current_assets = self.operations.list_content_assets(draft["id"])
+                if sorted(asset["sha256"] for asset in current_assets) != approved_hashes:
+                    continue
+                if all(self.operations.verify_content_asset(asset) for asset in current_assets):
+                    publication_drafts.append(draft)
+            source_urls = sorted({
+                url for draft in publication_drafts for url in draft.get("sources", [])
+            })
+            if source_urls:
+                ttk.Label(
+                    body,
+                    text="منابع ثبت‌شده برای این پیش‌نویس:\\n" + "\\n".join(source_urls),
+                    style="Muted.TLabel", wraplength=700, justify="right",
+                ).pack(anchor="e", fill="x", pady=6)
             approval_note = (
                 "با تأیید، همین متنِ نمایش‌داده‌شده به شناسه کانال ثبت‌شده در ایتایار ارسال می‌شود. "
+                "این مرحله تنها تصمیم نهایی مالک است؛ خودبازبینی مدل مستقل نیست و مسئولیت بررسی نهایی ادعاها، "
+                "حقوق استفاده از رسانه و رضایت اشخاص با مالک است. "
                 "API ایتایار پیش از ارسال متد رسمی getChat برای راستی‌آزمایی کانال ندارد؛ شناسه مقصد را با پنل ایتایار تطبیق بده."
             )
+            if not publication_drafts:
+                approval_note += " پیش‌نویس منطبق و قابل انتشار پیدا نشد؛ دکمه تأیید غیرفعال خواهد بود."
             if item.get("attachments"):
                 approval_note += (
                     " بایت‌های فایل اصلی پیش از بارگذاری با هش نمایش‌داده‌شده تطبیق داده می‌شود؛ "
@@ -3983,8 +4016,13 @@ class VitrinApp:
                   style="Muted.TLabel", wraplength=700).pack(anchor="e", fill="x", pady=5)
         controls = ttk.Frame(body)
         controls.pack(fill="x", pady=(12, 0))
-        ttk.Button(controls, text="تأیید و انتشار همین پست", style="Accent.TButton",
-                   command=lambda: self._popup_decide(item["id"], "approved", window)).pack(side="right", padx=4)
+        approve_button = ttk.Button(
+            controls, text="تأیید و انتشار همین پست", style="Accent.TButton",
+            command=lambda: self._popup_decide(item["id"], "approved", window),
+        )
+        approve_button.pack(side="right", padx=4)
+        if str(item["destination"]).startswith("eitaayar:") and not publication_drafts:
+            approve_button.configure(state="disabled")
         ttk.Button(controls, text="رد درخواست",
                    command=lambda: self._popup_decide(item["id"], "rejected", window)).pack(side="right", padx=4)
         ttk.Button(controls, text="ویرایش",

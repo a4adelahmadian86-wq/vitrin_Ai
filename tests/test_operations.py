@@ -784,3 +784,72 @@ def test_scheduled_publication_cannot_run_when_owner_approval_flag_is_missing(tm
     assert item["publication_state"] == "ready"
     assert item["owner_approved"] == 0
     store.close()
+
+
+def test_ai_preflighted_draft_needs_only_final_owner_approval_for_schedule(tmp_path: Path):
+    from datetime import datetime, timedelta
+
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(
+        title="پست بازبینی‌شده",
+        body="متن نهایی با ادعاهای دارای شواهد ثبت‌شده",
+        sources=["https://example.com/evidence"],
+        claim_reviewed=True,
+    )
+    draft = ops.get_content_draft(draft_id)
+    assert draft["qa_status"] == "needs_review"
+    assert draft["claim_review_required"] == 1
+    assert ops.content_is_ready_for_owner_approval(draft) is True
+
+    scheduled = (
+        datetime.now().astimezone() + timedelta(minutes=3)
+    ).isoformat(timespec="minutes")
+    schedule_id = ops.plan_content_publication(
+        draft_id, scheduled, owner_confirmed=True, destination="my_channel"
+    )
+    item = ops.get_content_calendar_item(schedule_id)
+    assert item is not None
+    assert item["owner_approved"] == 1
+    assert item["publication_state"] == "ready"
+    store.close()
+
+
+def test_manual_draft_still_requires_qa_before_final_owner_approval(tmp_path: Path):
+    from datetime import datetime, timedelta
+
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(
+        title="پیش‌نویس دستی", body="متن دستی بدون بازبینی شواهد"
+    )
+    draft = ops.get_content_draft(draft_id)
+    assert draft["qa_status"] == "draft"
+    assert ops.content_is_ready_for_owner_approval(draft) is False
+    scheduled = (
+        datetime.now().astimezone() + timedelta(minutes=3)
+    ).isoformat(timespec="minutes")
+    with pytest.raises(OperationsError, match="بازبینی خودکار ادعاها"):
+        ops.plan_content_publication(
+            draft_id, scheduled, owner_confirmed=True, destination="my_channel"
+        )
+    store.close()
+
+
+def test_media_change_keeps_ai_preflighted_draft_at_final_owner_review(tmp_path: Path):
+    import io
+    from PIL import Image
+
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(
+        title="پست تصویری", body="متن پست تصویری",
+        claim_reviewed=True,
+    )
+    source = tmp_path / "cover.png"
+    image = io.BytesIO()
+    Image.new("RGB", (8, 8), "white").save(image, format="PNG")
+    source.write_bytes(image.getvalue())
+
+    ops.add_content_asset(draft_id, source)
+    draft = ops.get_content_draft(draft_id)
+    assert draft["qa_status"] == "needs_review"
+    assert ops.content_is_ready_for_owner_approval(draft) is True
+    store.close()
