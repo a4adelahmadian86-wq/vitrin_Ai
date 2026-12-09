@@ -79,8 +79,8 @@ class _ChannelHTMLParser(HTMLParser):
             raw_id = values.get("data-post", "")
             path_parts = [part for part in raw_id.split("/") if part]
             if (
-                len(path_parts) >= 2
-                and path_parts[-2].lstrip("@") == self.username
+                len(path_parts) == 2
+                and path_parts[0].lstrip("@") == self.username
                 and path_parts[-1].isdigit()
             ):
                 self.current = {

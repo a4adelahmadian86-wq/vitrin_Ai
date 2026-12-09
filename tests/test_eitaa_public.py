@@ -159,5 +159,8 @@ def test_public_channel_parser_ignores_posts_owned_by_another_channel():
     <div class="etme_widget_message" data-post="another_channel/123">
       <div class="etme_widget_message_text">متن کانال دیگر</div>
     </div>
+    <div class="etme_widget_message" data-post="unexpected_prefix/sample_channel/124">
+      <div class="etme_widget_message_text">پست با مسیر غیرمنتظره</div>
+    </div>
     """)
     assert parser.posts == []
