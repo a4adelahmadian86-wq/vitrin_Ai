@@ -811,6 +811,12 @@ def test_ai_preflighted_draft_needs_only_final_owner_approval_for_schedule(tmp_p
     assert item is not None
     assert item["owner_approved"] == 1
     assert item["publication_state"] == "ready"
+    assert item["claim_review_required"] == 1
+    due_items = ops.list_due_content_calendar(
+        now=datetime.fromisoformat(scheduled) + timedelta(seconds=1)
+    )
+    assert len(due_items) == 1
+    assert due_items[0]["claim_review_required"] == 1
     store.close()
 
 
