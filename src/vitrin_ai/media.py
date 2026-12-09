@@ -141,7 +141,20 @@ def _parse_pdf_trailer_dictionary(data: bytes) -> list[tuple[bytes, tuple[str, o
             end += 1
         if end == position + 1:
             raise MediaValidationError("نام خالی در دیکشنری trailer PDF مجاز نیست.")
-        return data[position + 1:end], end
+        raw_name = data[position + 1:end]
+        decoded = bytearray()
+        index = 0
+        while index < len(raw_name):
+            if raw_name[index:index + 1] == b"#":
+                escaped = raw_name[index + 1:index + 3]
+                if len(escaped) != 2 or re.fullmatch(rb"[0-9A-Fa-f]{2}", escaped) is None:
+                    raise MediaValidationError("کدگذاری escape نام در دیکشنری trailer PDF نامعتبر است.")
+                decoded.append(int(escaped, 16))
+                index += 3
+            else:
+                decoded.append(raw_name[index])
+                index += 1
+        return bytes(decoded), end
 
     def read_regular(position: int) -> tuple[bytes, int]:
         end = position

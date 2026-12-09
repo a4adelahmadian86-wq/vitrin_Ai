@@ -457,6 +457,63 @@ def test_pdf_xref_rejects_prev_cycle_to_current_section():
         validate_media_payload("cyclic-prev.pdf", payload)
 
 
+
+def test_pdf_xref_rejects_hybrid_xref_stream_reference_with_escaped_name():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 2 /Root 1 0 R /XRef#53tm 123 >>\n"
+    )
+    payload = (
+        header + catalog + xref
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="XRefStm"):
+        validate_media_payload("escaped-hybrid-xref.pdf", payload)
+
+
+def test_pdf_trailer_parser_accepts_escaped_structural_name_keys():
+    from vitrin_ai.media import validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Siz#65 2 /R#6fot 1 0 R >>\n"
+    )
+    payload = (
+        header + catalog + xref
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    assert validate_media_payload("escaped-keys.pdf", payload) == "application/pdf"
+
+
+def test_pdf_trailer_parser_rejects_malformed_name_escape():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 2 /Root 1 0 R /XRef#5 123 >>\n"
+    )
+    payload = (
+        header + catalog + xref
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="escape"):
+        validate_media_payload("malformed-name-escape.pdf", payload)
+
+
 def test_pdf_xref_rejects_unsupported_hybrid_xref_stream_reference():
     from vitrin_ai.media import MediaValidationError, validate_media_payload
 
