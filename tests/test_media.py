@@ -407,3 +407,51 @@ def test_pdf_xref_rejects_malformed_root_reference_even_when_previous_revision_h
     )
     with pytest.raises(MediaValidationError, match="/Root"):
         validate_media_payload("malformed-root.pdf", payload)
+
+
+def test_pdf_xref_rejects_missing_root_in_latest_incremental_trailer():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    old_xref_offset = len(header) + len(catalog)
+    old_xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 2 /Root 1 0 R >>\n"
+    )
+    old_revision = header + catalog + old_xref
+    info = b"2 0 obj\n<< /Producer (test) >>\nendobj\n"
+    new_xref_offset = len(old_revision) + len(info)
+    new_xref = (
+        b"xref\n2 1\n"
+        + f"{len(old_revision):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 3 /Prev "
+        + str(old_xref_offset).encode("ascii") + b" >>\n"
+    )
+    payload = (
+        old_revision + info + new_xref
+        + b"startxref\n" + str(new_xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="/Root"):
+        validate_media_payload("missing-latest-root.pdf", payload)
+
+
+def test_pdf_xref_rejects_prev_cycle_to_current_section():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 2 /Root 1 0 R /Prev "
+        + str(xref_offset).encode("ascii") + b" >>\n"
+    )
+    payload = (
+        header + catalog + xref
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="/Prev"):
+        validate_media_payload("cyclic-prev.pdf", payload)

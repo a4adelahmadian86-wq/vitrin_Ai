@@ -209,8 +209,8 @@ def _validate_pdf_xref_table(payload: bytes, xref_offset: int) -> None:
         prev_match = re.search(rb"/Prev[ \t\r\n]+(\d+)\b", trailer)
         if re.search(rb"/Prev\b", trailer) and prev_match is None:
             raise MediaValidationError("مقدار /Prev در trailer جدول xref معتبر نیست.")
-        if re.search(rb"/Root\b", trailer) and root_match is None:
-            raise MediaValidationError("مقدار /Root در trailer جدول xref معتبر نیست.")
+        if root_match is None:
+            raise MediaValidationError("مقدار /Root در trailer جدول xref وجود ندارد یا معتبر نیست.")
         if (
             size_match is None
             or int(size_match.group(1)) <= highest_object_number
