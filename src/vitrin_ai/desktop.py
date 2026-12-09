@@ -2133,9 +2133,13 @@ class VitrinApp:
             ttk.Entry(dialog, textvariable=date_var, justify="right").pack(fill="x", padx=16, pady=(4, 10))
             ttk.Label(dialog, text="ساعت محلی (۲۴ ساعته)", style="Section.TLabel").pack(anchor="e", padx=16)
             ttk.Entry(dialog, textvariable=time_var, justify="right").pack(fill="x", padx=16, pady=(4, 10))
-            review_note = (
-                "این تأیید، تصمیم نهایی مالک برای همین متن، رسانه و زمان است. "
-                "خودبازبینی مدل مستقل نیست؛ صحت منابع، حقوق استفاده از رسانه و رضایت اشخاص را بررسی کن. "
+            review_note = "این تأیید، تصمیم نهایی مالک برای همین متن، رسانه و زمان است. "
+            if draft.get("claim_review_required") == 1:
+                review_note += "کنترل ساختاری شواهد و خودبازبینی مدل انجام شده، اما خودبازبینی مستقل نیست. "
+            else:
+                review_note += "چک‌لیست دستی QA این پیش‌نویس تکمیل شده است. "
+            review_note += (
+                "صحت نهایی منابع، حقوق استفاده از رسانه و رضایت اشخاص را بررسی کن. "
                 "ویترین باید باز و آنلاین باشد؛ اگر بیش از ۱۵ دقیقه از موعد بگذرد، انتشار خودکار متوقف می‌شود."
             )
             if draft.get("sources"):
@@ -3999,8 +4003,14 @@ class VitrinApp:
                 ).pack(anchor="e", fill="x", pady=6)
             approval_note = (
                 "با تأیید، همین متنِ نمایش‌داده‌شده به شناسه کانال ثبت‌شده در ایتایار ارسال می‌شود. "
-                "این مرحله تنها تصمیم نهایی مالک است؛ خودبازبینی مدل مستقل نیست و مسئولیت بررسی نهایی ادعاها، "
-                "حقوق استفاده از رسانه و رضایت اشخاص با مالک است. "
+                "این مرحله تنها تصمیم نهایی مالک است. "
+            )
+            if len(publication_drafts) == 1 and publication_drafts[0].get("claim_review_required") == 1:
+                approval_note += "کنترل ساختاری شواهد و خودبازبینی مدل انجام شده، اما خودبازبینی مستقل نیست. "
+            elif len(publication_drafts) == 1:
+                approval_note += "چک‌لیست دستی QA این پیش‌نویس تکمیل شده است. "
+            approval_note += (
+                "مسئولیت بررسی نهایی ادعاها، حقوق استفاده از رسانه و رضایت اشخاص با مالک است. "
                 "API ایتایار پیش از ارسال متد رسمی getChat برای راستی‌آزمایی کانال ندارد؛ شناسه مقصد را با پنل ایتایار تطبیق بده."
             )
             if len(publication_drafts) != 1:
