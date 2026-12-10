@@ -804,6 +804,26 @@ def test_schedule_rejects_owner_review_snapshot_mismatch_inside_transaction(tmp_
     store.close()
 
 
+def test_non_eitaa_draft_cannot_be_scheduled_to_eitaa(tmp_path: Path):
+    from datetime import datetime, timedelta
+    from vitrin_ai.operations import OperationsError
+
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(
+        title="محتوای کانال دیگر", body="متن", channel="telegram"
+    )
+    ops.record_content_qa(
+        draft_id, {key: True for key in ops.CONTENT_QA_CHECKS}
+    )
+    scheduled_at = (datetime.now().astimezone() + timedelta(hours=1)).isoformat()
+    with pytest.raises(OperationsError, match="برای کانال ایتا ثبت نشده"):
+        ops.plan_content_publication(
+            draft_id, scheduled_at, owner_confirmed=True, destination="my_channel"
+        )
+    assert ops.list_content_calendar() == []
+    store.close()
+
+
 def test_scheduled_publication_cannot_run_when_owner_approval_flag_is_missing(tmp_path: Path):
     from datetime import datetime, timedelta
 

@@ -4324,6 +4324,10 @@ class VitrinApp:
             )
             return
         try:
+            if item.get("channel") not in (None, "eitaa"):
+                raise EitaaYarError(
+                    "این زمان‌بندی برای کانال دیگری ثبت شده است؛ انتشار آن در ایتا مسدود شد."
+                )
             configured_channel = self._require_verified_eitaayar_channel(item["destination"])
             if not self.operations.content_is_ready_for_owner_approval(item):
                 raise EitaaYarError("بازبینی محتوا پس از تأیید دیگر معتبر نیست.")

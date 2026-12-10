@@ -1305,6 +1305,10 @@ class BusinessOperations:
                     "زمان‌بندی ثبت نشد و باید نسخه تازه دوباره بازبینی شود."
                 )
         if destination:
+            if draft.get("channel") != "eitaa":
+                raise OperationsError(
+                    "این پیش‌نویس برای کانال ایتا ثبت نشده است؛ انتشار آن به مقصد ایتا مجاز نیست."
+                )
             from .eitaayar import EitaaYarClient, EitaaYarError
             try:
                 normalized_destination = EitaaYarClient.validate_chat_id(destination)
