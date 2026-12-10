@@ -2117,6 +2117,10 @@ class VitrinApp:
                 messagebox.showerror("آماده‌سازی زمان‌بندی", str(exc), parent=window)
                 return
 
+            reviewed_content_digest = self.operations.content_publication_review_digest(
+                draft, assets
+            )
+
             dialog = tk.Toplevel(window)
             dialog.title("زمان‌بندی انتشار کانال")
             dialog.geometry("480x310")
@@ -2229,6 +2233,31 @@ class VitrinApp:
 
                 def confirm_schedule():
                     try:
+                        current_draft = self.operations.get_content_draft(selected_id["value"])
+                        current_assets = self.operations.list_content_assets(selected_id["value"])
+                        if (
+                            not self.operations.content_is_ready_for_owner_approval(current_draft)
+                            or self.operations.content_publication_review_digest(
+                                current_draft, current_assets
+                            ) != reviewed_content_digest
+                        ):
+                            raise OperationsError(
+                                "متن، منابع، وضعیت بازبینی یا رسانه‌ها پس از نمایش پنجره تأیید تغییر کرده‌اند؛ "
+                                "این تأیید ثبت نشد. پنجره را ببند و نسخه تازه را دوباره بازبینی کن."
+                            )
+                        self.operations.validate_content_disclosure(selected_id["value"])
+                        self.operations.validate_content_claim_review(selected_id["value"])
+                        if not all(
+                            self.operations.verify_content_asset(asset)
+                            for asset in current_assets
+                        ):
+                            raise OperationsError(
+                                "هش یکی از رسانه‌ها پس از بازبینی تغییر کرده است؛ زمان‌بندی ثبت نشد."
+                            )
+                        if self._require_verified_eitaayar_channel(channel) != channel:
+                            raise OperationsError(
+                                "مقصد ایتایار پس از بازبینی تغییر کرده است؛ زمان‌بندی ثبت نشد."
+                            )
                         schedule_id = self.operations.plan_content_publication(
                             selected_id["value"], local_time.isoformat(timespec="minutes"),
                             owner_confirmed=True, destination=channel,

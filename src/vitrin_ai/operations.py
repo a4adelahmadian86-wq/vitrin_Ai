@@ -1096,6 +1096,37 @@ class BusinessOperations:
             and draft.get("claim_review_required") == 1
         )
 
+    @staticmethod
+    def content_publication_review_digest(
+        draft: dict[str, Any], assets: list[dict[str, Any]]
+    ) -> str:
+        """Fingerprint exactly the owner-visible draft and attachment metadata at review time."""
+        if not isinstance(draft, dict) or not isinstance(assets, list):
+            raise OperationsError("نسخه بازبینی‌شده برای تأیید انتشار معتبر نیست.")
+        asset_snapshot = []
+        for asset in assets:
+            if not isinstance(asset, dict):
+                raise OperationsError("اطلاعات رسانه در نسخه بازبینی‌شده معتبر نیست.")
+            asset_snapshot.append({
+                key: asset.get(key)
+                for key in ("id", "name", "mime_type", "size_bytes", "sha256")
+            })
+        asset_snapshot.sort(key=lambda item: str(item.get("id") or ""))
+        payload = {
+            "draft": {
+                key: draft.get(key)
+                for key in (
+                    "id", "title", "body", "channel", "sources", "visual_brief",
+                    "qa_status", "claim_review_required", "claim_review_sha256",
+                )
+            },
+            "assets": asset_snapshot,
+        }
+        encoded = json.dumps(
+            payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+        return hashlib.sha256(encoded).hexdigest()
+
     def validate_content_disclosure(self, content_id: str) -> None:
         draft = self.get_content_draft(content_id)
         if draft is None:

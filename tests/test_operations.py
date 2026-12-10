@@ -758,6 +758,34 @@ def test_legacy_content_draft_table_migrates_claim_review_columns():
     connection.close()
 
 
+def test_content_publication_review_digest_binds_owner_visible_draft_and_assets():
+    from vitrin_ai.operations import BusinessOperations
+
+    draft = {
+        "id": "draft-1", "title": "عنوان", "body": "متن", "channel": "eitaa",
+        "sources": ["https://example.com/source"], "visual_brief": "تصویر",
+        "qa_status": "needs_review", "claim_review_required": 1,
+        "claim_review_sha256": "a" * 64,
+    }
+    assets = [{
+        "id": "asset-1", "name": "cover.png", "mime_type": "image/png",
+        "size_bytes": 123, "sha256": "b" * 64,
+        "stored_path": "C:/private/internal/path",
+    }]
+    original = BusinessOperations.content_publication_review_digest(draft, assets)
+
+    assert BusinessOperations.content_publication_review_digest(draft, list(reversed(assets))) == original
+    assert BusinessOperations.content_publication_review_digest(
+        dict(draft, body="متن تغییرکرده"), assets
+    ) != original
+    assert BusinessOperations.content_publication_review_digest(
+        draft, [dict(assets[0], sha256="c" * 64)]
+    ) != original
+    assert BusinessOperations.content_publication_review_digest(
+        draft, [dict(assets[0], name="other.png")]
+    ) != original
+
+
 def test_scheduled_publication_cannot_run_when_owner_approval_flag_is_missing(tmp_path: Path):
     from datetime import datetime, timedelta
 
