@@ -1249,7 +1249,24 @@ class BusinessOperations:
 
     def plan_content_publication(
         self, content_id: str, scheduled_at: str, *, owner_confirmed: bool = False,
-        destination: str = "",
+        destination: str = "", expected_review_digest: str | None = None,
+    ) -> str:
+        """Create a schedule under a write lock, binding it to the reviewed owner snapshot."""
+        if self.db.in_transaction:
+            self.db.commit()
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            return self._plan_content_publication_locked(
+                content_id, scheduled_at, owner_confirmed=owner_confirmed,
+                destination=destination, expected_review_digest=expected_review_digest,
+            )
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def _plan_content_publication_locked(
+        self, content_id: str, scheduled_at: str, *, owner_confirmed: bool = False,
+        destination: str = "", expected_review_digest: str | None = None,
     ) -> str:
         draft = self.get_content_draft(content_id)
         if draft is None:
@@ -1276,6 +1293,17 @@ class BusinessOperations:
         normalized_destination = ""
         publication_state = "internal"
         attachments = self.list_content_assets(content_id)
+        if expected_review_digest is not None:
+            actual_review_digest = self.content_publication_review_digest(draft, attachments)
+            if (
+                not isinstance(expected_review_digest, str)
+                or len(expected_review_digest) != 64
+                or not hmac.compare_digest(expected_review_digest, actual_review_digest)
+            ):
+                raise OperationsError(
+                    "نسخه پیش‌نویس یا رسانه‌ها با آنچه مالک بازبینی کرده یکسان نیست؛ "
+                    "زمان‌بندی ثبت نشد و باید نسخه تازه دوباره بازبینی شود."
+                )
         if destination:
             from .eitaayar import EitaaYarClient, EitaaYarError
             try:

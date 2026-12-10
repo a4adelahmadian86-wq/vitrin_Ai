@@ -786,6 +786,24 @@ def test_content_publication_review_digest_binds_owner_visible_draft_and_assets(
     ) != original
 
 
+def test_schedule_rejects_owner_review_snapshot_mismatch_inside_transaction(tmp_path: Path):
+    from datetime import datetime, timedelta
+    from vitrin_ai.operations import OperationsError
+
+    store, ops = setup_ops(tmp_path)
+    draft_id = ops.create_content_draft(
+        title="عنوان بازبینی‌شده", body="متن بازبینی‌شده", claim_reviewed=True
+    )
+    scheduled_at = (datetime.now().astimezone() + timedelta(hours=1)).isoformat()
+    with pytest.raises(OperationsError, match="نسخه پیش‌نویس یا رسانه‌ها"):
+        ops.plan_content_publication(
+            draft_id, scheduled_at, owner_confirmed=True,
+            expected_review_digest="0" * 64,
+        )
+    assert ops.list_content_calendar() == []
+    store.close()
+
+
 def test_scheduled_publication_cannot_run_when_owner_approval_flag_is_missing(tmp_path: Path):
     from datetime import datetime, timedelta
 

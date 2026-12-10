@@ -2261,6 +2261,7 @@ class VitrinApp:
                         schedule_id = self.operations.plan_content_publication(
                             selected_id["value"], local_time.isoformat(timespec="minutes"),
                             owner_confirmed=True, destination=channel,
+                            expected_review_digest=reviewed_content_digest,
                         )
                     except (ValueError, OperationsError) as exc:
                         messagebox.showerror("ثبت زمان‌بندی ناموفق بود", str(exc), parent=review)
