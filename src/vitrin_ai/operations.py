@@ -1252,16 +1252,23 @@ class BusinessOperations:
         destination: str = "", expected_review_digest: str | None = None,
     ) -> str:
         """Create a schedule under a write lock, binding it to the reviewed owner snapshot."""
-        if self.db.in_transaction:
-            self.db.commit()
-        self.db.execute("BEGIN IMMEDIATE")
         try:
+            if self.db.in_transaction:
+                self.db.commit()
+            self.db.execute("BEGIN IMMEDIATE")
             return self._plan_content_publication_locked(
                 content_id, scheduled_at, owner_confirmed=owner_confirmed,
                 destination=destination, expected_review_digest=expected_review_digest,
             )
+        except sqlite3.Error as exc:
+            if self.db.in_transaction:
+                self.db.rollback()
+            raise OperationsError(
+                "ثبت زمان‌بندی به‌دلیل قفل یا خطای پایگاه داده انجام نشد؛ هیچ انتشار جدیدی مجاز نشد."
+            ) from exc
         except Exception:
-            self.db.rollback()
+            if self.db.in_transaction:
+                self.db.rollback()
             raise
 
     def _plan_content_publication_locked(
