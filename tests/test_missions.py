@@ -216,3 +216,36 @@ def test_mission_event_can_durably_mark_chatgpt_submission_attempt_once(tmp_path
         missions.claim_event(mission_id, "eitaayar.send_started")
     other_store.close()
     store.close()
+
+
+def test_known_pre_submit_reservation_can_be_released_once(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    missions = MissionManager(store)
+    mission_id = missions.create(scope="channel_content")
+    event = "mission.chatgpt_web_submission_attempted"
+    detail = "Automatic visible ChatGPT submission attempt reserved before browser interaction."
+
+    assert missions.claim_event(mission_id, event, detail) is True
+    assert missions.release_chatgpt_submission_attempt(mission_id) is True
+    assert missions.has_event(mission_id, event) is False
+    assert missions.claim_event(mission_id, event, detail) is True
+    assert missions.release_chatgpt_submission_attempt(mission_id) is True
+    store.close()
+
+
+def test_ambiguous_or_unrelated_mission_event_cannot_be_released(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    missions = MissionManager(store)
+    mission_id = missions.create(scope="channel_content")
+    event = "mission.chatgpt_web_submission_attempted"
+
+    assert missions.claim_event(mission_id, event, "send command may have reached ChatGPT") is True
+    assert missions.release_chatgpt_submission_attempt(mission_id) is False
+    assert missions.has_event(mission_id, event) is True
+    assert missions.claim_event(mission_id, "mission.other_event", "detail") is True
+    assert missions.release_chatgpt_submission_attempt(mission_id) is False
+    assert missions.has_event(mission_id, "mission.other_event") is True
+    store.close()
+
