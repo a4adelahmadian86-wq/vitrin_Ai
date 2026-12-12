@@ -48,6 +48,13 @@ Last reconciled: 2026-12-12.
 7. Disable automatic consent during a running task; verify the cancellation request is honored. With consent off, confirm the manual fallback remains available.
 8. If Firefox cannot open the selected profile, confirm the mission stops before ChatGPT dispatch and gives the selected-profile recovery instruction; it must not open Firefox again and then show a second unrelated failure. If ChatGPT's UI changes or the composer/send control cannot be verified, confirm the app fails closed and does not claim success; the prompt remains available for manual submission/import.
 
+### Manual fallback and Firefox concurrency
+
+- If first-run automatic submission is declined, verify the manual prompt handoff is available.
+- If the selected Firefox profile is busy or cannot open, verify the exact prompt is copied to the clipboard and the app explains how to continue manually.
+- While ChatGPT Web is active, start an Eitaa Web connection check; verify the second operation reports that Firefox is busy instead of navigating the shared profile concurrently.
+- After the assistant response, verify the result returns to Vitrin and is stored as a local draft with provenance; no publication is triggered.
+
 ## 5. Content creation and AI paths
 
 1. Run «شروع چرخه کامل محتوا» once. If a public channel username is saved, confirm Vitrin reads only the bounded public snapshot; if reading fails or no username is saved, confirm the UI states that channel evidence is missing and continues without inventing analytics.
@@ -71,6 +78,14 @@ Last reconciled: 2026-12-12.
 5. Run the seven-point manual QA checklist. The draft must pass only when every criterion is explicitly marked yes.
 6. Change one criterion to no and confirm the draft becomes blocked/not passed.
 7. Confirm edits or asset changes invalidate any pending publication approval/schedule.
+
+### Manual draft copy
+
+1. Open a generated draft in the content library.
+2. Select «کپی متن پست» and confirm the exact visible draft body is copied.
+3. Confirm the UI explains that EitaaYar publishing is disabled in this candidate and attached media must be uploaded manually.
+4. Verify the disabled EitaaYar publication button cannot create an approval or send request.
+5. Confirm local draft saving, revision history, media hash checks and the manual QA checklist remain usable.
 
 ## 6. EitaaYar — diagnostics only; publication disabled
 
