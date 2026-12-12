@@ -111,7 +111,10 @@ def test_run_submits_prompt_and_returns_only_new_stable_assistant_response(tmp_p
     assert browser.opened == ["https://chatgpt.com/"]
     fill_call = next(call for call in client.calls if len(call) > 1 and call[1] == FILL_PROMPT_SCRIPT)
     assert fill_call[2] == ["این متن مأموریت است"]
-    assert any(len(call) > 1 and call[1] == SEND_PROMPT_SCRIPT for call in client.calls)
+    send_call = next(call for call in client.calls if len(call) > 1 and call[1] == SEND_PROMPT_SCRIPT)
+    assert send_call[2] == ["این متن مأموریت است"]
+    assert "composer-text-mismatch" in SEND_PROMPT_SCRIPT
+    assert "current !== expected" in SEND_PROMPT_SCRIPT
     assert client.ended is True
 
 
