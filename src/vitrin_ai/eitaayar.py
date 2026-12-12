@@ -176,7 +176,7 @@ class EitaaYarClient:
         self, chat_id: str, text: str, *, title: str | None = None,
         disable_notification: bool = False, date: int | None = None
     ) -> EitaaYarSendResult:
-        """Transport step called only after get_chat has verified the public destination."""
+        """Private transport helper retained for isolated protocol tests; do not call in production."""
         destination = self.validate_chat_id(chat_id)
         if not isinstance(text, str) or not text.strip() or len(text) > 4000:
             raise EitaaYarPreflightError("متن انتشار باید بین ۱ تا ۴۰۰۰ نویسه باشد.")
@@ -260,7 +260,7 @@ class EitaaYarClient:
         title: str | None = None, disable_notification: bool = False,
         date: int | None = None, expected_sha256: str | None = None
     ) -> EitaaYarSendResult:
-        """Upload step called only after get_chat has verified the public destination."""
+        """Private upload helper retained for isolated protocol tests; do not call in production."""
         try:
             destination = self.validate_chat_id(chat_id)
         except EitaaYarError as exc:
