@@ -446,6 +446,8 @@ def test_manual_chatgpt_handoff_includes_channel_research_as_untrusted_evidence(
         assert "تحقیق عمومی مرتبط با موضوع کانال" in prompt
         assert "https://example.com/questions" in prompt
         assert "متن صفحه پرسش‌ها" in prompt
+        assert "متن صفحه‌های ثبت‌شده قبلی" in prompt
+        assert "در اجرای فعلی هیچ صفحه نتیجه‌ای در Firefox باز نشده است" in prompt
         assert "غیرقابل‌اعتمادند" in prompt
     finally:
         store.close()
