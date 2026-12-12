@@ -4532,18 +4532,22 @@ class VitrinApp:
                 channel_preflight_ok = True
             except EitaaYarError as exc:
                 channel_preflight_reason = str(exc)
-            approval_ready = len(publication_drafts) == 1 and channel_preflight_ok
+            approval_ready = (
+                EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED
+                and len(publication_drafts) == 1
+                and channel_preflight_ok
+            )
             approval_note = (
-                "مقصد دقیق در این پنجره نمایش داده شده است. پاسخ getMe و صفحه عمومی به‌تنهایی نوع مقصد را ثابت نمی‌کنند؛ "
-                "مالک باید ثبت همین کانال عمومی در بخش «کانال‌ها»ی پنل ایتایار را تأیید کرده باشد. "
+                "انتشار ایتایار در این نسخه موقتاً غیرفعال است؛ هیچ پیام یا فایلی ارسال نخواهد شد و این پنجره تأیید انتشار ثبت نمی‌کند. "
+                "بررسی getMe، صفحه عمومی و تأیید مالک فقط اطلاعات تشخیصی‌اند و مجوز ارسال ایجاد نمی‌کنند. "
             )
             if len(publication_drafts) == 1 and publication_drafts[0].get("claim_review_required") == 1:
                 approval_note += "کنترل ساختاری شواهد و خودبازبینی مدل انجام شده، اما خودبازبینی مستقل نیست. "
             elif len(publication_drafts) == 1:
                 approval_note += "چک‌لیست دستی QA این پیش‌نویس تکمیل شده است. "
             approval_note += (
-                "با تأیید این پنجره، همین متن و پیوست‌های نمایش‌داده‌شده فقط یک‌بار به همین کانال ارسال می‌شود. "
-                "نتیجه مبهم خودکار تکرار نمی‌شود؛ زمان‌بندی خودکار در این نسخه غیرفعال است."
+                "برای جلوگیری از برداشت اشتباه، دکمه تأیید انتشار تا ارائه پیش‌آزمون امن و مستند غیرفعال می‌ماند. "
+                "زمان‌بندی خودکار نیز غیرفعال است."
             )
             if not approval_ready:
                 approval_note += (
@@ -4571,7 +4575,13 @@ class VitrinApp:
         controls.pack(fill="x", pady=(12, 0))
         approve_button = ttk.Button(
             controls,
-            text="تأیید و انتشار نهایی" if approval_ready else "تأیید انتشار (نیازمند بررسی)",
+            text=(
+                "تأیید و انتشار نهایی"
+                if approval_ready else
+                "انتشار ایتایار در این نسخه غیرفعال است"
+                if not EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED else
+                "تأیید انتشار (نیازمند بررسی)"
+            ),
             style="Accent.TButton",
             command=lambda: self._popup_decide(item["id"], "approved", window),
             state="normal" if approval_ready else "disabled",
@@ -4602,6 +4612,13 @@ class VitrinApp:
             self.refresh()
             return
         if decision == "approved" and str(item["destination"]).startswith("eitaayar:"):
+            if not EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED:
+                messagebox.showwarning(
+                    "انتشار ایتایار غیرفعال است",
+                    "در این نسخه هیچ پیام یا فایلی ارسال نمی‌شود و هیچ تأیید انتشار ثبت نشد.",
+                    parent=window,
+                )
+                return
             try:
                 self._require_verified_eitaayar_channel(item["destination"].split(":", 1)[1])
             except EitaaYarError as exc:
@@ -4633,6 +4650,13 @@ class VitrinApp:
         self.refresh()
 
     def _publish_approved_eitaayar(self, approval_id: str):
+        if not EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED:
+            messagebox.showerror(
+                "انتشار ایتایار غیرفعال است",
+                "در این نسخه هیچ درخواست ارسال به شبکه فرستاده نمی‌شود؛ تأیید و صف انتشار تغییر نکرد.",
+                parent=self.root,
+            )
+            return
         if approval_id in self._publishing_approvals:
             return
         self._publishing_approvals.add(approval_id)
