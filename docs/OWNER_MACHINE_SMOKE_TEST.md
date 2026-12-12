@@ -4,9 +4,11 @@ Last reconciled: 2026-12-12.
 
 ## Important version gate
 
-- Current release candidate: `v0.3.69` Preview. The Windows branch verification on PR head `9111fd131ccf060700d6c3ecf7a16fda14026ade` completed with 555 passed / 1 skipped; the one-file PyInstaller build succeeded and the packaged EXE remained running through the 15-second startup smoke. The main-branch release workflow must also complete successfully before downloading this version.
-- This is not yet owner-accepted product readiness. Automated checks do not establish live ChatGPT DOM compatibility, owner-machine UI responsiveness, the authenticated Firefox session, or EitaaYar publishing.
-- Automated tests simulate Marionette and ChatGPT page responses. They do not prove the owner's live Firefox session, authenticated ChatGPT page, current DOM selectors, EitaaYar permissions or public post delivery.
+- Latest published Preview: `v0.3.69`. It is not owner-accepted.
+- Next engineering candidate: `v0.3.70` on branch `fix/channel-safety-and-atomic-publication-v0369`. **Do not begin owner-machine acceptance yet.** The candidate still needs Linux/Windows CI, packaged EXE startup verification, full diff review and further UI/ChatGPT Web interaction work.
+- v0.3.70 disables arbitrary external-page navigation in Firefox because current checks cannot constrain redirects, DNS rebinding or subresource requests. Public search snippets remain available.
+- v0.3.70 disables all EitaaYar text/file publication and scheduled sending until a documented no-send API preflight can prove the resolved destination is a public channel. A public Eitaa page plus `getMe` is not that proof.
+- Automated tests simulate Marionette and ChatGPT page responses. They do not prove the owner's live Firefox session, authenticated ChatGPT page, current DOM selectors, UI responsiveness or public post delivery.
 
 
 ## 1. Launch and local persistence
@@ -32,7 +34,7 @@ Last reconciled: 2026-12-12.
 2. Sign in manually on the official Eitaa Web page if required. Do not give Vitrin a password, cookie or verification code.
 3. Run «بررسی اتصال و کانال». Confirm the UI distinguishes Firefox bridge status, login requirement and possible channel-page detection.
 4. Confirm diagnostics do not display private message text or composer contents.
-5. If using «خواندن پست‌های عمومی», test only a public channel. Confirm post IDs, dates, visible text and view counts are clearly presented as public observations with pagination/coverage limits.
+5. Public channel reading remains limited to the supported Eitaa public-page reader. Generic navigation from search results to arbitrary external pages is disabled in v0.3.70 until a request-enforcing network boundary is implemented.
 6. Do not infer that a private channel, full archive or authenticated analytics have been read.
 
 ## 4. ChatGPT Web connection and automatic mission execution
@@ -70,19 +72,19 @@ Last reconciled: 2026-12-12.
 6. Change one criterion to no and confirm the draft becomes blocked/not passed.
 7. Confirm edits or asset changes invalidate any pending publication approval/schedule.
 
-## 6. EitaaYar connection — no test send by default
+## 6. EitaaYar connection — sending disabled in v0.3.70
 
 1. Open AI/connection settings and enter the EitaaYar token only in the local Vitrin field. Never paste it into chat, GitHub, logs or a document.
 2. Confirm the token is stored locally using Windows DPAPI.
-3. Run `getMe` and inspect the returned bot identity.
-4. If no destination was saved, confirm the field is prefilled from the approved channel profile as `vitrin_Ai`; an explicitly saved destination must take precedence. Verify the exact username before saving. The prefill itself is not a verification.
-5. Do not send a real post merely to test connectivity. A real send requires an explicitly approved harmless test draft and exact destination.
-6. Before any test send, inspect the full text/caption and media shown in the final approval window. Confirm the result manually in the intended public channel.
-7. If the network times out or the result is ambiguous, do not retry. Inspect the channel manually first.
+3. Run `getMe` only to inspect the bot identity; this does not verify destination type.
+4. Confirm the saved username matches the intended public channel. The public page reader proves only that a public page exists, not that the API resolves the outgoing request to that same channel.
+5. In v0.3.70, all public `sendMessage` and `sendFile` calls are blocked before network I/O. Do not attempt a live send. The approval UI must show publication as disabled.
+6. Scheduled publication is also disabled. Existing schedules must not dispatch.
+7. Re-enable sending only after an authoritative, documented, no-send channel-type preflight exists and regression tests prove it.
 
-## 7. Scheduled publication — current preview
+## 7. Scheduled publication — disabled in v0.3.70
 
-This workflow is present in the v0.3.66 preview. The no-send verification is bound to the exact saved token fingerprint and settings revision; after upgrading from an earlier version, run the no-send check again before scheduling. It still requires a successful owner-account connection test and an explicit approval of the exact scheduled payload.
+Scheduled EitaaYar dispatch is disabled for the same channel-type preflight reason. Do not create a live schedule or expect a queued post to dispatch. Existing schedule records remain local; no outbound request should occur.
 
 1. Create a harmless test draft and pass all seven QA checks.
 2. Configure the exact EitaaYar destination and run the no-send connection/channel test. Confirm `getMe` and the public-channel check succeed for that exact saved username; a token alone is not sufficient. The verification is bound to the exact token fingerprint and settings generation; saving/replacing the token or channel invalidates it. v0.3.63 binds this verification to the token fingerprint and settings revision, so any later token/destination change requires a fresh check.
