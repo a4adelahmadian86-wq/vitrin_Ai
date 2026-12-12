@@ -395,4 +395,4 @@ def test_scheduled_dispatch_never_starts_network_worker_while_eitaayar_sends_dis
     assert failures[0][2] is False
     assert "هیچ درخواست شبکه‌ای ارسال نشد" in failures[0][1]
     assert workers == []
-    assert "زمان‌بندی‌شده متوقف شد" in messages[-1]
+    assert "انتشار زمان‌بندی‌شده در این نسخه غیرفعال است" in messages[-1]
