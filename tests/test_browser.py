@@ -226,6 +226,32 @@ def test_open_launches_new_profile_with_marionette_enabled(tmp_path, monkeypatch
     assert "--marionette-port" in args
 
 
+
+
+def test_locked_existing_profile_reports_how_to_reopen_it_for_controlled_use(tmp_path, monkeypatch):
+    from vitrin_ai import browser as browser_module
+    from vitrin_ai.browser import FirefoxProfile
+
+    class ExitedProcess:
+        def wait(self, timeout):
+            return 0
+
+    monkeypatch.setattr(
+        browser_module.subprocess,
+        "Popen",
+        lambda *args, **kwargs: ExitedProcess(),
+    )
+    browser = FirefoxProfile("personal-release", create_if_missing=False)
+    browser.executable = tmp_path / "firefox.exe"
+    browser.profile_dir = tmp_path / "Profiles" / "personal.default"
+
+    assert not browser._launch_controlled_profile(
+        "https://chatgpt.com/",
+        failure_message="Firefox launch failed",
+    )
+    assert "personal-release" in browser.last_error
+    assert "همه پنجره‌های Firefox را ببند" in browser.last_error
+
 def test_custom_profile_missing_does_not_create_or_switch_to_another_profile(tmp_path, monkeypatch):
     from vitrin_ai import browser as browser_module
     from vitrin_ai.browser import FirefoxProfile
