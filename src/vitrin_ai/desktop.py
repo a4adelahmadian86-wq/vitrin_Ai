@@ -857,7 +857,12 @@ class VitrinApp:
         # the owner sees a browser window and a delay before learning why no prompt
         # was submitted to ChatGPT.
         if not for_groq and getattr(self, "ai_provider_id", DEFAULT_AI_PROVIDER) == DEFAULT_AI_PROVIDER:
-            self._confirm_chatgpt_web_auto_send_for_first_run(mission_id)
+            if not self._confirm_chatgpt_web_auto_send_for_first_run(mission_id):
+                # Declining automatic submission means no background browser
+                # research either; move directly to the clearly labeled manual
+                # ChatGPT handoff instead of opening Firefox without explanation.
+                self._dispatch_mission(mission_id)
+                return
         self._research_running.add(mission_id)
         self.mission_status.configure(
             text="در حال آماده‌سازی Firefox با نمایه انتخاب‌شده و گردآوری منابع عمومی مرتبط با موضوع و مخاطب کانال؛ هنوز داده‌ای به هوش مصنوعی ارسال نشده است…"
