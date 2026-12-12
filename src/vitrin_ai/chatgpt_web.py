@@ -22,7 +22,11 @@ class ChatGPTWebError(RuntimeError):
     """A safe, user-facing error in the visible ChatGPT Web workflow."""
 
 
-class ChatGPTLoginRequired(ChatGPTWebError):
+class ChatGPTSubmissionNotAttempted(ChatGPTWebError):
+    """A failure known to have occurred before the send command was issued."""
+
+
+class ChatGPTLoginRequired(ChatGPTSubmissionNotAttempted):
     """The owner must sign in to ChatGPT in the visible Firefox window."""
 
 
@@ -322,14 +326,21 @@ class ChatGPTWebAutomation:
         poll_interval: float = 2.0,
     ) -> str:
         if not isinstance(prompt, str) or not prompt.strip():
-            raise ChatGPTWebError("متن مأموریت برای ارسال خالی است.")
+            raise ChatGPTSubmissionNotAttempted("متن مأموریت برای ارسال خالی است.")
         if cancel_event is not None and cancel_event.is_set():
-            raise ChatGPTWebError("اجرای خودکار ChatGPT پیش از بازکردن مرورگر لغو شد.")
+            raise ChatGPTSubmissionNotAttempted("اجرای خودکار ChatGPT پیش از بازکردن مرورگر لغو شد.")
         if not self.browser.open(self.url):
-            raise ChatGPTWebError(
-                self.browser.last_error or "صفحه ChatGPT در Firefox باز نشد."
+            raise ChatGPTSubmissionNotAttempted(
+                self.browser.last_error or "صفحه ChatGPT در Firefox باز نشد؛ هیچ متنی ارسال نشد."
             )
-        client, state = self._connect()
+        try:
+            client, state = self._connect()
+        except ChatGPTSubmissionNotAttempted:
+            raise
+        except ChatGPTWebError as exc:
+            raise ChatGPTSubmissionNotAttempted(
+                f"اتصال به صفحه ChatGPT پیش از ارسال ناموفق بود؛ هیچ متنی ارسال نشد. {exc}"
+            ) from exc
         try:
             if state.get("login_required"):
                 raise ChatGPTLoginRequired(
@@ -337,23 +348,40 @@ class ChatGPTWebAutomation:
                     "سپس در ویترین دوباره «شروع» را بزن."
                 )
             if not state.get("composer_found"):
-                raise ChatGPTPageUnsupported(
+                raise ChatGPTSubmissionNotAttempted(
                     "کادر گفت‌وگوی ChatGPT پیدا نشد؛ هیچ متنی ارسال نشد."
                 )
             baseline = int(state.get("assistant_count") or 0)
             if cancel_event is not None and cancel_event.is_set():
-                raise ChatGPTWebError("اجرای خودکار ChatGPT پیش از واردکردن متن لغو شد.")
-            self._assert_current_origin(client)
-            filled = client.execute_script(FILL_PROMPT_SCRIPT, [prompt])
+                raise ChatGPTSubmissionNotAttempted(
+                    "اجرای خودکار ChatGPT پیش از واردکردن متن لغو شد."
+                )
+            try:
+                self._assert_current_origin(client)
+                filled = client.execute_script(FILL_PROMPT_SCRIPT, [prompt])
+            except (ChatGPTWebError, EitaaConnectionError, OSError, ValueError, TypeError) as exc:
+                raise ChatGPTSubmissionNotAttempted(
+                    "آماده‌سازی کادر ChatGPT پیش از ارسال ناموفق بود؛ هیچ متنی ارسال نشد."
+                ) from exc
             if not isinstance(filled, dict) or filled.get("ok") is not True:
-                raise ChatGPTPageUnsupported(
+                raise ChatGPTSubmissionNotAttempted(
                     "ویترین نتوانست متن را با اطمینان در کادر ChatGPT قرار دهد؛ هیچ ارسالی انجام نشد."
                 )
             if cancel_event is not None and cancel_event.is_set():
-                raise ChatGPTWebError("اجرای خودکار ChatGPT پس از آماده‌سازی متن و پیش از ارسال لغو شد.")
-            sent = client.execute_script(SEND_PROMPT_SCRIPT)
+                raise ChatGPTSubmissionNotAttempted(
+                    "اجرای خودکار ChatGPT پس از آماده‌سازی متن و پیش از ارسال لغو شد."
+                )
+            try:
+                sent = client.execute_script(SEND_PROMPT_SCRIPT)
+            except Exception as exc:
+                # The click may have reached the page even if Marionette lost its
+                # response. Keep the one-shot marker and require manual inspection.
+                raise ChatGPTWebError(
+                    "نتیجه فرمان ارسال به ChatGPT نامشخص است؛ پیش از هر ارسال مجدد، "
+                    "گفت‌وگوی باز را بررسی کن."
+                ) from exc
             if not isinstance(sent, dict) or sent.get("sent") is not True:
-                raise ChatGPTPageUnsupported(
+                raise ChatGPTSubmissionNotAttempted(
                     "دکمه ارسال ChatGPT پیدا نشد یا آماده نبود؛ متن ارسال نشد و در حافظه موقت باقی ماند."
                 )
             if progress_callback:
