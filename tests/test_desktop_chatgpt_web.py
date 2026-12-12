@@ -665,6 +665,58 @@ def test_public_research_uses_pinned_https_without_opening_firefox(monkeypatch):
     assert app._research_running == set()
     assert "Firefox" not in app.mission_status.text
 
+def test_chatgpt_busy_firefox_lock_releases_proven_pre_submit_reservation(monkeypatch):
+    released = []
+    notices = []
+    busy_states = []
+
+    class Root:
+        clipboard = ""
+        def after(self, delay, callback):
+            callback()
+        def clipboard_clear(self):
+            self.clipboard = ""
+        def clipboard_append(self, value):
+            self.clipboard = value
+
+    class ImmediateThread:
+        def __init__(self, *, target, daemon, name=None):
+            self.target = target
+        def start(self):
+            self.target()
+
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.root = Root()
+    app._closing = False
+    app._chatgpt_web_running = set()
+    app._chatgpt_cancel_events = {}
+    app.mission_status = FakeLabel()
+    app.missions = SimpleNamespace(
+        release_chatgpt_submission_attempt=lambda mission_id: released.append(mission_id) or True
+    )
+    app._set_chatgpt_busy = lambda value: busy_states.append(value)
+    app.refresh_missions = lambda: None
+    app.refresh = lambda: None
+    app._run_browser_exclusive = lambda operation: (_ for _ in ()).throw(
+        desktop.BrowserAutomationBusyError("Firefox is busy")
+    )
+
+    monkeypatch.setattr(desktop.threading, "Thread", ImmediateThread)
+    monkeypatch.setattr(
+        desktop.messagebox, "showwarning",
+        lambda *args, **kwargs: notices.append(args),
+    )
+
+    app._start_chatgpt_web_execution("mission-locked", "پرامپت مأموریت")
+
+    assert released == ["mission-locked"]
+    assert app.root.clipboard == "پرامپت مأموریت"
+    assert app._chatgpt_web_running == set()
+    assert app._chatgpt_cancel_events == {}
+    assert busy_states == [True, False]
+    assert notices and notices[0][0] == "ارسال ChatGPT انجام نشد"
+
+
 def test_browser_operation_lock_rejects_overlapping_sessions_without_waiting():
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app._browser_automation_lock = threading.Lock()
