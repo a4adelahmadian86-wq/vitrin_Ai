@@ -794,7 +794,7 @@ class VitrinApp:
             try:
                 self.start_content_cycle()
             finally:
-                self.start_button.configure(state="normal")
+                self._sync_mission_activity()
             return
         self._start_running = True
         self.start_button.configure(state="disabled")
@@ -848,8 +848,7 @@ class VitrinApp:
                 self._collect_public_research_before_approval(mission_id, for_groq=False)
         finally:
             self._start_running = False
-            if not self._chatgpt_web_running:
-                self.start_button.configure(state="normal")
+            self._sync_mission_activity()
 
 
     def _collect_public_research_before_approval(self, mission_id: str, *, for_groq: bool = True) -> None:
@@ -864,6 +863,7 @@ class VitrinApp:
                 self._dispatch_mission(mission_id)
                 return
         self._research_running.add(mission_id)
+        self._sync_mission_activity()
         self.mission_status.configure(
             text="در حال دریافت سرنخ‌های عمومی با اتصال HTTPS محدودشده؛ بدون بازکردن صفحات نتیجه در Firefox…"
         )
@@ -886,6 +886,7 @@ class VitrinApp:
 
             def finish_collection():
                 self._research_running.discard(mission_id)
+                self._sync_mission_activity()
                 count, save_error = persist_research_results(self.missions, mission_id, sources, pages)
                 if save_error:
                     self.mission_status.configure(
@@ -919,6 +920,7 @@ class VitrinApp:
                 self.root.after(0, finish_collection)
             except tk.TclError:
                 self._research_running.discard(mission_id)
+                self._sync_mission_activity()
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -962,6 +964,7 @@ class VitrinApp:
         # ask for a second approval; only outward channel publication has an
         # item-specific owner approval gate.
         self._api_mission_running.add(mission_id)
+        self._sync_mission_activity()
         self.mission_status.configure(text="مجوزهای سرویس قبلاً ثبت شده‌اند؛ اجرای مراحل داخلی مأموریت آغاز شد…")
 
         def worker():
@@ -990,6 +993,7 @@ class VitrinApp:
 
             def finish():
                 self._api_mission_running.discard(mission_id)
+                self._sync_mission_activity()
                 self.refresh_missions()
                 self.refresh()
                 if error:
@@ -1103,25 +1107,38 @@ class VitrinApp:
                 )
             )
 
-    def _set_chatgpt_busy(self, busy: bool) -> None:
+    def _sync_mission_activity(self) -> None:
+        """Keep the main action and progress indicator in sync with all background work."""
+        active = any((
+            bool(getattr(self, "_chatgpt_web_running", set())),
+            bool(getattr(self, "_research_running", set())),
+            bool(getattr(self, "_api_mission_running", set())),
+            bool(getattr(self, "_public_channel_read_running", False)),
+        ))
         progress = getattr(self, "mission_progress", None)
-        stop_button = getattr(self, "chatgpt_stop_button", None)
         start_button = getattr(self, "start_button", None)
+        stop_button = getattr(self, "chatgpt_stop_button", None)
         if progress is not None:
             try:
-                progress.start(12) if busy else progress.stop()
-            except tk.TclError:
-                pass
-        if stop_button is not None:
-            try:
-                stop_button.configure(state="normal" if busy else "disabled")
+                progress.start(12) if active else progress.stop()
             except tk.TclError:
                 pass
         if start_button is not None:
             try:
-                start_button.configure(state="disabled" if busy else "normal")
+                start_button.configure(state="disabled" if active else "normal")
             except tk.TclError:
                 pass
+        if stop_button is not None:
+            try:
+                stop_button.configure(
+                    state="normal" if getattr(self, "_chatgpt_web_running", set()) else "disabled"
+                )
+            except tk.TclError:
+                pass
+
+    def _set_chatgpt_busy(self, busy: bool) -> None:
+        # The running set is the source of truth; busy is retained for compatibility.
+        self._sync_mission_activity()
 
     def cancel_chatgpt_web_execution(self) -> None:
         events = tuple(getattr(self, "_chatgpt_cancel_events", {}).values())
@@ -1471,6 +1488,7 @@ class VitrinApp:
             )
             return
         self._public_channel_read_running = True
+        self._sync_mission_activity()
         self.home_channel_connection_status.configure(
             text=f"در حال دریافت صفحه عمومی @{username} از دامنه رسمی ایتا…"
         )
@@ -1485,6 +1503,7 @@ class VitrinApp:
 
             def finish():
                 self._public_channel_read_running = False
+                self._sync_mission_activity()
                 if error:
                     self.home_channel_connection_status.configure(
                         text=f"دریافت کانال عمومی ناموفق بود: {error}"
@@ -1507,6 +1526,7 @@ class VitrinApp:
                 self.root.after(0, finish)
             except tk.TclError:
                 self._public_channel_read_running = False
+                self._sync_mission_activity()
 
         threading.Thread(target=worker, daemon=True).start()
 
