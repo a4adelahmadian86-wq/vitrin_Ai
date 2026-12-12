@@ -896,7 +896,7 @@ def test_manual_draft_still_requires_qa_before_final_owner_approval(tmp_path: Pa
     draft = ops.get_content_draft(draft_id)
     assert draft["qa_status"] == "draft"
     assert ops.content_is_ready_for_owner_approval(draft) is False
-    ops.set_content_qa(draft_id, "needs_review", "بازبینی دستی هنوز کامل نشده است.")
+    ops.set_content_qa(draft_id, "needs_review")
     draft = ops.get_content_draft(draft_id)
     assert draft["qa_status"] == "needs_review"
     assert draft["claim_review_required"] == 0
@@ -940,7 +940,9 @@ def test_media_change_does_not_clear_an_explicit_qa_block(tmp_path: Path):
     draft_id = ops.create_content_draft(
         title="پست مسدودشده", body="متن مسدودشده", claim_reviewed=True
     )
-    ops.set_content_qa(draft_id, "blocked", "ریسک حقوق رسانه حل نشده است.")
+    checks = {key: True for key in ops.CONTENT_QA_CHECKS}
+    checks["media_and_font_rights_cleared"] = False
+    ops.record_content_qa(draft_id, checks, notes="ریسک حقوق رسانه حل نشده است.")
     source = tmp_path / "blocked-cover.png"
     image = io.BytesIO()
     Image.new("RGB", (8, 8), "white").save(image, format="PNG")
