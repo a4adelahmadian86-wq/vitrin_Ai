@@ -2548,6 +2548,30 @@ class VitrinApp:
             editor.delete("1.0", "end")
             refresh_assets(None)
 
+        def copy_post_text():
+            content = editor.get("1.0", "end").strip()
+            if not content:
+                messagebox.showinfo("متن پست", "متنی برای کپی وجود ندارد.", parent=window)
+                return
+            try:
+                window.clipboard_clear()
+                window.clipboard_append(content)
+                window.update_idletasks()
+            except tk.TclError as exc:
+                messagebox.showerror("کپی متن پست", str(exc), parent=window)
+                return
+            media_count = (
+                len(self.operations.list_content_assets(selected_id["value"]))
+                if selected_id["value"] else 0
+            )
+            note = (
+                "متن پیش‌نویس در حافظه موقت کپی شد. انتشار مستقیم ایتایار در این نسخه غیرفعال است؛ "
+                "برای انتشار دستی، متن را در صفحه کانال ایتا جای‌گذاری کن."
+            )
+            if media_count:
+                note += f" {media_count} رسانه پیوست شده نیز باید جداگانه در ایتا بارگذاری شود."
+            messagebox.showinfo("متن کپی شد", note, parent=window)
+
         def copy_visual_brief():
             visual_brief = visual_brief_editor.get("1.0", "end").strip()
             if not visual_brief:
@@ -2813,6 +2837,7 @@ class VitrinApp:
                    style="Accent.TButton").pack(anchor="e", pady=(4, 4))
         controls = ttk.Frame(right)
         controls.pack(fill="x", pady=4)
+        ttk.Button(controls, text="کپی متن پست", command=copy_post_text).pack(side="right", padx=4)
         ttk.Button(controls, text="QA دستی", command=run_qa).pack(side="right", padx=4)
         ttk.Button(controls, text="تاریخچه نسخه‌ها", command=show_revision_history).pack(side="right", padx=4)
         ttk.Button(
@@ -2899,8 +2924,8 @@ class VitrinApp:
                 self._show_approval_popup(approval)
 
         ttk.Button(
-            controls, text="ارسال به کانال ایتا",
-            command=request_channel_publication, style="Accent.TButton",
+            controls, text="ارسال ایتایار (غیرفعال)",
+            command=request_channel_publication, state="disabled",
         ).pack(side="right", padx=4)
         tree.bind("<<TreeviewSelect>>", load_selected)
         refresh_tree()
