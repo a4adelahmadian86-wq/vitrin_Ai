@@ -237,7 +237,7 @@ def test_verified_channel_is_invalidated_if_saved_token_changes():
         path=SimpleNamespace(is_file=lambda: True),
         load=lambda: token["value"],
     )
-    with pytest.raises(EitaaYarError, match="توکن و مقصد فعلی"):
+    with pytest.raises(EitaaYarError, match="پیش‌آزمون بدون ارسال getChat"):
         app._require_verified_eitaayar_channel("@my_channel")
 
 
