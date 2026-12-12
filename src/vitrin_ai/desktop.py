@@ -2959,7 +2959,7 @@ class VitrinApp:
         ttk.Label(channel_card, text="اتصال کانال ایتا", style="Section.TLabel").pack(anchor="e")
         ttk.Label(
             channel_card,
-            text="Firefox فقط برای ورود دستی و بررسی محدودِ سربرگ صفحه ایتا استفاده می‌شود. اتصال ایتایار در این نسخه فقط برای ذخیره امن توکن و بررسی getMe است؛ این بررسی نوع مقصد API را ثابت نمی‌کند. بنابراین انتشار متن، فایل و زمان‌بندی غیرفعال است و هیچ پیام آزمایشی یا واقعی ارسال نمی‌شود.",
+            text="Firefox فقط برای ورود دستی و بررسی محدودِ سربرگ صفحه ایتا استفاده می‌شود. اتصال ایتایار با getMe و پیش‌آزمون بدون ارسال getChat بررسی می‌شود؛ اگر API همان نام کاربری را به‌عنوان کانال عمومی تأیید کند، انتشار فوری پس از تأیید نهایی مالک فعال می‌شود. زمان‌بندی همچنان غیرفعال است.",
             style="Muted.TLabel", justify="right", wraplength=900,
         ).pack(anchor="e", fill="x", pady=(6, 12))
         channel_actions = ttk.Frame(channel_card)
@@ -4954,8 +4954,8 @@ class VitrinApp:
         ttk.Label(
             panel,
             text="توکن را از پنل ایتایار دریافت کن و فقط نام کاربری عمومی کانال را وارد کن؛ شناسه عددی و نام کاربری شخصی پذیرفته نیست. "
-                 "توکن فقط با DPAPI ویندوز برای همین کاربر رمزگذاری می‌شود. بررسی اتصال فقط getMe و مشاهده صفحه عمومی را انجام می‌دهد؛ "
-                 "این دو مورد نوع مقصدی را که API دریافت می‌کند پیش از ارسال ثابت نمی‌کنند. بنابراین انتشار و زمان‌بندی تا ارائه روش مستند "
+                 "توکن فقط با DPAPI ویندوز برای همین کاربر رمزگذاری می‌شود. بررسی اتصال getMe، پیش‌آزمون بدون ارسال getChat و صفحه عمومی ایتا را کنترل می‌کند؛ "
+                 "اگر getChat همان نام کاربری را با نوع channel/public برگرداند، انتشار فوری پس از تأیید نهایی مالک فعال می‌شود؛ در غیر این صورت ارسال مسدود می‌ماند. زمان‌بندی غیرفعال است. "
                  "و بدون ارسال برای تأیید نوع کانال عمومی غیرفعال است. هیچ پیام آزمایشی ارسال نمی‌شود. "
                  + _eitaayar_file_method_ambiguity_note(),
             style="Muted.TLabel", justify="right", wraplength=950,
@@ -4973,7 +4973,7 @@ class VitrinApp:
         actions = ttk.Frame(panel)
         actions.pack(anchor="e", pady=5)
         ttk.Button(actions, text="ذخیره اتصال", command=self.save_eitaayar_settings).pack(side="right", padx=4)
-        ttk.Button(actions, text="بررسی اتصال بات و صفحه کانال (بدون تأیید مقصد API)",
+        ttk.Button(actions, text="بررسی بدون ارسال getChat و صفحه عمومی کانال",
                    command=self.test_eitaayar_connection, style="Accent.TButton").pack(side="right", padx=4)
         ttk.Button(actions, text="حذف توکن", command=self.delete_eitaayar_token).pack(side="right", padx=4)
         self.eitaayar_status = ttk.Label(
@@ -4999,7 +4999,7 @@ class VitrinApp:
             # cannot re-enable publication after the token/destination changes.
             self._invalidate_eitaayar_verification()
             self.eitaayar_status.configure(
-                text="تنظیمات ذخیره شد؛ اتصال بات و صفحه عمومی قابل بررسی است، اما انتشار تا وجود پیش‌آزمون امن نوع مقصد API غیرفعال می‌ماند."
+                text="تنظیمات ذخیره شد؛ برای بررسی بدون ارسال getChat و صفحه عمومی کانال اقدام کن. انتشار فقط پس از موفقیت این پیش‌آزمون و تأیید نهایی مالک فعال می‌شود."
             )
             self._refresh_eitaayar_channel_status()
             return True
@@ -5023,7 +5023,7 @@ class VitrinApp:
             channel = EitaaYarClient.validate_chat_id(self.eitaayar_channel_var.get())
         except (EitaaYarError, OSError):
             return
-        self.eitaayar_status.configure(text="در حال بررسی پاسخ getMe و صفحه عمومی کانال؛ این بررسی نوع مقصد API را اثبات نمی‌کند و هیچ پیامی ارسال نمی‌شود…")
+        self.eitaayar_status.configure(text="در حال بررسی getMe، پیش‌آزمون بدون ارسال getChat و صفحه عمومی کانال؛ هیچ پیام آزمایشی ارسال نمی‌شود…")
 
         verification_revision = self._eitaayar_verification_revision()
         token_fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()
