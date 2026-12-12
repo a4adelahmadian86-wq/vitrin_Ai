@@ -683,7 +683,7 @@ class VitrinApp:
         ttk.Label(connect_panel, text="اتصال واقعی به کانال ایتا", style="PanelSection.TLabel").pack(anchor="e")
         ttk.Label(
             connect_panel,
-            text="این دکمه Firefox را با کنترل‌گر محلی و نمایه امن Vitrin-AI اجرا می‌کند. سپس می‌توانی دستی وارد ایتا شوی و کانال موردنظر را باز کنی. ویترین فقط وضعیت صفحه و عنوان کانال را بررسی می‌کند؛ پیام‌های خصوصی یا متن پیام‌ها خوانده نمی‌شوند.",
+            text="این دکمه Firefox نصب‌شده را با نمایه انتخاب‌شده اجرا می‌کند. به‌صورت پیش‌فرض از نمایه پیش‌فرض فعلی Firefox استفاده می‌شود تا نشست واردشده حساب‌ها حفظ شود؛ در صورت تمایل می‌توانی نمایه دیگری انتخاب کنی. ورود به ایتا دستی است و ویترین فقط وضعیت صفحه و عنوان کانال را بررسی می‌کند؛ پیام خصوصی یا متن پیام‌ها خوانده نمی‌شود.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         ).pack(anchor="e", fill="x", pady=(5, 10))
         connect_actions = ttk.Frame(connect_panel, style="Panel.TFrame")
@@ -853,18 +853,25 @@ class VitrinApp:
         """Collect visible public search snippets off the UI thread before consent preview."""
         if mission_id in self._research_running:
             return
+        # Resolve the first-run consent before opening Firefox for research. Otherwise
+        # the owner sees a browser window and a delay before learning why no prompt
+        # was submitted to ChatGPT.
+        if not for_groq and getattr(self, "ai_provider_id", DEFAULT_AI_PROVIDER) == DEFAULT_AI_PROVIDER:
+            self._confirm_chatgpt_web_auto_send_for_first_run(mission_id)
         self._research_running.add(mission_id)
         self.mission_status.configure(
-            text="در حال آماده‌سازی Firefox اختصاصی و گردآوری منابع عمومی مرتبط با موضوع و مخاطب کانال؛ هنوز داده‌ای به هوش مصنوعی ارسال نشده است…"
+            text="در حال آماده‌سازی Firefox با نمایه انتخاب‌شده و گردآوری منابع عمومی مرتبط با موضوع و مخاطب کانال؛ هنوز داده‌ای به هوش مصنوعی ارسال نشده است…"
         )
 
         def worker():
             sources = []
             pages = []
             error = None
+            browser_open_failed = False
             try:
                 if not self.browser.open_public_research():
-                    raise ResearchError(self.browser.last_error or "Firefox اختصاصی باز نشد.")
+                    browser_open_failed = True
+                    raise ResearchError(self.browser.last_error or "Firefox با نمایه انتخاب‌شده باز نشد.")
                 mission = self.missions.get(mission_id)
                 if mission is None:
                     raise ResearchError("مأموریت برای تحقیق عمومی پیدا نشد.")
@@ -902,6 +909,17 @@ class VitrinApp:
                     messagebox.showerror(
                         "ثبت منابع ناموفق بود",
                         f"{save_error}\n\nبرای جلوگیری از ارسال منابع قدیمی یا ناقص به Groq، این مأموریت اجرا نشد.",
+                        parent=self.root,
+                    )
+                    return
+                if error and browser_open_failed:
+                    self.mission_status.configure(
+                        text="Firefox با نمایه انتخاب‌شده باز نشد؛ اتصال مرورگر را اصلاح کن و سپس مأموریت را دوباره شروع کن."
+                    )
+                    messagebox.showerror(
+                        "اتصال Firefox برقرار نشد",
+                        f"{error}\n\nبرای جلوگیری از بازشدن دوباره Firefox و خطای تکراری، مأموریت فعلاً اجرا نشد. "
+                        "اگر همین نمایه در Firefox باز است، همه پنجره‌های آن را ببند و دوباره تلاش کن.",
                         parent=self.root,
                     )
                     return
@@ -1288,6 +1306,44 @@ class VitrinApp:
             self._ai_connection_check_running = False
             self.ai_status.configure(text=f"شروع آزمون اتصال ChatGPT ناموفق بود: {exc}")
 
+    def _confirm_chatgpt_web_auto_send_for_first_run(self, mission_id: str | None = None) -> bool:
+        """Ask for explicit consent before browser research starts on the first mission."""
+        decisions = getattr(self, "_chatgpt_first_run_consent_decisions", None)
+        if decisions is None:
+            decisions = {}
+            self._chatgpt_first_run_consent_decisions = decisions
+        if self._chatgpt_web_auto_send_enabled():
+            if mission_id:
+                decisions[mission_id] = True
+            return True
+        if mission_id and mission_id in decisions:
+            return bool(decisions[mission_id])
+        accepted = messagebox.askyesno(
+            "اجازه اجرای خودکار با ChatGPT Web",
+            "برای اجرای خودکار مأموریت، ویترین متن مأموریت، مشخصات کانال، شواهد عمومی "
+            "و متن اسناد انتخابی را از طریق صفحه قابل‌مشاهده به حساب ChatGPT واردشده "
+            "در Firefox می‌فرستد و پاسخ همان مأموریت را دریافت می‌کند.\n\n"
+            "ورود به حساب را خودت انجام می‌دهی؛ ویترین رمز، کوکی یا داده پنهان مرورگر را نمی‌خواند. "
+            "اطلاعات محرمانه یا شخصی را در مأموریت یا اسناد انتخابی قرار نده. پاسخ فقط پیش‌نویس است "
+            "و انتشار کانال همچنان به تأیید نهایی تو نیاز دارد.\n\n"
+            "آیا این اجازه را برای مأموریت‌های بعدی ذخیره می‌کنی؟",
+            parent=self.root,
+        )
+        if mission_id:
+            decisions[mission_id] = bool(accepted)
+        if not accepted:
+            return False
+        self.store.set_setting("chatgpt_web_auto_send", "1")
+        consent_var = getattr(self, "chatgpt_web_auto_send_var", None)
+        if consent_var is not None:
+            consent_var.set(True)
+        status = getattr(self, "chatgpt_web_consent_status", None)
+        if status is not None:
+            status.configure(
+                text="اجرای خودکار فعال است؛ مأموریت‌های داخلی پس از آماده‌سازی به ChatGPT ارسال می‌شوند."
+            )
+        return True
+
     def _dispatch_mission(self, mission_id: str) -> bool:
         """Prepare a supported channel mission for the selected free web AI."""
         if mission_id in getattr(self, "_chatgpt_web_running", set()):
@@ -1310,9 +1366,10 @@ class VitrinApp:
             self.mission_tree.selection_set(mission_id)
             self.mission_tree.focus(mission_id)
             self.show_mission_detail()
-        if self._chatgpt_web_auto_send_enabled() and self.ai_provider_id == DEFAULT_AI_PROVIDER:
-            self._start_chatgpt_web_execution(mission_id, prompt)
-            return True
+        if self.ai_provider_id == DEFAULT_AI_PROVIDER:
+            if self._confirm_chatgpt_web_auto_send_for_first_run(mission_id):
+                self._start_chatgpt_web_execution(mission_id, prompt)
+                return True
         if not self.open_browser(AI_WEB_PROVIDERS[self.ai_provider_id]["url"]):
             return False
         try:
@@ -3066,15 +3123,14 @@ class VitrinApp:
         ttk.Label(self.connections, text="اتصال‌های دستیار محتوا", style="Title.TLabel").pack(anchor="e", pady=(4, 8))
         ttk.Label(
             self.connections,
-            text="ویترین از همان نصب Firefox ویندوز استفاده می‌کند؛ نمایه‌ها فقط نشست و اطلاعات مرورگر را از هم جدا می‌کنند.\n"
-                 "برای حفظ حریم خصوصی، پیشنهاد می‌شود یک نمایه مستقل به نام Vitrin-AI در Firefox خودتان داشته باشید.\n"
-                 "ویترین هیچ Firefox دیگری نصب نمی‌کند و به کوکی‌ها، رمزها یا توکن‌های مرورگر دسترسی نمی‌گیرد.",
+            text="ویترین از همان نصب Firefox ویندوز استفاده می‌کند. به‌صورت پیش‌فرض نمایه پیش‌فرض فعلی Firefox انتخاب می‌شود تا نشست واردشده حساب‌ها حفظ شود؛ اگر جداسازی مرورگر را ترجیح می‌دهی، می‌توانی نمایه مستقلی مثل Vitrin-AI انتخاب کنی.\n"
+                 "ویترین Firefox دیگری نصب نمی‌کند و به کوکی‌ها، رمزها یا توکن‌های ذخیره‌شده دسترسی نمی‌گیرد.",
             justify="right", style="Muted.TLabel", wraplength=900
         ).pack(anchor="e", fill="x", pady=(0, 18))
 
         ttk.Label(
             self.connections,
-            text="برای شروع، فقط روی «باز کردن ایتا وب» بزن. ویترین در صورت نیاز نمایه مستقل Vitrin-AI را خودش در Firefox نصب‌شده ایجاد می‌کند؛ لازم نیست وارد مدیر نمایه‌ها شوی یا تنظیم فنی انجام بدهی. ورود به حساب را فقط خودت در صفحه رسمی انجام بده.",
+            text="برای شروع، روی «باز کردن ایتا وب» یا «اتصال و بررسی حساب ChatGPT» بزن. اگر در نمایه پیش‌فرض Firefox از قبل وارد حساب شده‌ای، همان نشست استفاده می‌شود. در غیر این صورت خودت در صفحه رسمی وارد شو؛ ویترین رمز یا کد ورود را دریافت نمی‌کند.",
             justify="right", style="Muted.TLabel", wraplength=900,
         ).pack(anchor="e", fill="x", pady=(0, 18))
 
@@ -3110,6 +3166,7 @@ class VitrinApp:
         )
         self.channel_connection_status.pack(anchor="e", fill="x", pady=(10, 0))
         self._refresh_eitaayar_channel_status()
+
 
     def _default_eitaayar_channel_id(self) -> str:
         configured = self.store.get_setting("eitaayar_channel_id", "")
@@ -3222,7 +3279,7 @@ class VitrinApp:
         generation = self._eitaa_connect_generation
         self._set_eitaa_connect_buttons(busy=True)
         self._set_eitaa_connection_status(
-            "در حال آماده‌سازی Firefox اختصاصی و برقراری اتصال کنترل‌شده؛ پنجره ویترین قابل استفاده می‌ماند…"
+            "در حال آماده‌سازی Firefox با نمایه انتخاب‌شده و برقراری اتصال کنترل‌شده؛ پنجره ویترین قابل استفاده می‌ماند…"
         )
         try:
             threading.Thread(
@@ -4788,12 +4845,14 @@ class VitrinApp:
         self.settings_notebook.pack(fill="both", expand=True)
         self.ai_services_tab = ttk.Frame(self.settings_notebook, padding=12)
         self.eitaayar_tab = ttk.Frame(self.settings_notebook, padding=12)
+        self.firefox_tab = ttk.Frame(self.settings_notebook, padding=12)
         self.settings_notebook.add(self.ai_services_tab, text="هوش مصنوعی")
         self.settings_notebook.add(self.eitaayar_tab, text="اتصال ایتایار")
+        self.settings_notebook.add(self.firefox_tab, text="اتصال Firefox")
         ttk.Label(self.ai_services_tab, text="مسیرهای هوش مصنوعی و وضعیت اتصال",
                   style="Section.TLabel").pack(anchor="e", pady=(4, 12))
         warning = (
-            "مسیر اصلی هوش مصنوعی: ChatGPT Web با حساب رایگان شما در Firefox و نمایه ثابت Vitrin-AI. "
+            "مسیر اصلی هوش مصنوعی: ChatGPT Web با حساب رایگان شما در نمایه انتخاب‌شده Firefox (به‌صورت پیش‌فرض نمایه پیش‌فرض فعلی). "
             "گفت‌وگوی متنی رایگان است؛ دسترسی مدل‌ها و ابزارها، سرعت و محدودیت‌ها ممکن است با ظرفیت و سیاست حساب تغییر کند. "
             "اگر محدودیت رایگان تمام شد، صبر کن تا بازنشانی شود؛ هیچ ارتقا، پرداخت یا گزینه پولی را فعال نکن.\n"
             "در حالت خودکارِ مجاز، ویترین پرامپت مأموریت را در صفحه قابل‌مشاهده ChatGPT وارد و ارسال می‌کند، پاسخ همان مأموریت را دریافت و به‌صورت پیش‌نویس ذخیره می‌کند. ورود به حساب همچنان با خودت است.\n"
@@ -4863,6 +4922,52 @@ class VitrinApp:
         self._show_ai_provider_info()
         self._build_groq_controls()
         self._build_eitaayar_controls()
+        self._build_firefox_profile_controls(self.firefox_tab)
+
+    def _build_firefox_profile_controls(self, parent):
+        panel = ttk.LabelFrame(
+            parent, text="نمایه Firefox مورد استفاده ویترین", padding=12
+        )
+        panel.pack(fill="x", pady=(8, 8))
+        ttk.Label(
+            panel,
+            text=(
+                "برای حفظ نشست واردشده، نمایه پیش‌فرض فعلی Firefox به‌صورت پیش‌فرض انتخاب می‌شود. "
+                "می‌توانی هر نمایه ثبت‌شده دیگری را هم انتخاب کنی. اگر Firefox با نمایه انتخابی باز است "
+                "ولی کنترل‌گر ویترین فعال نیست، ابتدا همه پنجره‌های همان نمایه را ببند و سپس اتصال را دوباره بزن. "
+                "ویترین فقط صفحه قابل‌مشاهده را کنترل می‌کند و کوکی، رمز یا توکن مرورگر را نمی‌خواند."
+            ),
+            style="Muted.TLabel", justify="right", wraplength=900,
+        ).pack(anchor="e", fill="x", pady=(0, 8))
+        profile_row = ttk.Frame(panel)
+        profile_row.pack(fill="x", pady=4)
+        ttk.Label(profile_row, text="نمایه ثبت‌شده Firefox:").pack(side="right", padx=5)
+        self.profile_choice = tk.StringVar(value=self.browser.profile_name)
+        self.profile_combo = ttk.Combobox(
+            profile_row, textvariable=self.profile_choice, state="readonly",
+            width=38, justify="left",
+        )
+        self.profile_combo.pack(side="right", padx=5)
+        profile_actions = ttk.Frame(panel)
+        profile_actions.pack(anchor="e", pady=4)
+        ttk.Button(
+            profile_actions, text="به‌روزرسانی فهرست",
+            command=self._refresh_firefox_profiles,
+        ).pack(side="right", padx=4)
+        ttk.Button(
+            profile_actions, text="ثبت نمایه انتخاب‌شده",
+            command=self._save_firefox_profile, style="Accent.TButton",
+        ).pack(side="right", padx=4)
+        ttk.Button(
+            profile_actions, text="مدیر نمایه‌های Firefox",
+            command=self._open_firefox_profile_manager,
+        ).pack(side="right", padx=4)
+        self.profile_status = ttk.Label(
+            panel, text="", style="Muted.TLabel",
+            justify="right", wraplength=900,
+        )
+        self.profile_status.pack(anchor="e", fill="x", pady=(6, 0))
+        self._refresh_firefox_profiles()
 
     def _build_groq_controls(self):
         panel = ttk.LabelFrame(self.ai_services_tab, text="اتصال API با کنترل حریم خصوصی", padding=12)

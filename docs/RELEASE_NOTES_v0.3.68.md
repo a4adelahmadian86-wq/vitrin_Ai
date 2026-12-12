@@ -19,6 +19,8 @@
 
 ## Verification
 
+- This is a technical Preview, not owner-accepted product readiness. The automated checks do not prove a live signed-in ChatGPT session, the current ChatGPT page DOM, a polished interactive desktop session, or live EitaaYar publishing.
+
 - Linux CI for candidate commit `cd8b12441a919da15a18f2f9f0fe1a98a287545c`: 544 passed, 3 skipped.
-- Windows tests, PyInstaller build and packaged-startup smoke are pending for the exact release commit.
+- Exact `main` release commit `19d8b16920b11ea7b8eddf7652e673e94773daa6`: Linux CI 545 passed / 3 skipped; Windows tests 547 passed / 1 skipped; PyInstaller one-file build succeeded; packaged EXE remained running through the 15-second startup smoke. A GitHub Preview release was published.
 - Owner-machine GUI, Firefox session, live ChatGPT and EitaaYar publication acceptance remain separate checks.

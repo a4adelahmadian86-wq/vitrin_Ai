@@ -89,12 +89,100 @@ def test_dispatch_keeps_manual_handoff_when_auto_consent_is_disabled(monkeypatch
     app.ai_provider_id = "chatgpt"
     app.open_browser = lambda url: True
     messages = []
+    monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *args, **kwargs: False)
     monkeypatch.setattr(desktop.messagebox, "showinfo", lambda *args, **kwargs: messages.append(args))
 
     assert app._dispatch_mission("mission-2") is True
     assert app.root.clipboard == prompt
     assert messages and "پرامپت آماده است" in messages[0][0]
 
+
+
+
+def test_first_start_requests_explicit_consent_then_uses_visible_chatgpt_automation(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    prompt = "prepared channel mission prompt"
+    started = []
+    saved = []
+    app._chatgpt_web_running = set()
+    app.missions = SimpleNamespace(get=lambda mission_id: {
+        "id": mission_id, "scope": "channel_content", "status": "waiting_for_executor"
+    })
+    app.web_handoff = SimpleNamespace(prepare=lambda mission_id, provider: prompt)
+    app.root = QueuedRoot()
+    app.mission_tree = SimpleNamespace(exists=lambda mission_id: False)
+    app._chatgpt_web_auto_send_enabled = lambda: False
+    app.ai_provider_id = "chatgpt"
+    app.store = SimpleNamespace(set_setting=lambda key, value: saved.append((key, value)))
+    app.chatgpt_web_auto_send_var = FakeVar(False)
+    app.chatgpt_web_consent_status = FakeLabel()
+    app._start_chatgpt_web_execution = lambda mission_id, value: started.append((mission_id, value))
+    monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *args, **kwargs: True)
+
+    assert app._dispatch_mission("mission-first-run") is True
+
+    assert saved == [("chatgpt_web_auto_send", "1")]
+    assert app.chatgpt_web_auto_send_var.get() is True
+    assert "فعال است" in app.chatgpt_web_consent_status.text
+    assert started == [("mission-first-run", prompt)]
+    assert not hasattr(app.root, "clipboard")
+
+
+def test_declining_first_start_consent_keeps_the_manual_handoff(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    prompt = "manual mission prompt"
+    app._chatgpt_web_running = set()
+    app.missions = SimpleNamespace(get=lambda mission_id: {
+        "id": mission_id, "scope": "channel_content", "status": "waiting_for_executor"
+    })
+    app.web_handoff = SimpleNamespace(prepare=lambda mission_id, provider: prompt)
+    app.root = QueuedRoot()
+    app.mission_tree = SimpleNamespace(exists=lambda mission_id: False)
+    app._chatgpt_web_auto_send_enabled = lambda: False
+    app.ai_provider_id = "chatgpt"
+    app.store = SimpleNamespace(set_setting=lambda *args: (_ for _ in ()).throw(AssertionError("consent must not persist")))
+    app.open_browser = lambda url: True
+    monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *args, **kwargs: False)
+    monkeypatch.setattr(desktop.messagebox, "showinfo", lambda *args, **kwargs: None)
+
+    assert app._dispatch_mission("mission-declined") is True
+    assert app.root.clipboard == prompt
+
+
+
+def test_first_run_consent_is_requested_before_firefox_research_starts(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    events = []
+    app._research_running = set()
+    app.ai_provider_id = "chatgpt"
+    app._chatgpt_web_auto_send_enabled = lambda: False
+    app.root = object()
+    app.store = SimpleNamespace(set_setting=lambda key, value: events.append(("saved", key, value)))
+    app.mission_status = FakeLabel()
+    app._chatgpt_first_run_consent_decisions = {}
+
+    class DeferredThread:
+        def __init__(self, *, target, name=None, daemon):
+            self.target = target
+            self.name = name
+            self.daemon = daemon
+
+        def start(self):
+            events.append(("thread-start", self.name))
+
+    monkeypatch.setattr(desktop.threading, "Thread", DeferredThread)
+    monkeypatch.setattr(
+        desktop.messagebox,
+        "askyesno",
+        lambda *args, **kwargs: events.append(("consent-dialog",)) or True,
+    )
+
+    app._collect_public_research_before_approval("mission-before-research", for_groq=False)
+
+    assert events[0] == ("consent-dialog",)
+    assert events[1] == ("saved", "chatgpt_web_auto_send", "1")
+    assert events[2][0] == "thread-start"
+    assert app._chatgpt_first_run_consent_decisions["mission-before-research"] is True
 
 def test_auto_send_consent_is_saved_only_after_explicit_confirmation(monkeypatch):
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
@@ -236,3 +324,57 @@ def test_chatgpt_connection_check_runs_in_background_and_reports_real_state(monk
 
     assert app._ai_connection_check_running is False
     assert "اتصال حساب تأیید شد" in app.ai_status.text
+
+
+
+def test_ai_settings_exposes_firefox_profile_controls_in_a_visible_tab():
+    import ast
+    from pathlib import Path
+
+    source = Path("src/vitrin_ai/desktop.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    method = next(
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef) and node.name == "_ai_tab"
+    )
+    attributes = {
+        node.attr for node in ast.walk(method)
+        if isinstance(node, ast.Attribute)
+    }
+    assert "firefox_tab" in attributes
+    assert "settings_notebook" in attributes
+    assert "_build_firefox_profile_controls" in attributes
+
+
+
+
+def test_research_firefox_launch_failure_stops_before_chatgpt_dispatch(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._research_running = set()
+    app.ai_provider_id = "other"
+    app.mission_status = FakeLabel()
+    app.browser = SimpleNamespace(
+        open_public_research=lambda: False,
+        last_error="selected Firefox profile is already running",
+    )
+    app.missions = SimpleNamespace()
+    app.root = SimpleNamespace(after=lambda delay, callback: callback())
+    app._dispatch_mission = lambda mission_id: (_ for _ in ()).throw(
+        AssertionError("ChatGPT must not be dispatched when Firefox cannot be opened")
+    )
+    app.execute_selected_mission_with_groq = lambda *args, **kwargs: (_ for _ in ()).throw(
+        AssertionError("Groq must not be dispatched when Firefox cannot be opened")
+    )
+    errors = []
+    monkeypatch.setattr(desktop, "persist_research_results", lambda *args: (0, None))
+    monkeypatch.setattr(desktop.threading, "Thread", lambda target, daemon: SimpleNamespace(start=target))
+    monkeypatch.setattr(
+        desktop.messagebox, "showerror",
+        lambda title, message, **kwargs: errors.append((title, message)),
+    )
+
+    app._collect_public_research_before_approval("mission-firefox-failure", for_groq=False)
+
+    assert errors and errors[0][0] == "اتصال Firefox برقرار نشد"
+    assert "همه پنجره‌های آن را ببند" in errors[0][1]
+    assert "Firefox با نمایه انتخاب‌شده باز نشد" in app.mission_status.text

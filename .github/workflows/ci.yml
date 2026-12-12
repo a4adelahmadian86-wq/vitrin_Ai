@@ -3,6 +3,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: vitrin-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   tests:
     runs-on: ubuntu-latest

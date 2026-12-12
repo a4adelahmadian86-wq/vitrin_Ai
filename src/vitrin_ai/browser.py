@@ -141,8 +141,23 @@ class FirefoxProfile:
     @classmethod
     def from_store(cls, store) -> "FirefoxProfile":
         saved_name = str(store.get_setting("firefox_profile_name", "") or "").strip()
-        profile_name = saved_name or PROFILE_NAME
-        return cls(profile_name, create_if_missing=(profile_name == PROFILE_NAME))
+        if saved_name:
+            return cls(saved_name, create_if_missing=False)
+
+        # Reuse the owner's existing default Firefox profile so an already
+        # authenticated ChatGPT session is available. If Firefox has no
+        # unambiguous default (or no profiles at all), retain the isolated
+        # Vitrin-AI fallback rather than guessing between multiple profiles.
+        profiles = list_registered_profiles()
+        default_profile = next(
+            (profile for profile in profiles if profile.is_default and profile.path.is_dir()),
+            None,
+        )
+        if default_profile is None and len(profiles) == 1 and profiles[0].path.is_dir():
+            default_profile = profiles[0]
+        if default_profile is not None:
+            return cls(default_profile.name, create_if_missing=False)
+        return cls(PROFILE_NAME, create_if_missing=True)
 
     def set_profile(self, name: str) -> bool:
         profile = next((p for p in list_registered_profiles() if p.name == name), None)
@@ -225,7 +240,7 @@ class FirefoxProfile:
             return False
 
     def _open_in_existing_profile(self, url: str, *, navigation: str) -> bool:
-        """Reuse only a Marionette session whose moz:profile matches Vitrin-AI."""
+        """Reuse only a Marionette session whose moz:profile matches the selected profile."""
         from .eitaa import MarionetteClient, _validate_public_page_url
 
         client = MarionetteClient(timeout=3.0)
@@ -280,8 +295,9 @@ class FirefoxProfile:
                 self.last_error = failure_message
                 return False
             self.last_error = (
-                "فرآیند Firefox سریع بسته شد. اگر نمایه Vitrin-AI در پنجره دیگری باز است، "
-                "آن پنجره را ببند و دوباره تلاش کن."
+                f"Firefox نتوانست نمایه «{self.profile_name}» را در حالت کنترل‌شده باز کند. "
+                "اگر این نمایه در Firefox باز است، همه پنجره‌های Firefox را ببند و دوباره تلاش کن؛ "
+                "ویترین همان نمایه را با کنترل‌گر محلی باز می‌کند."
             )
             return False
         except OSError as exc:
@@ -289,7 +305,7 @@ class FirefoxProfile:
             return False
 
     def open_eitaa_automation(self) -> bool:
-        """Open Eitaa in the dedicated profile, reusing it only after profile identity verification."""
+        """Open Eitaa in the selected profile, reusing it only after profile identity verification."""
         if self.executable is None:
             self.last_error = "Firefox نصب‌شده پیدا نشد."
             return False
@@ -300,13 +316,13 @@ class FirefoxProfile:
         return self._launch_controlled_profile(
             EITAA_WEB,
             failure_message=(
-                "Firefox نتوانست نمایه اختصاصی را برای اتصال کنترل‌شده باز کند. "
-                "همه پنجره‌های Firefox با نمایه Vitrin-AI را ببندید و دوباره تلاش کنید."
+                f"Firefox نتوانست نمایه «{self.profile_name}» را برای اتصال کنترل‌شده باز کند. "
+                "اگر این نمایه باز است، همه پنجره‌های Firefox را ببندید و دوباره تلاش کنید."
             ),
         )
 
     def open_public_research(self, query: str | None = None) -> bool:
-        """Open public research in a new tab of the dedicated controlled profile."""
+        """Open public research in a new tab of the selected controlled profile."""
         from .research import build_search_url
 
         if self.executable is None:
@@ -319,7 +335,10 @@ class FirefoxProfile:
             return self._open_in_existing_profile(url, navigation="research")
         return self._launch_controlled_profile(
             url,
-            failure_message="Firefox نتوانست نمایه اختصاصی را برای تحقیق عمومی باز نگه دارد.",
+            failure_message=(
+                f"Firefox نتوانست نمایه «{self.profile_name}» را برای تحقیق عمومی باز کند. "
+                "اگر این نمایه باز است، همه پنجره‌های Firefox را ببندید و دوباره تلاش کنید."
+            ),
         )
 
     def open(self, url: str) -> bool:
@@ -340,7 +359,7 @@ class FirefoxProfile:
         return self._launch_controlled_profile(
             url,
             failure_message=(
-                "Firefox نتوانست نمایه اختصاصی را برای بازکردن صفحه آماده کند. "
-                "همه پنجره‌های Firefox با نمایه Vitrin-AI را ببندید و دوباره تلاش کنید."
+                f"Firefox نتوانست نمایه «{self.profile_name}» را برای بازکردن صفحه آماده کند. "
+                "اگر این نمایه باز است، همه پنجره‌های Firefox را ببندید و دوباره تلاش کنید."
             ),
         )

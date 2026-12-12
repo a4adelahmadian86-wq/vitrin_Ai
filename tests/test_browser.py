@@ -226,6 +226,63 @@ def test_open_launches_new_profile_with_marionette_enabled(tmp_path, monkeypatch
     assert "--marionette-port" in args
 
 
+
+
+def test_locked_existing_profile_reports_how_to_reopen_it_for_controlled_use(tmp_path, monkeypatch):
+    from vitrin_ai import browser as browser_module
+    from vitrin_ai.browser import FirefoxProfile
+
+    class ExitedProcess:
+        def wait(self, timeout):
+            return 0
+
+    monkeypatch.setattr(
+        browser_module.subprocess,
+        "Popen",
+        lambda *args, **kwargs: ExitedProcess(),
+    )
+    browser = FirefoxProfile("personal-release", create_if_missing=False)
+    browser.executable = tmp_path / "firefox.exe"
+    browser.profile_dir = tmp_path / "Profiles" / "personal.default"
+
+    assert not browser._launch_controlled_profile(
+        "https://chatgpt.com/",
+        failure_message="Firefox launch failed",
+    )
+    assert "personal-release" in browser.last_error
+    assert "همه پنجره‌های Firefox را ببند" in browser.last_error
+
+
+
+def test_open_launch_failure_names_the_selected_profile_and_recovery_step(tmp_path, monkeypatch):
+    from vitrin_ai import browser as browser_module
+    from vitrin_ai import eitaa as eitaa_module
+    from vitrin_ai.browser import FirefoxProfile
+
+    class ExitedProcess:
+        def wait(self, timeout):
+            return 1
+
+    monkeypatch.setattr(eitaa_module, "_validate_public_page_url", lambda url: url)
+    monkeypatch.setattr(
+        browser_module.socket,
+        "create_connection",
+        lambda *args, **kwargs: (_ for _ in ()).throw(OSError("port closed")),
+    )
+    monkeypatch.setattr(
+        browser_module.subprocess,
+        "Popen",
+        lambda *args, **kwargs: ExitedProcess(),
+    )
+    browser = FirefoxProfile("personal-release", create_if_missing=False)
+    browser.executable = tmp_path / "firefox.exe"
+    browser.profile_dir = tmp_path / "Profiles" / "personal.default"
+    browser.ensure_profile = lambda: True
+
+    assert not browser.open("https://chatgpt.com/")
+    assert "personal-release" in browser.last_error
+    assert "همه پنجره‌های Firefox را ببندید" in browser.last_error
+
 def test_custom_profile_missing_does_not_create_or_switch_to_another_profile(tmp_path, monkeypatch):
     from vitrin_ai import browser as browser_module
     from vitrin_ai.browser import FirefoxProfile
@@ -269,8 +326,36 @@ def test_firefox_profile_from_store_restores_selected_profile(tmp_path, monkeypa
     assert profile.create_if_missing is False
 
 
-def test_firefox_profile_from_store_defaults_to_dedicated_vitrin_profile():
+
+
+def test_firefox_profile_from_store_defaults_to_existing_default_profile(tmp_path, monkeypatch):
+    from vitrin_ai import browser as browser_module
+    from vitrin_ai.browser import FirefoxProfile
+
+    ini = tmp_path / "profiles.ini"
+    (tmp_path / "Profiles" / "personal.default").mkdir(parents=True)
+    ini.write_text(
+        "[Profile0]\nName=personal-release\nIsRelative=1\nPath=Profiles/personal.default\nDefault=1\n"
+        "[Profile1]\nName=Vitrin-AI\nIsRelative=1\nPath=Profiles/vitrin.default\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(browser_module, "firefox_profiles_ini", lambda: ini)
+
+    class Settings:
+        def get_setting(self, key, default=""):
+            return ""
+
+    profile = FirefoxProfile.from_store(Settings())
+
+    assert profile.profile_name == "personal-release"
+    assert profile.profile_dir == (tmp_path / "Profiles" / "personal.default").resolve()
+    assert profile.create_if_missing is False
+
+def test_firefox_profile_from_store_defaults_to_dedicated_vitrin_profile(tmp_path, monkeypatch):
+    from vitrin_ai import browser as browser_module
     from vitrin_ai.browser import FirefoxProfile, PROFILE_NAME
+
+    monkeypatch.setattr(browser_module, "firefox_profiles_ini", lambda: tmp_path / "profiles.ini")
 
     class Settings:
         def get_setting(self, key, default=""):
