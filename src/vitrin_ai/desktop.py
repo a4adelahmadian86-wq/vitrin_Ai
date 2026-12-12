@@ -1156,7 +1156,7 @@ class VitrinApp:
 
     def open_public_channel_overview(self, *, auto_start: bool = False):
         profile = self.operations.get_channel_profile()
-        username = profile.get("public_channel_username", "").strip()
+        username = profile.get("public_channel_username", "")
         if not username:
             if auto_start:
                 self.home_channel_connection_status.configure(
@@ -1245,7 +1245,7 @@ class VitrinApp:
             )
             return
         profile = self.operations.get_channel_profile()
-        username = profile.get("public_channel_username", "").strip()
+        username = profile.get("public_channel_username", "")
         if username:
             self.open_public_channel_overview(auto_start=True)
         else:
@@ -1569,7 +1569,11 @@ class VitrinApp:
 
         def save():
             values = {
-                key: editor.get("1.0", "end").strip()
+                key: (
+                    editor.get("1.0", "end-1c")
+                    if key == "public_channel_username"
+                    else editor.get("1.0", "end-1c").strip()
+                )
                 for key, editor in editors.items()
             }
             try:

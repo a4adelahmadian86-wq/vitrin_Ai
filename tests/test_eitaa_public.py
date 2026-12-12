@@ -45,7 +45,10 @@ def test_public_channel_parser_extracts_only_public_post_metadata():
 def test_public_channel_username_is_strictly_validated():
     reader = PublicEitaaChannelReader()
     assert reader.validate_username("@sample_channel") == "sample_channel"
-    for invalid in ("https://evil.example/channel", "a/b", "two words", "", "x"):
+    for invalid in (
+        "https://evil.example/channel", "a/b", "two words", "", "x",
+        " sample_channel", "sample_channel ", "\\tsample_channel", "@sample_channel ",
+    ):
         with pytest.raises(PublicChannelError):
             reader.validate_username(invalid)
 

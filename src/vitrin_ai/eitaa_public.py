@@ -241,9 +241,7 @@ class PublicEitaaChannelReader:
     def validate_username(username: str) -> str:
         if not isinstance(username, str):
             raise PublicChannelError("شناسه عمومی کانال معتبر نیست.")
-        normalized = username.strip()
-        if normalized.startswith("@"):
-            normalized = normalized[1:]
+        normalized = username[1:] if username.startswith("@") else username
         if not re.fullmatch(r"[A-Za-z0-9_]{3,64}", normalized):
             raise PublicChannelError("شناسه کانال عمومی باید فقط شامل حروف انگلیسی، عدد یا زیرخط باشد.")
         return normalized
