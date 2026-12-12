@@ -4565,14 +4565,19 @@ class VitrinApp:
                     )
                 )
             if item.get("attachments"):
-                approval_note += (
-                    " بایت‌های فایل اصلی پیش از بارگذاری با هش نمایش‌داده‌شده تطبیق داده می‌شود؛ "
-                    "هر پست فقط یک رسانه و زیرنویس حداکثر ۱۰۰۰ نویسه دارد."
-                )
-                conversion_note = _eitaayar_media_conversion_note(item["attachments"])
-                if conversion_note:
-                    approval_note += " " + conversion_note
-                approval_note += " " + _eitaayar_file_method_ambiguity_note()
+                if EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED:
+                    approval_note += (
+                        " بایت‌های فایل اصلی پیش از بارگذاری با هش نمایش‌داده‌شده تطبیق داده می‌شود؛ "
+                        "هر پست فقط یک رسانه و زیرنویس حداکثر ۱۰۰۰ نویسه دارد."
+                    )
+                    conversion_note = _eitaayar_media_conversion_note(item["attachments"])
+                    if conversion_note:
+                        approval_note += " " + conversion_note
+                    approval_note += " " + _eitaayar_file_method_ambiguity_note()
+                else:
+                    approval_note += (
+                        " هش رسانه فقط برای بررسی محلی نمایش داده می‌شود؛ در این نسخه هیچ فایل یا زیرنویسی بارگذاری نمی‌شود."
+                    )
         else:
             approval_note = "تأیید فقط برای همین مقصد، متن و هش پیوست‌ها ثبت می‌شود."
         ttk.Label(body, text=approval_note,
