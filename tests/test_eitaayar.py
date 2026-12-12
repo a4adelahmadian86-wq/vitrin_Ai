@@ -88,6 +88,16 @@ def test_text_send_is_blocked_before_any_network_request(destination):
     assert opener.request is None
 
 
+@pytest.mark.parametrize("method", ["sendMessage", "sendFile", "getChat"])
+def test_low_level_request_allowlist_blocks_every_method_except_getme(method):
+    opener = FakeOpener()
+    client = EitaaYarClient(TOKEN, opener=opener)
+    with pytest.raises(EitaaYarPreflightError, match="فقط getMe"):
+        client._request(method, {"chat_id": "my_channel", "text": "سلام"})
+    assert opener.calls == 0
+    assert opener.request is None
+
+
 def test_private_text_transport_cannot_bypass_public_method_guard():
     opener = FakeOpener()
     client = EitaaYarClient(TOKEN, opener=opener)
