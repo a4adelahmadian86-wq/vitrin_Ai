@@ -239,6 +239,11 @@ class ChatGPTWebAutomation:
                 "صفحه فعال، دامنه رسمی ChatGPT نیست؛ برای جلوگیری از ارسال متن، عملیات متوقف شد."
             )
 
+    @classmethod
+    def _assert_current_origin(cls, client) -> None:
+        url = str(client.execute_script("return window.location.href;") or "")
+        cls._validate_origin(url)
+
     def _connect(self, *, timeout: float = 30.0):
         deadline = self.monotonic() + timeout
         last_error = None
@@ -338,6 +343,7 @@ class ChatGPTWebAutomation:
             baseline = int(state.get("assistant_count") or 0)
             if cancel_event is not None and cancel_event.is_set():
                 raise ChatGPTWebError("اجرای خودکار ChatGPT پیش از واردکردن متن لغو شد.")
+            self._assert_current_origin(client)
             filled = client.execute_script(FILL_PROMPT_SCRIPT, [prompt])
             if not isinstance(filled, dict) or filled.get("ok") is not True:
                 raise ChatGPTPageUnsupported(
@@ -398,6 +404,7 @@ class ChatGPTWebAutomation:
                     pass
                 raise ChatGPTWebError("اجرای خودکار ChatGPT پس از ارسال به درخواست مالک متوقف شد.")
             try:
+                self._assert_current_origin(client)
                 state = client.execute_script(USER_MESSAGE_STATE_SCRIPT)
             except (EitaaConnectionError, OSError, ValueError) as exc:
                 raise ChatGPTWebError(
@@ -441,6 +448,7 @@ class ChatGPTWebAutomation:
                     pass
                 raise ChatGPTWebError("اجرای خودکار ChatGPT به درخواست مالک متوقف شد.")
             try:
+                self._assert_current_origin(client)
                 state = client.execute_script(RESPONSE_STATE_SCRIPT, [baseline])
             except (EitaaConnectionError, OSError) as exc:
                 raise ChatGPTWebError(
