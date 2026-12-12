@@ -67,6 +67,20 @@ def test_ensure_profile_creates_only_dedicated_vitrin_profile(tmp_path, monkeypa
     assert any(p.name == "default-release" for p in profile.refresh_profiles())
 
 
+def test_open_public_research_is_disabled_without_launching_firefox(tmp_path, monkeypatch):
+    from vitrin_ai import browser as browser_module
+    from vitrin_ai.browser import FirefoxProfile
+
+    monkeypatch.setattr(browser_module, "firefox_executable", lambda: tmp_path / "firefox.exe")
+    monkeypatch.setattr(
+        browser_module.subprocess, "Popen",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("Firefox must not open for research")),
+    )
+    browser = FirefoxProfile()
+    assert not browser.open_public_research("query")
+    assert "HTTPS محدودشده" in browser.last_error
+
+
 def test_open_rejects_arbitrary_public_pages(tmp_path, monkeypatch):
     from vitrin_ai import browser as browser_module
     from vitrin_ai.browser import FirefoxProfile
