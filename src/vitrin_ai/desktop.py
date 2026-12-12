@@ -2976,7 +2976,7 @@ class VitrinApp:
         ttk.Label(channel_card, text="اتصال کانال ایتا", style="Section.TLabel").pack(anchor="e")
         ttk.Label(
             channel_card,
-            text="Firefox فقط برای ورود دستی و بررسی محدودِ سربرگ صفحه ایتا استفاده می‌شود. اتصال ایتایار با getMe و پیش‌آزمون بدون ارسال getChat بررسی می‌شود؛ اگر API همان نام کاربری را به‌عنوان کانال عمومی تأیید کند، انتشار فوری پس از تأیید نهایی مالک فعال می‌شود. زمان‌بندی همچنان غیرفعال است.",
+            text="Firefox فقط برای ورود دستی و بررسی محدودِ سربرگ صفحه ایتا استفاده می‌شود. اتصال ایتایار جداگانه است؛ getMe هویت بات و صفحه عمومی وجود صفحه را نشان می‌دهد، اما نوع مقصد API را ثابت نمی‌کند. انتشار متن و فایل و زمان‌بندی در این نسخه غیرفعال‌اند.",
             style="Muted.TLabel", justify="right", wraplength=900,
         ).pack(anchor="e", fill="x", pady=(6, 12))
         channel_actions = ttk.Frame(channel_card)
@@ -3019,28 +3019,15 @@ class VitrinApp:
         return revision
 
     def _eitaayar_verification_is_current(self, channel: str) -> bool:
+        """Legacy verification records are never trusted: no documented no-send probe exists."""
         try:
-            normalized = EitaaYarClient.validate_chat_id(channel)
+            EitaaYarClient.validate_chat_id(channel)
         except EitaaYarError:
             return False
-        if self.store.get_setting("eitaayar_verified_channel", "") != normalized:
-            return False
-        revision = str(self._eitaayar_verification_revision())
-        if self.store.get_setting("eitaayar_verified_revision", "").strip() != revision:
-            return False
-        token_store = getattr(self, "eitaayar_token_store", None)
-        token_path = getattr(token_store, "path", None)
-        if token_path is None or not token_path.is_file():
-            return False
-        try:
-            token = token_store.load()
-        except (EitaaYarError, OSError):
-            return False
-        fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()
-        return fingerprint == self.store.get_setting("eitaayar_verified_token_sha256", "").strip()
+        return False
 
     def _require_verified_eitaayar_channel(self, channel: str) -> str:
-        """Fail closed unless this exact saved token/channel settings generation was verified."""
+        """Reject every outbound request until EitaaYar documents a safe no-send channel probe."""
         normalized = EitaaYarClient.validate_chat_id(channel)
         configured = self.store.get_setting("eitaayar_channel_id", "")
         if not configured:
@@ -3048,12 +3035,10 @@ class VitrinApp:
         configured = EitaaYarClient.validate_chat_id(configured)
         if configured != normalized:
             raise EitaaYarError("مقصد با کانال ذخیره‌شده در تنظیمات ایتایار یکسان نیست.")
-        if not self._eitaayar_verification_is_current(normalized):
-            raise EitaaYarError(
-                "پیش‌آزمون بدون ارسال getChat برای توکن و مقصد فعلی موفق نیست؛ "
-                "ابتدا بررسی اتصال ایتایار را دوباره اجرا کن."
-            )
-        return normalized
+        raise EitaaYarError(
+            "انتشار ایتایار در این نسخه غیرفعال است؛ PDF رسمی متد بدون ارسال برای اثبات نوع مقصد کانال عمومی ندارد. "
+            "هیچ درخواست شبکه‌ای ارسال نشد."
+        )
 
     def _refresh_eitaayar_channel_status(self):
         label = getattr(self, "channel_connection_status", None)
@@ -3062,21 +3047,15 @@ class VitrinApp:
         token_path = getattr(getattr(self, "eitaayar_token_store", None), "path", None)
         token_saved = bool(token_path and token_path.is_file())
         channel = self.store.get_setting("eitaayar_channel_id", "")
-        verified = self.store.get_setting("eitaayar_verified_channel", "")
         if not token_saved:
-            detail = "وضعیت انتشار: توکن ایتایار هنوز در این رایانه ثبت نشده است."
+            detail = "وضعیت اتصال: توکن ایتایار هنوز در این رایانه ثبت نشده است."
         elif not channel:
             detail = "توکن ایتایار ذخیره شده؛ نام کاربری عمومی کانال را ثبت کن."
-        elif self._eitaayar_verification_is_current(channel):
-            detail = (
-                f"پیش‌آزمون بدون ارسال getChat برای @{channel.lstrip('@')} و توکن فعلی موفق است. "
-                "انتشار فقط پس از تأیید نهایی متن و رسانه در پنجره مالک انجام می‌شود؛ زمان‌بندی همچنان غیرفعال است."
-            )
         else:
             detail = (
-                f"توکن و نام کاربری @{channel.lstrip('@')} ذخیره شده‌اند؛ getMe و صفحه عمومی به‌تنهایی نوع مقصد API را ثابت نمی‌کنند. "
-                "برای فعال‌شدن تأیید انتشار، پیش‌آزمون بدون ارسال getChat باید همان کانال عمومی را برگرداند. "
-                "اگر متد پشتیبانی نشود یا پاسخ مبهم باشد، ارسال مسدود می‌ماند."
+                f"توکن و نام کاربری @{channel.lstrip('@')} ذخیره شده‌اند؛ getMe و صفحه عمومی فقط هویت بات "
+                "و وجود صفحه را بررسی می‌کنند، نه نوع مقصد API یا مجوز مدیریتی. انتشار متن و فایل ایتایار "
+                "در این نسخه غیرفعال است."
             )
         label.configure(text=detail)
 
@@ -4295,12 +4274,8 @@ class VitrinApp:
             channel = str(item["destination"]).split(":", 1)[1]
             channel_preflight_ok = self._eitaayar_verification_is_current(channel)
             approval_note = (
-                "پیش‌آزمون بدون ارسال getChat برای همین توکن و کانال موفق است؛ "
-                "با تأیید این پنجره فقط همین متن و رسانه به کانال نمایش‌داده‌شده ارسال می‌شود. "
-                "زمان‌بندی انتشار در این نسخه غیرفعال است. "
-                if channel_preflight_ok else
-                "پیش از تأیید انتشار باید بررسی اتصال ایتایار را اجرا کنی تا getChat بدون ارسال، "
-                "همین نام کاربری را به‌عنوان کانال عمومی تأیید کند. تا آن زمان هیچ پیامی ارسال نمی‌شود. "
+                "انتشار ایتایار در این نسخه غیرفعال است؛ مستند رسمی متد بدون ارسال برای اثبات نوع مقصد کانال عمومی ندارد. "
+                "این درخواست فقط برای بازبینی متن و رسانه نگهداری شده و هیچ پیام یا فایلی ارسال نخواهد شد. "
             )
             if len(publication_drafts) == 1 and publication_drafts[0].get("claim_review_required") == 1:
                 approval_note += "کنترل ساختاری شواهد و خودبازبینی مدل انجام شده، اما خودبازبینی مستقل نیست. "
@@ -4308,8 +4283,7 @@ class VitrinApp:
                 approval_note += "چک‌لیست دستی QA این پیش‌نویس تکمیل شده است. "
             approval_note += (
                 "مسئولیت بررسی نهایی ادعاها، حقوق استفاده از رسانه و رضایت اشخاص با مالک است. "
-                "پیش‌آزمون getChat پیش از ارسال دوباره اجرا می‌شود؛ اگر مقصد تغییر کرده یا پاسخ آن مبهم باشد، ارسال متوقف می‌شود. "
-                "زمان‌بندی انتشار در این نسخه غیرفعال است."
+                "تأیید نهایی انتشار تا زمان وجود روش مستند و بدون ارسال برای تشخیص مقصد، فعال نخواهد شد."
             )
             if len(publication_drafts) != 1:
                 approval_note += (
@@ -4347,7 +4321,7 @@ class VitrinApp:
             if not preflight_ok:
                 ttk.Label(
                     controls,
-                    text="انتشار پس از بررسی موفق getChat و تأیید نهایی مالک فعال می‌شود؛ زمان‌بندی غیرفعال است.",
+                    text="انتشار ایتایار در این نسخه غیرفعال است؛ هیچ روش مستند و بدون ارسالی برای اثبات نوع مقصد وجود ندارد.",
                     style="Muted.TLabel", wraplength=480, justify="right",
                 ).pack(side="right", padx=8)
         ttk.Button(controls, text="رد درخواست",
@@ -4373,8 +4347,8 @@ class VitrinApp:
             if not self._eitaayar_verification_is_current(channel):
                 messagebox.showwarning(
                     "پیش‌آزمون کانال لازم است",
-                    "توکن یا مقصد از آخرین بررسی تغییر کرده، یا getChat کانال عمومی را تأیید نکرده است. "
-                    "ابتدا بررسی اتصال ایتایار را دوباره اجرا کن؛ هیچ پیامی ارسال نشد.",
+                    "انتشار ایتایار در این نسخه غیرفعال است؛ بررسی getMe و صفحه عمومی مجوز ارسال ایجاد نمی‌کند. "
+                    "هیچ وضعیت تأییدی ثبت نشد و هیچ پیامی ارسال نشد.",
                     parent=window,
                 )
                 return
@@ -4982,9 +4956,8 @@ class VitrinApp:
         ttk.Label(
             panel,
             text="توکن را از پنل ایتایار دریافت کن و فقط نام کاربری عمومی کانال را وارد کن؛ شناسه عددی و نام کاربری شخصی پذیرفته نیست. "
-                 "توکن فقط با DPAPI ویندوز برای همین کاربر رمزگذاری می‌شود. بررسی اتصال getMe، پیش‌آزمون بدون ارسال getChat و صفحه عمومی ایتا را کنترل می‌کند؛ "
-                 "اگر getChat همان نام کاربری را با نوع channel/public برگرداند، انتشار فوری پس از تأیید نهایی مالک فعال می‌شود؛ در غیر این صورت ارسال مسدود می‌ماند. زمان‌بندی غیرفعال است. "
-                 "هیچ پیام آزمایشی ارسال نمی‌شود. "
+                 "توکن فقط با DPAPI ویندوز برای همین کاربر رمزگذاری می‌شود. بررسی اتصال فقط getMe و وجود صفحه عمومی ایتا را می‌سنجد؛ این دو بررسی نوع مقصد API یا مجوز مدیریتی را ثابت نمی‌کنند. "
+                 "انتشار متن و فایل و زمان‌بندی در این نسخه غیرفعال است و هیچ پیام آزمایشی ارسال نمی‌شود. "
                  + _eitaayar_file_method_ambiguity_note(),
             style="Muted.TLabel", justify="right", wraplength=950,
         ).pack(anchor="e", fill="x", pady=(0, 8))
@@ -5001,7 +4974,7 @@ class VitrinApp:
         actions = ttk.Frame(panel)
         actions.pack(anchor="e", pady=5)
         ttk.Button(actions, text="ذخیره اتصال", command=self.save_eitaayar_settings).pack(side="right", padx=4)
-        ttk.Button(actions, text="بررسی بدون ارسال getChat و صفحه عمومی کانال",
+        ttk.Button(actions, text="بررسی اتصال بدون ارسال (getMe و صفحه عمومی)",
                    command=self.test_eitaayar_connection, style="Accent.TButton").pack(side="right", padx=4)
         ttk.Button(actions, text="حذف توکن", command=self.delete_eitaayar_token).pack(side="right", padx=4)
         self.eitaayar_status = ttk.Label(
@@ -5027,7 +5000,7 @@ class VitrinApp:
             # cannot re-enable publication after the token/destination changes.
             self._invalidate_eitaayar_verification()
             self.eitaayar_status.configure(
-                text="تنظیمات ذخیره شد؛ برای بررسی بدون ارسال getChat و صفحه عمومی کانال اقدام کن. انتشار فقط پس از موفقیت این پیش‌آزمون و تأیید نهایی مالک فعال می‌شود."
+                text="تنظیمات ذخیره شد؛ بررسی اتصال فقط getMe و صفحه عمومی را می‌سنجد. انتشار ایتایار در این نسخه غیرفعال است."
             )
             self._refresh_eitaayar_channel_status()
             return True
@@ -5051,65 +5024,50 @@ class VitrinApp:
             channel = EitaaYarClient.validate_chat_id(self.eitaayar_channel_var.get())
         except (EitaaYarError, OSError):
             return
-        self.eitaayar_status.configure(text="در حال بررسی getMe، پیش‌آزمون بدون ارسال getChat و صفحه عمومی کانال؛ هیچ پیام آزمایشی ارسال نمی‌شود…")
-
+        self.eitaayar_status.configure(
+            text="در حال بررسی هویت بات با getMe و وجود صفحه عمومی کانال؛ هیچ پیام آزمایشی ارسال نمی‌شود…"
+        )
         verification_revision = self._eitaayar_verification_revision()
         token_fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()
 
         def worker():
             try:
-                client = EitaaYarClient(token)
-                bot = client.get_me()
-                api_chat = client.get_chat(channel)
+                bot = EitaaYarClient(token).get_me()
                 snapshot = PublicEitaaChannelReader().fetch(channel, max_pages=1)
                 if snapshot.username != channel or not snapshot.posts:
                     raise EitaaYarError("صفحه مقصد به‌عنوان کانال عمومی دارای پست تأیید نشد.")
-                if api_chat.username != channel or api_chat.chat_type != "public":
-                    raise EitaaYarError("پیش‌آزمون API همان کانال عمومی را تأیید نکرد.")
                 bot_identity = (
                     f"@{bot.username}" if bot.username
                     else f"شناسه {bot.bot_id or 'نامشخص'}"
                 )
                 detail = (
-                    f"هویت بات {bot_identity} با getMe پاسخ داد؛ getChat بدون ارسال، مقصد API را به‌عنوان "
-                    f"کانال عمومی @{channel.lstrip('@')} تأیید کرد و صفحه عمومی نیز {len(snapshot.posts)} پست دارد. "
-                    "اکنون فقط انتشار فوریِ متن/رسانه پس از تأیید نهایی مالک مجاز است؛ زمان‌بندی غیرفعال می‌ماند."
+                    f"هویت بات {bot_identity} با getMe پاسخ داد و صفحه عمومی @{channel.lstrip('@')} "
+                    f"دارای {len(snapshot.posts)} پست است. این دو بررسی نوع مقصد API یا مجوز مدیریتی بات را ثابت نمی‌کنند؛ "
+                    "انتشار متن و فایل ایتایار در این نسخه غیرفعال است."
                 )
-                verified = True
             except Exception as exc:
-                detail = f"اتصال یا تشخیص کانال عمومی ناموفق بود: {exc}"
-                verified = False
+                detail = f"بررسی getMe یا صفحه عمومی ناموفق بود: {exc}"
 
             def finish():
                 current_revision = self._eitaayar_verification_revision()
-                # Never let a delayed worker overwrite a newer settings save or
-                # a newer verification attempt.
                 if current_revision != verification_revision:
-                    self.eitaayar_status.configure(
-                        text="تنظیمات اتصال هنگام آزمون تغییر کرده‌اند؛ نتیجه قدیمی نادیده گرفته شد. آزمون را دوباره اجرا کن."
-                    )
-                    self._refresh_eitaayar_channel_status()
-                    return
-                current_channel = self.store.get_setting("eitaayar_channel_id", "")
-                token_store = self.eitaayar_token_store
-                try:
-                    current_token = token_store.load()
-                    current_fingerprint = hashlib.sha256(current_token.encode("utf-8")).hexdigest()
-                except (EitaaYarError, OSError):
-                    current_fingerprint = ""
-                if current_channel != channel or current_fingerprint != token_fingerprint:
-                    verified_now = False
-                    detail_now = "توکن یا مقصد هنگام آزمون تغییر کرده است؛ نتیجه تأیید نشد. آزمون را دوباره اجرا کن."
+                    detail_now = "تنظیمات اتصال هنگام آزمون تغییر کرده‌اند؛ نتیجه قدیمی نادیده گرفته شد. آزمون را دوباره اجرا کن."
                 else:
-                    verified_now = verified
-                    detail_now = detail
-                self.store.set_setting("eitaayar_verified_channel", channel if verified_now else "")
-                self.store.set_setting(
-                    "eitaayar_verified_revision", str(verification_revision) if verified_now else ""
-                )
-                self.store.set_setting(
-                    "eitaayar_verified_token_sha256", token_fingerprint if verified_now else ""
-                )
+                    current_channel = self.store.get_setting("eitaayar_channel_id", "")
+                    try:
+                        current_token = self.eitaayar_token_store.load()
+                        current_fingerprint = hashlib.sha256(current_token.encode("utf-8")).hexdigest()
+                    except (EitaaYarError, OSError):
+                        current_fingerprint = ""
+                    if current_channel != channel or current_fingerprint != token_fingerprint:
+                        detail_now = "توکن یا مقصد هنگام آزمون تغییر کرده است؛ نتیجه قدیمی نادیده گرفته شد."
+                    else:
+                        detail_now = detail
+                # Clear legacy verification markers regardless of the connection
+                # result. Neither getMe nor a public web page authorizes sending.
+                self.store.set_setting("eitaayar_verified_channel", "")
+                self.store.set_setting("eitaayar_verified_revision", "")
+                self.store.set_setting("eitaayar_verified_token_sha256", "")
                 self.eitaayar_status.configure(text=detail_now)
                 self._refresh_eitaayar_channel_status()
 
