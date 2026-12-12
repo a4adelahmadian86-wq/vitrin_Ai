@@ -36,7 +36,7 @@ A future release may re-enable publication only after an authoritative, document
 - Drafts remain local until the owner reviews them.
 - Content QA, exact draft fingerprinting, source/evidence records, and media hash checks remain active.
 - The local content calendar stores editorial plans and draft metadata only.
-- Calendar entries are not permission to publish. The scheduled dispatcher remains disabled; each outbound post requires a contemporaneous owner approval.
+- Calendar entries are editorial metadata only. Both immediate and scheduled outbound delivery are disabled; no owner approval can trigger a network send in this version.
 - A future provider-approved path must preserve the exact reviewed text, destination, attachment hashes, one-shot send claim, and ambiguous-outcome handling before re-enable.
 
 ## Active-scope isolation
