@@ -17,28 +17,19 @@ Two independent paths must not be conflated:
 - The public HTML reader can retrieve public channel posts only. It validates the `eitaa.com` origin, restricts redirects, bounds response size/time and pagination, verifies each post card belongs to the requested username, deduplicates post IDs, and reports coverage limits.
 - Generic external-page navigation in Firefox is disabled. Public market research uses only a fixed DuckDuckGo HTML endpoint over a DNS-pinned HTTPS connection, rejects private/reserved DNS answers and redirects, and parses bounded static HTML. Search-result destinations, scripts, and subresources are not loaded in Firefox.
 
-## EitaaYar API — documented username-based channel delivery
+## EitaaYar API — diagnostic only; outbound delivery disabled
 
 Official provider PDF: `https://eitaayar.ir/assets/download/API_eitaayar.ir.pdf`
 
-The PDF documents `getMe`, `sendMessage`, and the upload method described in the `sendFile` section (the method index also labels it `sendDocument`). In the `sendMessage` parameters it explicitly states that `chat_id` may be the channel username without `@`, instead of the channel identifier. Vitrin therefore does not call undocumented `getChat`.
+The PDF documents `getMe`, `sendMessage`, and the upload method described in the `sendFile` section. It allows a channel username without `@` as `chat_id`, but this does not prove that the API resolves every such username exclusively to a public channel. The response's `chat.type` is available only after a send has already been attempted; checking it afterward cannot prevent a message from reaching an unintended destination.
 
-The no-send verification sequence is:
+No documented no-send `getChat` or equivalent destination-inspection method is available in the provider PDF. The provider website's `/testApi` page is not a documented Bot API method with a defined channel-type result. Vitrin must not invent or call an undocumented method.
 
-1. Call documented `getMe` to identify the configured bot.
-2. Fetch the public Eitaa page for the exact configured username and require that the page reader returns the same username and public posts.
-3. Save a verification marker bound to the exact channel username, current settings revision, and SHA-256 fingerprint of the DPAPI-protected token.
-4. Before a final owner approval can be accepted, re-check that the token, destination, and verification marker are still current.
-5. Immediately before each send, re-fetch the public page and require the same username. The documented API receives that exact username without `@` as `chat_id`.
-6. After sending, require the API response to identify the same username and public channel type. If the response is missing, mismatched, or ambiguous, do not retry automatically; the owner must inspect the channel manually.
+**Current v0.3.70 policy: all outbound EitaaYar text and file methods fail closed before network I/O.** This is enforced in both public methods and their internal transport helpers, not only in the desktop UI. The owner-approval button is disabled, the desktop approval handler rejects any direct approval attempt, and old scheduled records are failed locally before token access or network I/O. No test post, text, or file is sent.
 
-This proves that the configured API destination string is the same public channel username shown by Eitaa Web, using the provider-documented `chat_id` form. It does **not** prove bot administrator permission. The owner must add/configure the bot for this exact channel in the EitaaYar panel and grant the required posting permission. If permission is absent, the API may reject the send; the result is recorded and never retried automatically.
+The connection check may still call documented `getMe` and inspect the public Eitaa page as diagnostics. It does not mark publication as authorized and does not prove bot administrator permission or API destination type. The token remains protected with Windows DPAPI. No private-message or customer-project functionality is enabled.
 
-- The token is stored locally using Windows DPAPI. It must never be committed, logged, pasted into chat, or included in a report.
-- Redirects are rejected, response sizes/timeouts are bounded, and network failures are never retried automatically because the remote outcome may be ambiguous.
-- The API's `sendFile` detailed section is used for uploads; the PDF method index also says `sendDocument`. The UI discloses this documentation naming inconsistency before media approval.
-
-**Current v0.3.70 policy: immediate text and single-file publication is enabled only after the current getMe/public-page verification, exact payload/hash checks, and the owner's final approval.** The app does not use `getChat`. Scheduled publication remains disabled so no post can be sent without a contemporaneous owner approval. No test message is sent during connection checks.
+A future release may re-enable publication only after an authoritative, documented, no-send API guarantee or another enforceable channel-only transport is available, together with regression tests showing that every send route is restricted to public channels before network I/O.
 
 ## Approval and local content calendar
 
