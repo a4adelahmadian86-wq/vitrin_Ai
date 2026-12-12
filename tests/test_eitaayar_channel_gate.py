@@ -78,9 +78,12 @@ def test_eitaayar_connection_marks_verified_only_after_getme_and_public_page(
     app.test_eitaayar_connection()
 
     expected = "my_channel" if public_channel_found else ""
-    assert settings["eitaayar_verified_channel"] == expected
-    assert settings["eitaayar_verified_revision"] == ("1" if public_channel_found else "")
-    assert settings["eitaayar_verified_token_sha256"] == (
+    assert settings["eitaayar_verified_channel"] == ""
+    assert settings["eitaayar_verified_revision"] == ""
+    assert settings["eitaayar_verified_token_sha256"] == ""
+    assert settings["eitaayar_diagnostic_channel"] == expected
+    assert settings["eitaayar_diagnostic_revision"] == ("1" if public_channel_found else "")
+    assert settings["eitaayar_diagnostic_token_sha256"] == (
         hashlib.sha256(b"local-token").hexdigest() if public_channel_found else ""
     )
     assert status
@@ -176,10 +179,10 @@ def test_no_send_connection_check_never_authorizes_publication(
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     settings = {
         "eitaayar_channel_id": configured,
-        "eitaayar_verified_channel": verified,
+        "eitaayar_diagnostic_channel": verified,
         "eitaayar_verification_revision": "1",
-        "eitaayar_verified_revision": "1" if verified == "my_channel" else "",
-        "eitaayar_verified_token_sha256": hashlib.sha256(b"local-token").hexdigest()
+        "eitaayar_diagnostic_revision": "1" if verified == "my_channel" else "",
+        "eitaayar_diagnostic_token_sha256": hashlib.sha256(b"local-token").hexdigest()
         if verified == "my_channel" else "",
     }
     app.store = SimpleNamespace(
@@ -197,10 +200,10 @@ def test_no_send_connection_check_never_authorizes_publication(
 def test_invalid_saved_channel_does_not_crash_verification_status():
     settings = {
         "eitaayar_channel_id": " my_channel ",
-        "eitaayar_verified_channel": "my_channel",
+        "eitaayar_diagnostic_channel": "my_channel",
         "eitaayar_verification_revision": "1",
-        "eitaayar_verified_revision": "1",
-        "eitaayar_verified_token_sha256": hashlib.sha256(b"local-token").hexdigest(),
+        "eitaayar_diagnostic_revision": "1",
+        "eitaayar_diagnostic_token_sha256": hashlib.sha256(b"local-token").hexdigest(),
     }
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app.store = SimpleNamespace(get_setting=lambda key, default="": settings.get(key, default))
@@ -218,10 +221,10 @@ def test_verified_channel_is_invalidated_if_saved_token_changes():
 
     settings = {
         "eitaayar_channel_id": "my_channel",
-        "eitaayar_verified_channel": "my_channel",
+        "eitaayar_diagnostic_channel": "my_channel",
         "eitaayar_verification_revision": "3",
-        "eitaayar_verified_revision": "3",
-        "eitaayar_verified_token_sha256": hashlib.sha256(b"old-token").hexdigest(),
+        "eitaayar_diagnostic_revision": "3",
+        "eitaayar_diagnostic_token_sha256": hashlib.sha256(b"old-token").hexdigest(),
     }
     token = {"value": "new-token"}
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
