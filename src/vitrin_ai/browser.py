@@ -292,8 +292,9 @@ class FirefoxProfile:
                 self.last_error = failure_message
                 return False
             self.last_error = (
-                "فرآیند Firefox سریع بسته شد. اگر نمایه Vitrin-AI در پنجره دیگری باز است، "
-                "آن پنجره را ببند و دوباره تلاش کن."
+                f"Firefox نتوانست نمایه «{self.profile_name}» را در حالت کنترل‌شده باز کند. "
+                "اگر این نمایه در Firefox باز است، همه پنجره‌های Firefox را ببند و دوباره تلاش کن؛ "
+                "ویترین همان نمایه را با کنترل‌گر محلی باز می‌کند."
             )
             return False
         except OSError as exc:
@@ -312,8 +313,8 @@ class FirefoxProfile:
         return self._launch_controlled_profile(
             EITAA_WEB,
             failure_message=(
-                "Firefox نتوانست نمایه اختصاصی را برای اتصال کنترل‌شده باز کند. "
-                "همه پنجره‌های Firefox با نمایه Vitrin-AI را ببندید و دوباره تلاش کنید."
+                f"Firefox نتوانست نمایه «{self.profile_name}» را برای اتصال کنترل‌شده باز کند. "
+                "اگر این نمایه باز است، همه پنجره‌های Firefox را ببندید و دوباره تلاش کنید."
             ),
         )
 
@@ -331,7 +332,10 @@ class FirefoxProfile:
             return self._open_in_existing_profile(url, navigation="research")
         return self._launch_controlled_profile(
             url,
-            failure_message="Firefox نتوانست نمایه اختصاصی را برای تحقیق عمومی باز نگه دارد.",
+            failure_message=(
+                f"Firefox نتوانست نمایه «{self.profile_name}» را برای تحقیق عمومی باز کند. "
+                "اگر این نمایه باز است، همه پنجره‌های Firefox را ببندید و دوباره تلاش کنید."
+            ),
         )
 
     def open(self, url: str) -> bool:
