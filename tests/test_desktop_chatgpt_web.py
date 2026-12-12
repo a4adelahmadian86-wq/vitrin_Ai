@@ -295,6 +295,44 @@ def test_chatgpt_response_is_imported_on_the_ui_owner_thread(monkeypatch):
 
 
 
+def test_chatgpt_dom_failure_copies_exact_prompt_for_manual_fallback(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.root = QueuedRoot()
+    app.browser = object()
+    app._chatgpt_web_running = set()
+    app._chatgpt_cancel_events = {}
+    app._closing = False
+    app._set_chatgpt_busy = lambda busy: None
+    app.mission_status = FakeLabel()
+    app.refresh_missions = lambda: None
+    app.refresh = lambda: None
+    prompt = "the exact prepared prompt must remain available"
+    notices = []
+
+    def fail_run(*args, **kwargs):
+        raise desktop.ChatGPTPageUnsupported("ChatGPT composer selector changed")
+
+    monkeypatch.setattr(
+        desktop, "ChatGPTWebAutomation",
+        lambda browser: SimpleNamespace(run=fail_run),
+    )
+    monkeypatch.setattr(
+        desktop.messagebox, "showwarning",
+        lambda *args, **kwargs: notices.append((args, kwargs)),
+    )
+
+    app._start_chatgpt_web_execution("mission-dom-failure", prompt)
+
+    assert app.root.callback_ready.wait(timeout=5)
+    callback = app.root.callbacks.pop(0)
+    callback()
+
+    assert app.root.clipboard == prompt
+    assert notices
+    assert "پرامپت همین مأموریت در حافظه موقت کپی شد" in notices[0][0][1]
+    assert app._chatgpt_web_running == set()
+
+
 def test_start_resumes_existing_web_mission_when_auto_consent_is_enabled():
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app._start_running = False
