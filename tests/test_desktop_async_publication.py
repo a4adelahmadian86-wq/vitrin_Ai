@@ -98,7 +98,7 @@ def test_scheduled_publication_is_disabled_even_after_diagnostic_verification():
     assert len(failures) == 1
     assert failures[0][0] == "schedule-unverified"
     assert failures[0][2] is False
-    assert "پیش‌آزمون مستند و بدون ارسال" in failures[0][1]
+    assert "هیچ درخواست شبکه‌ای ارسال نشد" in failures[0][1]
 
 
 def test_scheduled_publication_is_marked_failed_before_any_worker_or_network(monkeypatch):
