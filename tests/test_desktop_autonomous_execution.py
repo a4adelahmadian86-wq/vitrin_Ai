@@ -166,7 +166,6 @@ def test_start_content_cycle_reuses_active_mission_instead_of_creating_duplicate
         ("focus", "existing-mission"),
         ("detail", None),
         ("status", "یک مأموریت محتوایی ناتمام پیدا شد؛ همان مأموریت انتخاب شد و چرخه تازه‌ای ساخته نشد."),
-        ("status", "یک مأموریت محتوایی ناتمام پیدا شد؛ همان مأموریت انتخاب شد و چرخه تازه‌ای ساخته نشد."),
         ("status", "این مأموریت منتظر پاسخ ChatGPT است؛ برای ادامه، پاسخ را دستی ثبت کن یا اجرای خودکار را فعال کن."),
     ]
 
