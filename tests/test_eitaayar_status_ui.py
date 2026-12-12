@@ -23,16 +23,17 @@ class SettingsStore:
 
 
 @pytest.mark.parametrize(
-    ("token_saved", "channel", "verified", "expected"),
+    ("token_saved", "channel", "verified", "attested", "expected"),
     [
-        (False, "@vitrin_Ai", "@vitrin_Ai", "توکن ایتایار هنوز"),
-        (True, "", "", "نام کاربری عمومی کانال"),
-        (True, "@vitrin_Ai", "", "انتشار در این نسخه غیرفعال است"),
-        (True, "@vitrin_Ai", "@vitrin_Ai", "نوع مقصد API پیش از ارسال ثابت نمی‌شود"),
+        (False, "@vitrin_Ai", "@vitrin_Ai", False, "توکن ایتایار هنوز"),
+        (True, "", "", False, "نام کاربری عمومی کانال"),
+        (True, "@vitrin_Ai", "", False, "ابتدا بررسی بدون ارسال"),
+        (True, "@vitrin_Ai", "@vitrin_Ai", False, "تأیید مالک درباره ثبت همین کانال"),
+        (True, "@vitrin_Ai", "@vitrin_Ai", True, "تأیید نهایی همان پست"),
     ],
 )
-def test_channel_connection_status_reports_only_current_username_verification(
-    token_saved, channel, verified, expected
+def test_channel_connection_status_reports_diagnostic_and_attestation_state(
+    token_saved, channel, verified, attested, expected
 ):
     app = VitrinApp.__new__(VitrinApp)
     app.store = SettingsStore({
@@ -44,11 +45,17 @@ def test_channel_connection_status_reports_only_current_username_verification(
             hashlib.sha256(b"local-token").hexdigest()
             if verified == channel and channel else ""
         ),
+        "eitaayar_attested_channel": channel.lstrip("@") if attested else "",
+        "eitaayar_attested_revision": "1" if attested else "",
+        "eitaayar_attested_token_sha256": (
+            hashlib.sha256(b"local-token").hexdigest() if attested else ""
+        ),
     })
     app.eitaayar_token_store = SimpleNamespace(
         path=SimpleNamespace(is_file=lambda: token_saved),
         load=lambda: "local-token",
     )
+    app.eitaayar_channel_attestation_var = SimpleNamespace(get=lambda: attested)
     app.channel_connection_status = StatusLabel()
 
     app._refresh_eitaayar_channel_status()
