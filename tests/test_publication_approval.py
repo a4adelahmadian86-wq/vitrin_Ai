@@ -126,7 +126,7 @@ def test_approval_popup_keeps_eitaayar_approval_disabled_in_diagnostic_only_buil
     assert "EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED" in source
     assert "دکمه تأیید انتشار عمداً غیرفعال می‌ماند" in source
     assert 'state="normal" if approval_ready else "disabled"' in source
-    assert "هیچ پیام یا فایلی ارسال نخواهد شد" in source
+    assert "هیچ پیام یا فایلی از طریق ایتایار ارسال نخواهد شد" in source
 
 
 def test_content_library_actions_stop_when_draft_save_fails():
