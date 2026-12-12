@@ -58,7 +58,7 @@ return (() => {
   const loginPath = /\/(auth|login|sign-in)(\/|$)/i.test(location.pathname);
   const loginRequired = !composer && (
     loginPath || !!document.querySelector('input[type="password"]') ||
-    /\b(log in|sign up|ورود|ثبت.?نام)\b/i.test(authText)
+    /(log in|sign up|ورود|ثبت.?نام)/i.test(authText)
   );
   const assistants = [...document.querySelectorAll('[data-message-author-role="assistant"]')];
   return {
