@@ -383,6 +383,7 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
     result = executor.execute(mission_id, approved_scope_sha256=digest)
     assert provider.calls[1]["task_type"] == "research"
     assert "endpoint ثابت DuckDuckGo" in provider.calls[1]["prompt"]
+    assert "هیچ نتیجه عمومی قابل‌مشاهده‌ای از Firefox" not in provider.calls[1]["prompt"]
     assert "https://example.com/trends" in provider.calls[1]["prompt"]
     assert "VITRIN_CLAIM_EVIDENCE" in provider.calls[1]["prompt"]
     assert "## الزام خروجی" not in provider.calls[1]["prompt"]
