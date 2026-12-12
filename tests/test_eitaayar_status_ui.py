@@ -28,7 +28,7 @@ class SettingsStore:
         (False, "@vitrin_Ai", "@vitrin_Ai", "توکن ایتایار هنوز"),
         (True, "", "", "نام کاربری عمومی کانال"),
         (True, "@vitrin_Ai", "", "بررسی اتصال ایتایار"),
-        (True, "@vitrin_Ai", "@vitrin_Ai", "نام کاربری کانال بدون @ مقصد chat_id"),
+        (True, "@vitrin_Ai", "@vitrin_Ai", "بدون @ مقصد chat_id"),
     ],
 )
 def test_channel_connection_status_reports_only_current_username_verification(
