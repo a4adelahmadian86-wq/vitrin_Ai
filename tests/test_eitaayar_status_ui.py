@@ -27,8 +27,8 @@ class SettingsStore:
     [
         (False, "@vitrin_Ai", "@vitrin_Ai", "توکن ایتایار هنوز"),
         (True, "", "", "نام کاربری عمومی کانال"),
-        (True, "@vitrin_Ai", "", "انتشار و زمان‌بندی غیرفعال است"),
-        (True, "@vitrin_Ai", "@vitrin_Ai", "نه نوع مقصد API یا مجوز مدیریتی بات"),
+        (True, "@vitrin_Ai", "", "پیش‌آزمون بدون ارسال getChat"),
+        (True, "@vitrin_Ai", "@vitrin_Ai", "پیش‌آزمون بدون ارسال getChat"),
     ],
 )
 def test_channel_connection_status_reports_only_verified_state(
