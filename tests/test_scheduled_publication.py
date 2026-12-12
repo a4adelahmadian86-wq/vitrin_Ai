@@ -238,25 +238,65 @@ def test_visual_brief_only_edit_invalidates_qa_and_approved_schedule(tmp_path, m
 
 
 
-def test_scheduled_media_preflight_failures_are_definite_not_ambiguous():
-    import inspect
+def test_scheduled_dispatch_is_disabled_before_token_or_media_preflight(monkeypatch):
+    item = {
+        "id": "schedule-disabled",
+        "status": "planned",
+        "publication_state": "ready",
+        "owner_approved": 1,
+        "destination": "my_channel",
+        "title": "پست زمان‌بندی",
+        "content_id": "draft-1",
+    }
+    transitions = []
+    failures = []
+    validations = []
+    token_loads = []
+    workers = []
 
-    source = inspect.getsource(desktop.VitrinApp._dispatch_scheduled_content)
-    assert "except EitaaYarPreflightError as exc" in source
-    assert "fail_scheduled_publication(" in source
-    assert "preflight_error, ambiguous=False" in source
+    class Operations:
+        def get_content_calendar_item(self, schedule_id):
+            return item
 
+        def begin_scheduled_publication(self, schedule_id):
+            transitions.append(schedule_id)
+            return True
 
+        def fail_scheduled_publication(self, schedule_id, error, *, ambiguous):
+            failures.append((schedule_id, error, ambiguous))
 
-def test_scheduled_dispatch_rechecks_hypothetical_disclosure_before_send():
-    import inspect
+        def validate_content_disclosure(self, content_id):
+            validations.append(("disclosure", content_id))
 
-    source = inspect.getsource(desktop.VitrinApp._dispatch_scheduled_content)
-    assert 'validate_content_disclosure(item["content_id"])' in source
+        def validate_content_claim_review(self, content_id):
+            validations.append(("claim", content_id))
 
+    class TokenStore:
+        path = SimpleNamespace(is_file=lambda: True)
+        def load(self):
+            token_loads.append(True)
+            raise AssertionError("disabled schedule must not load token")
 
-def test_scheduled_dispatch_rechecks_claim_review_freshness():
-    import inspect
+    class Status:
+        def configure(self, **kwargs):
+            self.text = kwargs["text"]
 
-    source = inspect.getsource(desktop.VitrinApp._dispatch_scheduled_content)
-    assert 'validate_content_claim_review(item["content_id"])' in source
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.operations = Operations()
+    app.eitaayar_token_store = TokenStore()
+    app.mission_status = Status()
+    app._scheduled_publications_running = set()
+
+    monkeypatch.setattr(desktop.threading, "Thread", lambda **kwargs: workers.append(kwargs))
+
+    app._dispatch_scheduled_content(item["id"])
+
+    assert transitions == [item["id"]]
+    assert len(failures) == 1
+    assert failures[0][0] == item["id"]
+    assert failures[0][2] is False
+    assert "انتشار زمان‌بندی‌شده در این نسخه غیرفعال است" in failures[0][1]
+    assert token_loads == []
+    assert validations == []
+    assert workers == []
+    assert "انتشار زمان‌بندی‌شده در این نسخه غیرفعال است" in app.mission_status.text
