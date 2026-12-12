@@ -59,7 +59,7 @@ def test_token_and_chat_id_validation():
         EitaaYarClient.validate_chat_id("@bad channel")
     assert EitaaYarClient.validate_chat_id("@my_channel") == "my_channel"
     assert EitaaYarClient.validate_chat_id("my_channel") == "my_channel"
-    for invalid in (" my_channel", "my_channel ", "\\tmy_channel", "@my_channel "):
+    for invalid in (" my_channel", "my_channel ", "\tmy_channel", "@my_channel "):
         with pytest.raises(EitaaYarError):
             EitaaYarClient.validate_chat_id(invalid)
     with pytest.raises(EitaaYarError, match="شناسه عددی"):
@@ -127,5 +127,5 @@ def test_private_file_transport_cannot_bypass_public_method_guard(tmp_path):
 
 
 def test_upload_filename_sanitizer_rejects_header_injection():
-    assert _safe_upload_filename('cover"\\r\\nX-Injected: yes.png') == "attachment.png"
+    assert _safe_upload_filename('cover"\r\nX-Injected: yes.png') == "attachment.png"
     assert _safe_upload_filename("payload.bad-extension-with-unsafe-chars!") == "attachment.bin"
