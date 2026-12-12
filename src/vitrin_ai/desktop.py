@@ -4572,12 +4572,165 @@ class VitrinApp:
         self.refresh()
 
     def _publish_approved_eitaayar(self, approval_id: str):
-        messagebox.showerror(
-            "انتشار ایتایار غیرفعال است",
-            "این نسخه هیچ پیام یا فایلی از طریق ایتایار ارسال نمی‌کند؛ بررسی getMe و صفحه عمومی "
-            "برای اثبات نوع مقصد API کافی نیست.",
-            parent=self.root,
+        if approval_id in self._publishing_approvals:
+            return
+        self._publishing_approvals.add(approval_id)
+        item = next(
+            (record for record in self.store.list_approvals() if record["id"] == approval_id),
+            None,
         )
+        if not item or item["status"] != "approved" or not item["destination"].startswith("eitaayar:"):
+            self._publishing_approvals.discard(approval_id)
+            messagebox.showerror("انتشار متوقف شد", "درخواست تأیید معتبر و فعال پیدا نشد.", parent=self.root)
+            return
+        channel = item["destination"].split(":", 1)[1]
+        prior_attempt = self.store.db.execute(
+            "SELECT 1 FROM events WHERE entity_id=? AND event_type IN "
+            "('eitaayar.send_started','eitaayar.message_sent') LIMIT 1",
+            (approval_id,),
+        ).fetchone()
+        if prior_attempt:
+            self._publishing_approvals.discard(approval_id)
+            messagebox.showwarning(
+                "جلوگیری از ارسال تکراری",
+                "برای این تأیید قبلاً درخواست ارسال آغاز شده است. حتی اگر نتیجه مبهم بوده باشد، "
+                "ارسال مجدد خودکار مجاز نیست؛ ابتدا کانال را دستی بررسی کن.",
+                parent=self.root,
+            )
+            return
+        try:
+            channel = self._require_verified_eitaayar_channel(channel)
+            approved_assets = item.get("attachments", [])
+            attachment_paths = [asset["path"] for asset in approved_assets]
+            if len(attachment_paths) > 1:
+                raise EitaaYarError("این نسخه برای هر پست فقط یک رسانه می‌فرستد.")
+            if attachment_paths and len(item["message"]) > 1000:
+                raise EitaaYarError("متن زیرنویس رسانه باید حداکثر ۱۰۰۰ نویسه باشد.")
+            if not attachment_paths and len(item["message"]) > 4000:
+                raise EitaaYarError("متن انتشار باید حداکثر ۴۰۰۰ نویسه باشد.")
+            if not self.store.verify_approval_payload(
+                approval_id, item["destination"], item["message"], attachments=attachment_paths
+            ):
+                raise EitaaYarError("هش مقصد، متن یا رسانه با نسخه تأییدشده یکسان نیست؛ ارسال مسدود شد.")
+            approved_hashes = sorted(asset["sha256"] for asset in approved_assets)
+            matching_drafts = []
+            for draft in self.operations.list_content_drafts():
+                if (
+                    draft["channel"] != "eitaa"
+                    or draft["body"] != item["message"]
+                    or not self.operations.content_is_ready_for_owner_approval(draft)
+                ):
+                    continue
+                current_assets = self.operations.list_content_assets(draft["id"])
+                if sorted(asset["sha256"] for asset in current_assets) != approved_hashes:
+                    continue
+                if all(self.operations.verify_content_asset(asset) for asset in current_assets):
+                    self.operations.validate_content_disclosure(draft["id"])
+                    matching_drafts.append(draft)
+            if len(matching_drafts) != 1:
+                raise EitaaYarError(
+                    "باید دقیقاً یک پیش‌نویس ایتای منطبق با متن و رسانه تأییدشده وجود داشته باشد؛ ارسال مسدود شد."
+                )
+            self.operations.validate_content_claim_review(matching_drafts[0]["id"])
+            token = self.eitaayar_token_store.load()
+            # A durable SQLite primary-key claim prevents concurrent processes
+            # from sending this approval more than once.
+            if not self.store.claim_eitaayar_publication(approval_id):
+                raise EitaaYarError(
+                    "این تأیید قبلاً برای انتشار رزرو شده است؛ برای جلوگیری از ارسال تکراری، دوباره ارسال نمی‌شود."
+                )
+        except (EitaaYarError, OSError, ValueError, KeyError) as exc:
+            self._publishing_approvals.discard(approval_id)
+            messagebox.showerror("انتشار متوقف شد", str(exc), parent=self.root)
+            return
+
+        self.mission_status.configure(text="تأیید ثبت شد؛ درخواست انتشار در پس‌زمینه ارسال می‌شود…")
+
+        def worker():
+            result = None
+            error = None
+            preflight_error = None
+            try:
+                client = EitaaYarClient(token)
+                result = (
+                    client.send_file(
+                        channel, Path(attachment_paths[0]), caption=item["message"],
+                        expected_sha256=approved_assets[0]["sha256"],
+                    )
+                    if attachment_paths
+                    else client.send_message(channel, item["message"])
+                )
+                if result.chat_type != "public" or result.chat_username.lstrip("@") != channel:
+                    raise EitaaYarError(
+                        "API پیام را پذیرفت اما پاسخ، همان کانال عمومی تأییدشده را مشخص نکرد؛ "
+                        "ارسال تکرار نشود و کانال را دستی بررسی کن."
+                    )
+            except EitaaYarPreflightError as exc:
+                preflight_error = str(exc)
+            except Exception as exc:
+                error = str(exc)
+
+            def finish():
+                self._publishing_approvals.discard(approval_id)
+                if preflight_error:
+                    self.store._event(
+                        "eitaayar.message_send_failed_before_network", approval_id, preflight_error
+                    )
+                    self.store.db.commit()
+                    messagebox.showerror(
+                        "ارسال انجام نشد",
+                        f"{preflight_error}\n\nهیچ درخواست شبکه‌ای ارسال نشد. "
+                        "این تأیید یک‌بارمصرف باقی می‌ماند؛ پس از اصلاح فایل، درخواست تأیید تازه بساز.",
+                        parent=self.root,
+                    )
+                    self.mission_status.configure(
+                        text="فایل پیش از ارسال رد شد؛ هیچ درخواستی به ایتایار نرفت. پس از اصلاح، تأیید تازه بساز."
+                    )
+                    return
+                if error:
+                    self.store._event("eitaayar.message_send_failed_or_ambiguous", approval_id, error)
+                    self.store.db.commit()
+                    messagebox.showerror(
+                        "نتیجه انتشار قطعی نیست",
+                        f"{error}\n\nبرای جلوگیری از ارسال تکراری، درخواست دوباره فرستاده نشد. "
+                        "ابتدا کانال را دستی بررسی کن.",
+                        parent=self.root,
+                    )
+                    self.mission_status.configure(text="نتیجه انتشار مبهم یا ناموفق است؛ پیش از هر اقدام، کانال را دستی بررسی کن.")
+                    return
+                self.store._event(
+                    "eitaayar.message_sent", approval_id,
+                    f"message_id={result.message_id}; chat_id={result.chat_id}; username={result.chat_username}",
+                )
+                self.store.db.commit()
+                messagebox.showinfo(
+                    "پاسخ API ایتایار موفق بود",
+                    f"درخواست ارسال با موفقیت پذیرفته شد.\nشناسه پیام: {result.message_id or 'در پاسخ نبود'}\n"
+                    f"شناسه مقصد بازگشتی: {result.chat_id or 'در پاسخ نبود'}\n"
+                    f"نام کاربری مقصد: {result.chat_username or 'در پاسخ نبود'}\n\n"
+                    "برای تأیید نمایش عمومی، کانال را بازبینی کن. در صورت ابهام، ویترین پیام را خودکار تکرار نمی‌کند.",
+                    parent=self.root,
+                )
+                self.mission_status.configure(text="API انتشار را پذیرفت؛ نمایش عمومی پست را در کانال بررسی کن.")
+                self.refresh()
+
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                self._publishing_approvals.discard(approval_id)
+
+        try:
+            threading.Thread(target=worker, daemon=True).start()
+        except Exception as exc:
+            # The durable send_started marker remains; do not retry an uncertain start.
+            self._publishing_approvals.discard(approval_id)
+            self.store._event("eitaayar.message_send_failed_or_ambiguous", approval_id, str(exc))
+            self.store.db.commit()
+            messagebox.showerror(
+                "شروع ارسال ناموفق بود",
+                "فرایند پس‌زمینه آغاز نشد. برای جلوگیری از ارسال تکراری، این تأیید دوباره استفاده نمی‌شود.",
+                parent=self.root,
+            )
 
     def _poll_due_content_publications(self):
         try:
