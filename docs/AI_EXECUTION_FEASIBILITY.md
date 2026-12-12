@@ -17,7 +17,7 @@ For active channel-content missions:
 
 ## Current architecture and constraints
 
-- ChatGPT Web remains a manual handoff only. Vitrin does not submit prompts to ChatGPT or extract its output programmatically. Channel-content responses now include source-backed claim/evidence and final-draft self-review blocks; the same model produces these blocks, so they are not independent fact checks and owner review remains mandatory.
+- The v0.3.68 candidate adds owner-consented visible ChatGPT Web execution through the dedicated Firefox profile. It verifies profile identity and the visible composer, submits the prompt, and imports only the newly-created stable response. This does not read browser secrets or prior conversation text. The response remains an unverified draft; model self-review is not an independent fact check and owner review remains mandatory.
 - Groq is the selected candidate for a privacy-gated API pilot because its official documentation says inference inputs/outputs are not retained by default, and all customers can enable Zero Data Retention (ZDR) to disable temporary reliability/abuse logging.
 - Groq still collects usage metadata. Without ZDR, it may temporarily retain inputs/outputs for up to 30 days when troubleshooting reliability issues or investigating suspected abuse.
 - Groq states customer-data storage is in GCP buckets in the United States. ZDR does not mean local inference or eliminate the fact that requests are processed by a third party.
@@ -114,8 +114,10 @@ No customer messages, owner-confidential documents, credentials, financial data,
 
 ## ChatGPT Web and Firefox
 
-- ChatGPT Web remains a visible, human-operated research/drafting surface in the dedicated Firefox profile.
-- The application must not scrape ChatGPT pages, read private browser storage, extract session tokens, or automate copying model output.
+- ChatGPT Web interaction is limited to the visible official page in the dedicated Firefox profile and is enabled only after one-time local owner consent.
+- Vitrin verifies the active origin, Firefox profile path and visible composer; it inserts/submits the task prompt and reads only assistant messages created after the pre-send message count. It waits for the response to stop and stabilize before import.
+- Vitrin must not read cookies, passwords, local storage, session tokens, hidden account data or previous conversation text. It must not bypass login, CAPTCHA, access controls or usage limits.
+- Unsupported page structure, unverified profile, missing composer/send button, cancellation or timeout must fail closed and retain the manual clipboard/import fallback.
 - Firefox profile, cookies, credentials, and local runtime data remain outside Git.
 
 

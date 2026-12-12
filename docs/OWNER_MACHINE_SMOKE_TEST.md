@@ -45,7 +45,7 @@ Last reconciled: 2026-12-12.
 7. Disable automatic consent during a running task; verify the cancellation request is honored. With consent off, confirm the manual fallback remains available.
 8. If ChatGPT's UI changes or the composer/send control cannot be verified, confirm the app fails closed and does not claim success; the prompt remains available for manual submission/import.
 
-## 4. Content creation and AI paths
+## 5. Content creation and AI paths
 
 1. Run «شروع چرخه کامل محتوا» once. If a public channel username is saved, confirm Vitrin reads only the bounded public snapshot; if reading fails or no username is saved, confirm the UI states that channel evidence is missing and continues without inventing analytics.
 2. Confirm the performance summary distinguishes known and unknown view counts and labels topic-pillar grouping as lexical/keyword matching, not semantic classification.
@@ -53,7 +53,7 @@ Last reconciled: 2026-12-12.
 4. Confirm the AI ranks topics, chooses one and returns the required `[[VITRIN_SELECTED_TOPIC_DRAFT]]` JSON block plus exactly one `VITRIN_CLAIM_EVIDENCE`, `VITRIN_SEMANTIC_REVIEW` and `VITRIN_DRAFT_SEMANTIC_REVIEW` block. Confirm missing/duplicate blocks, unregistered URLs, quotes absent from captured evidence, unsupported/uncertain review verdicts and unmapped final assertions are rejected without completing the mission. These ChatGPT Web review blocks are same-model self-review, not independent fact-checking; owner review remains mandatory.
 5. Confirm the valid draft enters the content library as a draft only; no channel post is sent during the analysis/content cycle.
 6. Create a separate harmless public-topic content mission using the saved channel profile.
-7. For ChatGPT Web, confirm Vitrin prepares the prompt and opens the visible website. Submit and return the answer manually; do not expect browser automation or scraping.
+7. For ChatGPT Web with one-time consent enabled, confirm Vitrin sends the prepared prompt through the visible Firefox page and imports only the new completed answer. If automatic execution is unavailable, use the explicit manual clipboard/import fallback.
 8. Treat Groq as optional. Use it only after personally verifying all four gates: provider authorization, Free tier/no billing, ZDR actually enabled, and acceptance of U.S. processing.
 9. Use only synthetic/public information in the first API test. Never send private customer data, credentials or confidential documents.
 10. Confirm a failed quota/network request does not silently switch to a paid provider.
@@ -79,7 +79,7 @@ Last reconciled: 2026-12-12.
 6. Before any test send, inspect the full text/caption and media shown in the final approval window. Confirm the result manually in the intended public channel.
 7. If the network times out or the result is ambiguous, do not retry. Inspect the channel manually first.
 
-## 7. Scheduled publication — v0.3.66
+## 7. Scheduled publication — current preview
 
 This workflow is present in the v0.3.66 preview. The no-send verification is bound to the exact saved token fingerprint and settings revision; after upgrading from an earlier version, run the no-send check again before scheduling. It still requires a successful owner-account connection test and an explicit approval of the exact scheduled payload.
 

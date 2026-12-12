@@ -133,6 +133,10 @@ return (() => {
   const buttons = [...document.querySelectorAll('button')];
   const send = buttons.find(button => {
     if (button.disabled || button.getAttribute('aria-disabled') === 'true') return false;
+    const rect = button.getBoundingClientRect();
+    const style = getComputedStyle(button);
+    if (rect.width <= 0 || rect.height <= 0 ||
+        style.display === 'none' || style.visibility === 'hidden') return false;
     const label = [
       button.getAttribute('aria-label') || '',
       button.getAttribute('data-testid') || '',
