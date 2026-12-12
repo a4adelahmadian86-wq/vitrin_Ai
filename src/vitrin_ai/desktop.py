@@ -3306,9 +3306,13 @@ class VitrinApp:
             )
         elif not self._eitaayar_channel_attestation_is_current(channel):
             detail = (
+                f"بررسی getMe و صفحه عمومی @{channel.lstrip('@')} انجام شده است؛ "
+                "تأیید مالک برای مقصد ثبت نشده و انتشار نیز در این نسخه غیرفعال است."
+            )
+        else:
+            detail = (
                 f"بررسی getMe، صفحه عمومی و تأیید مالک برای @{channel.lstrip('@')} ثبت شده‌اند؛ "
-                "این موارد فقط تشخیصی‌اند و مجوز انتشار ایجاد نمی‌کنند. "
-                "ارسال متن و فایل ایتایار در این نسخه غیرفعال است."
+                "با این حال انتشار متن و فایل در این نسخه غیرفعال است."
             )
         label.configure(text=detail)
 
