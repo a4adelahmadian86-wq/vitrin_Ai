@@ -1810,7 +1810,7 @@ class VitrinApp:
         )
         ttk.Label(
             window,
-            text="خروجی مأموریت‌ها پس از بررسی هش فایل به‌صورت پیش‌نویس محلی ذخیره می‌شود. ویرایش، تاریخچه نسخه و چک‌لیست QA ثبت می‌شود. انتشار زمان‌بندی‌شده فقط پس از QA کامل و تأیید جداگانه و صریح مالک فعال می‌شود؛ برای اجرای آن ویترین باید در زمان مقرر باز و آنلاین باشد. هیچ زمان‌بندی بدون تأیید شما منتشر نمی‌شود.",
+            text="خروجی مأموریت‌ها پس از بررسی هش فایل به‌صورت پیش‌نویس محلی ذخیره می‌شود. ویرایش، تاریخچه نسخه و چک‌لیست QA ثبت می‌شود. پیش‌نویس‌های تولیدشده با هوش مصنوعی پس از کنترل خودکار شواهد به مرحله بازبینی نهایی مالک می‌رسند؛ نیازی به چک‌لیست دستی جداگانه نیست. پیش‌نویس‌های دستی همچنان به QA نیاز دارند. تأیید انتشار، تصمیم نهایی مالک است؛ برای اجرای زمان‌بندی، ویترین باید در موعد مقرر باز و آنلاین باشد.",
             style="Muted.TLabel", justify="right", wraplength=1060,
         ).pack(anchor="e", padx=18, pady=(0, 12))
         body = ttk.Frame(window)
@@ -1876,10 +1876,12 @@ class VitrinApp:
             labels = {"draft": "پیش‌نویس", "needs_review": "نیازمند بازبینی",
                       "passed": "QA موفق", "blocked": "مسدود"}
             for item in self.operations.list_content_drafts():
+                qa_label = labels.get(item["qa_status"], item["qa_status"])
+                if item["qa_status"] == "needs_review" and item.get("claim_review_required") == 1:
+                    qa_label = "آماده تأیید نهایی مالک"
                 tree.insert(
                     "", "end", iid=item["id"], text=item["title"],
-                    values=(labels.get(item["qa_status"], item["qa_status"]),
-                            item["updated_at"][:16]),
+                    values=(qa_label, item["updated_at"][:16]),
                 )
             if select_id and tree.exists(select_id):
                 tree.selection_set(select_id)
@@ -2097,9 +2099,11 @@ class VitrinApp:
             except OperationsError as exc:
                 messagebox.showerror("بازبینی ادعاها منقضی شده است", str(exc), parent=window)
                 return
-            if draft["qa_status"] != "passed":
+            if not self.operations.content_is_ready_for_owner_approval(draft):
                 messagebox.showwarning(
-                    "QA لازم است", "برای برنامه‌ریزی انتشار، ابتدا همه معیارهای QA باید تأیید شوند.",
+                    "بازبینی لازم است",
+                    "برای ادامه، پیش‌نویس باید از بازبینی خودکار ادعاها عبور کرده باشد "
+                    "یا چک‌لیست دستی QA آن کامل شده باشد.",
                     parent=window,
                 )
                 return
@@ -2117,6 +2121,10 @@ class VitrinApp:
                 messagebox.showerror("آماده‌سازی زمان‌بندی", str(exc), parent=window)
                 return
 
+            reviewed_content_digest = self.operations.content_publication_review_digest(
+                draft, assets
+            )
+
             dialog = tk.Toplevel(window)
             dialog.title("زمان‌بندی انتشار کانال")
             dialog.geometry("480x310")
@@ -2133,10 +2141,13 @@ class VitrinApp:
             ttk.Entry(dialog, textvariable=date_var, justify="right").pack(fill="x", padx=16, pady=(4, 10))
             ttk.Label(dialog, text="ساعت محلی (۲۴ ساعته)", style="Section.TLabel").pack(anchor="e", padx=16)
             ttk.Entry(dialog, textvariable=time_var, justify="right").pack(fill="x", padx=16, pady=(4, 10))
+            review_note = (
+                "این پنجره فقط برای انتخاب زمان است و هنوز هیچ زمان‌بندی یا مجوز انتشاری ثبت نمی‌کند. "
+                "پس از ادامه، پنجره بازبینی نهایی متن، منابع، مقصد و رسانه را نشان می‌دهد؛ "
+                "فقط تأیید همان پنجره زمان‌بندی را ثبت می‌کند."
+            )
             ttk.Label(
-                dialog,
-                text="با تأیید نهایی، همین متن و رسانه در موعد مقرر منتشر می‌شود. ویترین باید باز و آنلاین باشد؛ "
-                     "اگر بیش از ۱۵ دقیقه از موعد بگذرد، انتشار خودکار متوقف می‌شود.",
+                dialog, text=review_note,
                 style="Muted.TLabel", wraplength=430, justify="right",
             ).pack(anchor="e", padx=16, pady=4)
 
@@ -2162,6 +2173,21 @@ class VitrinApp:
                     review, text=f"مقصد دقیق: ایتا / {channel}    |    زمان محلی: {local_time:%Y-%m-%d %H:%M}",
                     style="Section.TLabel", wraplength=850, justify="right",
                 ).pack(anchor="e", padx=16, pady=(14, 8))
+                final_review_note = (
+                    "کنترل ساختاری شواهد و خودبازبینی مدل انجام شده، اما خودبازبینی مستقل نیست. "
+                    if draft.get("claim_review_required") == 1
+                    else "چک‌لیست دستی QA این پیش‌نویس تکمیل شده است. "
+                )
+                final_review_note += (
+                    "تأیید، تصمیم نهایی مالک برای همین متن، رسانه، مقصد و زمان است. "
+                    "صحت ادعاها، حقوق استفاده از رسانه و رضایت اشخاص را پیش از تأیید بررسی کن."
+                )
+                if draft.get("sources"):
+                    final_review_note += "\nمنابع ثبت‌شده:\n" + "\n".join(draft["sources"])
+                ttk.Label(
+                    review, text=final_review_note, style="Muted.TLabel",
+                    wraplength=850, justify="right",
+                ).pack(anchor="e", padx=16, pady=(0, 8))
                 ttk.Label(review, text=f"عنوان: {draft['title']}", style="Title.TLabel").pack(
                     anchor="e", padx=16, pady=4
                 )
@@ -2211,9 +2237,35 @@ class VitrinApp:
 
                 def confirm_schedule():
                     try:
+                        current_draft = self.operations.get_content_draft(selected_id["value"])
+                        current_assets = self.operations.list_content_assets(selected_id["value"])
+                        if (
+                            not self.operations.content_is_ready_for_owner_approval(current_draft)
+                            or self.operations.content_publication_review_digest(
+                                current_draft, current_assets
+                            ) != reviewed_content_digest
+                        ):
+                            raise OperationsError(
+                                "متن، منابع، وضعیت بازبینی یا رسانه‌ها پس از نمایش پنجره تأیید تغییر کرده‌اند؛ "
+                                "این تأیید ثبت نشد. پنجره را ببند و نسخه تازه را دوباره بازبینی کن."
+                            )
+                        self.operations.validate_content_disclosure(selected_id["value"])
+                        self.operations.validate_content_claim_review(selected_id["value"])
+                        if not all(
+                            self.operations.verify_content_asset(asset)
+                            for asset in current_assets
+                        ):
+                            raise OperationsError(
+                                "هش یکی از رسانه‌ها پس از بازبینی تغییر کرده است؛ زمان‌بندی ثبت نشد."
+                            )
+                        if self._require_verified_eitaayar_channel(channel) != channel:
+                            raise OperationsError(
+                                "مقصد ایتایار پس از بازبینی تغییر کرده است؛ زمان‌بندی ثبت نشد."
+                            )
                         schedule_id = self.operations.plan_content_publication(
                             selected_id["value"], local_time.isoformat(timespec="minutes"),
                             owner_confirmed=True, destination=channel,
+                            expected_review_digest=reviewed_content_digest,
                         )
                     except (ValueError, OperationsError) as exc:
                         messagebox.showerror("ثبت زمان‌بندی ناموفق بود", str(exc), parent=review)
@@ -2327,8 +2379,8 @@ class VitrinApp:
             calendar_tree.heading("result", text="شناسه پیام")
             calendar_tree.column("#0", width=300, anchor="e")
             calendar_tree.column("date", width=180, anchor="center")
-            calendar_tree.column("state", width=150, anchor="center")
-            calendar_tree.column("qa", width=90, anchor="center")
+            calendar_tree.column("state", width=260, anchor="center")
+            calendar_tree.column("qa", width=150, anchor="center")
             calendar_tree.column("result", width=180, anchor="center")
             calendar_tree.pack(fill="both", expand=True, padx=16, pady=8)
             state_labels = {
@@ -2341,12 +2393,32 @@ class VitrinApp:
                 "expired": "منقضی",
             }
             for item in self.operations.list_content_calendar():
+                state_label = state_labels.get(
+                    item["publication_state"], item["publication_state"]
+                )
+                if item["publication_state"] == "ready":
+                    state_label = (
+                        "منتظر موعد؛ تأیید مالک ثبت شده"
+                        if item.get("owner_approved") == 1
+                        else "فاقد تأیید مالک؛ ارسال مسدود"
+                    )
+                qa_label = {
+                    "draft": "پیش‌نویس",
+                    "needs_review": "نیازمند QA دستی",
+                    "passed": "QA موفق",
+                    "blocked": "مسدود",
+                }.get(item["qa_status"], item["qa_status"])
+                if (
+                    item["qa_status"] == "needs_review"
+                    and item.get("claim_review_required") == 1
+                ):
+                    qa_label = "آماده تأیید نهایی"
                 calendar_tree.insert(
                     "", "end", iid=item["id"], text=item["title"],
                     values=(
                         item["scheduled_at"],
-                        state_labels.get(item["publication_state"], item["publication_state"]),
-                        item["qa_status"],
+                        state_label,
+                        qa_label,
                         item["published_message_id"] or "—",
                     ),
                 )
@@ -2381,7 +2453,7 @@ class VitrinApp:
                    style="Accent.TButton").pack(anchor="e", pady=(4, 4))
         controls = ttk.Frame(right)
         controls.pack(fill="x", pady=4)
-        ttk.Button(controls, text="کنترل کیفیت", command=run_qa).pack(side="right", padx=4)
+        ttk.Button(controls, text="QA دستی", command=run_qa).pack(side="right", padx=4)
         ttk.Button(controls, text="تاریخچه نسخه‌ها", command=show_revision_history).pack(side="right", padx=4)
         ttk.Button(controls, text="افزودن به تقویم", command=plan_schedule).pack(side="right", padx=4)
         ttk.Button(controls, text="افزودن رسانه", command=add_media).pack(side="right", padx=4)
@@ -2394,17 +2466,19 @@ class VitrinApp:
             if not selected_id["value"]:
                 return
             draft = self.operations.get_content_draft(selected_id["value"])
-            if not draft or draft["qa_status"] != "passed":
+            if not self.operations.content_is_ready_for_owner_approval(draft):
                 messagebox.showwarning(
-                    "کنترل کیفیت لازم است",
-                    "برای ارسال به کانال، ابتدا همه موارد چک‌لیست QA را تأیید کن.",
+                    "بازبینی لازم است",
+                    "برای ارسال، پیش‌نویس باید از بازبینی خودکار ادعاها عبور کرده باشد "
+                    "یا چک‌لیست دستی QA آن کامل شده باشد.",
                     parent=window,
                 )
                 return
             try:
                 self.operations.validate_content_disclosure(selected_id["value"])
+                self.operations.validate_content_claim_review(selected_id["value"])
             except OperationsError as exc:
-                messagebox.showerror("افشای نمونه‌کار فرضی", str(exc), parent=window)
+                messagebox.showerror("بازبینی محتوا", str(exc), parent=window)
                 return
             channel = self.store.get_setting("eitaayar_channel_id", "")
             if not channel or not self.eitaayar_token_store.path.is_file():
@@ -3181,7 +3255,7 @@ class VitrinApp:
         ttk.Button(actions, text="فعال‌سازی خدمت آزموده", command=self.approve_offer_dialog).pack(side="right", padx=4)
         ttk.Button(actions, text="ثبت سرنخ", command=self.add_lead_dialog).pack(side="right", padx=4)
         ttk.Button(actions, text="پیش‌نویس محتوا", command=self.add_content_draft_dialog).pack(side="right", padx=4)
-        ttk.Button(actions, text="بازبینی QA محتوا", command=self.record_content_qa_dialog).pack(side="right", padx=4)
+        ttk.Button(actions, text="QA دستی محتوا", command=self.record_content_qa_dialog).pack(side="right", padx=4)
         ttk.Button(actions, text="همگام‌سازی شواهد W02", command=self.import_w02_evidence_dialog).pack(side="left", padx=4)
         ttk.Button(actions, text="به‌روزرسانی", command=self.refresh_operations).pack(side="left", padx=4)
         actions2 = ttk.Frame(self.operations_tab)
@@ -3967,11 +4041,55 @@ class VitrinApp:
                     selected_asset, window
                 ),
             ).pack(anchor="e", pady=3)
+        publication_drafts = []
         if str(item["destination"]).startswith("eitaayar:"):
+            approved_hashes = sorted(
+                str(asset.get("sha256") or "") for asset in attachments
+            )
+            for draft in self.operations.list_content_drafts():
+                if (
+                    draft["channel"] != "eitaa"
+                    or draft["body"] != item["message"]
+                    or not self.operations.content_is_ready_for_owner_approval(draft)
+                ):
+                    continue
+                try:
+                    self.operations.validate_content_disclosure(draft["id"])
+                    self.operations.validate_content_claim_review(draft["id"])
+                except OperationsError:
+                    continue
+                current_assets = self.operations.list_content_assets(draft["id"])
+                if sorted(asset["sha256"] for asset in current_assets) != approved_hashes:
+                    continue
+                if all(self.operations.verify_content_asset(asset) for asset in current_assets):
+                    publication_drafts.append(draft)
+            source_urls = (
+                sorted(set(publication_drafts[0].get("sources", [])))
+                if len(publication_drafts) == 1 else []
+            )
+            if source_urls:
+                ttk.Label(
+                    body,
+                    text="منابع ثبت‌شده برای این پیش‌نویس:\n" + "\n".join(source_urls),
+                    style="Muted.TLabel", wraplength=700, justify="right",
+                ).pack(anchor="e", fill="x", pady=6)
             approval_note = (
                 "با تأیید، همین متنِ نمایش‌داده‌شده به شناسه کانال ثبت‌شده در ایتایار ارسال می‌شود. "
+                "این مرحله تنها تصمیم نهایی مالک است. "
+            )
+            if len(publication_drafts) == 1 and publication_drafts[0].get("claim_review_required") == 1:
+                approval_note += "کنترل ساختاری شواهد و خودبازبینی مدل انجام شده، اما خودبازبینی مستقل نیست. "
+            elif len(publication_drafts) == 1:
+                approval_note += "چک‌لیست دستی QA این پیش‌نویس تکمیل شده است. "
+            approval_note += (
+                "مسئولیت بررسی نهایی ادعاها، حقوق استفاده از رسانه و رضایت اشخاص با مالک است. "
                 "API ایتایار پیش از ارسال متد رسمی getChat برای راستی‌آزمایی کانال ندارد؛ شناسه مقصد را با پنل ایتایار تطبیق بده."
             )
+            if len(publication_drafts) != 1:
+                approval_note += (
+                    " پیش‌نویس یکتای منطبق با متن و رسانه پیدا نشد؛ "
+                    "تا رفع ابهام دکمه تأیید غیرفعال خواهد بود."
+                )
             if item.get("attachments"):
                 approval_note += (
                     " بایت‌های فایل اصلی پیش از بارگذاری با هش نمایش‌داده‌شده تطبیق داده می‌شود؛ "
@@ -3987,8 +4105,13 @@ class VitrinApp:
                   style="Muted.TLabel", wraplength=700).pack(anchor="e", fill="x", pady=5)
         controls = ttk.Frame(body)
         controls.pack(fill="x", pady=(12, 0))
-        ttk.Button(controls, text="تأیید و انتشار همین پست", style="Accent.TButton",
-                   command=lambda: self._popup_decide(item["id"], "approved", window)).pack(side="right", padx=4)
+        approve_button = ttk.Button(
+            controls, text="تأیید و انتشار همین پست", style="Accent.TButton",
+            command=lambda: self._popup_decide(item["id"], "approved", window),
+        )
+        approve_button.pack(side="right", padx=4)
+        if str(item["destination"]).startswith("eitaayar:") and len(publication_drafts) != 1:
+            approve_button.configure(state="disabled")
         ttk.Button(controls, text="رد درخواست",
                    command=lambda: self._popup_decide(item["id"], "rejected", window)).pack(side="right", padx=4)
         ttk.Button(controls, text="ویرایش",
@@ -4066,7 +4189,11 @@ class VitrinApp:
             approved_hashes = sorted(asset["sha256"] for asset in approved_assets)
             matching_drafts = []
             for draft in self.operations.list_content_drafts():
-                if draft["body"] != item["message"] or draft["qa_status"] != "passed":
+                if (
+                    draft["channel"] != "eitaa"
+                    or draft["body"] != item["message"]
+                    or not self.operations.content_is_ready_for_owner_approval(draft)
+                ):
                     continue
                 current_assets = self.operations.list_content_assets(draft["id"])
                 if sorted(asset["sha256"] for asset in current_assets) != approved_hashes:
@@ -4074,12 +4201,11 @@ class VitrinApp:
                 if all(self.operations.verify_content_asset(asset) for asset in current_assets):
                     self.operations.validate_content_disclosure(draft["id"])
                     matching_drafts.append(draft)
-            if not matching_drafts:
+            if len(matching_drafts) != 1:
                 raise EitaaYarError(
-                    "نسخه دقیق متن و رسانه دیگر در کتابخانه با وضعیت QA موفق وجود ندارد؛ ارسال مسدود شد."
+                    "باید دقیقاً یک پیش‌نویس ایتای منطبق با متن و رسانه تأییدشده وجود داشته باشد؛ ارسال مسدود شد."
                 )
-            for matching_draft in matching_drafts:
-                self.operations.validate_content_claim_review(matching_draft["id"])
+            self.operations.validate_content_claim_review(matching_drafts[0]["id"])
             token = self.eitaayar_token_store.load()
             # Persist the one-shot marker before starting network I/O. If the
             # process stops or the result becomes ambiguous, this approval can
@@ -4199,10 +4325,19 @@ class VitrinApp:
         item = self.operations.get_content_calendar_item(schedule_id)
         if not item or item["status"] != "planned" or item["publication_state"] != "ready":
             return
+        if item.get("owner_approved") != 1:
+            self.mission_status.configure(
+                text="زمان‌بندی فاقد ثبت تأیید صریح مالک است؛ انتشار خودکار مسدود شد."
+            )
+            return
         try:
+            if item.get("channel") not in (None, "eitaa"):
+                raise EitaaYarError(
+                    "این زمان‌بندی برای کانال دیگری ثبت شده است؛ انتشار آن در ایتا مسدود شد."
+                )
             configured_channel = self._require_verified_eitaayar_channel(item["destination"])
-            if item["qa_status"] != "passed":
-                raise EitaaYarError("وضعیت QA دیگر موفق نیست.")
+            if not self.operations.content_is_ready_for_owner_approval(item):
+                raise EitaaYarError("بازبینی محتوا پس از تأیید دیگر معتبر نیست.")
             self.operations.validate_content_disclosure(item["content_id"])
             self.operations.validate_content_claim_review(item["content_id"])
             body_digest = hashlib.sha256(item["body"].encode("utf-8")).hexdigest()

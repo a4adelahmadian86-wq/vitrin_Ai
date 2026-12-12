@@ -930,11 +930,12 @@ class BusinessOperations:
         self.db.execute(
             """INSERT INTO content_drafts
                (id,title,body,channel,sources_json,visual_brief,claim_review_required,
-                claim_review_sha256,created_at,updated_at)
-               VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                claim_review_sha256,qa_status,created_at,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
             (content_id, normalized_title, normalized_body, channel.strip(),
              json.dumps(normalized_sources, ensure_ascii=False), normalized_visual_brief,
-             int(claim_reviewed), claim_review_sha256, now, now),
+             int(claim_reviewed), claim_review_sha256,
+             "needs_review" if claim_reviewed else "draft", now, now),
         )
         self._event(
             "content_draft.created", content_id,
@@ -945,7 +946,14 @@ class BusinessOperations:
     def _invalidate_content_qa_for_media_change(self, content_id: str, detail: str) -> None:
         now = utc_now()
         cursor = self.db.execute(
-            "UPDATE content_drafts SET qa_status='draft',updated_at=? WHERE id=? AND qa_status<>'draft'",
+            """UPDATE content_drafts
+               SET qa_status=CASE
+                   WHEN qa_status='blocked' THEN 'blocked'
+                   WHEN claim_review_required=1 THEN 'needs_review'
+                   ELSE 'draft'
+               END,
+                   updated_at=?
+               WHERE id=? AND qa_status<>'draft'""",
             (now, content_id),
         )
         if cursor.rowcount:
@@ -1086,6 +1094,49 @@ class BusinessOperations:
         item["sources"] = json.loads(item.pop("sources_json"))
         return item
 
+    @staticmethod
+    def content_is_ready_for_owner_approval(draft: dict[str, Any] | None) -> bool:
+        """Allow a final owner decision after AI preflight, without a separate manual QA gate."""
+        if not isinstance(draft, dict):
+            return False
+        if draft.get("qa_status") == "passed":
+            return True
+        return (
+            draft.get("qa_status") == "needs_review"
+            and draft.get("claim_review_required") == 1
+        )
+
+    @staticmethod
+    def content_publication_review_digest(
+        draft: dict[str, Any], assets: list[dict[str, Any]]
+    ) -> str:
+        """Fingerprint exactly the owner-visible draft and attachment metadata at review time."""
+        if not isinstance(draft, dict) or not isinstance(assets, list):
+            raise OperationsError("نسخه بازبینی‌شده برای تأیید انتشار معتبر نیست.")
+        asset_snapshot = []
+        for asset in assets:
+            if not isinstance(asset, dict):
+                raise OperationsError("اطلاعات رسانه در نسخه بازبینی‌شده معتبر نیست.")
+            asset_snapshot.append({
+                key: asset.get(key)
+                for key in ("id", "name", "mime_type", "size_bytes", "sha256")
+            })
+        asset_snapshot.sort(key=lambda item: str(item.get("id") or ""))
+        payload = {
+            "draft": {
+                key: draft.get(key)
+                for key in (
+                    "id", "title", "body", "channel", "sources", "visual_brief",
+                    "qa_status", "claim_review_required", "claim_review_sha256",
+                )
+            },
+            "assets": asset_snapshot,
+        }
+        encoded = json.dumps(
+            payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+        return hashlib.sha256(encoded).hexdigest()
+
     def validate_content_disclosure(self, content_id: str) -> None:
         draft = self.get_content_draft(content_id)
         if draft is None:
@@ -1208,15 +1259,41 @@ class BusinessOperations:
 
     def plan_content_publication(
         self, content_id: str, scheduled_at: str, *, owner_confirmed: bool = False,
-        destination: str = "",
+        destination: str = "", expected_review_digest: str | None = None,
+    ) -> str:
+        """Create a schedule under a write lock, binding it to the reviewed owner snapshot."""
+        try:
+            if self.db.in_transaction:
+                self.db.commit()
+            self.db.execute("BEGIN IMMEDIATE")
+            return self._plan_content_publication_locked(
+                content_id, scheduled_at, owner_confirmed=owner_confirmed,
+                destination=destination, expected_review_digest=expected_review_digest,
+            )
+        except sqlite3.Error as exc:
+            if self.db.in_transaction:
+                self.db.rollback()
+            raise OperationsError(
+                "ثبت زمان‌بندی به‌دلیل قفل یا خطای پایگاه داده انجام نشد؛ هیچ انتشار جدیدی مجاز نشد."
+            ) from exc
+        except Exception:
+            if self.db.in_transaction:
+                self.db.rollback()
+            raise
+
+    def _plan_content_publication_locked(
+        self, content_id: str, scheduled_at: str, *, owner_confirmed: bool = False,
+        destination: str = "", expected_review_digest: str | None = None,
     ) -> str:
         draft = self.get_content_draft(content_id)
         if draft is None:
             raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
         self.validate_content_disclosure(content_id)
         self.validate_content_claim_review(content_id)
-        if draft["qa_status"] != "passed":
-            raise OperationsError("برنامه‌ریزی انتشار فقط برای محتوای دارای QA کامل و موفق مجاز است.")
+        if not self.content_is_ready_for_owner_approval(draft):
+            raise OperationsError(
+                "برای برنامه‌ریزی، پیش‌نویس باید QA کامل داشته باشد یا از بازبینی خودکار ادعاها عبور کرده باشد."
+            )
         if owner_confirmed is not True:
             raise OperationsError("ثبت زمان انتشار نیازمند تأیید صریح مالک است.")
         if not isinstance(scheduled_at, str):
@@ -1233,7 +1310,22 @@ class BusinessOperations:
         normalized_destination = ""
         publication_state = "internal"
         attachments = self.list_content_assets(content_id)
+        if expected_review_digest is not None:
+            actual_review_digest = self.content_publication_review_digest(draft, attachments)
+            if (
+                not isinstance(expected_review_digest, str)
+                or len(expected_review_digest) != 64
+                or not hmac.compare_digest(expected_review_digest, actual_review_digest)
+            ):
+                raise OperationsError(
+                    "نسخه پیش‌نویس یا رسانه‌ها با آنچه مالک بازبینی کرده یکسان نیست؛ "
+                    "زمان‌بندی ثبت نشد و باید نسخه تازه دوباره بازبینی شود."
+                )
         if destination:
+            if draft.get("channel") != "eitaa":
+                raise OperationsError(
+                    "این پیش‌نویس برای کانال ایتا ثبت نشده است؛ انتشار آن به مقصد ایتا مجاز نیست."
+                )
             from .eitaayar import EitaaYarClient, EitaaYarError
             try:
                 normalized_destination = EitaaYarClient.validate_chat_id(destination)
@@ -1281,7 +1373,7 @@ class BusinessOperations:
 
     def get_content_calendar_item(self, schedule_id: str) -> dict[str, Any] | None:
         row = self.db.execute(
-            """SELECT c.*, d.title, d.body, d.channel, d.qa_status
+            """SELECT c.*, d.title, d.body, d.channel, d.qa_status, d.claim_review_required
                FROM content_calendar c JOIN content_drafts d ON d.id=c.content_id
                WHERE c.id=?""",
             (schedule_id,),
@@ -1295,7 +1387,7 @@ class BusinessOperations:
     def list_content_calendar(self, *, include_cancelled: bool = False) -> list[dict[str, Any]]:
         where = "" if include_cancelled else "WHERE c.status<>'cancelled'"
         rows = self.db.execute(
-            f"""SELECT c.*, d.title, d.body, d.channel, d.qa_status
+            f"""SELECT c.*, d.title, d.body, d.channel, d.qa_status, d.claim_review_required
                 FROM content_calendar c JOIN content_drafts d ON d.id=c.content_id
                 {where} ORDER BY c.scheduled_at ASC"""
         )
@@ -1314,7 +1406,11 @@ class BusinessOperations:
             raise OperationsError("زمان بررسی زمان‌بندی باید منطقه زمانی داشته باشد.")
         due = []
         for item in self.list_content_calendar():
-            if item["status"] != "planned" or item["publication_state"] != "ready":
+            if (
+                item["status"] != "planned"
+                or item["publication_state"] != "ready"
+                or item.get("owner_approved") != 1
+            ):
                 continue
             try:
                 scheduled = datetime.fromisoformat(item["scheduled_at"])
@@ -1360,7 +1456,8 @@ class BusinessOperations:
         cursor = self.db.execute(
             """UPDATE content_calendar SET publication_state='sending',
                attempted_at=?,publication_error='',updated_at=?
-               WHERE id=? AND status='planned' AND publication_state='ready'""",
+               WHERE id=? AND status='planned' AND publication_state='ready'
+                 AND owner_approved=1""",
             (now, now, schedule_id),
         )
         if cursor.rowcount != 1:
@@ -1440,9 +1537,15 @@ class BusinessOperations:
     def set_content_qa(self, content_id: str, status: str) -> None:
         if status != "needs_review":
             raise OperationsError("وضعیت «گذرانده» یا «مسدود» فقط از طریق ثبت چک‌لیست کامل QA مجاز است.")
-        row = self.db.execute("SELECT id FROM content_drafts WHERE id=?", (content_id,)).fetchone()
+        row = self.db.execute(
+            "SELECT id,qa_status FROM content_drafts WHERE id=?", (content_id,)
+        ).fetchone()
         if not row:
             raise OperationsError("پیش‌نویس محتوا وجود ندارد.")
+        if row["qa_status"] == "blocked":
+            raise OperationsError(
+                "وضعیت QA مسدود فقط با ثبت دوباره چک‌لیست کامل و موفق قابل رفع است."
+            )
         now = utc_now()
         self.db.execute(
             "UPDATE content_drafts SET qa_status=?,updated_at=? WHERE id=?",
