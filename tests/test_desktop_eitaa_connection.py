@@ -109,9 +109,12 @@ def test_connection_worker_opens_controlled_browser_verifies_and_restores_contro
     monkeypatch.setattr(desktop, "inspect_eitaa_channel_page", lambda client: calls.append(("inspect",)) or snapshot)
     monkeypatch.setattr(desktop.time, "sleep", lambda seconds: None)
     app = make_app()
+    app._eitaa_connecting = True
+    app._eitaa_connect_generation = 1
+    for button in app._eitaa_connect_buttons:
+        button.configure(state="disabled")
 
-    app.start_eitaa_automation()
-    app._eitaa_connection_worker(app._eitaa_connect_generation, True)
+    app._eitaa_connection_worker(1, True)
 
     assert calls[0][0] == "client"
     assert ("connect",) in calls
