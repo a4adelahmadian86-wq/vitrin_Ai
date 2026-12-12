@@ -823,9 +823,10 @@ class VitrinApp:
                     if self._chatgpt_web_auto_send_enabled():
                         self._dispatch_mission(mission_id)
                     else:
-                        self.mission_status.configure(
-                            text="این حوزه از قبل مأموریتی در انتظار پاسخ ChatGPT دارد؛ همان مورد انتخاب شد. برای ادامه، حالت خودکار را فعال کن یا پاسخ را دستی ثبت کن."
-                        )
+                        # Re-enter the normal dispatcher so manual mode opens the
+                        # official ChatGPT page and copies the exact prompt instead
+                        # of leaving a waiting mission with no visible next action.
+                        self._dispatch_mission(mission_id)
                 return
 
             try:
@@ -1582,9 +1583,9 @@ class VitrinApp:
                 if self._chatgpt_web_auto_send_enabled():
                     self._dispatch_mission(active["id"])
                 else:
-                    self.mission_status.configure(
-                        text="این مأموریت منتظر پاسخ ChatGPT است؛ برای ادامه، پاسخ را دستی ثبت کن یا اجرای خودکار را فعال کن."
-                    )
+                    # Manual mode still needs a concrete next step: open ChatGPT
+                    # and copy the prepared prompt through the existing dispatcher.
+                    self._dispatch_mission(active["id"])
             return
         profile = self.operations.get_channel_profile()
         username = profile.get("public_channel_username", "")
