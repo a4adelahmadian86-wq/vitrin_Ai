@@ -5157,7 +5157,8 @@ class VitrinApp:
             # Every save invalidates old checks. The explicit owner attestation,
             # when checked, is rebound to this exact destination, revision and token.
             revision = self._invalidate_eitaayar_verification()
-            if bool(self.eitaayar_channel_attestation_var.get()):
+            attestation_var = getattr(self, "eitaayar_channel_attestation_var", None)
+            if attestation_var is not None and bool(attestation_var.get()):
                 current_token = self.eitaayar_token_store.load()
                 fingerprint = hashlib.sha256(current_token.encode("utf-8")).hexdigest()
                 self.store.set_setting("eitaayar_attested_channel", normalized_channel)
@@ -5178,6 +5179,8 @@ class VitrinApp:
     def delete_eitaayar_token(self):
         self.eitaayar_token_store.delete()
         self._invalidate_eitaayar_verification()
+        if hasattr(self, "eitaayar_channel_attestation_var"):
+            self.eitaayar_channel_attestation_var.set(False)
         self.eitaayar_status.configure(text="توکن رمزگذاری‌شده و تأیید مقصد کانال از این رایانه حذف شدند.")
         self._refresh_eitaayar_channel_status()
 
