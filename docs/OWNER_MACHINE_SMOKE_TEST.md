@@ -1,14 +1,12 @@
 # Owner-machine acceptance test — current channel-content product
 
-Last reconciled: 2026-12-04.
+Last reconciled: 2026-12-12.
 
 ## Important version gate
 
-- Current published preview: `v0.3.66`.
-- Download the Windows executable from the [v0.3.66 GitHub Release](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.66).
-- Published EXE: 15,171,536 bytes; SHA-256 `eacaf842bccc8de4736c5d5ba392e173a59a354e679730b4041abd39d6fe0d0a`.
-- Exact release-commit verification: Linux CI 271 passed / 3 skipped ([run 47337200769](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47337200769)); Windows tests 273 passed / 1 skipped, PyInstaller one-file build and 15-second startup smoke test succeeded ([run 47337200702](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47337200702)).
-- These checks validate source tests and package startup only. They do not prove the owner's actual GUI behavior, Firefox profile/session state, EitaaYar bot admin permission, or public post delivery.
+- Current candidate: `v0.3.68`; do not treat it as a published release until the exact commit's Linux CI, Windows tests, PyInstaller package and startup smoke all pass.
+- The v0.3.67 release remains the last published baseline while this branch is under verification.
+- Automated tests simulate Marionette and ChatGPT page responses. They do not prove the owner's live Firefox session, authenticated ChatGPT page, current DOM selectors, EitaaYar permissions or public post delivery.
 
 ## 1. Launch and local persistence
 
@@ -35,6 +33,17 @@ Last reconciled: 2026-12-04.
 4. Confirm diagnostics do not display private message text or composer contents.
 5. If using «خواندن پست‌های عمومی», test only a public channel. Confirm post IDs, dates, visible text and view counts are clearly presented as public observations with pagination/coverage limits.
 6. Do not infer that a private channel, full archive or authenticated analytics have been read.
+
+## 4. ChatGPT Web connection and automatic mission execution
+
+1. Open Settings and connections → AI.
+2. Select «اتصال و بررسی حساب ChatGPT». Vitrin should open the dedicated Firefox profile and verify the visible ChatGPT composer. If sign-in is required, complete it yourself in Firefox and repeat the check.
+3. Read the disclosure and enable the one-time «اجازه ارسال خودکار مأموریت» option. Declining it must leave the manual clipboard/import workflow active.
+4. Start one harmless public-topic channel mission. Confirm the progress indicator starts, duplicate starts are disabled, and the prompt is inserted and submitted in the visible ChatGPT page without manual Ctrl+V.
+5. Wait for the answer to finish. Confirm Vitrin imports only the new response for that mission, saves a draft in the content library, and shows a clear success status. Confirm no channel post is published.
+6. Start another harmless mission and use «توقف» before submission; verify no prompt is sent. If stopping after submission, verify the visible generation is stopped and no partial response is imported.
+7. Disable automatic consent during a running task; verify the cancellation request is honored. With consent off, confirm the manual fallback remains available.
+8. If ChatGPT's UI changes or the composer/send control cannot be verified, confirm the app fails closed and does not claim success; the prompt remains available for manual submission/import.
 
 ## 4. Content creation and AI paths
 
