@@ -642,7 +642,7 @@ def test_desktop_eitaayar_send_call_sites_are_confined_to_approved_publication()
     assert len(send_calls) == 2
     assert all(method.lineno <= call.lineno <= method.end_lineno for call in send_calls)
     method_source = ast.get_source_segment(source, method)
-    assert method_source.index("_require_verified_eitaayar_channel") < method_source.index("claim_eitaayar_publication")
+    assert method_source.index("OUTBOUND_PUBLICATION_ENABLED") < method_source.index("claim_eitaayar_publication")
     assert method_source.index("claim_eitaayar_publication") < method_source.index("send_message")
     assert method_source.index("claim_eitaayar_publication") < method_source.index("send_file")
 
