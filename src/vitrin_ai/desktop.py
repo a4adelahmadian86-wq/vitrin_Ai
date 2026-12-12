@@ -421,6 +421,10 @@ MUTED = "#64748B"
 BORDER = "#DCE4EF"
 
 
+class BrowserAutomationBusyError(RuntimeError):
+    """Raised when another workflow currently owns the shared Firefox session."""
+
+
 class VitrinApp:
     def __init__(self, root: tk.Tk):
         self.root = root
@@ -529,7 +533,7 @@ class VitrinApp:
             lock = threading.Lock()
             self._browser_automation_lock = lock
         if not lock.acquire(blocking=False):
-            raise RuntimeError(
+            raise BrowserAutomationBusyError(
                 "Firefox هم‌اکنون در مأموریت دیگری استفاده می‌شود. "
                 "پس از پایان آن عملیات دوباره تلاش کن."
             )
@@ -1262,6 +1266,8 @@ class VitrinApp:
                         progress_callback=report,
                     )
                 )
+            except BrowserAutomationBusyError as exc:
+                error = ChatGPTSubmissionNotAttempted(str(exc))
             except Exception as exc:
                 error = exc
 
@@ -5328,7 +5334,7 @@ class VitrinApp:
     def open_browser(self, url: str, *, notify: bool = True) -> bool:
         try:
             opened = self._run_browser_exclusive(lambda: self.browser.open(url))
-        except RuntimeError as exc:
+        except BrowserAutomationBusyError as exc:
             self.browser.last_error = str(exc)
             opened = False
         if opened:
