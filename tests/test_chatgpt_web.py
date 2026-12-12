@@ -91,6 +91,7 @@ def test_run_submits_prompt_and_returns_only_new_stable_assistant_response(tmp_p
         {"count": 1, "text": "پاسخ کامل و نهایی", "generating": False},
         {"count": 1, "text": "پاسخ کامل و نهایی", "generating": False},
         {"count": 1, "text": "پاسخ کامل و نهایی", "generating": False},
+        {"count": 1, "text": "پاسخ کامل و نهایی", "generating": False},
     ]
     client = FakeClient(responses=response_states)
     automation = make_automation(tmp_path, client)
