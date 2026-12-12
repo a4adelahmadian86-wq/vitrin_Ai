@@ -39,6 +39,14 @@ class EitaaYarBot:
 
 
 @dataclass(frozen=True)
+class EitaaYarChat:
+    chat_id: int | str | None
+    username: str
+    chat_type: str
+    raw: dict[str, Any]
+
+
+@dataclass(frozen=True)
 class EitaaYarSendResult:
     message_id: int | str
     chat_id: int | str | None
@@ -102,7 +110,7 @@ class EitaaYarClient:
         return normalized
 
     def _request(self, method: str, fields: dict[str, Any] | None = None) -> dict[str, Any]:
-        if method not in {"getMe", "sendMessage", "sendFile"}:
+        if method not in {"getMe", "getChat", "sendMessage", "sendFile"}:
             raise EitaaYarPreflightError("متد در این نسخه از اتصال ایتایار مجاز نیست.")
         url = f"{API_ORIGIN}/api/{self._token}/{method}"
         body = urllib.parse.urlencode({
@@ -155,11 +163,43 @@ class EitaaYarClient:
             raw=result,
         )
 
+    def get_chat(self, chat_id: str) -> EitaaYarChat:
+        """No-send capability probe: require the API to resolve this username as a public channel."""
+        destination = self.validate_chat_id(chat_id)
+        data = self._request("getChat", {"chat_id": destination})
+        result = data.get("result")
+        if not isinstance(result, dict):
+            raise EitaaYarPreflightError(
+                "پاسخ getChat اطلاعات مقصد را نداشت؛ انتشار بدون تأیید نوع کانال مسدود ماند."
+            )
+        chat = result.get("chat") if isinstance(result.get("chat"), dict) else result
+        raw_username = chat.get("username")
+        username = (
+            raw_username[1:]
+            if isinstance(raw_username, str) and raw_username.startswith("@")
+            and not raw_username.startswith("@@")
+            else raw_username
+        )
+        raw_type = str(chat.get("type") or "").strip().lower()
+        if raw_type not in {"channel", "public"} or username != destination:
+            raise EitaaYarPreflightError(
+                "پیش‌آزمون getChat همان نام کاربری را به‌عنوان کانال عمومی تأیید نکرد؛ "
+                "هیچ پیام یا فایلی ارسال نشد."
+            )
+        return EitaaYarChat(
+            chat_id=chat.get("id"),
+            username=destination,
+            chat_type="public",
+            raw=chat,
+        )
+
     def send_message(self, chat_id: str, text: str, *, title: str | None = None,
                      disable_notification: bool = False, date: int | None = None) -> EitaaYarSendResult:
-        raise EitaaYarPreflightError(
-            "ارسال ایتایار تا زمان وجود روش مستند و بدون ارسال برای تأیید نوع کانال عمومی غیرفعال است؛ "
-            "getMe و مشاهده صفحه عمومی، مقصد API را پیش از ارسال ثابت نمی‌کنند."
+        # A fresh no-send check is performed immediately before every outbound request.
+        self.get_chat(chat_id)
+        return self._send_message_after_public_channel_preflight(
+            chat_id, text, title=title,
+            disable_notification=disable_notification, date=date,
         )
 
     def _send_message_after_public_channel_preflight(
@@ -196,7 +236,8 @@ class EitaaYarClient:
             and not raw_returned_username.startswith("@@")
             else raw_returned_username
         )
-        chat_type = str(chat.get("type") or "").strip().lower()
+        raw_chat_type = str(chat.get("type") or "").strip().lower()
+        chat_type = "public" if raw_chat_type in {"public", "channel"} and returned_username else raw_chat_type
         if chat_type != "public" or returned_username != destination:
             raise EitaaYarError(
                 "پاسخ API مقصد را به‌عنوان همان کانال عمومی تأییدشده مشخص نکرد؛ "
@@ -217,9 +258,12 @@ class EitaaYarClient:
     def send_file(self, chat_id: str, file_path: Path, *, caption: str = "",
                   title: str | None = None, disable_notification: bool = False,
                   date: int | None = None, expected_sha256: str | None = None) -> EitaaYarSendResult:
-        raise EitaaYarPreflightError(
-            "ارسال فایل ایتایار تا زمان وجود روش مستند و بدون ارسال برای تأیید نوع کانال عمومی غیرفعال است؛ "
-            "هیچ درخواست شبکه‌ای ارسال نشد."
+        # A fresh no-send check is performed immediately before every upload.
+        self.get_chat(chat_id)
+        return self._send_file_after_public_channel_preflight(
+            chat_id, file_path, caption=caption, title=title,
+            disable_notification=disable_notification, date=date,
+            expected_sha256=expected_sha256,
         )
 
     def _send_file_after_public_channel_preflight(
