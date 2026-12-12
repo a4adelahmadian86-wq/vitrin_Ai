@@ -584,7 +584,7 @@ def validate_final_draft_review(
             "message": "بریف رسانه برای بازبینی متنی معتبر نیست.",
         })
         media_brief = ""
-    review_text = f"{draft_body}\\n{media_brief}"
+    review_text = f"{draft_body}\n{media_brief}"
     unregistered_body_urls = [
         url for url in extract_urls(review_text) if url not in normalized_sources
     ]

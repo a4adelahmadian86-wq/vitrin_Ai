@@ -488,7 +488,7 @@ class BusinessOperations:
                     confidence = 0.5
                 problem = row["problem"].strip()
                 claim = (row.get("evidence_summary") or row.get("signal_type") or "").strip()
-                notes = "\\n".join(
+                notes = "\n".join(
                     f"{label}: {(row.get(key) or '').strip()}"
                     for key, label in (
                         ("market", "بازار"),

@@ -297,6 +297,8 @@ def test_w02_csv_import_is_versioned_idempotent_and_refreshable(tmp_path: Path):
     assert evidence["id"] == "E-TEST-001"
     assert evidence["claim"] == "شرح به‌روزشده پروژه"
     assert evidence["confidence"] == pytest.approx(0.65)
+    assert "\n" in evidence["notes"]
+    assert "\\n" not in evidence["notes"]
     assert ops.counts()["market_evidence"] == 1
     store.close()
 

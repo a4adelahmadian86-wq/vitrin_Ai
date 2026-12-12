@@ -310,9 +310,9 @@ class MissionManager:
         attachments = [item["stored_path"] for item in parent["attachments"]]
         attachments.append(str(artifact_path))
         brief = (
-            f"{parent['brief']}\\n\\n"
-            "## بازخورد مالک برای نسخه اصلاحی\\n"
-            f"{feedback}\\n\\n"
+            f"{parent['brief']}\n\n"
+            "## بازخورد مالک برای نسخه اصلاحی\n"
+            f"{feedback}\n\n"
             "نسخه تحویل قبلی را نیز در مستندات داری؛ ایرادها را برطرف کن و خروجی کامل و اصلاح‌شده ارائه بده."
         )
         revised_id = self.create(
