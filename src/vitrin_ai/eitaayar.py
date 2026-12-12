@@ -166,7 +166,12 @@ class EitaaYarClient:
     def get_chat(self, chat_id: str) -> EitaaYarChat:
         """No-send capability probe: require the API to resolve this username as a public channel."""
         destination = self.validate_chat_id(chat_id)
-        data = self._request("getChat", {"chat_id": destination})
+        try:
+            data = self._request("getChat", {"chat_id": destination})
+        except EitaaYarError as exc:
+            raise EitaaYarPreflightError(
+                f"پیش‌آزمون بدون ارسال getChat ناموفق بود؛ انتشار مسدود ماند: {exc}"
+            ) from exc
         result = data.get("result")
         if not isinstance(result, dict):
             raise EitaaYarPreflightError(
@@ -258,8 +263,34 @@ class EitaaYarClient:
     def send_file(self, chat_id: str, file_path: Path, *, caption: str = "",
                   title: str | None = None, disable_notification: bool = False,
                   date: int | None = None, expected_sha256: str | None = None) -> EitaaYarSendResult:
+        # Validate all local file inputs before making even a no-send API request.
+        destination = self.validate_chat_id(chat_id)
+        try:
+            path = Path(file_path).expanduser().resolve(strict=True)
+            if not path.is_file() or path.stat().st_size <= 0 or path.stat().st_size > MAX_UPLOAD_BYTES:
+                raise EitaaYarPreflightError("فایل پیوست خالی، نامعتبر یا بزرگ‌تر از سقف ۲۰ مگابایت است.")
+            content = path.read_bytes()
+        except EitaaYarPreflightError:
+            raise
+        except (OSError, RuntimeError, TypeError, ValueError) as exc:
+            raise EitaaYarPreflightError("دسترسی به فایل پیوست پیش از ارسال ناموفق بود؛ هیچ درخواستی ارسال نشد.") from exc
+        if not content or len(content) > MAX_UPLOAD_BYTES:
+            raise EitaaYarPreflightError("اندازه فایل هنگام خواندن تغییر کرده یا از سقف ۲۰ مگابایت فراتر رفته است.")
+        if not isinstance(caption, str) or len(caption) > 1000:
+            raise EitaaYarPreflightError("توضیح پیوست باید متن و حداکثر ۱۰۰۰ نویسه باشد.")
+        if date is not None and (type(date) is not int or date <= 0):
+            raise EitaaYarPreflightError("زمان‌بندی API باید timestamp مثبت باشد.")
+        if expected_sha256 is not None:
+            if not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
+                raise EitaaYarPreflightError("هش مرجع رسانه معتبر نیست؛ ارسال برای جلوگیری از انتشار فایل تأییدنشده متوقف شد.")
+            if not hmac.compare_digest(hashlib.sha256(content).hexdigest(), expected_sha256):
+                raise EitaaYarPreflightError("بایت‌های فایل با رسانه تأییدشده یکسان نیست؛ ارسال مسدود شد.")
+        try:
+            validate_media_payload(path.name, content)
+        except MediaValidationError as exc:
+            raise EitaaYarPreflightError(f"{exc} ارسال فایل متوقف شد.") from exc
         # A fresh no-send check is performed immediately before every upload.
-        self.get_chat(chat_id)
+        self.get_chat(destination)
         return self._send_file_after_public_channel_preflight(
             chat_id, file_path, caption=caption, title=title,
             disable_notification=disable_notification, date=date,
