@@ -129,13 +129,13 @@ class EitaaYarClient:
         except urllib.error.HTTPError as exc:
             if 500 <= exc.code <= 599:
                 raise EitaaYarError(
-                    f"سرور ایتایار خطای HTTP {exc.code} برگرداند؛ ممکن است عملیات پیش از خطا انجام شده باشد. "
-                    "نتیجه نامشخص است؛ کانال را دستی بررسی کن و درخواست را تکرار نکن."
+                    f"سرور ایتایار هنگام بررسی تشخیصی getMe خطای HTTP {exc.code} برگرداند؛ "
+                    "وضعیت اتصال قابل تأیید نیست."
                 ) from None
-            raise EitaaYarError(f"API ایتایار درخواست را نپذیرفت (HTTP {exc.code}).") from None
+            raise EitaaYarError(f"بررسی تشخیصی getMe توسط ایتایار پذیرفته نشد (HTTP {exc.code}).") from None
         except (urllib.error.URLError, TimeoutError, OSError):
             raise EitaaYarError(
-                "پاسخ API ایتایار دریافت نشد؛ نتیجه عملیات نامشخص است و برای جلوگیری از ارسال تکراری، درخواست خودکار تکرار نشد."
+                "پاسخ getMe دریافت نشد؛ بررسی تشخیصی اتصال ناموفق بود و هیچ پیام یا فایلی ارسال نشده است."
             ) from None
         if len(raw) > MAX_RESPONSE_BYTES:
             raise EitaaYarError("پاسخ API ایتایار بیش از اندازه مجاز است.")
