@@ -23,7 +23,7 @@ The only selectable mission scopes are `channel_management`, `channel_content`, 
 - ChatGPT Web is a manual handoff, not an application connection: Vitrin may open the site and prepare a prompt, but the owner submits it and imports the response.
 - Groq API is optional and remains locked behind explicit privacy, Free-tier, Zero Data Retention and U.S.-processing consent. A successful landing-page probe is not an API quality benchmark.
 - Firefox Eitaa Web diagnostics are presence/metadata-only; the separate public reader retrieves bounded public-channel posts only. No private inbox or authenticated-only analytics are read.
-- Firefox Eitaa, research and web-provider navigation reuse an existing session only after Marionette reports the exact dedicated Vitrin-AI profile path. A different profile is refused.
+- Eitaa and ChatGPT Web navigation reuse the selected Firefox session only after Marionette reports the exact configured profile path. Public research uses a fixed DNS-pinned HTTPS search endpoint and does not navigate Firefox to search-result pages.
 - The EitaaYar adapter supports exact-payload owner-approved immediate and scheduled channel publication. Live authenticated delivery and public visibility on the owner's channel remain unverified until the owner-machine smoke test.
 - The interface must never label a browser launch, profile selection, or HTTP landing-page probe as a successful authenticated integration.
 - No private messages, user-to-user replies, project execution, payments, or customer/order workflows are in the active product.
