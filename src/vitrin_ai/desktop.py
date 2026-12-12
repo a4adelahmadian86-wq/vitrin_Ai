@@ -4543,7 +4543,17 @@ class VitrinApp:
         # The approval window already displays the exact destination, full
         # message, and attachment hashes. Its explicit Approve/Reject button is
         # the owner's single final decision; do not add a second confirmation.
-        self.store.decide_approval(approval_id, decision)
+        try:
+            self.store.decide_approval(approval_id, decision)
+        except ValueError as exc:
+            messagebox.showwarning(
+                "درخواست دیگر فعال نیست",
+                str(exc) or "درخواست هم‌زمان در پنجره دیگری تغییر کرده است.",
+                parent=window,
+            )
+            window.destroy()
+            self.refresh()
+            return
         window.destroy()
         if decision == "approved" and str(item["destination"]).startswith("eitaayar:"):
             self._publish_approved_eitaayar(approval_id)
@@ -4624,7 +4634,7 @@ class VitrinApp:
                 raise EitaaYarError(
                     "این تأیید قبلاً برای یک تلاش انتشار رزرو شده است؛ برای جلوگیری از ارسال تکراری ادامه داده نشد."
                 )
-        except (EitaaYarError, OSError, ValueError, KeyError) as exc:
+        except (RuntimeError, OSError, ValueError, KeyError) as exc:
             self._publishing_approvals.discard(approval_id)
             messagebox.showerror("انتشار متوقف شد", str(exc), parent=self.root)
             return
