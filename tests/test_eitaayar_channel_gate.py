@@ -160,8 +160,12 @@ def test_saving_eitaayar_settings_invalidates_previous_channel_verification():
     assert settings["eitaayar_verified_token_sha256"] == ""
 
 
-def test_saving_eitaayar_settings_binds_owner_attestation_to_token_channel_and_revision():
-    settings = {}
+def test_saving_eitaayar_settings_clears_publication_attestation_while_sends_disabled():
+    settings = {
+        "eitaayar_attested_channel": "old_channel",
+        "eitaayar_attested_revision": "4",
+        "eitaayar_attested_token_sha256": "old-fingerprint",
+    }
 
     class Store:
         def set_setting(self, key, value):
@@ -179,24 +183,28 @@ def test_saving_eitaayar_settings_binds_owner_attestation_to_token_channel_and_r
         def configure(self, **kwargs):
             pass
 
+    attestation = {"value": True}
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app.root = None
     app.eitaayar_channel_var = SimpleNamespace(get=lambda: "@my_channel")
     app.eitaayar_token_var = SimpleNamespace(get=lambda: "")
-    app.eitaayar_channel_attestation_var = SimpleNamespace(get=lambda: True)
+    app.eitaayar_channel_attestation_var = SimpleNamespace(
+        get=lambda: attestation["value"],
+        set=lambda value: attestation.update(value=value),
+    )
     app.eitaayar_token_store = TokenStore()
     app.store = Store()
     app.eitaayar_status = Status()
     app._refresh_eitaayar_channel_status = lambda: None
 
+    assert desktop.EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED is False
     assert app.save_eitaayar_settings() is True
     assert settings["eitaayar_channel_id"] == "my_channel"
-    assert settings["eitaayar_attested_channel"] == "my_channel"
-    assert settings["eitaayar_attested_revision"] == "1"
-    assert settings["eitaayar_attested_token_sha256"] == hashlib.sha256(
-        b"local-token"
-    ).hexdigest()
+    assert settings["eitaayar_attested_channel"] == ""
+    assert settings["eitaayar_attested_revision"] == ""
+    assert settings["eitaayar_attested_token_sha256"] == ""
     assert settings["eitaayar_diagnostic_channel"] == ""
+    assert attestation["value"] is False
 
 
 def test_editing_channel_or_token_field_clears_uncommitted_attestation():
