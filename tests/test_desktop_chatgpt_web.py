@@ -364,6 +364,46 @@ def test_known_pre_submit_failure_releases_attempt_and_copies_exact_prompt(monke
     assert app._chatgpt_web_running == set()
 
 
+def test_chatgpt_worker_start_failure_releases_pre_submit_marker(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.root = SimpleNamespace(
+        clipboard_clear=lambda: None,
+        clipboard_append=lambda value: setattr(app.root, "clipboard", value),
+        clipboard="",
+    )
+    app._chatgpt_web_running = set()
+    app._chatgpt_cancel_events = {"mission-thread-failure": object()}
+    app._set_chatgpt_busy = lambda busy: None
+    app.mission_status = FakeLabel()
+    prompt = "prepared prompt for safe manual fallback"
+    released = []
+    notices = []
+
+    app.missions = SimpleNamespace(
+        release_chatgpt_submission_attempt=lambda mission_id: released.append(mission_id) or True
+    )
+
+    class BrokenThread:
+        def __init__(self, **kwargs):
+            pass
+        def start(self):
+            raise RuntimeError("thread unavailable")
+
+    monkeypatch.setattr(desktop.threading, "Thread", BrokenThread)
+    monkeypatch.setattr(
+        desktop.messagebox, "showwarning",
+        lambda *args, **kwargs: notices.append(args),
+    )
+
+    app._start_chatgpt_web_execution("mission-thread-failure", prompt)
+
+    assert released == ["mission-thread-failure"]
+    assert app.root.clipboard == prompt
+    assert "هیچ متنی ارسال نشد" in notices[0][1]
+    assert app._chatgpt_web_running == set()
+    assert app._chatgpt_cancel_events == {}
+
+
 def test_ambiguous_chatgpt_submission_keeps_one_shot_marker(monkeypatch):
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app.root = QueuedRoot()
