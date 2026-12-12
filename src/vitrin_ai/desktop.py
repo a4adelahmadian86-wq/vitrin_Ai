@@ -636,10 +636,6 @@ class VitrinApp:
         )
         self.start_button.pack(side="right")
         ttk.Button(
-            scope_row, text="شروع چرخه کامل محتوا",
-            command=self.start_content_cycle, style="Accent.TButton",
-        ).pack(side="right", padx=6)
-        ttk.Button(
             scope_row, text="مشخصات کانال",
             command=self.open_channel_profile,
         ).pack(side="right", padx=6)
@@ -793,6 +789,13 @@ class VitrinApp:
         if self._start_running:
             return
         scope = self._scope_by_label.get(self.scope_choice.get(), "channel_management")
+        if scope == "channel_management":
+            self.start_button.configure(state="disabled")
+            try:
+                self.start_content_cycle()
+            finally:
+                self.start_button.configure(state="normal")
+            return
         self._start_running = True
         self.start_button.configure(state="disabled")
         try:
@@ -1566,8 +1569,20 @@ class VitrinApp:
                 self.mission_tree.focus(active["id"])
                 self.show_mission_detail()
             self.mission_status.configure(
-                text="یک مأموریت محتوایی هنوز ناتمام است؛ همان مأموریت انتخاب شد و چرخه تازه‌ای ساخته نشد."
+                text="یک مأموریت محتوایی ناتمام پیدا شد؛ همان مأموریت انتخاب شد و چرخه تازه‌ای ساخته نشد."
             )
+            if active["status"] == "waiting_for_executor":
+                if self.groq_ai.is_ready():
+                    self.execute_selected_mission_with_groq(active["id"])
+                else:
+                    self._collect_public_research_before_approval(active["id"], for_groq=False)
+            elif active["status"] == "waiting_for_web_response":
+                if self._chatgpt_web_auto_send_enabled():
+                    self._dispatch_mission(active["id"])
+                else:
+                    self.mission_status.configure(
+                        text="این مأموریت منتظر پاسخ ChatGPT است؛ برای ادامه، پاسخ را دستی ثبت کن یا اجرای خودکار را فعال کن."
+                    )
             return
         profile = self.operations.get_channel_profile()
         username = profile.get("public_channel_username", "")
