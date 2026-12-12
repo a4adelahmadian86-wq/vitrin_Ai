@@ -171,6 +171,11 @@ class Store:
             status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL,
             decided_at TEXT, decision_note TEXT
         );
+        CREATE TABLE IF NOT EXISTS eitaayar_send_claims (
+            approval_id TEXT PRIMARY KEY,
+            payload_sha256 TEXT NOT NULL,
+            claimed_at TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS events (
             id INTEGER PRIMARY KEY AUTOINCREMENT, event_type TEXT NOT NULL,
             entity_id TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
@@ -310,17 +315,73 @@ class Store:
         return row["payload_sha256"] == payload_hash(destination, message, manifest)
 
     def decide_approval(self, approval_id: str, decision: str, note: str = "") -> None:
+        """Atomically transition one pending approval and append its audit event."""
         if decision not in {"approved", "rejected"}:
             raise ValueError("تصمیم نامعتبر است.")
-        row = self.db.execute("SELECT * FROM approvals WHERE id=?", (approval_id,)).fetchone()
-        if row is None or row["status"] != "pending":
-            raise ValueError("درخواست دیگر در وضعیت انتظار نیست.")
-        self.db.execute(
-            "UPDATE approvals SET status=?,decided_at=?,decision_note=? WHERE id=? AND status='pending'",
-            (decision, utc_now(), note, approval_id),
-        )
-        self._event(f"approval.{decision}", approval_id, row["payload_sha256"])
-        self.db.commit()
+        try:
+            self.db.execute("BEGIN IMMEDIATE")
+            row = self.db.execute(
+                "SELECT payload_sha256 FROM approvals WHERE id=? AND status='pending'",
+                (approval_id,),
+            ).fetchone()
+            if row is None:
+                self.db.rollback()
+                raise ValueError("درخواست دیگر در وضعیت انتظار نیست.")
+            cursor = self.db.execute(
+                "UPDATE approvals SET status=?,decided_at=?,decision_note=? "
+                "WHERE id=? AND status='pending'",
+                (decision, utc_now(), note, approval_id),
+            )
+            if cursor.rowcount != 1:
+                self.db.rollback()
+                raise ValueError("درخواست دیگر در وضعیت انتظار نیست.")
+            self._event(f"approval.{decision}", approval_id, row["payload_sha256"])
+            self.db.commit()
+        except Exception:
+            if self.db.in_transaction:
+                self.db.rollback()
+            raise
+
+    def claim_eitaayar_publication(self, approval_id: str) -> bool:
+        """Durably claim a single outbound attempt for an approved payload.
+
+        SQLite's write lock plus the primary-key constraint makes this safe
+        across independent Store connections and application processes.
+        Historical send markers are also honored for pre-migration databases.
+        """
+        try:
+            self.db.execute("BEGIN IMMEDIATE")
+            row = self.db.execute(
+                "SELECT status,payload_sha256 FROM approvals WHERE id=?",
+                (approval_id,),
+            ).fetchone()
+            if row is None or row["status"] != "approved":
+                self.db.rollback()
+                raise ValueError("فقط درخواست تأییدشده قابل رزرو برای انتشار است.")
+            prior = self.db.execute(
+                "SELECT 1 FROM events WHERE entity_id=? AND event_type IN "
+                "('eitaayar.send_started','eitaayar.message_sent') LIMIT 1",
+                (approval_id,),
+            ).fetchone()
+            if prior:
+                self.db.rollback()
+                return False
+            try:
+                self.db.execute(
+                    "INSERT INTO eitaayar_send_claims(approval_id,payload_sha256,claimed_at) "
+                    "VALUES(?,?,?)",
+                    (approval_id, row["payload_sha256"], utc_now()),
+                )
+            except sqlite3.IntegrityError:
+                self.db.rollback()
+                return False
+            self._event("eitaayar.send_started", approval_id, row["payload_sha256"])
+            self.db.commit()
+            return True
+        except Exception:
+            if self.db.in_transaction:
+                self.db.rollback()
+            raise
 
     def edit_approval(self, approval_id: str, destination: str, message: str,
                       attachments: list[str] | None = None) -> str:
