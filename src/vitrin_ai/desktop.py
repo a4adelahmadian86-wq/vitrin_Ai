@@ -485,6 +485,9 @@ class VitrinApp:
             self.w02_imported_count = 0
             self.w02_import_error = str(exc)
         self.browser = FirefoxProfile.from_store(self.store)
+        # ChatGPT Web and Eitaa Web share one Firefox profile/Marionette bridge.
+        # Serialize complete browser sessions so workers cannot race tabs.
+        self._browser_automation_lock = threading.Lock()
         self._notified_pending = set()
         self._active_approval_popup = None
         self.web_handoff = WebAIHandoff(self.store, app_data_dir() / "deliveries")
@@ -518,6 +521,22 @@ class VitrinApp:
         self.root.after(1000, self._poll_pending_approvals)
         self.root.after(5000, self._scheduled_backup_tick)
         self.root.after(5000, self._poll_due_content_publications)
+
+    def _run_browser_exclusive(self, operation):
+        """Run one complete Firefox operation without concurrent tab/session races."""
+        lock = getattr(self, "_browser_automation_lock", None)
+        if lock is None:
+            lock = threading.Lock()
+            self._browser_automation_lock = lock
+        if not lock.acquire(blocking=False):
+            raise RuntimeError(
+                "Firefox هم‌اکنون در مأموریت دیگری استفاده می‌شود. "
+                "پس از پایان آن عملیات دوباره تلاش کن."
+            )
+        try:
+            return operation()
+        finally:
+            lock.release()
 
     def _style(self):
         style = ttk.Style()
@@ -1236,10 +1255,12 @@ class VitrinApp:
             response = None
             error = None
             try:
-                response = ChatGPTWebAutomation(self.browser).run(
-                    prompt,
-                    cancel_event=cancel_event,
-                    progress_callback=report,
+                response = self._run_browser_exclusive(
+                    lambda: ChatGPTWebAutomation(self.browser).run(
+                        prompt,
+                        cancel_event=cancel_event,
+                        progress_callback=report,
+                    )
                 )
             except Exception as exc:
                 error = exc
@@ -1386,7 +1407,9 @@ class VitrinApp:
 
         def worker():
             try:
-                state = ChatGPTWebAutomation(self.browser).inspect_session()
+                state = self._run_browser_exclusive(
+                    lambda: ChatGPTWebAutomation(self.browser).inspect_session()
+                )
                 detail = (
                     "اتصال حساب ChatGPT آماده است؛ کادر گفت‌وگو در نمایه امن Firefox شناسایی شد. "
                     "هنوز هیچ متنی ارسال نشده است."
@@ -3389,7 +3412,7 @@ class VitrinApp:
     def _eitaa_connection_worker(self, generation: int, open_browser: bool) -> None:
         snapshot = None
         error = None
-        try:
+        def inspect_browser_session():
             if open_browser and not self.browser.open_eitaa_automation():
                 raise EitaaConnectionError(
                     self.browser.last_error or "Firefox نتوانست در حالت کنترل‌شده باز شود."
@@ -3420,6 +3443,10 @@ class VitrinApp:
                     "Firefox باز شد، اما اتصال کنترل‌شده یا صفحه ایتا در مهلت تعیین‌شده آماده نشد. "
                     + (str(last_error) if last_error else "")
                 ) from last_error
+            return snapshot
+
+        try:
+            snapshot = self._run_browser_exclusive(inspect_browser_session)
         except Exception as exc:
             error = str(exc)
 
@@ -5272,7 +5299,12 @@ class VitrinApp:
         self.refresh()
 
     def open_browser(self, url: str, *, notify: bool = True) -> bool:
-        if self.browser.open(url):
+        try:
+            opened = self._run_browser_exclusive(lambda: self.browser.open(url))
+        except RuntimeError as exc:
+            self.browser.last_error = str(exc)
+            opened = False
+        if opened:
             return True
         if not notify:
             return False
