@@ -5127,16 +5127,37 @@ class VitrinApp:
             messagebox.showerror("بازکردن سایت ناموفق بود", self.browser.last_error, parent=self.root)
 
     def probe_selected_ai_provider(self):
+        if self._ai_connection_check_running:
+            return
+        self._ai_connection_check_running = True
         self.ai_status.configure(text="در حال بررسی دسترسی سایت از اینترنت فعلی این رایانه…")
-        self.root.update_idletasks()
-        ok, detail = probe_ai_provider(self.ai_provider_id)
-        stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
-        status = "پاسخ دریافت شد" if ok else "دسترسی تأیید نشد"
-        self.ai_status.configure(
-            text=f"{status} — {detail} — زمان آزمون: {stamp}. "
-                 "این آزمون فقط دسترسی صفحه اصلی را می‌سنجد و VPN را تشخیص نمی‌دهد؛ "
-                 "برای آزمون بدون فیلترشکن، خودت VPN را خاموش نگه دار."
-        )
+
+        def worker():
+            ok, detail = probe_ai_provider(self.ai_provider_id)
+            stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
+            status = "پاسخ دریافت شد" if ok else "دسترسی تأیید نشد"
+            result = (
+                f"{status} — {detail} — زمان آزمون: {stamp}. "
+                "این آزمون فقط دسترسی صفحه اصلی را می‌سنجد و ورود حساب را تضمین نمی‌کند."
+            )
+
+            def finish():
+                self._ai_connection_check_running = False
+                if not self._closing:
+                    self.ai_status.configure(text=result)
+
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                self._ai_connection_check_running = False
+
+        try:
+            threading.Thread(
+                target=worker, name="Vitrin-AI-Reachability", daemon=True
+            ).start()
+        except RuntimeError as exc:
+            self._ai_connection_check_running = False
+            self.ai_status.configure(text=f"شروع آزمون دسترسی ناموفق بود: {exc}")
 
     def refresh_ai_status(self):
         if hasattr(self, "ai_status"):
