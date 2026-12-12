@@ -655,12 +655,12 @@ class VitrinApp:
         ttk.Label(create, text="۱. تولید و آماده‌سازی محتوا", style="PanelSection.TLabel").pack(anchor="e")
         ttk.Label(create, text="ایده‌پردازی، نگارش پست، کپشن، عنوان، هشتگ و نسخه‌های مختلف محتوا.",
                   style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e", fill="x", pady=(8, 4))
-        ttk.Label(create, text="خروجی تا پیش از تأیید شما پیش‌نویس باقی می‌ماند.",
+        ttk.Label(create, text="همه خروجی‌ها ابتدا به‌صورت پیش‌نویس محلی ذخیره می‌شوند.",
                   style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e")
 
         calendar = ttk.Frame(actions, style="Panel.TFrame", padding=16)
         calendar.grid(row=0, column=1, sticky="nsew", padx=6)
-        ttk.Label(calendar, text="۲. تقویم و برنامه انتشار", style="PanelSection.TLabel").pack(anchor="e")
+        ttk.Label(calendar, text="۲. تقویم محتوایی محلی", style="PanelSection.TLabel").pack(anchor="e")
         ttk.Label(calendar, text="تقویم محتوایی محلی، پیشنهاد موضوعات روزانه و هفتگی و صف پیش‌نویس‌های آماده.",
                   style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e", fill="x", pady=(8, 4))
         ttk.Label(calendar, text="زمان‌بندی و انتشار ایتایار در این نسخه موقتاً غیرفعال است.",
@@ -676,22 +676,22 @@ class VitrinApp:
 
         connect_panel = ttk.Frame(self.home, style="Panel.TFrame", padding=16)
         connect_panel.pack(fill="x", pady=(0, 12))
-        ttk.Label(connect_panel, text="اتصال واقعی به کانال ایتا", style="PanelSection.TLabel").pack(anchor="e")
+        ttk.Label(connect_panel, text="اتصال مرورگر به ایتا (ورود دستی)", style="PanelSection.TLabel").pack(anchor="e")
         ttk.Label(
             connect_panel,
-            text="این دکمه Firefox نصب‌شده را با نمایه انتخاب‌شده اجرا می‌کند. به‌صورت پیش‌فرض از نمایه پیش‌فرض فعلی Firefox استفاده می‌شود تا نشست واردشده حساب‌ها حفظ شود؛ در صورت تمایل می‌توانی نمایه دیگری انتخاب کنی. ورود به ایتا دستی است و ویترین فقط وضعیت صفحه و عنوان کانال را بررسی می‌کند؛ پیام خصوصی یا متن پیام‌ها خوانده نمی‌شود.",
+            text="این دکمه فقط Firefox را با نمایه انتخاب‌شده باز می‌کند تا خودت وارد ایتا شوی؛ بازشدن مرورگر به‌تنهایی محتوایی تولید یا منتشر نمی‌کند. برای دریافت پست‌های عمومی از دکمه «خواندن پست‌های عمومی» و برای شروع تولید محتوا از دکمه «شروع» بالای صفحه استفاده کن. ویترین فقط وضعیت صفحه و عنوان کانال را بررسی می‌کند؛ پیام خصوصی یا متن پیام‌ها خوانده نمی‌شود.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         ).pack(anchor="e", fill="x", pady=(5, 10))
         connect_actions = ttk.Frame(connect_panel, style="Panel.TFrame")
         connect_actions.pack(fill="x")
         self.home_eitaa_connect_button = ttk.Button(
-            connect_actions, text="اتصال امن به ایتا",
+            connect_actions, text="باز کردن ایتا وب",
             command=self.start_eitaa_automation, style="Accent.TButton",
         )
         self.home_eitaa_connect_button.pack(side="right", padx=4)
         self._eitaa_connect_buttons.append(self.home_eitaa_connect_button)
         ttk.Button(
-            connect_actions, text="بررسی اتصال و کانال",
+            connect_actions, text="بررسی وضعیت صفحه",
             command=self.verify_eitaa_channel_connection,
         ).pack(side="right", padx=4)
         ttk.Button(
@@ -4316,7 +4316,7 @@ class VitrinApp:
             can_approve = preflight_ok and len(publication_drafts) == 1
             approve_button.configure(
                 state="normal" if can_approve else "disabled",
-                text="تأیید و انتشار همین پست" if can_approve else "ابتدا پیش‌آزمون بدون ارسال",
+                text="تأیید و انتشار همین پست" if can_approve else "انتشار در این نسخه غیرفعال است",
             )
             if not preflight_ok:
                 ttk.Label(
@@ -4346,7 +4346,7 @@ class VitrinApp:
             channel = str(item["destination"]).split(":", 1)[1]
             if not self._eitaayar_verification_is_current(channel):
                 messagebox.showwarning(
-                    "پیش‌آزمون کانال لازم است",
+                    "انتشار ایتایار غیرفعال است",
                     "انتشار ایتایار در این نسخه غیرفعال است؛ بررسی getMe و صفحه عمومی مجوز ارسال ایجاد نمی‌کند. "
                     "هیچ وضعیت تأییدی ثبت نشد و هیچ پیامی ارسال نشد.",
                     parent=window,
