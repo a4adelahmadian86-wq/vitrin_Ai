@@ -135,3 +135,40 @@ def test_manual_verify_does_not_launch_a_second_firefox(monkeypatch):
     assert FakeThread.instances[0].args == (1, False)
     assert app._eitaa_connecting is True
     assert "بررسی نشست واقعی Firefox" in app.home_channel_connection_status.text
+
+
+
+def test_one_click_start_continues_from_public_snapshot_without_intermediate_window(monkeypatch):
+    snapshot = SimpleNamespace(username="vitrin_Ai", posts=[object()])
+    created = []
+    shown = []
+
+    class Reader:
+        def fetch(self, username):
+            assert username == "vitrin_Ai"
+            return snapshot
+
+    class ImmediateThread:
+        def __init__(self, *, target, daemon):
+            self.target = target
+        def start(self):
+            self.target()
+
+    app = make_app()
+    app.operations = SimpleNamespace(
+        get_channel_profile=lambda: {"public_channel_username": "vitrin_Ai"}
+    )
+    app._public_channel_read_running = False
+    app._sync_mission_activity = lambda: None
+    app._create_channel_topic_mission_from_snapshot = lambda value: created.append(value)
+    app._show_public_channel_snapshot = lambda value: shown.append(value)
+
+    monkeypatch.setattr(desktop, "PublicEitaaChannelReader", Reader)
+    monkeypatch.setattr(desktop.threading, "Thread", ImmediateThread)
+
+    app.open_public_channel_overview(auto_start=True)
+
+    assert created == [snapshot]
+    assert shown == []
+    assert app._public_channel_read_running is False
+    assert "پست قابل مشاهده دریافت شد" in app.home_channel_connection_status.text
