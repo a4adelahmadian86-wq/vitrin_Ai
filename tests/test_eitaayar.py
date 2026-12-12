@@ -90,6 +90,10 @@ def test_token_and_chat_id_validation():
     with pytest.raises(EitaaYarError):
         EitaaYarClient.validate_chat_id("@bad channel")
     assert EitaaYarClient.validate_chat_id("@my_channel") == "my_channel"
+    assert EitaaYarClient.validate_chat_id("my_channel") == "my_channel"
+    for invalid in (" my_channel", "my_channel ", "\tmy_channel", "@my_channel "):
+        with pytest.raises(EitaaYarError):
+            EitaaYarClient.validate_chat_id(invalid)
     with pytest.raises(EitaaYarError, match="شناسه عددی"):
         EitaaYarClient.validate_chat_id("123456789")
 

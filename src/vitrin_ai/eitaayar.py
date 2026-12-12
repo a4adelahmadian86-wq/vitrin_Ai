@@ -94,9 +94,9 @@ class EitaaYarClient:
 
     @staticmethod
     def validate_chat_id(chat_id: str) -> str:
-        if not isinstance(chat_id, str) or not _CHAT_RE.fullmatch(chat_id.strip()):
+        if not isinstance(chat_id, str) or not _CHAT_RE.fullmatch(chat_id):
             raise EitaaYarPreflightError("برای جلوگیری از پیام خصوصی، فقط نام کاربری عمومی کانال را وارد کن.")
-        normalized = chat_id.strip().lstrip("@")
+        normalized = chat_id[1:] if chat_id.startswith("@") else chat_id
         if normalized.isdigit():
             raise EitaaYarPreflightError("شناسه عددی پذیرفته نیست؛ فقط نام کاربری عمومی کانال قابل استفاده است.")
         return normalized
