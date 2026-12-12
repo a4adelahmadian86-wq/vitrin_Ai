@@ -7,7 +7,7 @@ Last reconciled: 2026-12-12.
 - Latest published Preview: `v0.3.69`. It is not owner-accepted.
 - Next engineering candidate: `v0.3.70` on branch `fix/channel-safety-and-atomic-publication-v0369`. **Do not begin owner-machine acceptance yet.** The candidate still needs Linux/Windows CI, packaged EXE startup verification, full diff review and further UI/ChatGPT Web interaction work.
 - v0.3.70 disables arbitrary external-page navigation in Firefox because current checks cannot constrain redirects, DNS rebinding or subresource requests. Public search snippets remain available.
-- v0.3.70 uses getMe and the public Eitaa page only as diagnostics. No documented no-send API method proves the API destination type, so all EitaaYar text/file sends, owner-approval publication and scheduled sends are disabled before network I/O.
+- v0.3.70 uses the provider-documented channel username without @ as chat_id. The app verifies getMe plus the exact public Eitaa page before enabling final owner approval; it never calls undocumented getChat. Scheduled publication remains disabled. The bot must be configured for that same channel in the EitaaYar panel.
 - Automated tests simulate Marionette and ChatGPT page responses. They do not prove the owner's live Firefox session, authenticated ChatGPT page, current DOM selectors, UI responsiveness or public post delivery.
 
 
@@ -72,7 +72,7 @@ Last reconciled: 2026-12-12.
 6. Change one criterion to no and confirm the draft becomes blocked/not passed.
 7. Confirm edits or asset changes invalidate any pending publication approval/schedule.
 
-## 6. EitaaYar connection — diagnostic only; publication disabled
+## 6. EitaaYar connection — documented username preflight
 
 1. Open AI/connection settings and enter the EitaaYar token only in the local Vitrin field. Never paste it into chat, GitHub, logs or a document.
 2. Confirm the token is stored locally using Windows DPAPI.
@@ -99,6 +99,6 @@ Record only:
 - numbered test step;
 - visible error text;
 - whether the app remained open.
-Do not attempt or expect any public test post while EitaaYar publication is disabled.
+Do not send a test post during connection checks. A real post is sent only after the owner reviews the exact payload and gives final approval.
 
 Never send passwords, verification codes, API keys, bot tokens, private messages or screenshots containing secrets.
