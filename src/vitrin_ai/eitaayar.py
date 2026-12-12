@@ -39,6 +39,14 @@ class EitaaYarBot:
 
 
 @dataclass(frozen=True)
+class EitaaYarChat:
+    chat_id: int | str | None
+    username: str
+    chat_type: str
+    raw: dict[str, Any]
+
+
+@dataclass(frozen=True)
 class EitaaYarSendResult:
     message_id: int | str
     chat_id: int | str | None
@@ -73,11 +81,10 @@ def _safe_upload_filename(original_name: str) -> str:
 
 
 class EitaaYarClient:
-    """Small EitaaYar HTTPS client with outbound publication disabled.
+    """EitaaYar HTTPS client with a fail-closed no-send destination preflight.
 
-    The official provider PDF does not document a no-send method that resolves
-    the exact destination as a public channel. Public send methods therefore
-    fail before network I/O; private transport helpers remain for isolated tests.
+    getChat must resolve the exact configured username as a public channel
+    before any outbound request. Unsupported or ambiguous responses fail closed.
 
     Only the official HTTPS origin is used. Redirects are rejected, credentials
     are never logged, and requests are never retried because a timeout can leave
@@ -106,7 +113,7 @@ class EitaaYarClient:
         return normalized
 
     def _request(self, method: str, fields: dict[str, Any] | None = None) -> dict[str, Any]:
-        if method not in {"getMe", "sendMessage", "sendFile"}:
+        if method not in {"getMe", "getChat", "sendMessage", "sendFile"}:
             raise EitaaYarPreflightError("متد در این نسخه از اتصال ایتایار مجاز نیست.")
         url = f"{API_ORIGIN}/api/{self._token}/{method}"
         body = urllib.parse.urlencode({
@@ -159,28 +166,56 @@ class EitaaYarClient:
             raw=result,
         )
 
+    def get_chat(self, chat_id: str) -> EitaaYarChat:
+        """No-send capability probe; unsupported or ambiguous responses fail closed."""
+        destination = self.validate_chat_id(chat_id)
+        try:
+            data = self._request("getChat", {"chat_id": destination})
+        except EitaaYarError as exc:
+            raise EitaaYarPreflightError(
+                f"پیش‌آزمون بدون ارسال getChat ناموفق بود؛ انتشار مسدود ماند: {exc}"
+            ) from exc
+        result = data.get("result")
+        if not isinstance(result, dict):
+            raise EitaaYarPreflightError(
+                "پاسخ getChat اطلاعات مقصد را نداشت؛ انتشار بدون تأیید نوع کانال مسدود ماند."
+            )
+        chat = result.get("chat") if isinstance(result.get("chat"), dict) else result
+        raw_username = chat.get("username")
+        username = (
+            raw_username[1:]
+            if isinstance(raw_username, str) and raw_username.startswith("@")
+            and not raw_username.startswith("@@")
+            else raw_username
+        )
+        raw_type = str(chat.get("type") or "").strip().lower()
+        if raw_type not in {"channel", "public"} or username != destination:
+            raise EitaaYarPreflightError(
+                "پیش‌آزمون getChat همان نام کاربری را به‌عنوان کانال عمومی تأیید نکرد؛ "
+                "هیچ پیام یا فایلی ارسال نشد."
+            )
+        return EitaaYarChat(
+            chat_id=chat.get("id"), username=destination, chat_type="public", raw=chat
+        )
+
     def send_message(self, chat_id: str, text: str, *, title: str | None = None,
                      disable_notification: bool = False, date: int | None = None) -> EitaaYarSendResult:
-        """Fail closed: the official EitaaYar PDF documents no no-send destination probe."""
-        self.validate_chat_id(chat_id)
+        destination = self.validate_chat_id(chat_id)
         if not isinstance(text, str) or not text.strip() or len(text) > 4000:
             raise EitaaYarPreflightError("متن انتشار باید بین ۱ تا ۴۰۰۰ نویسه باشد.")
         if date is not None and (type(date) is not int or date <= 0):
             raise EitaaYarPreflightError("زمان‌بندی API باید timestamp مثبت باشد.")
-        raise EitaaYarPreflightError(
-            "انتشار ایتایار در این نسخه غیرفعال است؛ PDF رسمی متد بدون ارسال برای اثبات نوع مقصد کانال عمومی ندارد. "
-            "هیچ درخواست شبکه‌ای ارسال نشد."
+        self.get_chat(destination)
+        return self._send_message_after_public_channel_preflight(
+            destination, text, title=title,
+            disable_notification=disable_notification, date=date,
         )
 
     def _send_message_after_public_channel_preflight(
         self, chat_id: str, text: str, *, title: str | None = None,
         disable_notification: bool = False, date: int | None = None
     ) -> EitaaYarSendResult:
-        """Transport implementation retained for isolated protocol tests only.
-
-        Production callers must use send_message(), which remains fail-closed
-        until EitaaYar exposes an authoritative no-send channel-type preflight.
-        """
+        """Transport step called only after get_chat has verified the public destination."""
         destination = self.validate_chat_id(chat_id)
         if not isinstance(text, str) or not text.strip() or len(text) > 4000:
             raise EitaaYarPreflightError("متن انتشار باید بین ۱ تا ۴۰۰۰ نویسه باشد.")
@@ -228,7 +263,7 @@ class EitaaYarClient:
     def send_file(self, chat_id: str, file_path: Path, *, caption: str = "",
                   title: str | None = None, disable_notification: bool = False,
                   date: int | None = None, expected_sha256: str | None = None) -> EitaaYarSendResult:
-        """Fail closed after local validation; no undocumented API method is used as a preflight."""
+        """Validate the local file, then run a no-send getChat destination preflight."""
         destination = self.validate_chat_id(chat_id)
         try:
             path = Path(file_path).expanduser().resolve(strict=True)
@@ -254,9 +289,11 @@ class EitaaYarClient:
             validate_media_payload(path.name, content)
         except MediaValidationError as exc:
             raise EitaaYarPreflightError(f"{exc} ارسال فایل متوقف شد.") from exc
-        raise EitaaYarPreflightError(
-            f"انتشار فایل به @{destination} در این نسخه غیرفعال است؛ PDF رسمی ایتایار "
-            "متد بدون ارسال برای اثبات نوع مقصد کانال عمومی را مستند نمی‌کند. هیچ درخواست شبکه‌ای ارسال نشد."
+        self.get_chat(destination)
+        return self._send_file_after_public_channel_preflight(
+            destination, path, caption=caption, title=title,
+            disable_notification=disable_notification, date=date,
+            expected_sha256=expected_sha256,
         )
 
     def _send_file_after_public_channel_preflight(
@@ -264,7 +301,7 @@ class EitaaYarClient:
         title: str | None = None, disable_notification: bool = False,
         date: int | None = None, expected_sha256: str | None = None
     ) -> EitaaYarSendResult:
-        """Transport implementation retained for isolated protocol tests only."""
+        """Upload step called only after get_chat has verified the public destination."""
         try:
             destination = self.validate_chat_id(chat_id)
         except EitaaYarError as exc:
