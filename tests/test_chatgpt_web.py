@@ -123,6 +123,14 @@ def test_login_required_blocks_prompt_insertion_and_submission(tmp_path):
     assert client.ended is True
 
 
+def test_official_openai_auth_origin_is_allowed_for_manual_sign_in():
+    ChatGPTWebAutomation._validate_origin("https://auth.openai.com/log-in")
+    assert "auth.openai.com" in CHATGPT_STATE_SCRIPT
+
+    with pytest.raises(ChatGPTWebError, match="دامنه رسمی"):
+        ChatGPTWebAutomation._validate_origin("https://auth.openai.com.evil.example/")
+
+
 def test_wrong_origin_blocks_before_reading_or_sending_prompt(tmp_path):
     client = FakeClient(url="https://chatgpt.com.evil.example/")
     automation = make_automation(tmp_path, client)
