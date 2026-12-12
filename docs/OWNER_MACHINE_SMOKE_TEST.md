@@ -27,7 +27,7 @@ Last reconciled: 2026-12-12.
 
 ## 3. Eitaa Web — visible connection and public reading
 
-1. Launch the dedicated `Vitrin-AI` Firefox profile from Vitrin. If Firefox is already running on the Marionette port, confirm Vitrin reuses it only when the reported profile path matches; a different profile must be refused.
+1. Launch Firefox through Vitrin. On a fresh setup, confirm the existing default Firefox profile is selected automatically so an already authenticated ChatGPT session is retained. If the owner explicitly selected another profile, only that profile may be reused. If Firefox is already running on the Marionette port, confirm Vitrin reuses it only when the reported profile path matches; a different profile must be refused.
 2. Sign in manually on the official Eitaa Web page if required. Do not give Vitrin a password, cookie or verification code.
 3. Run «بررسی اتصال و کانال». Confirm the UI distinguishes Firefox bridge status, login requirement and possible channel-page detection.
 4. Confirm diagnostics do not display private message text or composer contents.
@@ -36,8 +36,8 @@ Last reconciled: 2026-12-12.
 
 ## 4. ChatGPT Web connection and automatic mission execution
 
-1. Open Settings and connections → AI.
-2. Select «اتصال و بررسی حساب ChatGPT». Vitrin should open the dedicated Firefox profile and verify the visible ChatGPT composer. If sign-in is required, complete it yourself in Firefox and repeat the check.
+1. Open Settings and connections → AI. Confirm the selected Firefox profile is the existing default profile unless the owner explicitly chose another.
+2. Select «اتصال و بررسی حساب ChatGPT». Vitrin should open the selected existing Firefox profile and verify the visible ChatGPT composer. If sign-in is required, complete it yourself in Firefox and repeat the check.
 3. On the first «شروع» action, Vitrin should show a clear one-time consent dialog. Accepting it stores consent and starts visible ChatGPT automation; declining it must leave the manual clipboard/import workflow active. The same setting remains available under AI settings.
 4. Start one harmless public-topic channel mission. Confirm the progress indicator starts, duplicate starts are disabled, and after consent the prompt is inserted and submitted in the visible ChatGPT page without manual Ctrl+V.
 5. Wait for the answer to finish. Confirm Vitrin imports only the new response for that mission, saves a draft in the content library, and shows a clear success status. Confirm no channel post is published.
