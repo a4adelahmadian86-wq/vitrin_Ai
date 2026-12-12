@@ -160,6 +160,57 @@ def test_saving_eitaayar_settings_invalidates_previous_channel_verification():
     assert settings["eitaayar_verified_token_sha256"] == ""
 
 
+def test_saving_eitaayar_settings_binds_owner_attestation_to_token_channel_and_revision():
+    settings = {}
+
+    class Store:
+        def set_setting(self, key, value):
+            settings[key] = value
+
+        def get_setting(self, key, default=""):
+            return settings.get(key, default)
+
+    class TokenStore:
+        path = SimpleNamespace(is_file=lambda: True)
+        def load(self):
+            return "local-token"
+
+    class Status:
+        def configure(self, **kwargs):
+            pass
+
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.root = None
+    app.eitaayar_channel_var = SimpleNamespace(get=lambda: "@my_channel")
+    app.eitaayar_token_var = SimpleNamespace(get=lambda: "")
+    app.eitaayar_channel_attestation_var = SimpleNamespace(get=lambda: True)
+    app.eitaayar_token_store = TokenStore()
+    app.store = Store()
+    app.eitaayar_status = Status()
+    app._refresh_eitaayar_channel_status = lambda: None
+
+    assert app.save_eitaayar_settings() is True
+    assert settings["eitaayar_channel_id"] == "my_channel"
+    assert settings["eitaayar_attested_channel"] == "my_channel"
+    assert settings["eitaayar_attested_revision"] == "1"
+    assert settings["eitaayar_attested_token_sha256"] == hashlib.sha256(
+        b"local-token"
+    ).hexdigest()
+    assert settings["eitaayar_diagnostic_channel"] == ""
+
+
+def test_editing_channel_or_token_field_clears_uncommitted_attestation():
+    values = {"value": True}
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.eitaayar_channel_attestation_var = SimpleNamespace(
+        get=lambda: values["value"],
+        set=lambda value: values.update(value=value),
+    )
+
+    app._clear_eitaayar_attestation_after_edit()
+    assert values["value"] is False
+
+
 @pytest.mark.parametrize(
     ("token_saved", "configured", "verified", "requested", "attested"),
     [
