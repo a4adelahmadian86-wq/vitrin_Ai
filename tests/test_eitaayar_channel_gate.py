@@ -89,7 +89,8 @@ def test_eitaayar_connection_marks_verified_only_after_getme_and_public_page(
     assert status
     if public_channel_found:
         assert "نوع مقصد API" in status[-1]
-        assert "تأیید نهایی هر پست" in status[-1]
+        assert "در این نسخه انتشار متن و فایل غیرفعال است" in status[-1]
+        assert "تأیید نهایی هر پست" not in status[-1]
     else:
         assert "صفحه عمومی کانال پیدا نشد" in status[-1]
 
