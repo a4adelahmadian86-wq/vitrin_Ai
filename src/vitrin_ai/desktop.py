@@ -1542,7 +1542,12 @@ class VitrinApp:
                     text=f"صفحه عمومی @{snapshot.username} خوانده شد؛ "
                          f"{len(snapshot.posts)} پست قابل مشاهده دریافت شد. این اتصال فقط خواندنی است."
                 )
-                self._show_public_channel_snapshot(snapshot, auto_start=auto_start)
+                if auto_start:
+                    # The one-click Start flow should continue directly into
+                    # analysis; do not flash an intermediate snapshot window.
+                    self._create_channel_topic_mission_from_snapshot(snapshot)
+                else:
+                    self._show_public_channel_snapshot(snapshot)
 
             try:
                 self.root.after(0, finish)
