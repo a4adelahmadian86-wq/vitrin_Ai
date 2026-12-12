@@ -123,20 +123,40 @@ return (() => {
   selection.addRange(range);
   let inserted = false;
   try { inserted = document.execCommand('insertText', false, text); } catch (_) {}
-  const current = el.innerText || el.textContent || '';
-  if (!inserted || current.trim() !== text.trim()) {
-    el.textContent = text;
-    el.dispatchEvent(new InputEvent('input', {
-      bubbles: true, inputType: 'insertText', data: text
-    }));
-  }
+  if (!inserted) return {ok: false, reason: 'contenteditable-insert-failed'};
   const finalText = el.innerText || el.textContent || '';
-  return {ok: finalText.trim() === text.trim(), length: finalText.length};
+  return {ok: finalText === text, length: finalText.length};
 })();
 """
 
 SEND_PROMPT_SCRIPT = r"""
 return (() => {
+  const expected = arguments[0];
+  if (typeof expected !== 'string' || !expected.trim()) {
+    return {sent: false, reason: 'missing-expected-prompt'};
+  }
+  const visible = el => {
+    if (!el) return false;
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return rect.width > 0 && rect.height > 0 &&
+      style.display !== 'none' && style.visibility !== 'hidden';
+  };
+  const selectors = [
+    '#prompt-textarea',
+    '[data-testid="prompt-textarea"]',
+    'textarea[placeholder*="Message"]',
+    'textarea[placeholder*="پیام"]',
+    '[contenteditable="true"][data-placeholder]',
+    '[contenteditable="true"][role="textbox"]'
+  ];
+  const composer = selectors.map(s => document.querySelector(s)).find(visible);
+  if (!composer) return {sent: false, reason: 'composer-not-visible'};
+  const current = composer.tagName === 'TEXTAREA' || composer.tagName === 'INPUT'
+    ? composer.value : (composer.innerText || composer.textContent || '');
+  if (current !== expected) {
+    return {sent: false, reason: 'composer-text-mismatch'};
+  }
   const buttons = [...document.querySelectorAll('button')];
   const send = buttons.find(button => {
     if (button.disabled || button.getAttribute('aria-disabled') === 'true') return false;
@@ -372,7 +392,7 @@ class ChatGPTWebAutomation:
                     "اجرای خودکار ChatGPT پس از آماده‌سازی متن و پیش از ارسال لغو شد."
                 )
             try:
-                sent = client.execute_script(SEND_PROMPT_SCRIPT)
+                sent = client.execute_script(SEND_PROMPT_SCRIPT, [prompt])
             except Exception as exc:
                 # The click may have reached the page even if Marionette lost its
                 # response. Keep the one-shot marker and require manual inspection.
