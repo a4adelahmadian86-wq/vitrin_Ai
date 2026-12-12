@@ -50,7 +50,6 @@ def make_app():
         last_error="",
     )
     app.home_channel_connection_status = FakeLabel()
-    app.eitaa_connection_status = FakeLabel()
     app._eitaa_connecting = False
     app._eitaa_connect_generation = 0
     app._eitaa_connect_buttons = [FakeButton(), FakeButton()]
@@ -58,13 +57,13 @@ def make_app():
     return app
 
 
-def test_connections_page_uses_controlled_firefox_connect_and_verify_actions():
+def test_home_page_exposes_controlled_firefox_connect_and_verify_actions():
     import inspect
 
-    source = inspect.getsource(desktop.VitrinApp._connections_tab)
+    source = inspect.getsource(desktop.VitrinApp._home_tab)
     assert "command=self.start_eitaa_automation" in source
     assert "command=self.verify_eitaa_channel_connection" in source
-    assert "command=lambda: self.open_browser(EITAA_WEB)" not in source
+    assert "command=self.open_public_channel_overview" in source
 
 
 def test_start_eitaa_automation_runs_connection_work_off_the_ui_thread(monkeypatch):
@@ -124,7 +123,7 @@ def test_connection_worker_opens_controlled_browser_verifies_and_restores_contro
     assert app._browser_open_calls == ["open"]
     assert app._eitaa_connecting is False
     assert all(button.state == "normal" for button in app._eitaa_connect_buttons)
-    assert "ویترین خلاق" in app.eitaa_connection_status.text
+    assert "ویترین خلاق" in app.home_channel_connection_status.text
 
 
 def test_manual_verify_does_not_launch_a_second_firefox(monkeypatch):

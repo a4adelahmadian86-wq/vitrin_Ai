@@ -2824,12 +2824,8 @@ class VitrinApp:
         ttk.Label(self.connections, text="سرویس‌ها", style="Section.TLabel").pack(anchor="e", pady=(24, 8))
         row = ttk.Frame(self.connections)
         row.pack(anchor="e", pady=8)
-        connect_button = ttk.Button(
-            row, text="اتصال امن به ایتا", command=self.start_eitaa_automation,
-            style="Accent.TButton",
-        )
-        connect_button.pack(side="right", padx=5)
-        self._eitaa_connect_buttons.append(connect_button)
+        ttk.Button(row, text="باز کردن ایتا وب", command=lambda: self.open_browser(EITAA_WEB),
+                   style="Accent.TButton").pack(side="right", padx=5)
         ttk.Button(row, text="باز کردن سرویس هوش مصنوعی منتخب",
                    command=self.open_selected_ai_provider).pack(side="right", padx=5)
 
@@ -2844,18 +2840,13 @@ class VitrinApp:
         channel_actions = ttk.Frame(channel_card)
         channel_actions.pack(fill="x")
         ttk.Button(
-            channel_actions, text="بررسی اتصال و کانال",
-            command=self.verify_eitaa_channel_connection,
+            channel_actions, text="باز کردن ایتا وب",
+            command=lambda: self.open_browser(EITAA_WEB), style="Accent.TButton",
         ).pack(side="right", padx=5)
         ttk.Button(
             channel_actions, text="تنظیم اتصال ایتایار",
             command=self.show_eitaayar_settings,
         ).pack(side="right", padx=5)
-        self.eitaa_connection_status = ttk.Label(
-            channel_card, text="وضعیت Firefox: هنوز اتصال کنترل‌شده برقرار نشده است.",
-            style="Muted.TLabel", justify="right", wraplength=900,
-        )
-        self.eitaa_connection_status.pack(anchor="e", fill="x", pady=(10, 0))
         self.channel_connection_status = ttk.Label(
             channel_card, text="در حال خواندن وضعیت اتصال ایتایار…",
             style="Muted.TLabel", justify="right", wraplength=900,
@@ -2948,7 +2939,7 @@ class VitrinApp:
 
     def _set_eitaa_connection_status(self, text: str) -> None:
         """Update every visible Firefox connection status without blocking the UI."""
-        for name in ("home_channel_connection_status", "eitaa_connection_status"):
+        for name in ("home_channel_connection_status",):
             label = getattr(self, name, None)
             if label is None:
                 continue
