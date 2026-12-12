@@ -127,6 +127,18 @@ def test_mismatched_user_message_blocks_response_import(tmp_path):
     assert client.ended is True
 
 
+def test_navigation_away_from_official_origin_after_send_blocks_response_capture(tmp_path):
+    client = FakeClient()
+    client.on_send = lambda: client.state.update({"url": "https://example.com/"})
+    automation = make_automation(tmp_path, client)
+
+    with pytest.raises(ChatGPTWebError, match="دامنه رسمی"):
+        automation.run("mission prompt", timeout=10, poll_interval=0.01)
+
+    assert not any(len(call) > 1 and call[1] == RESPONSE_STATE_SCRIPT for call in client.calls)
+    assert client.ended is True
+
+
 def test_login_required_blocks_prompt_insertion_and_submission(tmp_path):
     client = FakeClient(state={
         "url": "https://chatgpt.com/",
