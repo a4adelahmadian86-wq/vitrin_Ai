@@ -133,6 +133,144 @@ def test_validate_media_payload_rejects_pdf_startxref_outside_file_or_not_numeri
             validate_media_payload("bad-xref.pdf", header + xref + suffix)
 
 
+
+
+@pytest.mark.parametrize(
+    "xref_body",
+    [
+        b"xref\nnot-a-subsection\ntrailer\n<< /Size 2 /Root 1 0 R >>\n",
+        b"xref\n0 2\n0000000000 65535 f \nbroken-entry\ntrailer\n<< /Size 2 /Root 1 0 R >>\n",
+        b"xref\n0 2\n0000000000 65535 f \n9999999999 00000 n \ntrailer\n<< /Size 2 /Root 1 0 R >>\n",
+        b"xref\n0 2\n0000000000 65535 f \n0000000009 00000 n \ntrailer\n<< /Size 1 /Root 1 0 R >>\n",
+    ],
+)
+def test_validate_media_payload_rejects_malformed_pdf_xref_tables(xref_body):
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    payload = (
+        header + catalog + xref_body
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError):
+        validate_media_payload("malformed-xref.pdf", payload)
+
+@pytest.mark.parametrize("eol", [b"\n", b"\r", b"\r\n"])
+def test_validate_media_payload_accepts_pdf_xref_line_endings(eol):
+    from vitrin_ai.media import validate_media_payload
+
+    header = b"%PDF-1.7" + eol
+    catalog = b"1 0 obj" + eol + b"<< /Type /Catalog >>" + eol + b"endobj" + eol
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref" + eol + b"0 2" + eol
+        + b"0000000000 65535 f " + eol
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n " + eol
+    )
+    trailer = (
+        b"trailer" + eol + b"<< /Size 2 /Root 1 0 R >>" + eol
+        + b"startxref" + eol + str(xref_offset).encode("ascii")
+        + eol + b"%%EOF" + eol
+    )
+    assert validate_media_payload("line-endings.pdf", header + catalog + xref + trailer) == "application/pdf"
+
+
+def test_validate_media_payload_accepts_incremental_pdf_with_inherited_root_entry():
+    from vitrin_ai.media import validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    first_xref_offset = len(header) + len(catalog)
+    first_xref = (
+        b"xref\n0 2\n"
+        + b"0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+    )
+    first_trailer = (
+        b"trailer\n<< /Size 2 /Root 1 0 R >>\nstartxref\n"
+        + str(first_xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    prior_revision = header + catalog + first_xref + first_trailer
+
+    info_offset = len(prior_revision)
+    info_object = b"2 0 obj\n<< /Producer (Vitrin test) >>\nendobj\n"
+    second_xref_offset = info_offset + len(info_object)
+    second_xref = (
+        b"xref\n2 1\n"
+        + f"{info_offset:010d}".encode("ascii") + b" 00000 n \n"
+    )
+    second_trailer = (
+        b"trailer\n<< /Size 3 /Root 1 0 R /Prev "
+        + str(first_xref_offset).encode("ascii")
+        + b" >>\nstartxref\n"
+        + str(second_xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    updated_pdf = prior_revision + info_object + second_xref + second_trailer
+    assert validate_media_payload("incremental.pdf", updated_pdf) == "application/pdf"
+
+
+def test_validate_media_payload_rejects_invalid_incremental_pdf_prev_pointer():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n"
+        + b"0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+    )
+    trailer = (
+        b"trailer\n<< /Size 2 /Root 1 0 R /Prev 999999 >>\n"
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="/Prev"):
+        validate_media_payload("bad-prev.pdf", header + catalog + xref + trailer)
+
+
+def test_validate_media_payload_rejects_pdf_xref_offset_for_different_object_number():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    object_one = b"1 0 obj\n<< /Type /Pages >>\nendobj\n"
+    object_two_offset = len(header) + len(object_one)
+    object_two = b"2 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(object_one) + len(object_two)
+    xref = (
+        b"xref\n0 3\n"
+        + b"0000000000 65535 f \n"
+        + f"{object_two_offset:010d}".encode("ascii") + b" 00000 n \n"
+        + f"{object_two_offset:010d}".encode("ascii") + b" 00000 n \n"
+    )
+    trailer = (
+        b"trailer\n<< /Size 3 /Root 1 0 R >>\nstartxref\n"
+        + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="شیء یا نسل"):
+        validate_media_payload("wrong-object-offset.pdf", header + object_one + object_two + xref + trailer)
+
+
+def test_validate_media_payload_rejects_pdf_trailer_root_not_present_as_active_xref_entry():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n"
+        + b"0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+    )
+    trailer = (
+        b"trailer\n<< /Size 2 /Root 0 65535 R >>\nstartxref\n"
+        + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="/Root"):
+        validate_media_payload("bad-root.pdf", header + catalog + xref + trailer)
+
+
 def test_validate_media_payload_rejects_pdf_startxref_pointing_to_non_xref_object():
     from vitrin_ai.media import MediaValidationError, validate_media_payload
 
@@ -146,8 +284,8 @@ def test_validate_media_payload_rejects_pdf_startxref_pointing_to_non_xref_objec
         validate_media_payload("wrong-target.pdf", payload)
 
 
-def test_validate_media_payload_accepts_pdf_xref_stream_target():
-    from vitrin_ai.media import validate_media_payload
+def test_validate_media_payload_rejects_unvalidated_pdf_xref_stream_target():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
 
     header = b"%PDF-1.7\n"
     xref_stream = (
@@ -158,8 +296,8 @@ def test_validate_media_payload_accepts_pdf_xref_stream_target():
         header + xref_stream
         + b"startxref\n" + str(len(header)).encode("ascii") + b"\n%%EOF\n"
     )
-    assert validate_media_payload("xref-stream.pdf", payload) == "application/pdf"
-
+    with pytest.raises(MediaValidationError, match="xref-stream"):
+        validate_media_payload("xref-stream.pdf", payload)
 
 def test_validate_media_payload_rejects_fragmented_mp4_without_initial_movie_metadata():
     from vitrin_ai.media import MediaValidationError, validate_media_payload
@@ -183,3 +321,318 @@ def test_validate_media_payload_accepts_fragmented_mp4_with_movie_metadata():
     assert validate_media_payload(
         "fragmented.mp4", ftyp + moov + moof + mdat, expected_mime="video/mp4"
     ) == "video/mp4"
+
+
+def test_pdf_xref_rejects_prev_pointer_to_malformed_prior_table():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    malformed_prior = b"xref\nnot-a-subsection\ntrailer\n<< /Size 2 /Root 1 0 R >>\n"
+    prior_offset = len(header)
+    catalog_offset = prior_offset + len(malformed_prior)
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    current_xref_offset = catalog_offset + len(catalog)
+    current_xref = (
+        b"xref\n0 1\n0000000000 65535 f \n"
+        b"trailer\n<< /Size 2 /Root 1 0 R /Prev "
+        + str(prior_offset).encode("ascii") + b" >>\n"
+    )
+    payload = (
+        header + malformed_prior + catalog + current_xref
+        + b"startxref\n" + str(current_xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError):
+        validate_media_payload("malformed-prev-chain.pdf", payload)
+
+
+def test_pdf_xref_rejects_offset_one_byte_before_object_header():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header)-1:010d}".encode("ascii") + b" 00000 n \n"
+    )
+    payload = (
+        header + catalog + xref + b"trailer\n<< /Size 2 /Root 1 0 R >>\n"
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="دقیقاً ابتدای"):
+        validate_media_payload("misaligned-object-offset.pdf", payload)
+
+
+def test_pdf_xref_rejects_generation_above_pdf_limit():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 65536 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 65536 n \n"
+    )
+    payload = (
+        header + catalog + xref + b"trailer\n<< /Size 2 /Root 1 65536 R >>\n"
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError):
+        validate_media_payload("bad-generation.pdf", payload)
+
+
+def test_pdf_xref_rejects_malformed_root_reference_even_when_previous_revision_has_root():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    old_xref_offset = len(header) + len(catalog)
+    old_xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 2 /Root 1 0 R >>\n"
+    )
+    old_revision = header + catalog + old_xref
+    extra = b"2 0 obj\n<< /Producer (test) >>\nendobj\n"
+    new_xref_offset = len(old_revision) + len(extra)
+    new_xref = (
+        b"xref\n2 1\n"
+        + f"{len(old_revision):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 3 /Root malformed /Prev "
+        + str(old_xref_offset).encode("ascii") + b" >>\n"
+    )
+    payload = (
+        old_revision + extra + new_xref
+        + b"startxref\n" + str(new_xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="/Root"):
+        validate_media_payload("malformed-root.pdf", payload)
+
+
+def test_pdf_xref_rejects_missing_root_in_latest_incremental_trailer():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    old_xref_offset = len(header) + len(catalog)
+    old_xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 2 /Root 1 0 R >>\n"
+    )
+    old_revision = header + catalog + old_xref
+    info = b"2 0 obj\n<< /Producer (test) >>\nendobj\n"
+    new_xref_offset = len(old_revision) + len(info)
+    new_xref = (
+        b"xref\n2 1\n"
+        + f"{len(old_revision):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 3 /Prev "
+        + str(old_xref_offset).encode("ascii") + b" >>\n"
+    )
+    payload = (
+        old_revision + info + new_xref
+        + b"startxref\n" + str(new_xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="/Root"):
+        validate_media_payload("missing-latest-root.pdf", payload)
+
+
+def test_pdf_xref_rejects_prev_cycle_to_current_section():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 2 /Root 1 0 R /Prev "
+        + str(xref_offset).encode("ascii") + b" >>\n"
+    )
+    payload = (
+        header + catalog + xref
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="/Prev"):
+        validate_media_payload("cyclic-prev.pdf", payload)
+
+
+
+def test_pdf_xref_rejects_hybrid_xref_stream_reference_with_escaped_name():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 2 /Root 1 0 R /XRef#53tm 123 >>\n"
+    )
+    payload = (
+        header + catalog + xref
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="XRefStm"):
+        validate_media_payload("escaped-hybrid-xref.pdf", payload)
+
+
+def test_pdf_trailer_parser_accepts_escaped_structural_name_keys():
+    from vitrin_ai.media import validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Siz#65 2 /R#6fot 1 0 R >>\n"
+    )
+    payload = (
+        header + catalog + xref
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    assert validate_media_payload("escaped-keys.pdf", payload) == "application/pdf"
+
+
+def test_pdf_trailer_parser_rejects_malformed_name_escape():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 2 /Root 1 0 R /XRef#5 123 >>\n"
+    )
+    payload = (
+        header + catalog + xref
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="escape"):
+        validate_media_payload("malformed-name-escape.pdf", payload)
+
+
+def test_pdf_xref_rejects_unsupported_hybrid_xref_stream_reference():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 2 /Root 1 0 R /XRefStm 123 >>\n"
+    )
+    payload = (
+        header + catalog + xref
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="XRefStm"):
+        validate_media_payload("hybrid-xref.pdf", payload)
+
+
+@pytest.mark.parametrize(
+    "trailer_extra",
+    [
+        b"/Info (/Root 1 0 R)",
+        b"/Info <2F526F6F74203120302052>",
+        b"/Info [/Root 1 0 R]",
+        b"/Info << /Root 1 0 R >>",
+        b"% /Root 1 0 R\n",
+        b"/Root 1 0 R /Root 1 0 R",
+        b"/Root 1 0 R /R#6fot 1 0 R",
+    ],
+)
+def test_pdf_xref_does_not_accept_root_tokens_inside_comments_strings_or_duplicates(trailer_extra):
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 2 "
+        + trailer_extra
+        + b" >>\n"
+    )
+    payload = (
+        header + catalog + xref
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="/Root|کلید ساختاری تکراری"):
+        validate_media_payload("fake-root-token.pdf", payload)
+
+
+def test_pdf_xref_trailer_parser_accepts_id_array_and_other_indirect_references():
+    from vitrin_ai.media import validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_offset = len(header) + len(catalog)
+    xref = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 2 /Root 1 0 R /Info 1 0 R /ID [<ABCD> <EF01>] >>\n"
+    )
+    payload = (
+        header + catalog + xref
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    assert validate_media_payload("trailer-id-array.pdf", payload) == "application/pdf"
+
+
+def test_pdf_xref_rejects_latest_size_smaller_than_previous_revision_size():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    info = b"2 0 obj\n<< /Producer (test) >>\nendobj\n"
+    old_xref_offset = len(header) + len(catalog) + len(info)
+    old_xref = (
+        b"xref\n0 3\n0000000000 65535 f \n"
+        + f"{len(header):010d}".encode("ascii") + b" 00000 n \n"
+        + f"{len(header) + len(catalog):010d}".encode("ascii") + b" 00000 n \n"
+        + b"trailer\n<< /Size 3 /Root 1 0 R >>\n"
+    )
+    old_revision = header + catalog + info + old_xref
+    extra = b"3 0 obj\n<< /Producer (new) >>\nendobj\n"
+    new_xref_offset = len(old_revision) + len(extra)
+    new_xref = (
+        b"xref\n0 1\n0000000000 65535 f \n"
+        + b"trailer\n<< /Size 2 /Root 1 0 R /Prev "
+        + str(old_xref_offset).encode("ascii") + b" >>\n"
+    )
+    payload = (
+        old_revision + extra + new_xref
+        + b"startxref\n" + str(new_xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="/Size"):
+        validate_media_payload("shrinking-size.pdf", payload)
+
+
+def test_pdf_xref_rejects_active_object_offset_after_its_xref_table():
+    from vitrin_ai.media import MediaValidationError, validate_media_payload
+
+    header = b"%PDF-1.7\n"
+    xref_offset = len(header)
+    catalog = b"1 0 obj\n<< /Type /Catalog >>\nendobj\n"
+    xref_template = (
+        b"xref\n0 2\n0000000000 65535 f \n"
+        + b"0000000000 00000 n \n"
+        + b"trailer\n<< /Size 2 /Root 1 0 R >>\n"
+    )
+    object_offset = xref_offset + len(xref_template)
+    xref = xref_template.replace(
+        b"0000000000 00000 n",
+        f"{object_offset:010d}".encode("ascii") + b" 00000 n",
+        1,
+    )
+    payload = (
+        header + xref + catalog
+        + b"startxref\n" + str(xref_offset).encode("ascii") + b"\n%%EOF\n"
+    )
+    with pytest.raises(MediaValidationError, match="پیش از جدول xref"):
+        validate_media_payload("object-after-xref.pdf", payload)
