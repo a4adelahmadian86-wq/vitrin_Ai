@@ -2460,16 +2460,16 @@ class VitrinApp:
 
         def open_content_calendar():
             calendar = tk.Toplevel(window)
-            calendar.title("تقویم محتوای کانال")
+            calendar.title("تقویم محتوایی کانال")
             calendar.geometry("1050x560")
             calendar.transient(window)
-            ttk.Label(calendar, text="تقویم و انتشار خودکار کانال", style="Title.TLabel").pack(
+            ttk.Label(calendar, text="تقویم محتوایی کانال", style="Title.TLabel").pack(
                 anchor="e", padx=16, pady=(14, 8)
             )
             ttk.Label(
                 calendar,
-                text="انتشار فقط برای برنامه‌هایی فعال است که مالک متن کامل و مقصد را تأیید کرده باشد. "
-                     "ویترین باید در موعد مقرر باز و آنلاین باشد؛ موارد بیش از ۱۵ دقیقه دیرشده منقضی می‌شوند.",
+                text="این تقویم فقط برنامه‌ریزی محتوایی محلی را نشان می‌دهد. ارسال زمان‌بندی‌شده ایتایار در این نسخه غیرفعال است؛ "
+                     "برنامه‌های قدیمی ارسال در موعد مقرر اجرا نمی‌شوند و پیش از هر درخواست شبکه‌ای متوقف خواهند شد.",
                 style="Muted.TLabel", wraplength=1000, justify="right",
             ).pack(anchor="e", padx=16, pady=(0, 10))
             calendar_tree = ttk.Treeview(
@@ -2489,9 +2489,9 @@ class VitrinApp:
             calendar_tree.pack(fill="both", expand=True, padx=16, pady=8)
             state_labels = {
                 "internal": "فقط تقویم",
-                "ready": "منتظر موعد",
-                "sending": "در حال ارسال",
-                "published": "منتشر شد",
+                "ready": "ارسال غیرفعال؛ فقط سابقه محلی",
+                "sending": "وضعیت قدیمی؛ ارسال غیرفعال",
+                "published": "وضعیت ثبت‌شده قبلی",
                 "ambiguous": "نتیجه نامشخص",
                 "failed": "متوقف",
                 "expired": "منقضی",
@@ -2502,9 +2502,9 @@ class VitrinApp:
                 )
                 if item["publication_state"] == "ready":
                     state_label = (
-                        "منتظر موعد؛ تأیید مالک ثبت شده"
+                        "ارسال غیرفعال در این نسخه"
                         if item.get("owner_approved") == 1
-                        else "فاقد تأیید مالک؛ ارسال مسدود"
+                        else "فاقد تأیید مالک؛ ارسال غیرفعال"
                     )
                 qa_label = {
                     "draft": "پیش‌نویس",
