@@ -17,7 +17,7 @@ The earlier M0–M7 roadmap below is retained as historical planning context. It
 - [PR #149](https://github.com/a4adelahmadian86-wq/vitrin_Ai/pull/149) merged: AI-preflighted drafts proceed to the final owner decision; manual drafts retain the full QA requirement. The final approval is bound to the exact draft and attachment metadata, and scheduled dispatch fails closed without owner approval.
 - [PR #150](https://github.com/a4adelahmadian86-wq/vitrin_Ai/pull/150) merged: real newline separators restored in mission, market-evidence and review text.
 
-These changes passed their branch CI and Windows test/build workflows where applicable. The current main-branch verification and release state is recorded below; successful CI/build checks do not prove live EitaaYar upload or publication. The published preview remains v0.3.66 until a separately verified release is created.
+These changes passed their branch CI and Windows test/build workflows where applicable. The current main-branch verification and release state is recorded below; successful CI/build checks do not prove live EitaaYar upload or publication. The v0.3.67 prerelease candidate is being packaged from the verified main branch. The previously published v0.3.66 remains the latest downloadable release until the new main-branch Windows tests, packaging and startup smoke workflow completes successfully.
 
 ## Verified source state
 
