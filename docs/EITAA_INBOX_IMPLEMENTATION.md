@@ -7,37 +7,50 @@ Vitrin is a channel-content assistant. It does not read private inboxes, send pe
 Two independent paths must not be conflated:
 
 1. **Eitaa Web in Firefox** — owner-operated browser access and limited diagnostics/public-page context. Vitrin does not automate login or inspect cookies, passwords, tokens, or private browser storage.
-2. **EitaaYar Bot API** — a separate outbound integration. It is not the Eitaa Web browser session and does not prove that the bot has channel-admin permission.
+2. **EitaaYar Bot API** — separate outbound channel delivery. It is not the Eitaa Web browser session.
 
-## Eitaa Web
+## Eitaa Web and public research
 
-- Vitrin launches installed Firefox with the owner-selected registered profile and local Marionette bridge.
+- Vitrin launches installed Firefox with the owner-selected registered profile and local Marionette bridge. The default existing Firefox profile is selected when unambiguous.
 - The owner signs in manually on the official Eitaa Web page.
 - Diagnostics are presence/metadata-only; they must not read message bubbles, private history, composer contents, cookies, passwords, tokens, or Firefox profile databases.
 - The public HTML reader can retrieve public channel posts only. It validates the `eitaa.com` origin, restricts redirects, bounds response size/time and pagination, verifies each post card belongs to the requested username, deduplicates post IDs, and reports coverage limits.
 - Generic external-page navigation in Firefox is disabled. Public market research uses only a fixed DuckDuckGo HTML endpoint over a DNS-pinned HTTPS connection, rejects private/reserved DNS answers and redirects, and parses bounded static HTML. Search-result destinations, scripts, and subresources are not loaded in Firefox.
 
-## EitaaYar API — diagnostic only; outbound delivery disabled
+## EitaaYar API and destination boundary
 
-Official provider PDF: `https://eitaayar.ir/assets/download/API_eitaayar.ir.pdf`
+Official provider PDF: https://eitaayar.ir/assets/download/API_eitaayar.ir.pdf
 
-The PDF documents `getMe`, `sendMessage`, and the upload method described in the `sendFile` section. It allows a channel username without `@` as `chat_id`, but this does not prove that the API resolves every such username exclusively to a public channel. The response's `chat.type` is available only after a send has already been attempted; checking it afterward cannot prevent a message from reaching an unintended destination.
+The provider PDF documents `getMe`, `sendMessage`, and an upload method described in the detailed `sendFile` section. Its method index calls the upload method `sendDocument`, while the detailed section says `sendFile`; Vitrin uses the detailed `sendFile` method and never tries an alternate method after a failure.
 
-No documented no-send `getChat` or equivalent destination-inspection method is available in the provider PDF. The provider website's `/testApi` page is not a documented Bot API method with a defined channel-type result. Vitrin must not invent or call an undocumented method.
+The PDF says `chat_id` identifies a group or channel registered in the EitaaYar panel's channels section and allows a username without `@`. This is not a programmatic guarantee that every username resolves to a channel rather than a group. The response example includes `chat.type=public`, but that response exists only after a send and cannot serve as a no-send preflight.
 
-**Current v0.3.70 policy: all outbound EitaaYar text and file methods fail closed before network I/O.** This is enforced in both public methods and their internal transport helpers, not only in the desktop UI. The owner-approval button is disabled, the desktop approval handler rejects any direct approval attempt, and old scheduled records are failed locally before token access or network I/O. No test post, text, or file is sent.
+Vitrin therefore combines three independent controls:
 
-The connection check may still call documented `getMe` and inspect the public Eitaa page as diagnostics. It does not mark publication as authorized and does not prove bot administrator permission or API destination type. The token remains protected with Windows DPAPI. No private-message or customer-project functionality is enabled.
+1. A no-send diagnostic calls only `getMe` and reads one page from the public Eitaa reader. The exact public username must match and at least one public post must be present. This does not prove API destination type or bot admin permission.
+2. The owner must explicitly attest in settings that the exact destination is registered in the EitaaYar panel's channel list, is the intended public Vitrin channel (not a group or personal account), and the bot is permitted to publish there. This attestation is bound to the normalized username, settings generation and SHA-256 fingerprint of the exact DPAPI-protected token. Editing the username or token clears the checkbox and invalidates the previous attestation.
+3. Before any send, the content library requires a current diagnostic result and current owner attestation. The final approval window displays the exact destination, full text and attachment name/size/SHA-256. Only the owner's explicit final approval can start a send. The send response must return `chat.type=public` and the exact same username; otherwise the result is ambiguous and no retry is attempted.
 
-A future release may re-enable publication only after an authoritative, documented, no-send API guarantee or another enforceable channel-only transport is available, together with regression tests showing that every send route is restricted to public channels before network I/O.
+Additional constraints:
+
+- Only a public username is accepted; numeric chat IDs are rejected.
+- The configured destination must exactly match the public username in the saved channel profile.
+- The token is stored locally using Windows DPAPI and is never logged or placed in the repository.
+- Immediate publication is a one-shot operation. SQLite uses an atomic approval transition and a durable unique send claim across processes before network I/O.
+- Text is limited to 4,000 characters. One media file per post is supported; captions are limited to 1,000 characters and uploads to 20 MB.
+- The file bytes are rechecked against the approved SHA-256 immediately before upload. Redirects are rejected. Network failures are never retried because the remote outcome may be ambiguous.
+- A successful API response is not independent proof of public visibility. The owner must inspect the intended public channel after a real authorized test.
+- Scheduled outbound publication remains disabled in v0.3.70. The local calendar is for editorial planning only.
 
 ## Approval and local content calendar
 
-- Drafts remain local until the owner reviews them.
-- Content QA, exact draft fingerprinting, source/evidence records, and media hash checks remain active.
-- The local content calendar stores editorial plans and draft metadata only.
-- Calendar entries are editorial metadata only. Both immediate and scheduled outbound delivery are disabled; no owner approval can trigger a network send in this version.
-- A future provider-approved path must preserve the exact reviewed text, destination, attachment hashes, one-shot send claim, and ambiguous-outcome handling before re-enable.
+- A draft must pass the automatic claim/evidence review or the seven-point manual QA checklist.
+- The approval window revalidates the unique matching draft, claim review, destination, exact text and media hashes.
+- A pending approval cannot be approved if the current token, destination diagnostics or owner attestation have changed.
+- The owner’s Approve button is the single final decision; there is no duplicate confirmation dialog.
+- The SQLite compare-and-swap approval transition and unique publication claim prevent duplicate approvals or sends across separate application/database connections.
+- If the process stops after the send claim or the response is lost, the outcome remains ambiguous and the approval is never automatically retried.
+- The local content calendar stores editorial plans and draft metadata only; scheduled outbound delivery is disabled.
 
 ## Active-scope isolation
 
@@ -45,17 +58,22 @@ The active mission list contains only `channel_management`, `channel_content`, `
 
 ## Not verified / not supported
 
-- Live authenticated EitaaYar delivery is not available in v0.3.70; all text/file sends and approval-triggered delivery are blocked before network I/O.
-- A future release must first provide an authoritative documented no-send destination-type check or a separately enforceable channel-only transport. Only after that implementation passes CI can a controlled owner-approved live delivery acceptance be planned.
-- The owner's channel permissions, provider account status, quotas, and public post delivery cannot be inferred from `getMe`.
+- Live authenticated ChatGPT Web behavior, current DOM selectors and the owner's actual Firefox session remain unverified in CI.
+- Live EitaaYar delivery, owner bot permissions, provider account status, quotas and actual public post visibility must be checked on the owner's account after the candidate passes all engineering gates.
+- The official API response must match the configured public username and `chat.type=public`; this still does not replace the owner's post-send inspection.
 - Eitaa Web's authenticated channel selectors have not been accepted against the owner's live session.
-- Private-channel reading, full archive retrieval, multi-file albums, editing/deleting posts, private inbox reading, personal replies, and direct messages are not supported in the active product.
+- Private-channel reading, full archive retrieval, multi-file albums, editing/deleting posts, private inbox reading, personal replies, direct messages and scheduled outbound delivery are not supported in this candidate.
 - GitHub CI and Windows startup smoke tests do not replace owner-account/live-network acceptance.
 
-## Current owner-side diagnostic checks (no publication)
+## Future owner acceptance sequence
 
-1. If desired, enter the EitaaYar token locally in Vitrin; never share it in chat, GitHub, screenshots, or documents.
-2. Run the diagnostic getMe/public-page check and confirm that the bot username and public page are displayed as diagnostics only.
-3. Confirm the UI states that outbound text, file and scheduled publication are disabled.
-4. Confirm no approval action, scheduled item or legacy send method can start a network request.
-5. Do not attempt a live post in this candidate. This is an engineering preview, not yet ready for owner acceptance.
+1. Enter the EitaaYar token only in Vitrin's local settings; never share it in chat, GitHub, screenshots, logs or documents.
+2. Enter the exact public channel username that is also registered in the EitaaYar panel's channels list.
+3. Tick the owner attestation only after personally confirming that this exact destination is the intended public channel and that the bot has permission to publish.
+4. Run the no-send diagnostic and confirm getMe plus the public Eitaa page both match.
+5. Create a harmless test draft, complete QA, and review the exact target and full payload.
+6. Approve one harmless test post. Inspect the public channel manually and compare it with the approved payload.
+7. Never retry an ambiguous send; inspect the channel manually first.
+8. Do not expect scheduled publication in v0.3.70.
+
+Never share passwords, verification codes, API keys, bot tokens, private messages or screenshots containing secrets.
