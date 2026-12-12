@@ -194,3 +194,23 @@ def test_new_channel_mission_carries_saved_channel_profile_context(tmp_path: Pat
     assert "مدیران تازه‌کار" in mission["brief"]
     assert "بدون اغراق" in mission["brief"]
     store.close()
+
+
+
+def test_mission_event_can_durably_mark_chatgpt_submission_attempt_once(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    missions = MissionManager(store)
+    mission_id = missions.create(scope="channel_content")
+
+    assert missions.has_event(mission_id, "mission.chatgpt_web_submission_attempted") is False
+    missions.record_event(
+        mission_id,
+        "mission.chatgpt_web_submission_attempted",
+        "reserved before visible browser send",
+    )
+    assert missions.has_event(mission_id, "mission.chatgpt_web_submission_attempted") is True
+    assert missions.has_event(mission_id, "mission.other_event") is False
+    with pytest.raises(MissionError, match="نوع رویداد مأموریت معتبر نیست"):
+        missions.record_event(mission_id, "eitaayar.send_started")
+    store.close()
