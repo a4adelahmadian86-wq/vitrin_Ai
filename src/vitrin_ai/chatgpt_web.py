@@ -159,7 +159,11 @@ return (() => {
       button.getAttribute('data-testid') || '',
       button.getAttribute('title') || ''
     ].join(' ');
-    return /stop-button|stop generating|توقف/i.test(label) && !button.disabled;
+    const rect = button.getBoundingClientRect();
+    const style = getComputedStyle(button);
+    return /stop-button|stop generating|توقف/i.test(label) &&
+      !button.disabled && rect.width > 0 && rect.height > 0 &&
+      style.display !== 'none' && style.visibility !== 'hidden';
   });
   return {count: messages.length, text, generating: stop};
 })();
@@ -220,13 +224,16 @@ class ChatGPTWebAutomation:
                 url = str(client.execute_script("return window.location.href;") or "")
                 self._validate_origin(url)
                 state = client.execute_script(CHATGPT_STATE_SCRIPT)
-                if isinstance(state, dict) and (
-                    state.get("composer_found") or state.get("login_required")
-                ):
+                if not isinstance(state, dict):
+                    last_error = ChatGPTPageUnsupported(
+                        "وضعیت صفحه ChatGPT ساختار قابل‌خواندن ندارد."
+                    )
+                elif state.get("composer_found") or state.get("login_required"):
                     return client, state
-                last_error = ChatGPTPageUnsupported(
-                    "صفحه ChatGPT بارگذاری شد، اما کادر گفت‌وگوی پشتیبانی‌شده پیدا نشد."
-                )
+                else:
+                    last_error = ChatGPTPageUnsupported(
+                        "صفحه ChatGPT بارگذاری شد، اما کادر گفت‌وگوی پشتیبانی‌شده پیدا نشد."
+                    )
             except ChatGPTWebError:
                 client.end_session()
                 raise
@@ -345,7 +352,7 @@ class ChatGPTWebAutomation:
                 else:
                     stable_polls = 0
                 previous_text = text
-                if stable_polls >= 2:
+                if stable_polls >= 3:
                     return text
             if progress_callback and self.monotonic() - last_progress >= 10.0:
                 progress_callback("ChatGPT هنوز در حال تولید پاسخ است؛ ویترین منتظر می‌ماند…")
