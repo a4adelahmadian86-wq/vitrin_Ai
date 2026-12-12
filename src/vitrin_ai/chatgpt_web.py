@@ -62,12 +62,14 @@ return (() => {
     /(log in|sign up|ورود|ثبت.?نام)/i.test(authText)
   );
   const assistants = [...document.querySelectorAll('[data-message-author-role="assistant"]')];
+  const users = [...document.querySelectorAll('[data-message-author-role="user"]')];
   return {
     url: location.href,
     ready: document.readyState,
     composer_found: !!composer,
     login_required: !!loginRequired,
-    assistant_count: assistants.length
+    assistant_count: assistants.length,
+    user_count: users.length
   };
 })();
 """
@@ -148,6 +150,17 @@ return (() => {
   if (!send) return {sent: false, reason: 'send-button-not-found'};
   send.click();
   return {sent: true};
+})();
+"""
+
+USER_MESSAGE_STATE_SCRIPT = r"""
+return (() => {
+  const messages = [...document.querySelectorAll('[data-message-author-role="user"]')];
+  const last = messages.length ? messages[messages.length - 1] : null;
+  return {
+    count: messages.length,
+    text: last ? (last.innerText || last.textContent || '').trim().slice(0, 250000) : ''
+  };
 })();
 """
 
@@ -338,7 +351,17 @@ class ChatGPTWebAutomation:
                     "دکمه ارسال ChatGPT پیدا نشد یا آماده نبود؛ متن ارسال نشد و در حافظه موقت باقی ماند."
                 )
             if progress_callback:
-                progress_callback("پرامپت به ChatGPT ارسال شد؛ منتظر تکمیل پاسخ هستیم…")
+                progress_callback("در حال تأیید ثبت دقیق پیام در گفت‌وگوی ChatGPT…")
+            self._wait_for_prompt_submission(
+                client,
+                prompt,
+                baseline=int(state.get("user_count") or 0),
+                cancel_event=cancel_event,
+                timeout=15.0,
+                poll_interval=0.25,
+            )
+            if progress_callback:
+                progress_callback("ثبت دقیق پرامپت تأیید شد؛ منتظر تکمیل پاسخ هستیم…")
             return self._wait_for_response(
                 client,
                 baseline,
@@ -349,6 +372,52 @@ class ChatGPTWebAutomation:
             )
         finally:
             client.end_session()
+
+    @staticmethod
+    def _normalize_message_text(value: str) -> str:
+        return " ".join(str(value or "").split())
+
+    def _wait_for_prompt_submission(
+        self,
+        client,
+        prompt: str,
+        *,
+        baseline: int,
+        cancel_event=None,
+        timeout: float,
+        poll_interval: float,
+    ) -> None:
+        """Require the exact submitted user message to appear before importing a reply."""
+        expected = self._normalize_message_text(prompt)
+        deadline = self.monotonic() + timeout
+        while self.monotonic() < deadline:
+            if cancel_event is not None and cancel_event.is_set():
+                try:
+                    client.execute_script(STOP_GENERATION_SCRIPT)
+                except (EitaaConnectionError, OSError, ValueError):
+                    pass
+                raise ChatGPTWebError("اجرای خودکار ChatGPT پس از ارسال به درخواست مالک متوقف شد.")
+            try:
+                state = client.execute_script(USER_MESSAGE_STATE_SCRIPT)
+            except (EitaaConnectionError, OSError, ValueError) as exc:
+                raise ChatGPTWebError(
+                    "پس از فشردن ارسال، ثبت پیام در صفحه ChatGPT قابل بررسی نبود؛ پاسخ وارد ویترین نشد."
+                ) from exc
+            if isinstance(state, dict):
+                count = int(state.get("count") or 0)
+                if count > baseline:
+                    actual = self._normalize_message_text(state.get("text") or "")
+                    if actual != expected:
+                        raise ChatGPTPageUnsupported(
+                            "پیام ثبت‌شده در ChatGPT با پرامپت مأموریت یکسان نیست؛ "
+                            "برای جلوگیری از واردکردن پاسخ نامرتبط، مأموریت متوقف شد."
+                        )
+                    return
+            self.sleep(max(0.1, poll_interval))
+        raise ChatGPTPageUnsupported(
+            "پس از فشردن ارسال، پیام دقیق مأموریت در گفت‌وگوی ChatGPT تأیید نشد؛ "
+            "هیچ پاسخی وارد ویترین نمی‌شود و پرامپت برای مسیر دستی در دسترس می‌ماند."
+        )
 
     def _wait_for_response(
         self,
