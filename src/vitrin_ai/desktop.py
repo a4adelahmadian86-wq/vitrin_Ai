@@ -4448,6 +4448,17 @@ class VitrinApp:
                 )
             self.operations.validate_content_claim_review(matching_drafts[0]["id"])
             token = self.eitaayar_token_store.load()
+            token_fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()
+            if token_fingerprint != self.store.get_setting("eitaayar_verified_token_sha256", "").strip():
+                raise EitaaYarError(
+                    "توکن پس از پیش‌آزمون تغییر کرده است؛ پیش از انتشار باید بررسی اتصال دوباره اجرا شود."
+                )
+            if self.store.get_setting("eitaayar_verified_revision", "").strip() != str(
+                self._eitaayar_verification_revision()
+            ):
+                raise EitaaYarError(
+                    "نسل تنظیمات اتصال پس از پیش‌آزمون تغییر کرده است؛ انتشار مسدود شد."
+                )
             # Persist the one-shot marker before starting network I/O. If the
             # process stops or the result becomes ambiguous, this approval can
             # never trigger an automatic duplicate send.
