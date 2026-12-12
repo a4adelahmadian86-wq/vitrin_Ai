@@ -41,7 +41,7 @@ Last reconciled: 2026-12-12.
 
 1. Open Settings → AI → «اتصال Firefox». Confirm the selected Firefox profile is the existing default profile unless the owner explicitly chose another.
 2. Select «اتصال و بررسی حساب ChatGPT». Vitrin should open the selected existing Firefox profile and verify the visible ChatGPT composer. If sign-in is required, complete it yourself in Firefox and repeat the check.
-3. On the first «شروع» action, Vitrin should show a clear one-time consent dialog before opening Firefox for public research. Accepting it stores consent and starts visible ChatGPT automation; declining it must leave the manual clipboard/import workflow active. The same setting remains available under AI settings.
+3. On the first «شروع» action, Vitrin should show a clear one-time consent dialog before automatic ChatGPT Web submission. Accepting it stores consent and starts visible ChatGPT automation in the selected Firefox profile. Declining it must move directly to the manual clipboard/import workflow without opening Firefox for background research. The same setting remains available under AI settings.
 4. Start one harmless public-topic channel mission. Confirm the progress indicator starts, duplicate starts are disabled, and after consent the prompt is inserted and submitted in the visible ChatGPT page without manual Ctrl+V.
 5. Wait for the answer to finish. Confirm Vitrin imports only the new response for that mission, saves a draft in the content library, and shows a clear success status. Confirm no channel post is published.
 6. Start another harmless mission and use «توقف» before submission; verify no prompt is sent. If stopping after submission, verify the visible generation is stopped and no partial response is imported.
