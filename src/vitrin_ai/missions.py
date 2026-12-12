@@ -474,6 +474,30 @@ class MissionManager:
                 "ثبت امن تلاش یک‌باره انجام نشد؛ برای جلوگیری از ارسال تکراری، اجرای خودکار متوقف شد."
             ) from exc
 
+    def release_chatgpt_submission_attempt(self, mission_id: str) -> bool:
+        """Release only a known pre-submit reservation; never clear an ambiguous send marker."""
+        event_type = "mission.chatgpt_web_submission_attempted"
+        expected_detail = (
+            "Automatic visible ChatGPT submission attempt reserved before browser interaction."
+        )
+        if self.get(mission_id) is None:
+            raise MissionError("مأموریت برای آزادسازی رزرو ارسال پیدا نشد.")
+        try:
+            self.db.execute("BEGIN IMMEDIATE")
+            cursor = self.db.execute(
+                """DELETE FROM mission_events
+                   WHERE mission_id=? AND event_type=? AND detail=?""",
+                (mission_id, event_type, expected_detail),
+            )
+            self.db.commit()
+            return cursor.rowcount == 1
+        except Exception as exc:
+            if self.db.in_transaction:
+                self.db.rollback()
+            raise MissionError(
+                "آزادسازی امن رزرو ارسال ناموفق بود؛ برای جلوگیری از ارسال تکراری، اجرای خودکار دوباره فعال نشد."
+            ) from exc
+
     def record_event(self, mission_id: str, event_type: str, detail: str = "") -> None:
         if not event_type.startswith("mission.") or len(event_type) > 100:
             raise MissionError("نوع رویداد مأموریت معتبر نیست.")
