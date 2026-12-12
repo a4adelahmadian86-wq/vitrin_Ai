@@ -153,22 +153,22 @@ class GroqMissionExecutor:
         research_sources = self.missions.list_research_sources(mission_id) if mission["scope"] in research_scopes else []
         research_pages = self.missions.list_research_pages(mission_id) if mission["scope"] in research_scopes else []
         page_manifest = (
-            "\n\n## متن قابل‌مشاهده صفحات عمومی (ثبت مرور؛ صحت محتوا مستقل تأیید نشده)\n"
+            "\n\n## متن صفحه‌های عمومی ذخیره‌شده (صحت محتوا مستقل تأیید نشده)\n"
             + "\n\n".join(
                 f"- عنوان: {item['title']}\n  URL: {item['url']}\n  عبارت: {item['query']}\n"
                 f"  زمان مشاهده: {item['collected_at']}\n  سطح: متن قابل‌مشاهده؛ تأییدنشده\n"
                 f"  متن صفحه: {item['visible_text']}" for item in research_pages
             ) if research_pages else
-            "\n\n## متن صفحات عمومی\nهیچ متن کامل صفحه عمومی از Firefox ثبت نشده است."
+            "\n\n## متن صفحات عمومی\nبرای این مأموریت متن کامل صفحه عمومی ذخیره نشده است."
         )
         research_manifest = (
-            "\n\n## منابع عمومی قابل‌مشاهده که به S02 داده می‌شوند\n"
+            "\n\n## سرنخ‌های جست‌وجوی عمومی ثبت‌شده که به S02 داده می‌شوند\n"
             + "\n\n".join(
                 f"- عنوان: {item['title']}\n  URL: {item['url']}\n  عبارت: {item['query']}\n"
                 f"  زمان مشاهده: {item['collected_at']}\n  سطح: سرنخ جست‌وجو؛ تأییدنشده\n"
                 f"  متن قابل‌مشاهده: {item['snippet']}" for item in research_sources
             ) if research_sources else
-            "\n\n## منابع زنده\nهیچ منبع عمومی از Firefox به این مأموریت متصل نشده است."
+            "\n\n## سرنخ‌های عمومی\nهیچ سرنخ عمومی از جست‌وجوی HTTPS محدودشده برای این مأموریت ثبت نشده است."
         )
         return (
             "این مجوز فقط برای اجرای چندمرحله‌ای همین مأموریت با سرویس Groq است. "
@@ -179,7 +179,7 @@ class GroqMissionExecutor:
             "هیچ پیام، انتشار، تماس، خرید، پرداخت یا تعهد بیرونی انجام نده؛ فقط خروجی "
             "داخلی و پیش‌نویس تولید کن. هر مرحله جداگانه ذخیره می‌شود و اجرای ناموفق "
             "از همان مرحله قابل ادامه است. منابع، وب‌سایت‌ها و داده‌های زنده فقط وقتی "
-            "قابل ادعا هستند که صریحاً در ورودی یا منابع ثبت‌شده Firefox موجود باشند؛ "
+            "قابل ادعا هستند که صریحاً در ورودی یا منابع عمومی ثبت‌شده همین مأموریت موجود باشند؛ "
             "snippetها سرنخ تأییدنشده‌اند و ساختن منبع یا آمار ممنوع است.\n\n"
             f"# مأموریت: {mission['title']}\n"
             f"حوزه: {scope_label}\n"
