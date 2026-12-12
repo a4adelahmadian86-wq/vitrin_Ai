@@ -29,7 +29,7 @@ from .chatgpt_web import (
 from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAPISecretStore, PRIMARY_MODEL, FAST_MODEL, EVALUATION_ONLY_MODELS
 from .missions import MissionManager, MissionError, MISSION_SCOPES, SUPPORTED_MISSION_SCOPES
 from .mission_executor import GroqMissionExecutor, MissionExecutionError
-from .research import ResearchError, build_channel_research_queries, collect_market_research, collect_market_pages, persist_research_results
+from .research import ResearchError, build_channel_research_queries, collect_market_research_pinned, persist_research_results
 from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectionError, EitaaPageError)
 from .eitaa_public import (PublicEitaaChannelReader, PublicChannelError, build_public_post_inspiration_brief)
 from .channel_analytics import (
@@ -853,12 +853,9 @@ class VitrinApp:
 
 
     def _collect_public_research_before_approval(self, mission_id: str, *, for_groq: bool = True) -> None:
-        """Collect visible public search snippets off the UI thread before consent preview."""
+        """Collect public search snippets through a DNS-pinned, no-redirect HTTPS client."""
         if mission_id in self._research_running:
             return
-        # Resolve the first-run consent before opening Firefox for research. Otherwise
-        # the owner sees a browser window and a delay before learning why no prompt
-        # was submitted to ChatGPT.
         if not for_groq and getattr(self, "ai_provider_id", DEFAULT_AI_PROVIDER) == DEFAULT_AI_PROVIDER:
             if not self._confirm_chatgpt_web_auto_send_for_first_run(mission_id):
                 # Declining automatic submission means no background browser
@@ -868,41 +865,21 @@ class VitrinApp:
                 return
         self._research_running.add(mission_id)
         self.mission_status.configure(
-            text="در حال آماده‌سازی Firefox با نمایه انتخاب‌شده و گردآوری منابع عمومی مرتبط با موضوع و مخاطب کانال؛ هنوز داده‌ای به هوش مصنوعی ارسال نشده است…"
+            text="در حال دریافت سرنخ‌های عمومی با اتصال HTTPS محدودشده؛ بدون بازکردن صفحات نتیجه در Firefox…"
         )
 
         def worker():
             sources = []
             pages = []
             error = None
-            browser_open_failed = False
             try:
-                if not self.browser.open_public_research():
-                    browser_open_failed = True
-                    raise ResearchError(self.browser.last_error or "Firefox با نمایه انتخاب‌شده باز نشد.")
                 mission = self.missions.get(mission_id)
                 if mission is None:
                     raise ResearchError("مأموریت برای تحقیق عمومی پیدا نشد.")
                 queries = build_channel_research_queries(
                     self.operations.get_channel_profile(), scope=mission["scope"]
                 )
-                deadline = time.monotonic() + 20
-                last_error = None
-                while time.monotonic() < deadline:
-                    client = MarionetteClient(timeout=12.0)
-                    try:
-                        with client:
-                            sources = collect_market_research(client, queries=queries)
-                            pages = collect_market_pages(client, sources, limit=2)
-                        break
-                    except EitaaConnectionError as exc:
-                        last_error = exc
-                        time.sleep(1)
-                else:
-                    raise ResearchError(
-                        "اتصال کنترل‌شده Firefox برقرار نشد؛ "
-                        + (str(last_error) if last_error else "مهلت اتصال پایان یافت.")
-                    )
+                sources = collect_market_research_pinned(queries)
             except Exception as exc:
                 error = str(exc)
                 sources = []
@@ -916,33 +893,22 @@ class VitrinApp:
                     )
                     messagebox.showerror(
                         "ثبت منابع ناموفق بود",
-                        f"{save_error}\n\nبرای جلوگیری از ارسال منابع قدیمی یا ناقص به Groq، این مأموریت اجرا نشد.",
-                        parent=self.root,
-                    )
-                    return
-                if error and browser_open_failed:
-                    self.mission_status.configure(
-                        text="Firefox با نمایه انتخاب‌شده باز نشد؛ اتصال مرورگر را اصلاح کن و سپس مأموریت را دوباره شروع کن."
-                    )
-                    messagebox.showerror(
-                        "اتصال Firefox برقرار نشد",
-                        f"{error}\n\nبرای جلوگیری از بازشدن دوباره Firefox و خطای تکراری، مأموریت فعلاً اجرا نشد. "
-                        "اگر همین نمایه در Firefox باز است، همه پنجره‌های آن را ببند و دوباره تلاش کن.",
+                        f"{save_error}\\n\\nبرای جلوگیری از ارسال منابع قدیمی یا ناقص به هوش مصنوعی، این مأموریت اجرا نشد.",
                         parent=self.root,
                     )
                     return
                 if error:
                     self.mission_status.configure(
-                        text="تحقیق عمومی مرتبط با کانال کامل نشد؛ منابع قبلی پاک شدند و مدل باید کمبود شواهد را صریح اعلام کند."
+                        text="تحقیق عمومی امن در دسترس نیست؛ منابع قبلی پاک شدند و مدل باید کمبود شواهد را صریح اعلام کند."
                     )
                     messagebox.showwarning(
                         "تحقیق بازار در دسترس نیست",
-                        f"{error}\n\nمأموریت بدون منبع زنده و با اعلام صریح کمبود شواهد ادامه می‌یابد.",
+                        f"{error}\\n\\nمأموریت بدون منبع زنده و با اعلام صریح کمبود شواهد ادامه می‌یابد.",
                         parent=self.root,
                     )
                 else:
                     self.mission_status.configure(
-                        text=f"{count} سرنخ مرتبط و {len(pages)} متن صفحه عمومی ثبت شد؛ منابع به‌عنوان شواهد تأییدنشده به مسیر هوش مصنوعی داده می‌شوند."
+                        text=f"{count} سرنخ عمومی از جست‌وجوی HTTPS محدودشده ثبت شد؛ صفحات نتیجه و منابع بیرونی باز نشده‌اند."
                     )
                 if for_groq:
                     self.execute_selected_mission_with_groq(mission_id, _research_ready=True)
