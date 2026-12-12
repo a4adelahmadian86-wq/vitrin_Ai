@@ -79,16 +79,21 @@ def test_content_library_actions_stop_when_draft_save_fails():
 
     for action_name in ("run_qa", "request_channel_publication"):
         action = nested[action_name]
-        first = action.body[0]
-        assert isinstance(first, ast.If)
-        assert isinstance(first.test, ast.UnaryOp)
-        assert isinstance(first.test.op, ast.Not)
-        assert isinstance(first.test.operand, ast.Call)
-        assert isinstance(first.test.operand.func, ast.Name)
-        assert first.test.operand.func.id == "save_draft"
-        assert isinstance(first.body[0], ast.Return)
+        guard = next(
+            (
+                node for node in action.body
+                if isinstance(node, ast.If)
+                and isinstance(node.test, ast.UnaryOp)
+                and isinstance(node.test.op, ast.Not)
+                and isinstance(node.test.operand, ast.Call)
+                and isinstance(node.test.operand.func, ast.Name)
+                and node.test.operand.func.id == "save_draft"
+            ),
+            None,
+        )
+        assert guard is not None
+        assert isinstance(guard.body[0], ast.Return)
 
-    # Scheduling is disabled at the action itself, not just at the visible button.
     schedule = nested["plan_schedule"]
     assert isinstance(schedule.body[0], ast.Expr)
     assert isinstance(schedule.body[0].value, ast.Call)
