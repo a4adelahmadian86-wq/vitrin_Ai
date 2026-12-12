@@ -158,15 +158,23 @@ def test_approved_eitaayar_send_runs_in_background_with_atomic_one_shot_claim(mo
     assert notices == [("info", "پاسخ API ایتایار موفق بود")]
 
 
-def test_verified_owner_approved_publication_is_blocked_before_worker_or_network(monkeypatch):
+def test_missing_approval_record_is_blocked_before_worker_or_network(monkeypatch):
     notices = []
     workers = []
 
-    class Root:
-        pass
+    class Database:
+        def execute(self, *args, **kwargs):
+            return SimpleNamespace(fetchone=lambda: None)
+
+    class Store:
+        db = Database()
+        def list_approvals(self):
+            return []
 
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
-    app.root = Root()
+    app.root = None
+    app.store = Store()
+    app._publishing_approvals = set()
     monkeypatch.setattr(
         desktop.messagebox, "showerror",
         lambda *args, **kwargs: notices.append(args),
@@ -176,13 +184,11 @@ def test_verified_owner_approved_publication_is_blocked_before_worker_or_network
         lambda **kwargs: workers.append(kwargs),
     )
 
-    app._publish_approved_eitaayar("approval-verified")
+    app._publish_approved_eitaayar("approval-missing")
 
     assert workers == []
-    assert notices and notices[0][0] == "انتشار ایتایار غیرفعال است"
-
-
-def test_immediate_publication_is_blocked_even_after_diagnostic_verification(monkeypatch):
+    assert notices and notices[0][0] == "انتشار متوقف شد"
+def test_immediate_publication_is_blocked_when_diagnostic_token_fingerprint_is_stale(monkeypatch):
     item = {
         "id": "approval-unverified",
         "status": "approved",
@@ -232,7 +238,7 @@ def test_immediate_publication_is_blocked_even_after_diagnostic_verification(mon
 
     app._publish_approved_eitaayar(item["id"])
 
-    assert notices == ["انتشار ایتایار غیرفعال است"]
+    assert notices == ["انتشار متوقف شد"]
     assert app._publishing_approvals == set()
 
 
