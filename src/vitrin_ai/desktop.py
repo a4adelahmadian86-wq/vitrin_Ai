@@ -4426,6 +4426,11 @@ class VitrinApp:
         item = self.operations.get_content_calendar_item(schedule_id)
         if not item or item["status"] != "planned" or item["publication_state"] != "ready":
             return
+        if item.get("owner_approved") != 1:
+            self.mission_status.configure(
+                text="زمان‌بندی فاقد ثبت تأیید صریح مالک است؛ هیچ درخواست شبکه‌ای ارسال نشد."
+            )
+            return
         disabled_reason = (
             "انتشار زمان‌بندی‌شده در این نسخه غیرفعال است؛ هیچ درخواست شبکه‌ای ارسال نشد."
         )
