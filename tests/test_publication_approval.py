@@ -51,7 +51,7 @@ def test_disabled_eitaayar_approval_does_not_change_request_state(monkeypatch):
     assert publications == []
     assert item["status"] == "pending"
     assert window.destroyed is False
-    assert warnings == ["پیش‌آزمون کانال لازم است"]
+    assert warnings == ["انتشار ایتایار غیرفعال است"]
 
 
 def test_content_library_actions_stop_when_draft_save_fails():
