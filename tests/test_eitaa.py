@@ -261,44 +261,21 @@ def test_public_research_navigation_accepts_only_same_allowlisted_search_page():
     assert calls == [("WebDriver:Navigate", {"url": "https://html.duckduckgo.com/html/?q=public"})]
 
 
-def test_public_page_navigation_rejects_private_and_reserved_targets_before_navigation(monkeypatch):
+def test_generic_public_page_navigation_is_disabled_before_any_browser_request():
     client = MarionetteClient()
     calls = []
     client.command = lambda *args, **kwargs: calls.append(args)
-    with pytest.raises(ValueError, match="عمومی HTTPS"):
-        client.navigate_public_page("http://example.com/")
-    with pytest.raises(ValueError, match="رزروشده"):
-        client.navigate_public_page("https://127.0.0.1/")
-    with pytest.raises(ValueError, match="عمومی HTTPS"):
-        client.navigate_public_page("https://printer.internal/")
+
+    for url in (
+        "https://public.example.com/article",
+        "https://public.example.com/redirect",
+        "https://127.0.0.1/private",
+        "https://printer.internal/",
+    ):
+        with pytest.raises(ValueError, match="فعلاً غیرفعال"):
+            client.navigate_public_page(url)
+
     assert calls == []
-
-
-def test_public_page_navigation_rejects_dns_names_resolving_to_private_addresses(monkeypatch):
-    monkeypatch.setattr(
-        "vitrin_ai.eitaa.socket.getaddrinfo",
-        lambda *args, **kwargs: [(2, 1, 6, "", ("192.168.1.20", 443))],
-    )
-    client = MarionetteClient()
-    calls = []
-    client.command = lambda *args, **kwargs: calls.append(args)
-    with pytest.raises(ValueError, match="IP خصوصی"):
-        client.navigate_public_page("https://public-looking.example.com/article")
-    assert calls == []
-
-
-def test_public_page_navigation_checks_redirect_destination(monkeypatch):
-    monkeypatch.setattr(
-        "vitrin_ai.eitaa.socket.getaddrinfo",
-        lambda *args, **kwargs: [(2, 1, 6, "", ("93.184.216.34", 443))],
-    )
-    client = MarionetteClient()
-    calls = []
-    client.command = lambda *args, **kwargs: calls.append(args)
-    client.execute_script = lambda script: "https://127.0.0.1/private"
-    with pytest.raises(ValueError, match="IP خصوصی"):
-        client.navigate_public_page("https://public.example.com/article")
-    assert len(calls) == 1
 
 
 def test_eitaa_navigation_rejects_lookalike_and_userinfo_urls():
