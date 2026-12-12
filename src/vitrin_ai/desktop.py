@@ -1098,6 +1098,9 @@ class VitrinApp:
                 self.chatgpt_web_auto_send_var.set(False)
                 return
         self.store.set_setting("chatgpt_web_auto_send", "1" if enabled else "0")
+        if not enabled:
+            for cancel_event in getattr(self, "_chatgpt_cancel_events", {}).values():
+                cancel_event.set()
         if hasattr(self, "chatgpt_web_consent_status"):
             self.chatgpt_web_consent_status.configure(
                 text=(
@@ -4842,7 +4845,7 @@ class VitrinApp:
         self.chatgpt_web_consent_status.pack(anchor="e", fill="x", pady=(6, 0))
         ttk.Label(
             consent_panel,
-            text="این اجازه یک‌باره است و برای مراحل داخلی تکرار نمی‌شود. متن مأموریت، مشخصات کانال، شواهد عمومی و متن استخراج‌شده از مستندات انتخابی به ChatGPT ارسال می‌شود. ورود به حساب را خودت انجام می‌دهی؛ هیچ کوکی یا رمز عبوری خوانده نمی‌شود. داده خصوصی مشتری یا پیام خصوصی وارد این مسیر نمی‌شود. پاسخ فقط پیش‌نویس است و انتشار کانال همچنان تأیید نهایی تو را می‌خواهد. اگر رابط ChatGPT تغییر کند یا ارسال/دریافت قابل‌تأیید نباشد، ویترین متوقف می‌شود و ادعای موفقیت نمی‌کند.",
+            text="این اجازه یک‌باره است و برای مراحل داخلی تکرار نمی‌شود. متن مأموریت، مشخصات کانال، شواهد عمومی و متن استخراج‌شده از مستندات انتخابی به ChatGPT ارسال می‌شود. ورود به حساب را خودت انجام می‌دهی؛ هیچ کوکی یا رمز عبوری خوانده نمی‌شود. ویترین پیام خصوصی ایتا را نمی‌خواند؛ اما متن هر سندی که خودت پیوست می‌کنی ارسال می‌شود، پس اطلاعات محرمانه و شخصی را پیش از انتخاب حذف کن. پاسخ فقط پیش‌نویس است و انتشار کانال همچنان تأیید نهایی تو را می‌خواهد. اگر رابط ChatGPT تغییر کند یا ارسال/دریافت قابل‌تأیید نباشد، ویترین متوقف می‌شود و ادعای موفقیت نمی‌کند.",
             style="Muted.TLabel", justify="right", wraplength=950,
         ).pack(anchor="e", fill="x", pady=(6, 0))
         controls = ttk.Frame(self.ai_services_tab)
