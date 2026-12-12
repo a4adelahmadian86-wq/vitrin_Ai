@@ -203,14 +203,16 @@ def test_mission_event_can_durably_mark_chatgpt_submission_attempt_once(tmp_path
     missions = MissionManager(store)
     mission_id = missions.create(scope="channel_content")
 
-    assert missions.has_event(mission_id, "mission.chatgpt_web_submission_attempted") is False
-    missions.record_event(
-        mission_id,
-        "mission.chatgpt_web_submission_attempted",
-        "reserved before visible browser send",
-    )
-    assert missions.has_event(mission_id, "mission.chatgpt_web_submission_attempted") is True
+    other_store = Store(tmp_path / "vitrin.sqlite3")
+    other_missions = MissionManager(other_store)
+    event = "mission.chatgpt_web_submission_attempted"
+
+    assert missions.has_event(mission_id, event) is False
+    assert missions.claim_event(mission_id, event, "reserved before visible browser send") is True
+    assert other_missions.claim_event(mission_id, event, "second process attempt") is False
+    assert missions.has_event(mission_id, event) is True
     assert missions.has_event(mission_id, "mission.other_event") is False
     with pytest.raises(MissionError, match="نوع رویداد مأموریت معتبر نیست"):
-        missions.record_event(mission_id, "eitaayar.send_started")
+        missions.claim_event(mission_id, "eitaayar.send_started")
+    other_store.close()
     store.close()
