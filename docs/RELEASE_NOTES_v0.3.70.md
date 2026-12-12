@@ -1,0 +1,26 @@
+# Vitrin AI v0.3.70 — safety hardening candidate (not ready for owner testing)
+
+This is an engineering candidate based on the released v0.3.69 Preview. It is not a public release and must not be presented as ready for owner-machine acceptance until all repository checks, packaged startup checks, UI review and integration-path checks are complete.
+
+## Changes in this candidate
+
+- Makes approval transitions an atomic SQLite compare-and-swap. Exactly one caller can change a pending approval; the audit event is committed in the same transaction.
+- Adds a durable unique publication-claim table. A single approval can reserve at most one outbound attempt across independent database connections and application processes. Existing historical send-started events remain respected.
+- Disables generic external-page navigation in the owner's Firefox profile. A Python-side DNS check cannot constrain Firefox's separate DNS resolution, redirects, scripts or subresource requests. Public research currently remains limited to the allowlisted search page and its visible snippets until a request-enforcing network boundary is implemented.
+- Fails closed for EitaaYar publication. `getMe` plus observing a public Eitaa page does not prove that the API will resolve the outbound destination as a public channel before sending. The current documented method set has no demonstrated no-send channel-type preflight, so both text and file sends, including scheduled publication, are disabled. The transport implementation remains only as an explicitly private helper for isolated protocol regression tests; production callers use the disabled public methods.
+- Updates the approval and connection UI to explain why EitaaYar publication is disabled rather than implying that a public-page observation authorizes sending.
+
+## Verification required
+
+- Linux CI and full pytest suite.
+- Windows pytest suite.
+- PyInstaller one-file EXE build and packaged startup smoke test.
+- Review of the exact PR diff and all call sites for publication and browser navigation.
+- Further work on desktop interaction quality and the live ChatGPT Web flow. These repository checks cannot establish the owner's authenticated Firefox/ChatGPT DOM behavior or the actual feel of the UI.
+
+## Explicit non-goals
+
+- No private-message or customer-project workflow is re-enabled.
+- No live EitaaYar post is sent.
+- No unsafe generic web-page navigation is re-enabled.
+- No paid API or automatic billing path is added.
