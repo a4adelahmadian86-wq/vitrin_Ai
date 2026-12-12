@@ -3048,20 +3048,15 @@ class VitrinApp:
         return fingerprint == self.store.get_setting("eitaayar_verified_token_sha256", "").strip()
 
     def _require_verified_eitaayar_channel(self, channel: str) -> str:
-        """Require a current getMe + exact public-page check for the documented channel username."""
-        normalized = EitaaYarClient.validate_chat_id(channel)
-        configured = self.store.get_setting("eitaayar_channel_id", "")
-        if not configured:
-            raise EitaaYarError("ابتدا نام کاربری عمومی کانال را در تنظیمات ایتایار ثبت کن.")
-        configured = EitaaYarClient.validate_chat_id(configured)
-        if configured != normalized:
-            raise EitaaYarError("مقصد با کانال ذخیره‌شده در تنظیمات ایتایار یکسان نیست.")
-        if not self._eitaayar_verification_is_current(normalized):
-            raise EitaaYarError(
-                "بررسی اتصال ایتایار برای توکن و نام کاربری فعلی معتبر نیست؛ "
-                "ابتدا getMe و صفحه عمومی همین کانال را دوباره بررسی کن."
-            )
-        return normalized
+        """No-send identity checks are diagnostic only and never authorize outbound delivery."""
+        try:
+            EitaaYarClient.validate_chat_id(channel)
+        except EitaaYarError:
+            raise
+        raise EitaaYarError(
+            "انتشار ایتایار در این نسخه غیرفعال است؛ getMe و صفحه عمومی، نوع مقصد API را پیش از ارسال ثابت نمی‌کنند. "
+            "هیچ پیام یا فایلی ارسال نشد."
+        )
 
     def _refresh_eitaayar_channel_status(self):
         label = getattr(self, "channel_connection_status", None)
@@ -3076,16 +3071,13 @@ class VitrinApp:
             detail = "توکن ایتایار ذخیره شده؛ نام کاربری عمومی کانال را ثبت کن."
         elif self._eitaayar_verification_is_current(channel):
             detail = (
-                f"هویت بات و صفحه عمومی @{channel.lstrip('@')} با توکن فعلی تطبیق داده شده‌اند. "
-                "طبق مستند API، همین نام کاربری بدون @ مقصد chat_id است؛ بات باید در پنل ایتایار "
-                "برای همین کانال دسترسی انتشار داشته باشد. ارسال فقط پس از تأیید نهایی مالک انجام می‌شود؛ "
-                "زمان‌بندی خودکار غیرفعال است."
+                f"هویت بات و صفحه عمومی @{channel.lstrip('@')} با توکن فعلی تطبیق داده شده‌اند؛ این فقط بررسی تشخیصی است. "
+                "نوع مقصد API پیش از ارسال ثابت نمی‌شود؛ انتشار متن و فایل در این نسخه غیرفعال است."
             )
         else:
             detail = (
-                f"توکن و نام کاربری @{channel.lstrip('@')} ذخیره شده‌اند؛ برای فعال‌شدن تأیید انتشار، "
-                "بررسی اتصال getMe و صفحه عمومی همین نام کاربری را اجرا کن. بات باید در پنل ایتایار "
-                "برای همین کانال دسترسی انتشار داشته باشد."
+                f"توکن و نام کاربری @{channel.lstrip('@')} ذخیره شده‌اند؛ می‌توانی اتصال و صفحه عمومی را بررسی کنی، "
+                "اما انتشار در این نسخه غیرفعال است و بررسی اتصال مجوز ارسال ایجاد نمی‌کند."
             )
         label.configure(text=detail)
 
@@ -4304,13 +4296,8 @@ class VitrinApp:
             channel = str(item["destination"]).split(":", 1)[1]
             channel_preflight_ok = self._eitaayar_verification_is_current(channel)
             approval_note = (
-                "بررسی اتصال نشان داده است که هویت بات و صفحه عمومی با همین نام کاربری تطبیق دارند؛ "
-                "مستند ایتایار اجازه می‌دهد نام کاربری کانال بدون @ در chat_id استفاده شود. "
-                "با تأیید این پنجره فقط همین متن و رسانه به همین کانال ارسال می‌شود. "
-                "بات باید در پنل ایتایار برای این کانال دسترسی انتشار داشته باشد؛ زمان‌بندی خودکار غیرفعال است. "
-                if channel_preflight_ok else
-                "برای فعال‌شدن تأیید انتشار، ابتدا بررسی اتصال ایتایار با getMe و صفحه عمومی همین نام کاربری را اجرا کن. "
-                "مستند ایتایار نام کاربری کانال بدون @ را به‌عنوان chat_id می‌پذیرد؛ تا پیش از تطبیق اتصال، ارسال مسدود است. "
+                "این بررسی فقط هویت بات و وجود صفحه عمومی را نشان می‌دهد و نوع مقصد API را پیش از ارسال ثابت نمی‌کند. "
+                "انتشار ایتایار در این نسخه غیرفعال است؛ تأیید این پنجره هیچ پیام یا فایلی ارسال نخواهد کرد. "
             )
             if len(publication_drafts) == 1 and publication_drafts[0].get("claim_review_required") == 1:
                 approval_note += "کنترل ساختاری شواهد و خودبازبینی مدل انجام شده، اما خودبازبینی مستقل نیست. "
@@ -4341,24 +4328,17 @@ class VitrinApp:
         controls = ttk.Frame(body)
         controls.pack(fill="x", pady=(12, 0))
         approve_button = ttk.Button(
-            controls, text="تأیید و انتشار همین پست", style="Accent.TButton",
+            controls, text="تأیید انتشار (غیرفعال)", style="Accent.TButton",
             command=lambda: self._popup_decide(item["id"], "approved", window),
+            state="disabled",
         )
         approve_button.pack(side="right", padx=4)
         if str(item["destination"]).startswith("eitaayar:"):
-            channel = str(item["destination"]).split(":", 1)[1]
-            preflight_ok = self._eitaayar_verification_is_current(channel)
-            can_approve = preflight_ok and len(publication_drafts) == 1
-            approve_button.configure(
-                state="normal" if can_approve else "disabled",
-                text="تأیید و انتشار همین پست" if can_approve else "ابتدا بررسی اتصال",
-            )
-            if not preflight_ok:
-                ttk.Label(
-                    controls,
-                    text="انتشار پس از تطبیق getMe و صفحه عمومی همین نام کاربری و تأیید نهایی مالک فعال می‌شود؛ زمان‌بندی خودکار غیرفعال است.",
-                    style="Muted.TLabel", wraplength=480, justify="right",
-                ).pack(side="right", padx=8)
+            ttk.Label(
+                controls,
+                text="انتشار ایتایار تا ارائه روش مستند و بدون ارسال برای اثبات نوع کانال عمومی غیرفعال است.",
+                style="Muted.TLabel", wraplength=480, justify="right",
+            ).pack(side="right", padx=8)
         ttk.Button(controls, text="رد درخواست",
                    command=lambda: self._popup_decide(item["id"], "rejected", window)).pack(side="right", padx=4)
         ttk.Button(controls, text="ویرایش",
@@ -4376,6 +4356,14 @@ class VitrinApp:
                                    "این درخواست دیگر در وضعیت انتظار نیست.", parent=window)
             window.destroy()
             self.refresh()
+            return
+        if decision == "approved" and str(item["destination"]).startswith("eitaayar:"):
+            messagebox.showwarning(
+                "انتشار ایتایار غیرفعال است",
+                "در این نسخه هیچ پیام یا فایلی از طریق ایتایار ارسال نمی‌شود. "
+                "می‌توانی درخواست را رد کنی یا پیش‌نویس محلی را نگه داری.",
+                parent=window,
+            )
             return
         if decision == "approved" and str(item["destination"]).startswith("eitaayar:"):
             channel = str(item["destination"]).split(":", 1)[1]
@@ -4413,7 +4401,13 @@ class VitrinApp:
         self.refresh()
 
     def _publish_approved_eitaayar(self, approval_id: str):
-        if approval_id in self._publishing_approvals:
+        messagebox.showerror(
+            "انتشار ایتایار غیرفعال است",
+            "این نسخه هیچ پیام یا فایلی از طریق ایتایار ارسال نمی‌کند؛ بررسی getMe و صفحه عمومی "
+            "برای اثبات نوع مقصد API کافی نیست.",
+            parent=self.root,
+        )
+        return
             return
         self._publishing_approvals.add(approval_id)
         item = next(
