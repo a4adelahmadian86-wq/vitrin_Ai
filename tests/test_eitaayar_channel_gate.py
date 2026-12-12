@@ -182,6 +182,8 @@ def test_scheduled_publication_is_always_disabled_without_documented_no_send_pro
         app._require_verified_eitaayar_channel(requested)
     if configured == "other_channel":
         assert "یکسان نیست" in str(error.value)
+    elif configured == "my_channel ":
+        assert "نام کاربری عمومی" in str(error.value)
     else:
         assert "انتشار ایتایار در این نسخه غیرفعال است" in str(error.value)
 
