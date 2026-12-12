@@ -463,10 +463,16 @@ class MissionManager:
             )
             self.db.commit()
             return True
-        except Exception:
+        except MissionError:
             if self.db.in_transaction:
                 self.db.rollback()
             raise
+        except Exception as exc:
+            if self.db.in_transaction:
+                self.db.rollback()
+            raise MissionError(
+                "ثبت امن تلاش یک‌باره انجام نشد؛ برای جلوگیری از ارسال تکراری، اجرای خودکار متوقف شد."
+            ) from exc
 
     def record_event(self, mission_id: str, event_type: str, detail: str = "") -> None:
         if not event_type.startswith("mission.") or len(event_type) > 100:
