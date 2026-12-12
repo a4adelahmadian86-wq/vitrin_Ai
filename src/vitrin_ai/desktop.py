@@ -4782,9 +4782,9 @@ class VitrinApp:
             "مسیر اصلی هوش مصنوعی: ChatGPT Web با حساب رایگان شما در Firefox و نمایه ثابت Vitrin-AI. "
             "گفت‌وگوی متنی رایگان است؛ دسترسی مدل‌ها و ابزارها، سرعت و محدودیت‌ها ممکن است با ظرفیت و سیاست حساب تغییر کند. "
             "اگر محدودیت رایگان تمام شد، صبر کن تا بازنشانی شود؛ هیچ ارتقا، پرداخت یا گزینه پولی را فعال نکن.\n"
-            "ویترین ارسال یا استخراج خودکار پاسخ ChatGPT را انجام نمی‌دهد؛ این مسیر دستی است. "
+            "در حالت خودکارِ مجاز، ویترین پرامپت مأموریت را در صفحه قابل‌مشاهده ChatGPT وارد و ارسال می‌کند، پاسخ همان مأموریت را دریافت و به‌صورت پیش‌نویس ذخیره می‌کند. ورود به حساب همچنان با خودت است.\n"
             "مسیر API رایگان Groq جداگانه و تا تکمیل تأییدهای حریم خصوصی، ZDR، طرح رایگان و کلید محلی قفل می‌ماند. "
-            "آزمون دسترسی سایت فقط پاسخ صفحه را بررسی می‌کند و ورود حساب یا امکان ارسال پیام را تضمین نمی‌کند.\n"
+            "آزمون اتصال حساب، وجود کادر گفت‌وگو را بررسی می‌کند و تضمین سهمیه یا کیفیت پاسخ نیست.\n"
             "متن و فایل ارسالی به سرویس OpenAI می‌رود. اطلاعات محرمانه، پیام خصوصی مشتری، رمز یا داده مالی را بدون مجوز و بررسی تنظیمات حریم خصوصی وارد نکن."
         )
         ttk.Label(self.ai_services_tab, text=warning, justify="right", style="Muted.TLabel",
@@ -4800,7 +4800,7 @@ class VitrinApp:
         )
         self.ai_provider_combo.pack(side="right", padx=5)
         self.ai_provider_combo.bind("<<ComboboxSelected>>", self._save_ai_provider)
-        ttk.Button(selector, text="باز کردن سایت", command=self.open_selected_ai_provider,
+        ttk.Button(selector, text="اتصال و بررسی حساب ChatGPT", command=self.check_chatgpt_web_connection,
                    style="Accent.TButton").pack(side="right", padx=5)
         ttk.Button(selector, text="آزمون دسترسی همین اینترنت", command=self.probe_selected_ai_provider).pack(side="right", padx=5)
         self.ai_provider_info = ttk.Label(
@@ -4813,6 +4813,35 @@ class VitrinApp:
             style="Muted.TLabel", wraplength=980,
         )
         self.ai_status.pack(anchor="e", fill="x", pady=8)
+        consent_panel = ttk.LabelFrame(
+            self.ai_services_tab, text="اجرای خودکار مأموریت با ChatGPT Web", padding=12
+        )
+        consent_panel.pack(fill="x", pady=(8, 12))
+        self.chatgpt_web_auto_send_var = tk.BooleanVar(
+            value=self.store.get_setting("chatgpt_web_auto_send", "0") == "1"
+        )
+        ttk.Checkbutton(
+            consent_panel,
+            text="اجازه می‌دهم ویترین پرامپت مأموریت را در حساب ChatGPT من ارسال و پاسخ همان مأموریت را دریافت کند.",
+            variable=self.chatgpt_web_auto_send_var,
+            command=self._save_chatgpt_web_auto_send_consent,
+            style="Scope.TCheckbutton",
+        ).pack(anchor="e", fill="x")
+        self.chatgpt_web_consent_status = ttk.Label(
+            consent_panel,
+            text=(
+                "اجرای خودکار فعال است؛ هر مأموریت داخلی از حساب ChatGPT واردشده استفاده می‌کند."
+                if self.store.get_setting("chatgpt_web_auto_send", "0") == "1"
+                else "اجرای خودکار خاموش است؛ ارسال پرامپت و ثبت پاسخ به روش دستی انجام می‌شود."
+            ),
+            style="Muted.TLabel", justify="right", wraplength=950,
+        )
+        self.chatgpt_web_consent_status.pack(anchor="e", fill="x", pady=(6, 0))
+        ttk.Label(
+            consent_panel,
+            text="این اجازه یک‌باره است و برای مراحل داخلی تکرار نمی‌شود. متن مأموریت، مشخصات کانال، شواهد عمومی و متن استخراج‌شده از مستندات انتخابی به ChatGPT ارسال می‌شود. ورود به حساب را خودت انجام می‌دهی؛ هیچ کوکی یا رمز عبوری خوانده نمی‌شود. داده خصوصی مشتری یا پیام خصوصی وارد این مسیر نمی‌شود. پاسخ فقط پیش‌نویس است و انتشار کانال همچنان تأیید نهایی تو را می‌خواهد. اگر رابط ChatGPT تغییر کند یا ارسال/دریافت قابل‌تأیید نباشد، ویترین متوقف می‌شود و ادعای موفقیت نمی‌کند.",
+            style="Muted.TLabel", justify="right", wraplength=950,
+        ).pack(anchor="e", fill="x", pady=(6, 0))
         controls = ttk.Frame(self.ai_services_tab)
         controls.pack(anchor="e", pady=8)
         ttk.Button(controls, text="ثبت پاسخ مأموریت انتخاب‌شده",
@@ -5112,8 +5141,9 @@ class VitrinApp:
     def refresh_ai_status(self):
         if hasattr(self, "ai_status"):
             self.ai_status.configure(
-                text="مسیر فعلی: سرویس وب منتخب در Firefox؛ ارسال پرامپت و بازگرداندن پاسخ دستی است. "
-                     "آزمون دسترسی باید از شبکه واقعی داخل ایران و با VPN خاموش انجام شود."
+                text=("مسیر فعلی: ChatGPT Web در Firefox. پس از فعال‌کردن اجازه یک‌باره، "
+                      "ویترین می‌تواند پرامپت مأموریت را ارسال و پاسخ را به‌صورت پیش‌نویس وارد کند؛ "
+                      "در غیر این صورت مسیر دستی فعال است.")
             )
 
     def update_task_status(self, status: str):
