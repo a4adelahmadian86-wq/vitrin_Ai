@@ -60,7 +60,7 @@ def test_approved_eitaayar_send_fails_closed_before_creating_worker(monkeypatch)
 
     assert workers == []
     assert app._publishing_approvals == set()
-    assert notices and notices[0][0] == "انتشار متوقف شد"
+    assert notices and notices[0][0] == "انتشار ایتایار غیرفعال است"
     assert "بررسی اتصال ایتایار" in notices[0][1]
 
 
