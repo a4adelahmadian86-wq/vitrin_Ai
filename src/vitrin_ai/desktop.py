@@ -2845,21 +2845,29 @@ class VitrinApp:
                    style="Accent.TButton").pack(anchor="e", pady=(4, 4))
         controls = ttk.Frame(right)
         controls.pack(fill="x", pady=4)
-        ttk.Button(controls, text="کپی متن پست", command=copy_post_text).pack(side="right", padx=4)
-        ttk.Button(controls, text="QA دستی", command=run_qa).pack(side="right", padx=4)
-        ttk.Button(controls, text="تاریخچه نسخه‌ها", command=show_revision_history).pack(side="right", padx=4)
+        action_row = ttk.Frame(controls)
+        action_row.pack(fill="x", pady=(0, 4))
+        media_row = ttk.Frame(controls)
+        media_row.pack(fill="x", pady=(0, 4))
+        ttk.Button(action_row, text="کپی متن پست", command=copy_post_text).pack(side="right", padx=4)
+        ttk.Button(action_row, text="QA دستی", command=run_qa).pack(side="right", padx=4)
+        ttk.Button(action_row, text="تاریخچه نسخه‌ها", command=show_revision_history).pack(side="right", padx=4)
         ttk.Button(
-            controls, text="زمان‌بندی انتشار (موقتاً غیرفعال)",
-            command=plan_schedule, state="disabled",
+            action_row, text="ارسال ایتایار (غیرفعال)",
+            command=lambda: None, state="disabled",
+        ).pack(side="right", padx=4)
+        ttk.Button(media_row, text="افزودن رسانه", command=add_media).pack(side="right", padx=4)
+        ttk.Button(media_row, text="مشاهده رسانه انتخاب‌شده", command=preview_media).pack(side="right", padx=4)
+        ttk.Button(media_row, text="حذف رسانه", command=remove_media).pack(side="right", padx=4)
+        ttk.Button(
+            media_row, text="زمان‌بندی انتشار (غیرفعال)",
+            command=lambda: None, state="disabled",
         ).pack(side="right", padx=4)
         ttk.Label(
             controls,
-            text="در نسخه فعلی هیچ انتشار ایتایاری انجام نمی‌شود؛ تقویم و صف محتوا فقط برای برنامه‌ریزی و بازبینی محلی هستند.",
-            style="Muted.TLabel", wraplength=420, justify="right",
-        ).pack(side="left", padx=6)
-        ttk.Button(controls, text="افزودن رسانه", command=add_media).pack(side="right", padx=4)
-        ttk.Button(controls, text="مشاهده رسانه انتخاب‌شده", command=preview_media).pack(side="right", padx=4)
-        ttk.Button(controls, text="حذف رسانه", command=remove_media).pack(side="right", padx=4)
+            text="در نسخه فعلی هیچ انتشار ایتایاری یا زمان‌بندی خودکاری انجام نمی‌شود؛ تقویم و صف محتوا فقط برای برنامه‌ریزی و بازبینی محلی هستند.",
+            style="Muted.TLabel", wraplength=760, justify="right",
+        ).pack(anchor="e", fill="x", padx=6, pady=(2, 0))
 
         def request_channel_publication():
             if not save_draft():
@@ -2931,10 +2939,7 @@ class VitrinApp:
             if approval:
                 self._show_approval_popup(approval)
 
-        ttk.Button(
-            controls, text="ارسال ایتایار (غیرفعال)",
-            command=request_channel_publication, state="disabled",
-        ).pack(side="right", padx=4)
+        # The publication control is intentionally disabled in this candidate.
         tree.bind("<<TreeviewSelect>>", load_selected)
         refresh_tree()
 
