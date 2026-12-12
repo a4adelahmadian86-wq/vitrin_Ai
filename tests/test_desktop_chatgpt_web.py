@@ -662,3 +662,47 @@ def test_public_research_uses_pinned_https_without_opening_firefox(monkeypatch):
     assert dispatched == ["mission-pinned-research"]
     assert app._research_running == set()
     assert "Firefox" not in app.mission_status.text
+
+def test_browser_operation_lock_rejects_overlapping_sessions_without_waiting():
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._browser_automation_lock = threading.Lock()
+    app._browser_automation_lock.acquire()
+    called = []
+
+    try:
+        with pytest.raises(RuntimeError, match="Firefox هم‌اکنون"):
+            app._run_browser_exclusive(lambda: called.append("ran"))
+    finally:
+        app._browser_automation_lock.release()
+
+    assert called == []
+
+
+def test_browser_operation_lock_is_released_when_operation_raises():
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._browser_automation_lock = threading.Lock()
+
+    with pytest.raises(ValueError, match="test failure"):
+        app._run_browser_exclusive(lambda: (_ for _ in ()).throw(ValueError("test failure")))
+
+    assert app._browser_automation_lock.acquire(blocking=False)
+    app._browser_automation_lock.release()
+
+
+def test_manual_browser_open_reports_busy_state_without_touching_firefox():
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._browser_automation_lock = threading.Lock()
+    app._browser_automation_lock.acquire()
+    calls = []
+    app.browser = SimpleNamespace(
+        last_error="",
+        open=lambda url: calls.append(url) or True,
+    )
+
+    try:
+        assert app.open_browser("https://chatgpt.com", notify=False) is False
+    finally:
+        app._browser_automation_lock.release()
+
+    assert calls == []
+    assert "Firefox هم‌اکنون" in app.browser.last_error
