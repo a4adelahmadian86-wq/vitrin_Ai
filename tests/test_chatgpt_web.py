@@ -95,7 +95,7 @@ def test_run_submits_prompt_and_returns_only_new_stable_assistant_response(tmp_p
     assert browser.opened == ["https://chatgpt.com/"]
     fill_call = next(call for call in client.calls if len(call) > 1 and call[1] == FILL_PROMPT_SCRIPT)
     assert fill_call[2] == ["این متن مأموریت است"]
-    assert any(len(call) > 1 and len(call) > 1 and call[1] == SEND_PROMPT_SCRIPT for call in client.calls)
+    assert any(len(call) > 1 and call[1] == SEND_PROMPT_SCRIPT for call in client.calls)
     assert client.ended is True
 
 
@@ -112,7 +112,7 @@ def test_login_required_blocks_prompt_insertion_and_submission(tmp_path):
     with pytest.raises(ChatGPTLoginRequired):
         automation.run("mission prompt")
 
-    assert not any(len(call) > 1 and len(call) > 1 and call[1] in {FILL_PROMPT_SCRIPT, SEND_PROMPT_SCRIPT} for call in client.calls)
+    assert not any(len(call) > 1 and call[1] in {FILL_PROMPT_SCRIPT, SEND_PROMPT_SCRIPT} for call in client.calls)
     assert client.ended is True
 
 
@@ -134,7 +134,7 @@ def test_unsupported_composer_fails_closed_without_sending(tmp_path):
     with pytest.raises(ChatGPTPageUnsupported, match="هیچ ارسالی انجام نشد"):
         automation.run("mission prompt")
 
-    assert not any(call[1] == SEND_PROMPT_SCRIPT for call in client.calls)
+    assert not any(len(call) > 1 and call[1] == SEND_PROMPT_SCRIPT for call in client.calls)
     assert client.ended is True
 
 
@@ -156,7 +156,7 @@ def test_inspect_session_reports_logged_in_composer_without_sending(tmp_path):
 
     assert state["status"] == "ready"
     assert state["assistant_count"] == 0
-    assert not any(call[1] in {FILL_PROMPT_SCRIPT, SEND_PROMPT_SCRIPT} for call in client.calls)
+    assert not any(len(call) > 1 and call[1] in {FILL_PROMPT_SCRIPT, SEND_PROMPT_SCRIPT} for call in client.calls)
     assert client.ended is True
 
 
