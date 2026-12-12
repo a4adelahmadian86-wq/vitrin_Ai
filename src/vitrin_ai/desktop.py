@@ -601,7 +601,7 @@ class VitrinApp:
         ttk.Label(intro, text="امروز چه کاری انجام دهیم؟", style="Title.TLabel").pack(anchor="e")
         ttk.Label(
             intro,
-            text="ایده‌پردازی، تولید، بازبینی و آماده‌سازی محتوای کانال؛ تصمیم نهایی انتشار با توست.",
+            text="ایده‌پردازی، تحقیق، تولید و بازبینی محتوای کانال؛ انتشار ایتایار در این نسخه غیرفعال است.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         ).pack(anchor="e", pady=(4, 0))
 
@@ -2116,7 +2116,7 @@ class VitrinApp:
         )
         ttk.Label(
             window,
-            text="خروجی مأموریت‌ها پس از بررسی هش فایل به‌صورت پیش‌نویس محلی ذخیره می‌شود. ویرایش، تاریخچه نسخه و چک‌لیست QA ثبت می‌شود. پیش‌نویس‌های تولیدشده با هوش مصنوعی پس از کنترل خودکار شواهد به مرحله بازبینی نهایی مالک می‌رسند؛ نیازی به چک‌لیست دستی جداگانه نیست. پیش‌نویس‌های دستی همچنان به QA نیاز دارند. تأیید انتشار، تصمیم نهایی مالک است؛ برای اجرای زمان‌بندی، ویترین باید در موعد مقرر باز و آنلاین باشد.",
+            text="خروجی مأموریت‌ها پس از بررسی هش فایل به‌صورت پیش‌نویس محلی ذخیره می‌شود. ویرایش، تاریخچه نسخه و چک‌لیست QA ثبت می‌شود. پیش‌نویس‌های AI پس از کنترل خودکار شواهد برای بازبینی مالک آماده می‌شوند؛ پیش‌نویس‌های دستی همچنان به QA نیاز دارند. انتشار و زمان‌بندی ایتایار در این نسخه غیرفعال است و هیچ درخواست ارسال شبکه‌ای انجام نمی‌شود.",
             style="Muted.TLabel", justify="right", wraplength=1060,
         ).pack(anchor="e", padx=18, pady=(0, 12))
         body = ttk.Frame(window)
@@ -2939,7 +2939,7 @@ class VitrinApp:
         ttk.Label(channel_card, text="اتصال کانال ایتا", style="Section.TLabel").pack(anchor="e")
         ttk.Label(
             channel_card,
-            text="Firefox فقط برای ورود دستی و بررسی محدودِ سربرگ صفحه ایتا استفاده می‌شود. انتشار کانال مسیر جداگانه‌ای دارد: توکن ایتایار و شناسه دقیق کانال را در تنظیمات ثبت کن و آزمون امن getMe را اجرا کن. این آزمون هیچ پیامی نمی‌فرستد و مجوز انتشار در کانال را ثابت نمی‌کند؛ ارسال فقط پس از کنترل کیفیت و تأیید نهایی متن و مقصد انجام می‌شود.",
+            text="Firefox فقط برای ورود دستی و بررسی محدودِ سربرگ صفحه ایتا استفاده می‌شود. اتصال ایتایار در این نسخه فقط برای ذخیره امن توکن و بررسی getMe است؛ این بررسی نوع مقصد API را ثابت نمی‌کند. بنابراین انتشار متن، فایل و زمان‌بندی غیرفعال است و هیچ پیام آزمایشی یا واقعی ارسال نمی‌شود.",
             style="Muted.TLabel", justify="right", wraplength=900,
         ).pack(anchor="e", fill="x", pady=(6, 12))
         channel_actions = ttk.Frame(channel_card)
@@ -4194,7 +4194,7 @@ class VitrinApp:
         window.transient(self.root)
         body = ttk.Frame(window, padding=18)
         body.pack(fill="both", expand=True)
-        ttk.Label(body, text="درخواست تأیید انتشار در کانال", style="Title.TLabel").pack(anchor="e", pady=(0, 12))
+        ttk.Label(body, text="درخواست بررسی پیش‌نویس کانال", style="Title.TLabel").pack(anchor="e", pady=(0, 12))
         ttk.Label(body, text=f"مقصد دقیق: {item['destination']}", wraplength=700).pack(anchor="e", fill="x", pady=5)
         ttk.Label(body, text=f"شناسه درخواست: {item['id']}", style="Muted.TLabel").pack(anchor="e", pady=3)
         ttk.Label(body, text="متن کامل پست کانال:", style="Muted.TLabel").pack(anchor="e", pady=(12, 4))
