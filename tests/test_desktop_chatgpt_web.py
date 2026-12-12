@@ -260,8 +260,8 @@ def test_start_resumes_existing_web_mission_when_auto_consent_is_enabled():
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app._start_running = False
     app._chatgpt_web_running = set()
-    app._scope_by_label = {"مدیریت کانال": "channel_management"}
-    app.scope_choice = FakeVar("مدیریت کانال")
+    app._scope_by_label = {"محتوای کانال": "channel_content"}
+    app.scope_choice = FakeVar("محتوای کانال")
     app.start_button = SimpleNamespace(configure=lambda **kwargs: None)
     app.missions = SimpleNamespace(list_runs=lambda: [{
         "id": "waiting-mission",
@@ -348,33 +348,39 @@ def test_ai_settings_exposes_firefox_profile_controls_in_a_visible_tab():
 
 
 
-def test_research_firefox_launch_failure_stops_before_chatgpt_dispatch(monkeypatch):
+def test_public_research_uses_pinned_https_without_opening_firefox(monkeypatch):
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app._research_running = set()
     app.ai_provider_id = "other"
     app.mission_status = FakeLabel()
     app.browser = SimpleNamespace(
-        open_public_research=lambda: False,
-        last_error="selected Firefox profile is already running",
+        open_public_research=lambda *args, **kwargs: (_ for _ in ()).throw(
+            AssertionError("public research must not open Firefox")
+        )
     )
-    app.missions = SimpleNamespace()
+    app.missions = SimpleNamespace(
+        get=lambda mission_id: {"id": mission_id, "scope": "channel_content"}
+    )
+    app.operations = SimpleNamespace(get_channel_profile=lambda: {"channel_name": "ویترین"})
     app.root = SimpleNamespace(after=lambda delay, callback: callback())
-    app._dispatch_mission = lambda mission_id: (_ for _ in ()).throw(
-        AssertionError("ChatGPT must not be dispatched when Firefox cannot be opened")
-    )
-    app.execute_selected_mission_with_groq = lambda *args, **kwargs: (_ for _ in ()).throw(
-        AssertionError("Groq must not be dispatched when Firefox cannot be opened")
-    )
-    errors = []
-    monkeypatch.setattr(desktop, "persist_research_results", lambda *args: (0, None))
-    monkeypatch.setattr(desktop.threading, "Thread", lambda target, daemon: SimpleNamespace(start=target))
-    monkeypatch.setattr(
-        desktop.messagebox, "showerror",
-        lambda title, message, **kwargs: errors.append((title, message)),
-    )
+    dispatched = []
+    app._dispatch_mission = lambda mission_id: dispatched.append(mission_id)
+    app.execute_selected_mission_with_groq = lambda *args, **kwargs: None
 
-    app._collect_public_research_before_approval("mission-firefox-failure", for_groq=False)
+    monkeypatch.setattr(desktop, "collect_market_research_pinned", lambda queries: [])
+    monkeypatch.setattr(desktop, "persist_research_results", lambda *args: (0, ""))
 
-    assert errors and errors[0][0] == "اتصال Firefox برقرار نشد"
-    assert "همه پنجره‌های آن را ببند" in errors[0][1]
-    assert "Firefox با نمایه انتخاب‌شده باز نشد" in app.mission_status.text
+    class ImmediateThread:
+        def __init__(self, *, target, daemon):
+            self.target = target
+        def start(self):
+            self.target()
+
+    monkeypatch.setattr(desktop.threading, "Thread", ImmediateThread)
+    monkeypatch.setattr(desktop.messagebox, "showwarning", lambda *args, **kwargs: None)
+
+    app._collect_public_research_before_approval("mission-pinned-research", for_groq=False)
+
+    assert dispatched == ["mission-pinned-research"]
+    assert app._research_running == set()
+    assert "Firefox" not in app.mission_status.text
