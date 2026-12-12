@@ -1303,9 +1303,6 @@ class VitrinApp:
             return False
         try:
             prompt = self.web_handoff.prepare(mission_id, self.ai_provider_id)
-            self.root.clipboard_clear()
-            self.root.clipboard_append(prompt)
-            self.root.update()
         except Exception as exc:
             messagebox.showerror("آماده‌سازی هوش مصنوعی ناموفق بود", str(exc), parent=self.root)
             return False
@@ -1317,6 +1314,16 @@ class VitrinApp:
             self._start_chatgpt_web_execution(mission_id, prompt)
             return True
         if not self.open_browser(AI_WEB_PROVIDERS[self.ai_provider_id]["url"]):
+            return False
+        try:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(prompt)
+        except tk.TclError as exc:
+            messagebox.showerror(
+                "کپی پرامپت ناموفق بود",
+                f"صفحه باز شد، اما متن در حافظه موقت کپی نشد: {exc}",
+                parent=self.root,
+            )
             return False
         messagebox.showinfo(
             "پرامپت آماده است",

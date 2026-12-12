@@ -71,7 +71,7 @@ def test_dispatch_uses_visible_chatgpt_automation_when_one_time_consent_is_saved
     app._start_chatgpt_web_execution = lambda mission_id, value: started.append((mission_id, value))
 
     assert app._dispatch_mission("mission-1") is True
-    assert app.root.clipboard == prompt
+    assert not hasattr(app.root, "clipboard")
     assert started == [("mission-1", prompt)]
 
 

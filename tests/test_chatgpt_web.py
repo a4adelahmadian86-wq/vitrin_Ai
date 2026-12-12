@@ -220,3 +220,10 @@ def test_cancel_after_submission_requests_chatgpt_to_stop_generation(tmp_path):
 
     assert any(len(call) > 1 and call[1] == STOP_GENERATION_SCRIPT for call in client.calls)
     assert client.ended is True
+
+
+
+def test_send_button_script_requires_a_visible_enabled_control():
+    assert "getBoundingClientRect()" in SEND_PROMPT_SCRIPT
+    assert "getComputedStyle(button)" in SEND_PROMPT_SCRIPT
+    assert "aria-disabled" in SEND_PROMPT_SCRIPT
