@@ -1,7 +1,9 @@
-"""Visible, public web-search collection through the owner's isolated Firefox profile.
+"""Bounded public search through a DNS-pinned, no-redirect HTTPS connection.
 
-Search snippets are candidate leads, not verified evidence. No HTTP scraping,
-cookies, credentials, profile files, private messages, or attachments are read.
+Only the fixed DuckDuckGo HTML search endpoint is fetched. Search snippets are
+candidate leads, not verified evidence. Firefox is not used to navigate search
+results or arbitrary pages; cookies, credentials, browser profiles, private
+messages and attachments are never read by this module.
 """
 from __future__ import annotations
 
