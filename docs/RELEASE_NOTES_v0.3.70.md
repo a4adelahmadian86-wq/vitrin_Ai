@@ -10,7 +10,7 @@ This is an engineering candidate based on the released v0.3.69 Preview. It is no
 - Keeps the ChatGPT Web path separate from generic browsing: only official ChatGPT/OpenAI origins are allowed, and a redirect outside those origins is rejected. The official OpenAI authentication host is recognized as a sign-in-required page.
 - If the owner declines automatic ChatGPT submission, Vitrin no longer opens Firefox for a background research phase first; it moves directly to the clearly labeled manual prompt handoff.
 - Treats EitaaYar `getMe` and public-page checks as diagnostics only. Since no documented no-send API method proves destination type, all text/file sends are blocked in both public and internal transport methods before network I/O. The owner-approval publication button and handler are disabled, and old scheduled records are failed locally before token access.
-- Updates the approval and connection UI to explain the documented username-based destination check, the bot-permission prerequisite, and the requirement for final owner approval.
+- Updates the approval and connection UI to explain that getMe/public-page checks are diagnostic only and that outbound publication is disabled.
 
 ## Verification required
 
