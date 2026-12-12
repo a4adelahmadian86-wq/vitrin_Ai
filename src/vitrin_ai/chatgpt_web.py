@@ -216,7 +216,7 @@ class ChatGPTWebAutomation:
         parsed = urlsplit(url)
         if (
             parsed.scheme != "https"
-            or parsed.hostname not in {"chatgpt.com", "chat.openai.com"}
+            or parsed.hostname not in {"chatgpt.com", "chat.openai.com", "auth.openai.com"}
             or parsed.username is not None
             or parsed.password is not None
             or parsed.port not in {None, 443}
