@@ -7,7 +7,7 @@ from vitrin_ai import desktop
 
 
 @pytest.mark.parametrize("public_channel_found", [True, False])
-def test_eitaayar_connection_verifies_public_channel_before_enabling_publication(
+def test_eitaayar_connection_never_marks_publication_verified_from_getme_and_public_page(
     monkeypatch, public_channel_found
 ):
     settings = {}
@@ -76,12 +76,14 @@ def test_eitaayar_connection_verifies_public_channel_before_enabling_publication
 
     app.test_eitaayar_connection()
 
-    expected = "my_channel" if public_channel_found else ""
-    assert settings["eitaayar_verified_channel"] == expected
-    if public_channel_found:
-        assert settings["eitaayar_verified_revision"] == "1"
-        assert settings["eitaayar_verified_token_sha256"] == hashlib.sha256(b"local-token").hexdigest()
+    assert settings["eitaayar_verified_channel"] == ""
+    assert settings["eitaayar_verified_revision"] == ""
+    assert settings["eitaayar_verified_token_sha256"] == ""
     assert status
+    if public_channel_found:
+        assert "نوع chat پیش از ارسال قابل تأیید نیست" in status[-1]
+    else:
+        assert "صفحه عمومی کانال پیدا نشد" in status[-1]
 
 
 @pytest.mark.parametrize("channel_input", [" my_channel", "my_channel ", "\\tmy_channel", "@my_channel "])
@@ -182,11 +184,12 @@ def test_scheduled_publication_requires_matching_no_send_channel_verification(
         load=lambda: "local-token",
     )
 
+    with pytest.raises(EitaaYarError) as error:
+        app._require_verified_eitaayar_channel(requested)
     if should_pass:
-        assert app._require_verified_eitaayar_channel(requested) == "my_channel"
-    else:
-        with pytest.raises(EitaaYarError):
-            app._require_verified_eitaayar_channel(requested)
+        assert "انتشار ایتایار فعلاً غیرفعال است" in str(error.value)
+    elif configured == "other_channel":
+        assert "یکسان نیست" in str(error.value)
 
 
 
