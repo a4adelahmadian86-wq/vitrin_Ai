@@ -3301,13 +3301,15 @@ class VitrinApp:
             )
         elif not self._eitaayar_channel_attestation_is_current(channel):
             detail = (
-                f"اتصال و صفحه عمومی @{channel.lstrip('@')} بررسی شده‌اند؛ برای انتشار، تأیید مالک درباره ثبت همین کانال "
-                "در فهرست کانال‌های پنل ایتایار لازم است. هر پست همچنان تأیید نهایی جداگانه می‌خواهد."
+                f"اتصال و صفحه عمومی @{channel.lstrip('@')} فقط برای تشخیص بررسی شده‌اند؛ "
+                "تأیید مالک درباره ثبت همین کانال در پنل ایتایار ذخیره نشده است. "
+                "انتشار در این نسخه، حتی پس از تأیید مالک، غیرفعال می‌ماند."
             )
         else:
             detail = (
-                f"کانال عمومی @{channel.lstrip('@')} با توکن فعلی بررسی و توسط مالک در پنل ایتایار تأیید شده است. "
-                "هر متن یا فایل فقط پس از نمایش مقصد و تأیید نهایی همان پست ارسال می‌شود."
+                f"بررسی getMe، صفحه عمومی و تأیید مالک برای @{channel.lstrip('@')} ثبت شده‌اند؛ "
+                "این موارد فقط تشخیصی‌اند و مجوز انتشار ایجاد نمی‌کنند. "
+                "ارسال متن و فایل ایتایار در این نسخه غیرفعال است."
             )
         label.configure(text=detail)
 
@@ -4590,7 +4592,11 @@ class VitrinApp:
         if str(item["destination"]).startswith("eitaayar:") and not approval_ready:
             ttk.Label(
                 controls,
-                text="ابتدا اتصال و تأیید مقصد کانال را در تنظیمات تکمیل کن.",
+                text=(
+                    "انتشار در این نسخه غیرفعال است؛ هیچ پیام یا فایلی ارسال نمی‌شود."
+                    if not EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED else
+                    "ابتدا اتصال و تأیید مقصد کانال را در تنظیمات تکمیل کن."
+                ),
                 style="Muted.TLabel", wraplength=480, justify="right",
             ).pack(side="right", padx=8)
         ttk.Button(controls, text="رد درخواست",
