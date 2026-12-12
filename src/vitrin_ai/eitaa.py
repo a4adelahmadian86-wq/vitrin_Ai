@@ -1,9 +1,9 @@
-"""Owner-supervised Eitaa Web inbox primitives over the installed Firefox.
+"""Legacy Eitaa Web DOM and connection primitives over the installed Firefox.
 
-This module never reads browser profile files, cookies, passwords or tokens.
-It only inspects the currently visible DOM in a Firefox session explicitly
-started with Marionette enabled. Eitaa's live DOM selectors must be validated
-against the owner's current Eitaa Web version before enabling ingestion.
+The current channel-content workflow uses only controlled page diagnostics and
+public-channel reading. Private inbox/message-ingestion helpers remain for
+backward compatibility but are not exposed or invoked by the active product
+scope. No browser profile files, cookies, passwords or tokens are read.
 """
 from __future__ import annotations
 
@@ -86,6 +86,26 @@ def _is_public_research_url(raw_url: str) -> bool:
         return False
 
 
+def _is_official_ai_provider_url(raw_url: str) -> bool:
+    """Accept only the exact official ChatGPT/OpenAI web origins."""
+    if not isinstance(raw_url, str) or not raw_url or len(raw_url) > 2048:
+        return False
+    try:
+        parsed = urlparse(raw_url)
+        return (
+            parsed.scheme.lower() == "https"
+            and parsed.hostname is not None
+            and parsed.hostname.lower().rstrip(".") in {
+                "chatgpt.com", "chat.openai.com", "auth.openai.com"
+            }
+            and parsed.port in (None, 443)
+            and parsed.username is None
+            and parsed.password is None
+        )
+    except ValueError:
+        return False
+
+
 def _is_official_eitaa_url(raw_url: str) -> bool:
     """Accept only the exact HTTPS origin used by Eitaa Web."""
     if not isinstance(raw_url, str) or not raw_url or len(raw_url) > 2048:
@@ -153,7 +173,7 @@ class MarionetteClient:
             self.close()
             raise EitaaConnectionError(
                 "به کنترل‌گر داخلی Firefox متصل نشدیم. Firefox باید با قابلیت Marionette "
-                "و فقط با نمایه Vitrin-AI اجرا شده باشد."
+                "و نمایه انتخاب‌شده در تنظیمات ویترین اجرا شده باشد."
             ) from exc
         if not isinstance(greeting, dict) or greeting.get("applicationType") != "gecko":
             self.close()
@@ -236,24 +256,40 @@ class MarionetteClient:
             raise ValueError("Vitrin فقط اجازه بازکردن دامنه رسمی وب ایتا را دارد.")
         self.command("WebDriver:Navigate", {"url": url})
 
-    def navigate_public_research(self, url: str) -> None:
-        """Navigate only to the allowlisted public search UI and reject off-site redirects."""
-        if not _is_public_research_url(url):
-            raise ValueError("مرور عمومی فقط از صفحه جست‌وجوی مجاز DuckDuckGo امکان‌پذیر است.")
+    def navigate_ai_provider(self, url: str) -> None:
+        """Navigate only within official ChatGPT/OpenAI web origins."""
+        if not _is_official_ai_provider_url(url):
+            raise ValueError("Vitrin فقط اجازه بازکردن دامنه رسمی ChatGPT را دارد.")
         self.command("WebDriver:Navigate", {"url": url})
         current = self.execute_script("return window.location.href;")
-        if not _is_public_research_url(str(current or "")):
+        if not _is_official_ai_provider_url(str(current or "")):
             raise ValueError(
-                "صفحه جست‌وجوی عمومی پس از هدایت از دامنه یا مسیر مجاز خارج شد؛ "
-                "برای جلوگیری از خواندن صفحه ناخواسته، تحقیق متوقف شد."
+                "صفحه ChatGPT پس از هدایت از دامنه رسمی خارج شد؛ برای جلوگیری از ارسال متن، عملیات متوقف شد."
             )
 
+    def navigate_public_research(self, url: str) -> None:
+        """Fail closed: Firefox is not used for public web research.
+
+        Search is performed by research.py using a DNS-pinned HTTPS connection
+        that rejects redirects and never loads scripts or subresources.
+        """
+        raise ValueError(
+            "تحقیق عمومی از Firefox غیرفعال است؛ از اتصال HTTPS محدودشده و بدون تغییرمسیر استفاده می‌شود."
+        )
+
     def navigate_public_page(self, url: str) -> None:
-        """Navigate only to a public HTTPS host; validate both target and final redirect."""
-        _validate_public_page_url(url)
-        self.command("WebDriver:Navigate", {"url": url})
-        current = self.execute_script("return window.location.href;")
-        _validate_public_page_url(str(current or ""))
+        """Fail closed: arbitrary web pages are not opened in the owner's Firefox profile.
+
+        A pre-navigation DNS check cannot constrain Firefox's independent DNS
+        resolution, redirects, scripts or subresource requests. Until a
+        request-enforcing network proxy is implemented, public search snippets
+        may be used but arbitrary result pages are not navigated.
+        """
+        raise ValueError(
+            "بازکردن صفحات عمومی دلخواه در Firefox فعلاً غیرفعال است؛ "
+            "بررسی اولیه DNS جلوی تغییرمسیر یا درخواست‌های داخلی صفحه را نمی‌گیرد. "
+            "در این نسخه فقط متن کوتاه نتایج جست‌وجوی مجاز استفاده می‌شود؛ صفحات نتیجه باز نمی‌شوند."
+        )
 
 
     def execute_script(self, script: str, args: list[Any] | None = None) -> Any:

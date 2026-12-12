@@ -67,6 +67,30 @@ def test_ensure_profile_creates_only_dedicated_vitrin_profile(tmp_path, monkeypa
     assert any(p.name == "default-release" for p in profile.refresh_profiles())
 
 
+def test_open_public_research_is_disabled_without_launching_firefox(tmp_path, monkeypatch):
+    from vitrin_ai import browser as browser_module
+    from vitrin_ai.browser import FirefoxProfile
+
+    monkeypatch.setattr(browser_module, "firefox_executable", lambda: tmp_path / "firefox.exe")
+    monkeypatch.setattr(
+        browser_module.subprocess, "Popen",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("Firefox must not open for research")),
+    )
+    browser = FirefoxProfile()
+    assert not browser.open_public_research("query")
+    assert "HTTPS محدودشده" in browser.last_error
+
+
+def test_open_rejects_arbitrary_public_pages(tmp_path, monkeypatch):
+    from vitrin_ai import browser as browser_module
+    from vitrin_ai.browser import FirefoxProfile
+
+    monkeypatch.setattr(browser_module, "firefox_executable", lambda: tmp_path / "firefox.exe")
+    profile = FirefoxProfile()
+    assert not profile.open("https://example.com/article")
+    assert "دامنه رسمی ChatGPT" in profile.last_error
+
+
 def test_open_rejects_non_http_url(tmp_path, monkeypatch):
     from vitrin_ai import browser as browser_module
     from vitrin_ai.browser import FirefoxProfile
@@ -74,7 +98,7 @@ def test_open_rejects_non_http_url(tmp_path, monkeypatch):
     monkeypatch.setattr(browser_module, "firefox_executable", lambda: tmp_path / "firefox.exe")
     profile = FirefoxProfile()
     assert not profile.open("javascript:alert(1)")
-    assert "نشانی" in profile.last_error
+    assert "دامنه رسمی ChatGPT" in profile.last_error
 
 
 def test_open_eitaa_automation_uses_only_dedicated_profile(tmp_path, monkeypatch):
@@ -130,7 +154,7 @@ def test_open_reuses_only_the_matching_marionette_profile(tmp_path, monkeypatch)
         def open_new_tab(self):
             calls.append("new_tab")
 
-        def navigate_public_page(self, url):
+        def navigate_ai_provider(self, url):
             calls.append(("navigate", url))
 
         def end_session(self):

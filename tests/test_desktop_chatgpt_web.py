@@ -3,6 +3,8 @@ from __future__ import annotations
 import threading
 from types import SimpleNamespace
 
+import pytest
+
 from vitrin_ai import desktop
 
 
@@ -42,7 +44,7 @@ class QueuedRoot:
         self.callback_ready = threading.Event()
 
     def clipboard_clear(self):
-        pass
+        self.clipboard = ""
 
     def clipboard_append(self, value):
         self.clipboard = value
@@ -53,6 +55,44 @@ class QueuedRoot:
     def after(self, delay, callback):
         self.callbacks.append(callback)
         self.callback_ready.set()
+
+
+class FakeButton:
+    def __init__(self):
+        self.state = ""
+
+    def configure(self, **kwargs):
+        self.state = kwargs.get("state", self.state)
+
+
+def test_background_research_keeps_start_disabled_and_progress_visible():
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._chatgpt_web_running = set()
+    app._research_running = {"mission-1"}
+    app._api_mission_running = set()
+    app._public_channel_read_running = False
+    app.mission_progress = FakeProgress()
+    app.start_button = FakeButton()
+    app.chatgpt_stop_button = FakeButton()
+
+    app._sync_mission_activity()
+
+    assert app.mission_progress.started is True
+    assert app.start_button.state == "disabled"
+    assert app.chatgpt_stop_button.state == "disabled"
+
+    app._research_running.clear()
+    app._sync_mission_activity()
+
+    assert app.mission_progress.started is False
+    assert app.start_button.state == "normal"
+
+    app._chatgpt_web_running.add("mission-2")
+    app._sync_mission_activity()
+
+    assert app.mission_progress.started is True
+    assert app.start_button.state == "disabled"
+    assert app.chatgpt_stop_button.state == "normal"
 
 
 def test_dispatch_uses_visible_chatgpt_automation_when_one_time_consent_is_saved():
@@ -75,6 +115,32 @@ def test_dispatch_uses_visible_chatgpt_automation_when_one_time_consent_is_saved
     assert started == [("mission-1", prompt)]
 
 
+def test_prior_automatic_submission_attempt_routes_to_manual_without_resending(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    prompt = "same mission prompt"
+    app._chatgpt_web_running = set()
+    app.missions = SimpleNamespace(
+        get=lambda mission_id: {"id": mission_id, "scope": "channel_content"},
+        has_event=lambda mission_id, event_type: True,
+        record_event=lambda *args: pytest.fail("must not record a second attempt"),
+    )
+    app.web_handoff = SimpleNamespace(prepare=lambda mission_id, provider: prompt)
+    app.root = QueuedRoot()
+    app.mission_tree = SimpleNamespace(exists=lambda mission_id: False)
+    app.ai_provider_id = "chatgpt"
+    app.open_browser = lambda url, **kwargs: True
+    app._confirm_chatgpt_web_auto_send_for_first_run = lambda mission_id: pytest.fail(
+        "prior ambiguous attempt must bypass automatic send confirmation"
+    )
+    messages = []
+    monkeypatch.setattr(desktop.messagebox, "showinfo", lambda *args, **kwargs: messages.append(args))
+
+    assert app._dispatch_mission("mission-retry") is True
+    assert app.root.clipboard == prompt
+    assert messages and "قبلاً ثبت شده است" in messages[0][1]
+    assert "دوباره نفرست" in messages[0][1]
+
+
 def test_dispatch_keeps_manual_handoff_when_auto_consent_is_disabled(monkeypatch):
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     prompt = "manual mission prompt"
@@ -87,7 +153,7 @@ def test_dispatch_keeps_manual_handoff_when_auto_consent_is_disabled(monkeypatch
     app.mission_tree = SimpleNamespace(exists=lambda mission_id: False)
     app._chatgpt_web_auto_send_enabled = lambda: False
     app.ai_provider_id = "chatgpt"
-    app.open_browser = lambda url: True
+    app.open_browser = lambda url, **kwargs: True
     messages = []
     monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *args, **kwargs: False)
     monkeypatch.setattr(desktop.messagebox, "showinfo", lambda *args, **kwargs: messages.append(args))
@@ -141,7 +207,7 @@ def test_declining_first_start_consent_keeps_the_manual_handoff(monkeypatch):
     app._chatgpt_web_auto_send_enabled = lambda: False
     app.ai_provider_id = "chatgpt"
     app.store = SimpleNamespace(set_setting=lambda *args: (_ for _ in ()).throw(AssertionError("consent must not persist")))
-    app.open_browser = lambda url: True
+    app.open_browser = lambda url, **kwargs: True
     monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *args, **kwargs: False)
     monkeypatch.setattr(desktop.messagebox, "showinfo", lambda *args, **kwargs: None)
 
@@ -160,6 +226,10 @@ def test_first_run_consent_is_requested_before_firefox_research_starts(monkeypat
     app.store = SimpleNamespace(set_setting=lambda key, value: events.append(("saved", key, value)))
     app.mission_status = FakeLabel()
     app._chatgpt_first_run_consent_decisions = {}
+    app.missions = SimpleNamespace(get=lambda mission_id: {"id": mission_id, "scope": "channel_content"})
+    app.operations = SimpleNamespace(get_channel_profile=lambda: {"channel_name": "ویترین"})
+    app._sync_mission_activity = lambda: None
+    monkeypatch.setattr(desktop, "build_channel_research_queries", lambda *args, **kwargs: ["query"])
 
     class DeferredThread:
         def __init__(self, *, target, name=None, daemon):
@@ -256,16 +326,142 @@ def test_chatgpt_response_is_imported_on_the_ui_owner_thread(monkeypatch):
 
 
 
+def test_known_pre_submit_failure_releases_attempt_and_copies_exact_prompt(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.root = QueuedRoot()
+    app.browser = object()
+    app._chatgpt_web_running = set()
+    app._chatgpt_cancel_events = {}
+    app._closing = False
+    app._set_chatgpt_busy = lambda busy: None
+    app.mission_status = FakeLabel()
+    app.refresh_missions = lambda: None
+    app.refresh = lambda: None
+    prompt = "the exact prepared prompt must remain available"
+    notices = []
+    released = []
+
+    def fail_run(*args, **kwargs):
+        raise desktop.ChatGPTSubmissionNotAttempted("ChatGPT composer selector changed before send")
+
+    app.missions = SimpleNamespace(
+        release_chatgpt_submission_attempt=lambda mission_id: released.append(mission_id) or True
+    )
+    monkeypatch.setattr(
+        desktop, "ChatGPTWebAutomation",
+        lambda browser: SimpleNamespace(run=fail_run),
+    )
+    monkeypatch.setattr(
+        desktop.messagebox, "showwarning",
+        lambda *args, **kwargs: notices.append((args, kwargs)),
+    )
+
+    app._start_chatgpt_web_execution("mission-dom-failure", prompt)
+
+    assert app.root.callback_ready.wait(timeout=5)
+    callback = app.root.callbacks.pop(0)
+    callback()
+
+    assert released == ["mission-dom-failure"]
+    assert app.root.clipboard == prompt
+    assert notices
+    assert "هیچ متنی به ChatGPT ارسال نشده است" in notices[0][0][1]
+    assert "دوباره با «شروع» اجرا کنی" in notices[0][0][1]
+    assert app._chatgpt_web_running == set()
+
+
+def test_chatgpt_worker_start_failure_releases_pre_submit_marker(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.root = SimpleNamespace(
+        clipboard_clear=lambda: None,
+        clipboard_append=lambda value: setattr(app.root, "clipboard", value),
+        clipboard="",
+    )
+    app._chatgpt_web_running = set()
+    app._chatgpt_cancel_events = {"mission-thread-failure": object()}
+    app._set_chatgpt_busy = lambda busy: None
+    app.mission_status = FakeLabel()
+    prompt = "prepared prompt for safe manual fallback"
+    released = []
+    notices = []
+
+    app.missions = SimpleNamespace(
+        release_chatgpt_submission_attempt=lambda mission_id: released.append(mission_id) or True
+    )
+
+    class BrokenThread:
+        def __init__(self, **kwargs):
+            pass
+        def start(self):
+            raise RuntimeError("thread unavailable")
+
+    monkeypatch.setattr(desktop.threading, "Thread", BrokenThread)
+    monkeypatch.setattr(
+        desktop.messagebox, "showwarning",
+        lambda *args, **kwargs: notices.append(args),
+    )
+
+    app._start_chatgpt_web_execution("mission-thread-failure", prompt)
+
+    assert released == ["mission-thread-failure"]
+    assert app.root.clipboard == prompt
+    assert "هیچ متنی ارسال نشد" in notices[0][1]
+    assert app._chatgpt_web_running == set()
+    assert app._chatgpt_cancel_events == {}
+
+
+def test_ambiguous_chatgpt_submission_keeps_one_shot_marker(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.root = QueuedRoot()
+    app.browser = object()
+    app._chatgpt_web_running = set()
+    app._chatgpt_cancel_events = {}
+    app._closing = False
+    app._set_chatgpt_busy = lambda busy: None
+    app.mission_status = FakeLabel()
+    app.refresh_missions = lambda: None
+    app.refresh = lambda: None
+    prompt = "the exact prepared prompt must remain available"
+    notices = []
+    released = []
+
+    def fail_run(*args, **kwargs):
+        raise desktop.ChatGPTPageUnsupported("Prompt was clicked but exact message confirmation timed out")
+
+    app.missions = SimpleNamespace(
+        release_chatgpt_submission_attempt=lambda mission_id: released.append(mission_id) or True
+    )
+    monkeypatch.setattr(
+        desktop, "ChatGPTWebAutomation",
+        lambda browser: SimpleNamespace(run=fail_run),
+    )
+    monkeypatch.setattr(
+        desktop.messagebox, "showwarning",
+        lambda *args, **kwargs: notices.append((args, kwargs)),
+    )
+
+    app._start_chatgpt_web_execution("mission-ambiguous", prompt)
+
+    assert app.root.callback_ready.wait(timeout=5)
+    callback = app.root.callbacks.pop(0)
+    callback()
+
+    assert released == []
+    assert notices
+    assert "پیش از هر ارسال مجدد، گفت‌وگوی ChatGPT را بررسی کن" in notices[0][0][1]
+    assert app.root.clipboard == prompt
+
+
 def test_start_resumes_existing_web_mission_when_auto_consent_is_enabled():
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app._start_running = False
     app._chatgpt_web_running = set()
-    app._scope_by_label = {"مدیریت کانال": "channel_management"}
-    app.scope_choice = FakeVar("مدیریت کانال")
+    app._scope_by_label = {"محتوای کانال": "channel_content"}
+    app.scope_choice = FakeVar("محتوای کانال")
     app.start_button = SimpleNamespace(configure=lambda **kwargs: None)
     app.missions = SimpleNamespace(list_runs=lambda: [{
         "id": "waiting-mission",
-        "scope": "channel_management",
+        "scope": "channel_content",
         "status": "waiting_for_web_response",
     }])
     app.mission_tree = SimpleNamespace(
@@ -282,6 +478,35 @@ def test_start_resumes_existing_web_mission_when_auto_consent_is_enabled():
     app.start_selected_mission()
 
     assert dispatched == ["waiting-mission"]
+    assert app._start_running is False
+
+
+def test_start_resumes_waiting_web_mission_in_manual_mode_too():
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._start_running = False
+    app._chatgpt_web_running = set()
+    app._scope_by_label = {"محتوای کانال": "channel_content"}
+    app.scope_choice = FakeVar("محتوای کانال")
+    app.start_button = SimpleNamespace(configure=lambda **kwargs: None)
+    app.missions = SimpleNamespace(list_runs=lambda: [{
+        "id": "waiting-manual-mission",
+        "scope": "channel_content",
+        "status": "waiting_for_web_response",
+    }])
+    app.mission_tree = SimpleNamespace(
+        exists=lambda mission_id: mission_id == "waiting-manual-mission",
+        selection_set=lambda mission_id: None,
+        focus=lambda mission_id: None,
+    )
+    app.refresh_missions = lambda: None
+    app.show_mission_detail = lambda: None
+    app._chatgpt_web_auto_send_enabled = lambda: False
+    dispatched = []
+    app._dispatch_mission = lambda mission_id: dispatched.append(mission_id) or True
+
+    app.start_selected_mission()
+
+    assert dispatched == ["waiting-manual-mission"]
     assert app._start_running is False
 
 
@@ -348,33 +573,190 @@ def test_ai_settings_exposes_firefox_profile_controls_in_a_visible_tab():
 
 
 
-def test_research_firefox_launch_failure_stops_before_chatgpt_dispatch(monkeypatch):
+def test_manual_handoff_copies_prompt_when_controlled_firefox_cannot_open(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._chatgpt_web_running = set()
+    app.ai_provider_id = "chatgpt"
+    app.missions = SimpleNamespace(
+        get=lambda mission_id: {"id": mission_id, "scope": "channel_content"},
+        has_event=lambda *args: False,
+    )
+    app.web_handoff = SimpleNamespace(prepare=lambda *args: "پرامپت دقیق مأموریت")
+    app.mission_tree = SimpleNamespace(exists=lambda mission_id: False)
+    app._confirm_chatgpt_web_auto_send_for_first_run = lambda mission_id: False
+    app.browser = SimpleNamespace(last_error="نمایه Firefox در حال استفاده است.")
+    app.mission_status = FakeLabel()
+    copied = []
+    notices = []
+
+    class ClipboardRoot:
+        def clipboard_clear(self):
+            copied.clear()
+        def clipboard_append(self, value):
+            copied.append(value)
+
+    app.root = ClipboardRoot()
+    app.open_browser = lambda url, **kwargs: False
+    monkeypatch.setattr(
+        desktop.messagebox, "showwarning",
+        lambda *args, **kwargs: notices.append(args),
+    )
+
+    result = app._dispatch_mission("mission-manual-fallback")
+
+    assert result is False
+    assert copied == ["پرامپت دقیق مأموریت"]
+    assert notices and notices[0][0] == "مسیر دستی ChatGPT آماده است"
+    assert "پرامپت مأموریت در حافظه موقت کپی شد" in notices[0][1]
+    assert "Firefox باز نشد" in app.mission_status.text
+
+
+def test_public_research_uses_pinned_https_without_opening_firefox(monkeypatch):
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app._research_running = set()
     app.ai_provider_id = "other"
     app.mission_status = FakeLabel()
     app.browser = SimpleNamespace(
-        open_public_research=lambda: False,
-        last_error="selected Firefox profile is already running",
+        open_public_research=lambda *args, **kwargs: (_ for _ in ()).throw(
+            AssertionError("public research must not open Firefox")
+        )
     )
-    app.missions = SimpleNamespace()
+    calls = []
+    app.missions = SimpleNamespace(
+        get=lambda mission_id: calls.append("mission-read") or {
+            "id": mission_id, "scope": "channel_content"
+        }
+    )
+    app.operations = SimpleNamespace(
+        get_channel_profile=lambda: calls.append("profile-read") or {"channel_name": "ویترین"}
+    )
     app.root = SimpleNamespace(after=lambda delay, callback: callback())
-    app._dispatch_mission = lambda mission_id: (_ for _ in ()).throw(
-        AssertionError("ChatGPT must not be dispatched when Firefox cannot be opened")
+    app._sync_mission_activity = lambda: None
+    dispatched = []
+    app._dispatch_mission = lambda mission_id: dispatched.append(mission_id)
+    app.execute_selected_mission_with_groq = lambda *args, **kwargs: None
+
+    def build_queries(profile, *, scope):
+        calls.append("queries-built")
+        return ["query-1"]
+
+    def collect(queries):
+        calls.append(("network-worker", tuple(queries)))
+        return []
+
+    monkeypatch.setattr(desktop, "build_channel_research_queries", build_queries)
+    monkeypatch.setattr(desktop, "collect_market_research_pinned", collect)
+    monkeypatch.setattr(desktop, "persist_research_results", lambda *args: (0, ""))
+
+    class ImmediateThread:
+        def __init__(self, *, target, daemon, **kwargs):
+            assert calls == ["mission-read", "profile-read", "queries-built"]
+            self.target = target
+        def start(self):
+            self.target()
+
+    monkeypatch.setattr(desktop.threading, "Thread", ImmediateThread)
+    monkeypatch.setattr(desktop.messagebox, "showwarning", lambda *args, **kwargs: None)
+
+    app._collect_public_research_before_approval("mission-pinned-research", for_groq=False)
+
+    assert ("network-worker", ("query-1",)) in calls
+    assert dispatched == ["mission-pinned-research"]
+    assert app._research_running == set()
+    assert "Firefox" not in app.mission_status.text
+
+def test_chatgpt_busy_firefox_lock_releases_proven_pre_submit_reservation(monkeypatch):
+    released = []
+    notices = []
+    busy_states = []
+
+    class Root:
+        clipboard = ""
+        def after(self, delay, callback):
+            callback()
+        def clipboard_clear(self):
+            self.clipboard = ""
+        def clipboard_append(self, value):
+            self.clipboard = value
+
+    class ImmediateThread:
+        def __init__(self, *, target, daemon, name=None):
+            self.target = target
+        def start(self):
+            self.target()
+
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.root = Root()
+    app._closing = False
+    app._chatgpt_web_running = set()
+    app._chatgpt_cancel_events = {}
+    app.mission_status = FakeLabel()
+    app.missions = SimpleNamespace(
+        release_chatgpt_submission_attempt=lambda mission_id: released.append(mission_id) or True
     )
-    app.execute_selected_mission_with_groq = lambda *args, **kwargs: (_ for _ in ()).throw(
-        AssertionError("Groq must not be dispatched when Firefox cannot be opened")
+    app._set_chatgpt_busy = lambda value: busy_states.append(value)
+    app.refresh_missions = lambda: None
+    app.refresh = lambda: None
+    app._run_browser_exclusive = lambda operation: (_ for _ in ()).throw(
+        desktop.BrowserAutomationBusyError("Firefox is busy")
     )
-    errors = []
-    monkeypatch.setattr(desktop, "persist_research_results", lambda *args: (0, None))
-    monkeypatch.setattr(desktop.threading, "Thread", lambda target, daemon: SimpleNamespace(start=target))
+
+    monkeypatch.setattr(desktop.threading, "Thread", ImmediateThread)
     monkeypatch.setattr(
-        desktop.messagebox, "showerror",
-        lambda title, message, **kwargs: errors.append((title, message)),
+        desktop.messagebox, "showwarning",
+        lambda *args, **kwargs: notices.append(args),
     )
 
-    app._collect_public_research_before_approval("mission-firefox-failure", for_groq=False)
+    app._start_chatgpt_web_execution("mission-locked", "پرامپت مأموریت")
 
-    assert errors and errors[0][0] == "اتصال Firefox برقرار نشد"
-    assert "همه پنجره‌های آن را ببند" in errors[0][1]
-    assert "Firefox با نمایه انتخاب‌شده باز نشد" in app.mission_status.text
+    assert released == ["mission-locked"]
+    assert app.root.clipboard == "پرامپت مأموریت"
+    assert app._chatgpt_web_running == set()
+    assert app._chatgpt_cancel_events == {}
+    assert busy_states == [True, False]
+    assert notices and notices[0][0] == "ارسال ChatGPT انجام نشد"
+
+
+def test_browser_operation_lock_rejects_overlapping_sessions_without_waiting():
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._browser_automation_lock = threading.Lock()
+    app._browser_automation_lock.acquire()
+    called = []
+
+    try:
+        with pytest.raises(RuntimeError, match="Firefox هم‌اکنون"):
+            app._run_browser_exclusive(lambda: called.append("ran"))
+    finally:
+        app._browser_automation_lock.release()
+
+    assert called == []
+
+
+def test_browser_operation_lock_is_released_when_operation_raises():
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._browser_automation_lock = threading.Lock()
+
+    with pytest.raises(ValueError, match="test failure"):
+        app._run_browser_exclusive(lambda: (_ for _ in ()).throw(ValueError("test failure")))
+
+    assert app._browser_automation_lock.acquire(blocking=False)
+    app._browser_automation_lock.release()
+
+
+def test_manual_browser_open_reports_busy_state_without_touching_firefox():
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._browser_automation_lock = threading.Lock()
+    app._browser_automation_lock.acquire()
+    calls = []
+    app.browser = SimpleNamespace(
+        last_error="",
+        open=lambda url: calls.append(url) or True,
+    )
+
+    try:
+        assert app.open_browser("https://chatgpt.com", notify=False) is False
+    finally:
+        app._browser_automation_lock.release()
+
+    assert calls == []
+    assert "Firefox هم‌اکنون" in app.browser.last_error

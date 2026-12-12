@@ -24,12 +24,12 @@ from .operations import BusinessOperations, OperationsError
 from .web_handoff import WebAIHandoff, WebAIHandoffError
 from .chatgpt_web import (
     ChatGPTWebAutomation, ChatGPTLoginRequired, ChatGPTPageUnsupported,
-    ChatGPTResponseTimeout, ChatGPTWebError,
+    ChatGPTResponseTimeout, ChatGPTSubmissionNotAttempted, ChatGPTWebError,
 )
 from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAPISecretStore, PRIMARY_MODEL, FAST_MODEL, EVALUATION_ONLY_MODELS
 from .missions import MissionManager, MissionError, MISSION_SCOPES, SUPPORTED_MISSION_SCOPES
 from .mission_executor import GroqMissionExecutor, MissionExecutionError
-from .research import ResearchError, build_channel_research_queries, collect_market_research, collect_market_pages, persist_research_results
+from .research import ResearchError, build_channel_research_queries, collect_market_research_pinned, persist_research_results
 from .eitaa import (MarionetteClient, inspect_eitaa_channel_page, EitaaConnectionError, EitaaPageError)
 from .eitaa_public import (PublicEitaaChannelReader, PublicChannelError, build_public_post_inspiration_brief)
 from .channel_analytics import (
@@ -421,6 +421,10 @@ MUTED = "#64748B"
 BORDER = "#DCE4EF"
 
 
+class BrowserAutomationBusyError(RuntimeError):
+    """Raised when another workflow currently owns the shared Firefox session."""
+
+
 class VitrinApp:
     def __init__(self, root: tk.Tk):
         self.root = root
@@ -464,6 +468,11 @@ class VitrinApp:
                 f"پایگاه داده از نسخه انتخاب‌شده بازیابی شد.\nنسخه خراب حفظ‌شده: {preserved.name}",
                 parent=self.root,
             )
+        # Remove stale publication-authorization markers left by older previews.
+        # This build uses separate diagnostic-only markers and never authorizes sends.
+        self.store.set_setting("eitaayar_verified_channel", "")
+        self.store.set_setting("eitaayar_verified_revision", "")
+        self.store.set_setting("eitaayar_verified_token_sha256", "")
         self.backup_scheduler = BackupScheduler(self.store, app_data_dir() / "backups")
         self._backup_error_shown = False
         self.workflow = WorkflowEngine(self.store)
@@ -480,6 +489,9 @@ class VitrinApp:
             self.w02_imported_count = 0
             self.w02_import_error = str(exc)
         self.browser = FirefoxProfile.from_store(self.store)
+        # ChatGPT Web and Eitaa Web share one Firefox profile/Marionette bridge.
+        # Serialize complete browser sessions so workers cannot race tabs.
+        self._browser_automation_lock = threading.Lock()
         self._notified_pending = set()
         self._active_approval_popup = None
         self.web_handoff = WebAIHandoff(self.store, app_data_dir() / "deliveries")
@@ -513,6 +525,22 @@ class VitrinApp:
         self.root.after(1000, self._poll_pending_approvals)
         self.root.after(5000, self._scheduled_backup_tick)
         self.root.after(5000, self._poll_due_content_publications)
+
+    def _run_browser_exclusive(self, operation):
+        """Run one complete Firefox operation without concurrent tab/session races."""
+        lock = getattr(self, "_browser_automation_lock", None)
+        if lock is None:
+            lock = threading.Lock()
+            self._browser_automation_lock = lock
+        if not lock.acquire(blocking=False):
+            raise BrowserAutomationBusyError(
+                "Firefox هم‌اکنون در مأموریت دیگری استفاده می‌شود. "
+                "پس از پایان آن عملیات دوباره تلاش کن."
+            )
+        try:
+            return operation()
+        finally:
+            lock.release()
 
     def _style(self):
         style = ttk.Style()
@@ -601,7 +629,7 @@ class VitrinApp:
         ttk.Label(intro, text="امروز چه کاری انجام دهیم؟", style="Title.TLabel").pack(anchor="e")
         ttk.Label(
             intro,
-            text="ایده‌پردازی، تولید، بازبینی و آماده‌سازی محتوای کانال؛ تصمیم نهایی انتشار با توست.",
+            text="ایده‌پردازی، تحقیق، تولید و بازبینی محتوای کانال؛ در این نسخه انتشار ایتایار غیرفعال است و خروجی‌ها پیش‌نویس محلی می‌مانند.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         ).pack(anchor="e", pady=(4, 0))
 
@@ -636,10 +664,6 @@ class VitrinApp:
         )
         self.start_button.pack(side="right")
         ttk.Button(
-            scope_row, text="شروع چرخه کامل محتوا",
-            command=self.start_content_cycle, style="Accent.TButton",
-        ).pack(side="right", padx=6)
-        ttk.Button(
             scope_row, text="مشخصات کانال",
             command=self.open_channel_profile,
         ).pack(side="right", padx=6)
@@ -659,15 +683,15 @@ class VitrinApp:
         ttk.Label(create, text="۱. تولید و آماده‌سازی محتوا", style="PanelSection.TLabel").pack(anchor="e")
         ttk.Label(create, text="ایده‌پردازی، نگارش پست، کپشن، عنوان، هشتگ و نسخه‌های مختلف محتوا.",
                   style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e", fill="x", pady=(8, 4))
-        ttk.Label(create, text="خروجی تا پیش از تأیید شما پیش‌نویس باقی می‌ماند.",
+        ttk.Label(create, text="همه خروجی‌ها ابتدا به‌صورت پیش‌نویس محلی ذخیره می‌شوند.",
                   style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e")
 
         calendar = ttk.Frame(actions, style="Panel.TFrame", padding=16)
         calendar.grid(row=0, column=1, sticky="nsew", padx=6)
-        ttk.Label(calendar, text="۲. تقویم و برنامه انتشار", style="PanelSection.TLabel").pack(anchor="e")
-        ttk.Label(calendar, text="پیشنهاد موضوعات روزانه و هفتگی، زمان‌بندی پیشنهادی و صف محتوای آماده.",
+        ttk.Label(calendar, text="۲. تقویم محتوایی محلی", style="PanelSection.TLabel").pack(anchor="e")
+        ttk.Label(calendar, text="تقویم محتوایی محلی، پیشنهاد موضوعات روزانه و هفتگی و صف پیش‌نویس‌های آماده.",
                   style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e", fill="x", pady=(8, 4))
-        ttk.Label(calendar, text="انتشار بیرونی فقط پس از اتصال واقعی و تأیید دقیق فعال می‌شود.",
+        ttk.Label(calendar, text="زمان‌بندی و انتشار ایتایار در این نسخه موقتاً غیرفعال است.",
                   style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e")
 
         growth = ttk.Frame(actions, style="Panel.TFrame", padding=16)
@@ -680,22 +704,22 @@ class VitrinApp:
 
         connect_panel = ttk.Frame(self.home, style="Panel.TFrame", padding=16)
         connect_panel.pack(fill="x", pady=(0, 12))
-        ttk.Label(connect_panel, text="اتصال واقعی به کانال ایتا", style="PanelSection.TLabel").pack(anchor="e")
+        ttk.Label(connect_panel, text="اتصال مرورگر به ایتا (ورود دستی)", style="PanelSection.TLabel").pack(anchor="e")
         ttk.Label(
             connect_panel,
-            text="این دکمه Firefox نصب‌شده را با نمایه انتخاب‌شده اجرا می‌کند. به‌صورت پیش‌فرض از نمایه پیش‌فرض فعلی Firefox استفاده می‌شود تا نشست واردشده حساب‌ها حفظ شود؛ در صورت تمایل می‌توانی نمایه دیگری انتخاب کنی. ورود به ایتا دستی است و ویترین فقط وضعیت صفحه و عنوان کانال را بررسی می‌کند؛ پیام خصوصی یا متن پیام‌ها خوانده نمی‌شود.",
+            text="این دکمه فقط Firefox را با نمایه انتخاب‌شده باز می‌کند تا خودت وارد ایتا شوی؛ بازشدن مرورگر به‌تنهایی محتوایی تولید یا منتشر نمی‌کند. برای دریافت پست‌های عمومی از دکمه «خواندن پست‌های عمومی» و برای شروع تولید محتوا از دکمه «شروع» بالای صفحه استفاده کن. ویترین فقط وضعیت صفحه و عنوان کانال را بررسی می‌کند؛ پیام خصوصی یا متن پیام‌ها خوانده نمی‌شود.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         ).pack(anchor="e", fill="x", pady=(5, 10))
         connect_actions = ttk.Frame(connect_panel, style="Panel.TFrame")
         connect_actions.pack(fill="x")
         self.home_eitaa_connect_button = ttk.Button(
-            connect_actions, text="اتصال امن به ایتا",
+            connect_actions, text="باز کردن ایتا وب",
             command=self.start_eitaa_automation, style="Accent.TButton",
         )
         self.home_eitaa_connect_button.pack(side="right", padx=4)
         self._eitaa_connect_buttons.append(self.home_eitaa_connect_button)
         ttk.Button(
-            connect_actions, text="بررسی اتصال و کانال",
+            connect_actions, text="بررسی وضعیت صفحه",
             command=self.verify_eitaa_channel_connection,
         ).pack(side="right", padx=4)
         ttk.Button(
@@ -793,6 +817,13 @@ class VitrinApp:
         if self._start_running:
             return
         scope = self._scope_by_label.get(self.scope_choice.get(), "channel_management")
+        if scope == "channel_management":
+            self.start_button.configure(state="disabled")
+            try:
+                self.start_content_cycle()
+            finally:
+                self._sync_mission_activity()
+            return
         self._start_running = True
         self.start_button.configure(state="disabled")
         try:
@@ -820,9 +851,10 @@ class VitrinApp:
                     if self._chatgpt_web_auto_send_enabled():
                         self._dispatch_mission(mission_id)
                     else:
-                        self.mission_status.configure(
-                            text="این حوزه از قبل مأموریتی در انتظار پاسخ ChatGPT دارد؛ همان مورد انتخاب شد. برای ادامه، حالت خودکار را فعال کن یا پاسخ را دستی ثبت کن."
-                        )
+                        # Re-enter the normal dispatcher so manual mode opens the
+                        # official ChatGPT page and copies the exact prompt instead
+                        # of leaving a waiting mission with no visible next action.
+                        self._dispatch_mission(mission_id)
                 return
 
             try:
@@ -845,62 +877,52 @@ class VitrinApp:
                 self._collect_public_research_before_approval(mission_id, for_groq=False)
         finally:
             self._start_running = False
-            if not self._chatgpt_web_running:
-                self.start_button.configure(state="normal")
+            self._sync_mission_activity()
 
 
     def _collect_public_research_before_approval(self, mission_id: str, *, for_groq: bool = True) -> None:
-        """Collect visible public search snippets off the UI thread before consent preview."""
+        """Collect public search snippets through a DNS-pinned, no-redirect HTTPS client."""
         if mission_id in self._research_running:
             return
-        # Resolve the first-run consent before opening Firefox for research. Otherwise
-        # the owner sees a browser window and a delay before learning why no prompt
-        # was submitted to ChatGPT.
         if not for_groq and getattr(self, "ai_provider_id", DEFAULT_AI_PROVIDER) == DEFAULT_AI_PROVIDER:
-            self._confirm_chatgpt_web_auto_send_for_first_run(mission_id)
+            if not self._confirm_chatgpt_web_auto_send_for_first_run(mission_id):
+                # Declining automatic submission means no background browser
+                # research either; move directly to the clearly labeled manual
+                # ChatGPT handoff instead of opening Firefox without explanation.
+                self._dispatch_mission(mission_id)
+                return
+        try:
+            mission = self.missions.get(mission_id)
+            if mission is None:
+                raise ResearchError("مأموریت برای تحقیق عمومی پیدا نشد.")
+            # Read SQLite-backed mission/profile data on Tk's owner thread.
+            # The worker below receives only immutable query strings.
+            queries = build_channel_research_queries(
+                self.operations.get_channel_profile(), scope=mission["scope"]
+            )
+        except Exception as exc:
+            self.mission_status.configure(text=f"آماده‌سازی تحقیق عمومی ناموفق بود: {exc}")
+            messagebox.showerror("آماده‌سازی تحقیق ناموفق بود", str(exc), parent=self.root)
+            return
         self._research_running.add(mission_id)
+        self._sync_mission_activity()
         self.mission_status.configure(
-            text="در حال آماده‌سازی Firefox با نمایه انتخاب‌شده و گردآوری منابع عمومی مرتبط با موضوع و مخاطب کانال؛ هنوز داده‌ای به هوش مصنوعی ارسال نشده است…"
+            text="در حال دریافت سرنخ‌های عمومی با اتصال HTTPS محدودشده؛ بدون بازکردن صفحات نتیجه در Firefox…"
         )
 
         def worker():
             sources = []
             pages = []
             error = None
-            browser_open_failed = False
             try:
-                if not self.browser.open_public_research():
-                    browser_open_failed = True
-                    raise ResearchError(self.browser.last_error or "Firefox با نمایه انتخاب‌شده باز نشد.")
-                mission = self.missions.get(mission_id)
-                if mission is None:
-                    raise ResearchError("مأموریت برای تحقیق عمومی پیدا نشد.")
-                queries = build_channel_research_queries(
-                    self.operations.get_channel_profile(), scope=mission["scope"]
-                )
-                deadline = time.monotonic() + 20
-                last_error = None
-                while time.monotonic() < deadline:
-                    client = MarionetteClient(timeout=12.0)
-                    try:
-                        with client:
-                            sources = collect_market_research(client, queries=queries)
-                            pages = collect_market_pages(client, sources, limit=2)
-                        break
-                    except EitaaConnectionError as exc:
-                        last_error = exc
-                        time.sleep(1)
-                else:
-                    raise ResearchError(
-                        "اتصال کنترل‌شده Firefox برقرار نشد؛ "
-                        + (str(last_error) if last_error else "مهلت اتصال پایان یافت.")
-                    )
+                sources = collect_market_research_pinned(queries)
             except Exception as exc:
                 error = str(exc)
                 sources = []
 
             def finish_collection():
                 self._research_running.discard(mission_id)
+                self._sync_mission_activity()
                 count, save_error = persist_research_results(self.missions, mission_id, sources, pages)
                 if save_error:
                     self.mission_status.configure(
@@ -908,33 +930,22 @@ class VitrinApp:
                     )
                     messagebox.showerror(
                         "ثبت منابع ناموفق بود",
-                        f"{save_error}\n\nبرای جلوگیری از ارسال منابع قدیمی یا ناقص به Groq، این مأموریت اجرا نشد.",
-                        parent=self.root,
-                    )
-                    return
-                if error and browser_open_failed:
-                    self.mission_status.configure(
-                        text="Firefox با نمایه انتخاب‌شده باز نشد؛ اتصال مرورگر را اصلاح کن و سپس مأموریت را دوباره شروع کن."
-                    )
-                    messagebox.showerror(
-                        "اتصال Firefox برقرار نشد",
-                        f"{error}\n\nبرای جلوگیری از بازشدن دوباره Firefox و خطای تکراری، مأموریت فعلاً اجرا نشد. "
-                        "اگر همین نمایه در Firefox باز است، همه پنجره‌های آن را ببند و دوباره تلاش کن.",
+                        f"{save_error}\\n\\nبرای جلوگیری از ارسال منابع قدیمی یا ناقص به هوش مصنوعی، این مأموریت اجرا نشد.",
                         parent=self.root,
                     )
                     return
                 if error:
                     self.mission_status.configure(
-                        text="تحقیق عمومی مرتبط با کانال کامل نشد؛ منابع قبلی پاک شدند و مدل باید کمبود شواهد را صریح اعلام کند."
+                        text="تحقیق عمومی امن در دسترس نیست؛ منابع قبلی پاک شدند و مدل باید کمبود شواهد را صریح اعلام کند."
                     )
                     messagebox.showwarning(
                         "تحقیق بازار در دسترس نیست",
-                        f"{error}\n\nمأموریت بدون منبع زنده و با اعلام صریح کمبود شواهد ادامه می‌یابد.",
+                        f"{error}\\n\\nمأموریت بدون منبع زنده و با اعلام صریح کمبود شواهد ادامه می‌یابد.",
                         parent=self.root,
                     )
                 else:
                     self.mission_status.configure(
-                        text=f"{count} سرنخ مرتبط و {len(pages)} متن صفحه عمومی ثبت شد؛ منابع به‌عنوان شواهد تأییدنشده به مسیر هوش مصنوعی داده می‌شوند."
+                        text=f"{count} سرنخ عمومی از جست‌وجوی HTTPS محدودشده ثبت شد؛ صفحات نتیجه و منابع بیرونی باز نشده‌اند."
                     )
                 if for_groq:
                     self.execute_selected_mission_with_groq(mission_id, _research_ready=True)
@@ -945,8 +956,31 @@ class VitrinApp:
                 self.root.after(0, finish_collection)
             except tk.TclError:
                 self._research_running.discard(mission_id)
+                self._sync_mission_activity()
 
-        threading.Thread(target=worker, daemon=True).start()
+        try:
+            threading.Thread(
+                target=worker, name=f"Vitrin-Public-Research-{mission_id[:8]}", daemon=True
+            ).start()
+        except RuntimeError as exc:
+            self._research_running.discard(mission_id)
+            self._sync_mission_activity()
+            self.mission_status.configure(text=f"شروع تحقیق عمومی ناموفق بود: {exc}")
+            messagebox.showerror("شروع تحقیق ناموفق بود", str(exc), parent=self.root)
+
+    def _open_worker_groq_provider(self):
+        """Create a worker-owned SQLite connection for background Groq work."""
+        worker_store = Store(self.store.path)
+        try:
+            worker_provider = GroqAIProvider(
+                worker_store,
+                WindowsDPAPISecretStore(self.groq_ai.secret_store.path),
+                timeout=getattr(self.groq_ai, "timeout", 90.0),
+            )
+        except Exception:
+            worker_store.close()
+            raise
+        return worker_store, worker_provider
 
     def execute_selected_mission_with_groq(self, mission_id: str | None = None, _research_ready: bool = False):
         selected = self.mission_tree.selection()
@@ -988,10 +1022,20 @@ class VitrinApp:
         # ask for a second approval; only outward channel publication has an
         # item-specific owner approval gate.
         self._api_mission_running.add(mission_id)
+        self._sync_mission_activity()
         self.mission_status.configure(text="مجوزهای سرویس قبلاً ثبت شده‌اند؛ اجرای مراحل داخلی مأموریت آغاز شد…")
 
+        output_root = self.mission_executor.output_root
+
         def worker():
+            worker_store = None
             try:
+                worker_store, worker_provider = self._open_worker_groq_provider()
+                worker_missions = MissionManager(worker_store)
+                worker_executor = GroqMissionExecutor(
+                    worker_missions, worker_provider, output_root
+                )
+
                 def report_stage(index, total, title, status):
                     labels = {
                         "running": "در حال اجرا",
@@ -1004,7 +1048,7 @@ class VitrinApp:
                     except tk.TclError:
                         pass
 
-                result = self.mission_executor.execute(
+                result = worker_executor.execute(
                     mission_id,
                     approved_scope_sha256=manifest_digest,
                     progress_callback=report_stage,
@@ -1013,9 +1057,16 @@ class VitrinApp:
             except Exception as exc:
                 result = None
                 error = str(exc)
+            finally:
+                if worker_store is not None:
+                    try:
+                        worker_store.close()
+                    except Exception:
+                        pass
 
             def finish():
                 self._api_mission_running.discard(mission_id)
+                self._sync_mission_activity()
                 self.refresh_missions()
                 self.refresh()
                 if error:
@@ -1042,7 +1093,15 @@ class VitrinApp:
             except tk.TclError:
                 pass
 
-        threading.Thread(target=worker, daemon=True).start()
+        try:
+            threading.Thread(
+                target=worker, name=f"Vitrin-Groq-Mission-{mission_id[:8]}", daemon=True
+            ).start()
+        except RuntimeError as exc:
+            self._api_mission_running.discard(mission_id)
+            self._sync_mission_activity()
+            self.mission_status.configure(text=f"شروع اجرای Groq ناموفق بود: {exc}")
+            messagebox.showerror("شروع اجرای مأموریت ناموفق بود", str(exc), parent=self.root)
 
     def request_mission_revision(self):
         selected = self.mission_tree.selection()
@@ -1109,7 +1168,7 @@ class VitrinApp:
                 "به حساب ChatGPT واردشده در Firefox ارسال می‌کند و پاسخ همان مأموریت را می‌خواند.\n\n"
                 "رمز، کوکی یا اطلاعات ورود مرورگر خوانده نمی‌شود. ویترین پیام خصوصی ایتا را نمی‌خواند؛ "
                 "اما متن هر سندی که خودت به مأموریت پیوست می‌کنی ارسال می‌شود. پیش از انتخاب، اطلاعات محرمانه و شخصی را حذف کن. "
-                "پاسخ فقط پیش‌نویس است؛ انتشار کانال همچنان تأیید نهایی تو را می‌خواهد.\n\n"
+                "پاسخ فقط پیش‌نویس محلی است؛ انتشار به‌صورت جداگانه و فقط با تأیید نهایی مالک انجام می‌شود.\n\n"
                 "این اجازه برای مأموریت‌های بعدی ذخیره شود؟",
                 parent=self.root,
             )
@@ -1129,25 +1188,38 @@ class VitrinApp:
                 )
             )
 
-    def _set_chatgpt_busy(self, busy: bool) -> None:
+    def _sync_mission_activity(self) -> None:
+        """Keep the main action and progress indicator in sync with all background work."""
+        active = any((
+            bool(getattr(self, "_chatgpt_web_running", set())),
+            bool(getattr(self, "_research_running", set())),
+            bool(getattr(self, "_api_mission_running", set())),
+            bool(getattr(self, "_public_channel_read_running", False)),
+        ))
         progress = getattr(self, "mission_progress", None)
-        stop_button = getattr(self, "chatgpt_stop_button", None)
         start_button = getattr(self, "start_button", None)
+        stop_button = getattr(self, "chatgpt_stop_button", None)
         if progress is not None:
             try:
-                progress.start(12) if busy else progress.stop()
-            except tk.TclError:
-                pass
-        if stop_button is not None:
-            try:
-                stop_button.configure(state="normal" if busy else "disabled")
+                progress.start(12) if active else progress.stop()
             except tk.TclError:
                 pass
         if start_button is not None:
             try:
-                start_button.configure(state="disabled" if busy else "normal")
+                start_button.configure(state="disabled" if active else "normal")
             except tk.TclError:
                 pass
+        if stop_button is not None:
+            try:
+                stop_button.configure(
+                    state="normal" if getattr(self, "_chatgpt_web_running", set()) else "disabled"
+                )
+            except tk.TclError:
+                pass
+
+    def _set_chatgpt_busy(self, busy: bool) -> None:
+        # The running set is the source of truth; busy is retained for compatibility.
+        self._sync_mission_activity()
 
     def cancel_chatgpt_web_execution(self) -> None:
         events = tuple(getattr(self, "_chatgpt_cancel_events", {}).values())
@@ -1187,11 +1259,15 @@ class VitrinApp:
             response = None
             error = None
             try:
-                response = ChatGPTWebAutomation(self.browser).run(
-                    prompt,
-                    cancel_event=cancel_event,
-                    progress_callback=report,
+                response = self._run_browser_exclusive(
+                    lambda: ChatGPTWebAutomation(self.browser).run(
+                        prompt,
+                        cancel_event=cancel_event,
+                        progress_callback=report,
+                    )
                 )
+            except BrowserAutomationBusyError as exc:
+                error = ChatGPTSubmissionNotAttempted(str(exc))
             except Exception as exc:
                 error = exc
 
@@ -1204,17 +1280,58 @@ class VitrinApp:
                 self.refresh_missions()
                 self.refresh()
                 if error is not None:
+                    # A reservation is released only when the automation proves
+                    # the send command was never issued. After a click/ambiguous
+                    # outcome the marker remains to prevent duplicate submission.
+                    retry_safe = False
+                    if isinstance(error, ChatGPTSubmissionNotAttempted):
+                        try:
+                            retry_safe = self.missions.release_chatgpt_submission_attempt(mission_id)
+                        except MissionError:
+                            retry_safe = False
+                    # Preserve a usable manual fallback when the live ChatGPT DOM
+                    # differs from the selectors supported by this build.
+                    prompt_copied = False
+                    try:
+                        self.root.clipboard_clear()
+                        self.root.clipboard_append(prompt)
+                        prompt_copied = True
+                    except tk.TclError:
+                        pass
+                    fallback_note = (
+                        "پرامپت همین مأموریت در حافظه موقت کپی شد؛ می‌توانی آن را در صفحه رسمی ChatGPT دستی جای‌گذاری کنی. "
+                        if prompt_copied else
+                        "کپی خودکار پرامپت ممکن نشد؛ متن مأموریت در ویترین باقی مانده و می‌توانی آن را از جزئیات مأموریت برداری. "
+                    )
                     if isinstance(error, ChatGPTLoginRequired):
                         message = (
-                            "ورود به ChatGPT لازم است. در Firefox فقط خودت وارد حساب شو؛ "
-                            "سپس مأموریت منتظر را دوباره با دکمه «شروع» ادامه بده."
+                            "ورود به ChatGPT لازم است. در Firefox فقط خودت وارد حساب شو. "
+                            + (
+                                "چون هیچ متنی ارسال نشده، پس از ورود می‌توانی دوباره «شروع» را بزنی.\n\n"
+                                if retry_safe else
+                                "وضعیت رزرو ارسال قابل آزادسازی نیست؛ پیش از هر تلاش تازه، گفت‌وگو را دستی بررسی کن.\n\n"
+                            )
+                            + fallback_note
                         )
                         self.mission_status.configure(text=message)
                         messagebox.showinfo("ورود به ChatGPT", message, parent=self.root)
+                    elif isinstance(error, ChatGPTSubmissionNotAttempted):
+                        message = (
+                            f"{error}\n\nهیچ متنی به ChatGPT ارسال نشده است. "
+                            + (
+                                "پس از اصلاح مشکل می‌توانی مأموریت را دوباره با «شروع» اجرا کنی. "
+                                if retry_safe else
+                                "رزرو قبلی قابل آزادسازی نبود؛ برای جلوگیری از تکرار، وضعیت را دستی بررسی کن. "
+                            )
+                            + fallback_note
+                        )
+                        self.mission_status.configure(text="ارسال انجام نشد؛ مأموریت برای تلاش دوباره یا مسیر دستی آماده است.")
+                        messagebox.showwarning("ارسال ChatGPT انجام نشد", message, parent=self.root)
                     elif isinstance(error, ChatGPTPageUnsupported):
                         message = (
-                            f"{error}\n\nهیچ ارسال تأییدنشده‌ای انجام نشد. "
-                            "می‌توانی پرامپت کپی‌شده را در Firefox به روش دستی ارسال و پاسخ را در ویترین ثبت کنی."
+                            f"{error}\n\nفرمان ارسال اجرا شده یا نتیجه آن قطعی نیست؛ "
+                            "پیش از هر ارسال مجدد، گفت‌وگوی ChatGPT را بررسی کن. "
+                            + fallback_note
                         )
                         self.mission_status.configure(text="تعامل خودکار با صفحه ChatGPT ممکن نشد؛ مسیر دستی در دسترس است.")
                         messagebox.showwarning("تعامل ChatGPT نیازمند بررسی", message, parent=self.root)
@@ -1222,7 +1339,8 @@ class VitrinApp:
                         self.mission_status.configure(text=f"اجرای ChatGPT کامل نشد: {error}")
                         messagebox.showwarning(
                             "اجرای مأموریت متوقف شد",
-                            f"{error}\n\nمأموریت در سوابق باقی مانده و انتشار کانال انجام نشده است.",
+                            f"{error}\n\nوضعیت ارسال ممکن است نامشخص باشد؛ پیش از هر ارسال مجدد، گفت‌وگوی باز ChatGPT را بررسی کن. "
+                            f"{fallback_note}مأموریت در سوابق باقی مانده و انتشار کانال انجام نشده است.",
                             parent=self.root,
                         )
                     return
@@ -1262,7 +1380,28 @@ class VitrinApp:
             self._chatgpt_web_running.discard(mission_id)
             self._chatgpt_cancel_events.pop(mission_id, None)
             self._set_chatgpt_busy(bool(self._chatgpt_web_running))
-            self.mission_status.configure(text=f"شروع اجرای ChatGPT ناموفق بود: {exc}")
+            retry_safe = False
+            try:
+                retry_safe = self.missions.release_chatgpt_submission_attempt(mission_id)
+            except MissionError:
+                retry_safe = False
+            prompt_copied = False
+            try:
+                self.root.clipboard_clear()
+                self.root.clipboard_append(prompt)
+                prompt_copied = True
+            except (tk.TclError, AttributeError):
+                pass
+            message = (
+                f"شروع پردازش پس‌زمینه ChatGPT ناموفق بود: {exc}\n\n"
+                + ("هیچ متنی ارسال نشد و می‌توانی پس از رفع مشکل دوباره «شروع» را بزنی. "
+                   if retry_safe else
+                   "رزرو تلاش قبلی قابل آزادسازی نیست؛ پیش از هر ارسال تازه، گفت‌وگو را بررسی کن. ")
+                + ("پرامپت مأموریت در حافظه موقت کپی شد." if prompt_copied else
+                   "متن مأموریت در سوابق باقی مانده است؛ آن را از جزئیات مأموریت بردار.")
+            )
+            self.mission_status.configure(text=message)
+            messagebox.showwarning("شروع اجرای ChatGPT ناموفق بود", message, parent=self.root)
 
     def check_chatgpt_web_connection(self) -> None:
         if self._ai_connection_check_running:
@@ -1274,7 +1413,9 @@ class VitrinApp:
 
         def worker():
             try:
-                state = ChatGPTWebAutomation(self.browser).inspect_session()
+                state = self._run_browser_exclusive(
+                    lambda: ChatGPTWebAutomation(self.browser).inspect_session()
+                )
                 detail = (
                     "اتصال حساب ChatGPT آماده است؛ کادر گفت‌وگو در نمایه امن Firefox شناسایی شد. "
                     "هنوز هیچ متنی ارسال نشده است."
@@ -1325,7 +1466,7 @@ class VitrinApp:
             "در Firefox می‌فرستد و پاسخ همان مأموریت را دریافت می‌کند.\n\n"
             "ورود به حساب را خودت انجام می‌دهی؛ ویترین رمز، کوکی یا داده پنهان مرورگر را نمی‌خواند. "
             "اطلاعات محرمانه یا شخصی را در مأموریت یا اسناد انتخابی قرار نده. پاسخ فقط پیش‌نویس است "
-            "و انتشار کانال همچنان به تأیید نهایی تو نیاز دارد.\n\n"
+            "و همه خروجی‌ها پیش‌نویس محلی باقی می‌مانند؛ انتشار متن و فایل ایتایار در این نسخه غیرفعال است.\n\n"
             "آیا این اجازه را برای مأموریت‌های بعدی ذخیره می‌کنی؟",
             parent=self.root,
         )
@@ -1366,11 +1507,77 @@ class VitrinApp:
             self.mission_tree.selection_set(mission_id)
             self.mission_tree.focus(mission_id)
             self.show_mission_detail()
+        auto_submission_attempted = False
         if self.ai_provider_id == DEFAULT_AI_PROVIDER:
-            if self._confirm_chatgpt_web_auto_send_for_first_run(mission_id):
-                self._start_chatgpt_web_execution(mission_id, prompt)
-                return True
-        if not self.open_browser(AI_WEB_PROVIDERS[self.ai_provider_id]["url"]):
+            has_attempt = getattr(self.missions, "has_event", None)
+            try:
+                auto_submission_attempted = bool(
+                    has_attempt(mission_id, "mission.chatgpt_web_submission_attempted")
+                ) if callable(has_attempt) else False
+            except MissionError as exc:
+                messagebox.showerror("بررسی سابقه ارسال ناموفق بود", str(exc), parent=self.root)
+                return False
+            if (
+                not auto_submission_attempted
+                and self._confirm_chatgpt_web_auto_send_for_first_run(mission_id)
+            ):
+                claim_attempt = getattr(self.missions, "claim_event", None)
+                if callable(claim_attempt):
+                    try:
+                        claimed = claim_attempt(
+                            mission_id,
+                            "mission.chatgpt_web_submission_attempted",
+                            "Automatic visible ChatGPT submission attempt reserved before browser interaction.",
+                        )
+                    except MissionError as exc:
+                        messagebox.showerror(
+                            "ثبت ایمن تلاش ارسال ناموفق بود",
+                            f"{exc}\nهیچ متنی به ChatGPT ارسال نشد.",
+                            parent=self.root,
+                        )
+                        return False
+                    if not claimed:
+                        auto_submission_attempted = True
+                    else:
+                        self._start_chatgpt_web_execution(mission_id, prompt)
+                        return True
+                else:
+                    record_attempt = getattr(self.missions, "record_event", None)
+                    if callable(record_attempt):
+                        try:
+                            record_attempt(
+                                mission_id,
+                                "mission.chatgpt_web_submission_attempted",
+                                "Automatic visible ChatGPT submission attempt reserved before browser interaction.",
+                            )
+                        except MissionError as exc:
+                            messagebox.showerror(
+                                "ثبت ایمن تلاش ارسال ناموفق بود",
+                                f"{exc}\nهیچ متنی به ChatGPT ارسال نشد.",
+                                parent=self.root,
+                            )
+                            return False
+                    self._start_chatgpt_web_execution(mission_id, prompt)
+                    return True
+        if not self.open_browser(AI_WEB_PROVIDERS[self.ai_provider_id]["url"], notify=False):
+            try:
+                self.root.clipboard_clear()
+                self.root.clipboard_append(prompt)
+            except tk.TclError as exc:
+                messagebox.showerror(
+                    "Firefox و کپی پرامپت ناموفق بودند",
+                    f"{self.browser.last_error or 'صفحه رسمی ChatGPT باز نشد.'}\\n\\nکپی پرامپت نیز ناموفق بود: {exc}",
+                    parent=self.root,
+                )
+                return False
+            fallback_message = (
+                f"{self.browser.last_error or 'Firefox نتوانست صفحه را باز کند.'}\\n\\n"
+                "پرامپت مأموریت در حافظه موقت کپی شد. Firefox را باز کن، به chatgpt.com برو، "
+                "و فقط اگر همین پیام قبلاً ثبت نشده است Ctrl+V و ارسال را انجام بده. "
+                "پس از پاسخ کامل، آن را در ویترین ثبت کن."
+            )
+            self.mission_status.configure(text="Firefox باز نشد؛ پرامپت مأموریت کپی شد و مسیر دستی آماده است.")
+            messagebox.showwarning("مسیر دستی ChatGPT آماده است", fallback_message, parent=self.root)
             return False
         try:
             self.root.clipboard_clear()
@@ -1382,13 +1589,19 @@ class VitrinApp:
                 parent=self.root,
             )
             return False
+        duplicate_warning = (
+            "یک تلاش خودکار قبلی برای همین مأموریت ثبت شده است. پیش از هر ارسال تازه، در گفت‌وگوی باز بررسی کن "
+            "آیا همین پرامپت قبلاً ثبت شده است؛ اگر ثبت شده، آن را دوباره نفرست و پاسخ موجود را ثبت کن.\n\n"
+            if auto_submission_attempted else ""
+        )
         messagebox.showinfo(
             "پرامپت آماده است",
             f"پرامپت مأموریت برای {AI_WEB_PROVIDERS[self.ai_provider_id]['label']} در حافظه موقت کپی شد و صفحه در نمایه ثابت Firefox باز شد.\n\n"
-            "۱) در سایت بازشده Ctrl+V را بزن و پیام را خودت ارسال کن.\n"
+            + duplicate_warning
+            + "۱) در سایت بازشده Ctrl+V را بزن و فقط اگر پیام قبلاً ثبت نشده، آن را ارسال کن.\n"
             "۲) پس از دریافت پاسخ کامل، پاسخ را کپی کن.\n"
             "۳) به ویترین برگرد و «ثبت پاسخ هوش مصنوعی» را بزن.\n\n"
-            "حالت خودکار در تنظیمات و اتصال‌ها قابل فعال‌سازی است؛ در حالت دستی هیچ ارسالی بدون اقدام خودت انجام نمی‌شود.",
+            "در حالت دستی هیچ ارسالی بدون اقدام خودت انجام نمی‌شود.",
             parent=self.root,
         )
         return True
@@ -1497,6 +1710,7 @@ class VitrinApp:
             )
             return
         self._public_channel_read_running = True
+        self._sync_mission_activity()
         self.home_channel_connection_status.configure(
             text=f"در حال دریافت صفحه عمومی @{username} از دامنه رسمی ایتا…"
         )
@@ -1511,6 +1725,7 @@ class VitrinApp:
 
             def finish():
                 self._public_channel_read_running = False
+                self._sync_mission_activity()
                 if error:
                     self.home_channel_connection_status.configure(
                         text=f"دریافت کانال عمومی ناموفق بود: {error}"
@@ -1527,14 +1742,35 @@ class VitrinApp:
                     text=f"صفحه عمومی @{snapshot.username} خوانده شد؛ "
                          f"{len(snapshot.posts)} پست قابل مشاهده دریافت شد. این اتصال فقط خواندنی است."
                 )
-                self._show_public_channel_snapshot(snapshot, auto_start=auto_start)
+                if auto_start:
+                    # The one-click Start flow should continue directly into
+                    # analysis; do not flash an intermediate snapshot window.
+                    self._create_channel_topic_mission_from_snapshot(snapshot)
+                else:
+                    self._show_public_channel_snapshot(snapshot)
 
             try:
                 self.root.after(0, finish)
             except tk.TclError:
                 self._public_channel_read_running = False
+                self._sync_mission_activity()
 
-        threading.Thread(target=worker, daemon=True).start()
+        try:
+            threading.Thread(
+                target=worker, name="Vitrin-Public-Channel-Read", daemon=True
+            ).start()
+        except RuntimeError as exc:
+            self._public_channel_read_running = False
+            self._sync_mission_activity()
+            self.home_channel_connection_status.configure(
+                text=f"شروع دریافت کانال عمومی ناموفق بود: {exc}"
+            )
+            if auto_start:
+                self._create_channel_topic_mission_from_snapshot(None)
+            else:
+                messagebox.showwarning(
+                    "شروع دریافت کانال ناموفق بود", str(exc), parent=self.root
+                )
 
     def start_content_cycle(self):
         if self._public_channel_read_running:
@@ -1561,8 +1797,20 @@ class VitrinApp:
                 self.mission_tree.focus(active["id"])
                 self.show_mission_detail()
             self.mission_status.configure(
-                text="یک مأموریت محتوایی هنوز ناتمام است؛ همان مأموریت انتخاب شد و چرخه تازه‌ای ساخته نشد."
+                text="یک مأموریت محتوایی ناتمام پیدا شد؛ همان مأموریت انتخاب شد و چرخه تازه‌ای ساخته نشد."
             )
+            if active["status"] == "waiting_for_executor":
+                if self.groq_ai.is_ready():
+                    self.execute_selected_mission_with_groq(active["id"])
+                else:
+                    self._collect_public_research_before_approval(active["id"], for_groq=False)
+            elif active["status"] == "waiting_for_web_response":
+                if self._chatgpt_web_auto_send_enabled():
+                    self._dispatch_mission(active["id"])
+                else:
+                    # Manual mode still needs a concrete next step: open ChatGPT
+                    # and copy the prepared prompt through the existing dispatcher.
+                    self._dispatch_mission(active["id"])
             return
         profile = self.operations.get_channel_profile()
         username = profile.get("public_channel_username", "")
@@ -2130,7 +2378,7 @@ class VitrinApp:
         )
         ttk.Label(
             window,
-            text="خروجی مأموریت‌ها پس از بررسی هش فایل به‌صورت پیش‌نویس محلی ذخیره می‌شود. ویرایش، تاریخچه نسخه و چک‌لیست QA ثبت می‌شود. پیش‌نویس‌های تولیدشده با هوش مصنوعی پس از کنترل خودکار شواهد به مرحله بازبینی نهایی مالک می‌رسند؛ نیازی به چک‌لیست دستی جداگانه نیست. پیش‌نویس‌های دستی همچنان به QA نیاز دارند. تأیید انتشار، تصمیم نهایی مالک است؛ برای اجرای زمان‌بندی، ویترین باید در موعد مقرر باز و آنلاین باشد.",
+            text="خروجی مأموریت‌ها پس از بررسی هش فایل به‌صورت پیش‌نویس محلی ذخیره می‌شود. ویرایش، تاریخچه نسخه و چک‌لیست QA ثبت می‌شود. پیش‌نویس‌های AI پس از کنترل خودکار شواهد برای بازبینی مالک آماده می‌شوند؛ پیش‌نویس‌های دستی همچنان به QA نیاز دارند. انتشار متن و فایل ایتایار و زمان‌بندی خودکار در این نسخه غیرفعال است.",
             style="Muted.TLabel", justify="right", wraplength=1060,
         ).pack(anchor="e", padx=18, pady=(0, 12))
         body = ttk.Frame(window)
@@ -2306,6 +2554,32 @@ class VitrinApp:
             editor.delete("1.0", "end")
             refresh_assets(None)
 
+        def copy_post_text():
+            content = editor.get("1.0", "end").strip()
+            if not content:
+                messagebox.showinfo("متن پست", "متنی برای کپی وجود ندارد.", parent=window)
+                return
+            try:
+                window.clipboard_clear()
+                window.clipboard_append(content)
+                window.update_idletasks()
+            except tk.TclError as exc:
+                messagebox.showerror("کپی متن پست", str(exc), parent=window)
+                return
+            media_count = 0
+            if selected_id["value"]:
+                try:
+                    media_count = len(self.operations.list_content_assets(selected_id["value"]))
+                except (OperationsError, OSError) as exc:
+                    messagebox.showwarning("بررسی پیوست‌ها", str(exc), parent=window)
+            note = (
+                "متن پیش‌نویس در حافظه موقت کپی شد. انتشار مستقیم ایتایار در این نسخه غیرفعال است؛ "
+                "برای انتشار دستی، متن را در صفحه کانال ایتا جای‌گذاری کن."
+            )
+            if media_count:
+                note += f" {media_count} رسانه پیوست شده نیز باید جداگانه در ایتا بارگذاری شود."
+            messagebox.showinfo("متن کپی شد", note, parent=window)
+
         def copy_visual_brief():
             visual_brief = visual_brief_editor.get("1.0", "end").strip()
             if not visual_brief:
@@ -2406,214 +2680,12 @@ class VitrinApp:
                        style="Accent.TButton").pack(pady=12)
 
         def plan_schedule():
-            if not save_draft():
-                return
-            if not selected_id["value"]:
-                return
-            draft = self.operations.get_content_draft(selected_id["value"])
-            if not draft:
-                messagebox.showerror("پیش‌نویس", "پیش‌نویس انتخاب‌شده دیگر وجود ندارد.", parent=window)
-                return
-            try:
-                self.operations.validate_content_claim_review(selected_id["value"])
-            except OperationsError as exc:
-                messagebox.showerror("بازبینی ادعاها منقضی شده است", str(exc), parent=window)
-                return
-            if not self.operations.content_is_ready_for_owner_approval(draft):
-                messagebox.showwarning(
-                    "بازبینی لازم است",
-                    "برای ادامه، پیش‌نویس باید از بازبینی خودکار ادعاها عبور کرده باشد "
-                    "یا چک‌لیست دستی QA آن کامل شده باشد.",
-                    parent=window,
-                )
-                return
-            channel = self.store.get_setting("eitaayar_channel_id", "")
-            try:
-                channel = self._require_verified_eitaayar_channel(channel)
-                assets = self.operations.list_content_assets(selected_id["value"])
-                if len(assets) > 1:
-                    raise OperationsError("زمان‌بندی فعلاً فقط یک رسانه برای هر پست پشتیبانی می‌کند.")
-                if assets and len(draft["body"]) > 1000:
-                    raise OperationsError("زیرنویس رسانه باید حداکثر ۱۰۰۰ نویسه باشد.")
-                if not all(self.operations.verify_content_asset(asset) for asset in assets):
-                    raise OperationsError("هش رسانه تغییر کرده است؛ زمان‌بندی مسدود شد.")
-            except (OperationsError, EitaaYarError) as exc:
-                messagebox.showerror("آماده‌سازی زمان‌بندی", str(exc), parent=window)
-                return
-
-            reviewed_content_digest = self.operations.content_publication_review_digest(
-                draft, assets
+            messagebox.showinfo(
+                "زمان‌بندی موقتاً غیرفعال است",
+                "تا زمانی که ایتایار روش مستند و بدون ارسال برای اثبات نوع کانال عمومی ارائه نکند، "
+                "زمان‌بندی انتشار غیرفعال می‌ماند. پیش‌نویس و تقویم محتوایی محلی همچنان قابل استفاده‌اند.",
+                parent=window,
             )
-
-            dialog = tk.Toplevel(window)
-            dialog.title("زمان‌بندی انتشار کانال")
-            dialog.geometry("480x310")
-            dialog.transient(window)
-            dialog.grab_set()
-            ttk.Label(dialog, text="برنامه‌ریزی انتشار خودکار", style="Title.TLabel").pack(
-                anchor="e", padx=16, pady=(14, 8)
-            )
-            from datetime import timedelta
-            default_date = (datetime.now().astimezone() + timedelta(days=1)).strftime("%Y-%m-%d")
-            date_var = tk.StringVar(value=default_date)
-            time_var = tk.StringVar(value="12:00")
-            ttk.Label(dialog, text="تاریخ (سال-ماه-روز)", style="Section.TLabel").pack(anchor="e", padx=16)
-            ttk.Entry(dialog, textvariable=date_var, justify="right").pack(fill="x", padx=16, pady=(4, 10))
-            ttk.Label(dialog, text="ساعت محلی (۲۴ ساعته)", style="Section.TLabel").pack(anchor="e", padx=16)
-            ttk.Entry(dialog, textvariable=time_var, justify="right").pack(fill="x", padx=16, pady=(4, 10))
-            review_note = (
-                "این پنجره فقط برای انتخاب زمان است و هنوز هیچ زمان‌بندی یا مجوز انتشاری ثبت نمی‌کند. "
-                "پس از ادامه، پنجره بازبینی نهایی متن، منابع، مقصد و رسانه را نشان می‌دهد؛ "
-                "فقط تأیید همان پنجره زمان‌بندی را ثبت می‌کند."
-            )
-            ttk.Label(
-                dialog, text=review_note,
-                style="Muted.TLabel", wraplength=430, justify="right",
-            ).pack(anchor="e", padx=16, pady=4)
-
-            def submit_schedule():
-                try:
-                    local_wall_time = datetime.strptime(
-                        date_var.get().strip() + " " + time_var.get().strip(),
-                        "%Y-%m-%d %H:%M",
-                    )
-                    local_time = local_wall_time_to_aware(local_wall_time)
-                    if local_time <= datetime.now().astimezone():
-                        raise OperationsError("زمان انتشار باید در آینده باشد.")
-                except (ValueError, OperationsError) as exc:
-                    messagebox.showerror("زمان‌بندی نامعتبر", str(exc), parent=dialog)
-                    return
-
-                review = tk.Toplevel(dialog)
-                review.title("بازبینی و تأیید انتشار زمان‌بندی‌شده")
-                review.geometry("900x720")
-                review.minsize(700, 550)
-                review.transient(dialog)
-                ttk.Label(
-                    review, text=f"مقصد دقیق: ایتا / {channel}    |    زمان محلی: {local_time:%Y-%m-%d %H:%M}",
-                    style="Section.TLabel", wraplength=850, justify="right",
-                ).pack(anchor="e", padx=16, pady=(14, 8))
-                final_review_note = (
-                    "کنترل ساختاری شواهد و خودبازبینی مدل انجام شده، اما خودبازبینی مستقل نیست. "
-                    if draft.get("claim_review_required") == 1
-                    else "چک‌لیست دستی QA این پیش‌نویس تکمیل شده است. "
-                )
-                final_review_note += (
-                    "تأیید، تصمیم نهایی مالک برای همین متن، رسانه، مقصد و زمان است. "
-                    "صحت ادعاها، حقوق استفاده از رسانه و رضایت اشخاص را پیش از تأیید بررسی کن."
-                )
-                if draft.get("sources"):
-                    final_review_note += "\nمنابع ثبت‌شده:\n" + "\n".join(draft["sources"])
-                ttk.Label(
-                    review, text=final_review_note, style="Muted.TLabel",
-                    wraplength=850, justify="right",
-                ).pack(anchor="e", padx=16, pady=(0, 8))
-                ttk.Label(review, text=f"عنوان: {draft['title']}", style="Title.TLabel").pack(
-                    anchor="e", padx=16, pady=4
-                )
-                preview = tk.Text(
-                    review, wrap="word", height=18, bg=PANEL, fg=TEXT,
-                    relief="solid", bd=1, padx=12, pady=10,
-                    font=("Segoe UI", 10),
-                )
-                preview.pack(fill="both", expand=True, padx=16, pady=8)
-                preview.insert("1.0", draft["body"])
-                preview.configure(state="disabled")
-                asset_note = (
-                    "\n".join(
-                        f"{asset['name']} — {asset['size_bytes']:,} بایت — SHA-256: {asset['sha256']}"
-                        for asset in assets
-                    ) if assets else "بدون پیوست"
-                )
-                ttk.Label(
-                    review, text=f"رسانه: {asset_note}",
-                    style="Muted.TLabel", wraplength=850, justify="right",
-                ).pack(anchor="e", padx=16, pady=5)
-                conversion_note = _eitaayar_media_conversion_note(assets)
-                if conversion_note:
-                    ttk.Label(
-                        review, text=conversion_note,
-                        style="Muted.TLabel", wraplength=850, justify="right",
-                    ).pack(anchor="e", padx=16, pady=3)
-                if assets:
-                    ttk.Label(
-                        review, text=_eitaayar_file_method_ambiguity_note(),
-                        style="Muted.TLabel", wraplength=850, justify="right",
-                    ).pack(anchor="e", padx=16, pady=3)
-                for asset in assets:
-                    asset_name = str(asset.get("name") or "رسانه پیوست‌شده")
-                    ttk.Button(
-                        review, text=f"بازکردن و مشاهده: {asset_name}",
-                        command=lambda selected_asset=asset: self._show_verified_media_preview(
-                            selected_asset, review
-                        ),
-                    ).pack(anchor="e", padx=16, pady=3)
-                ttk.Label(
-                    review,
-                    text="تأیید این پنجره اجازه انتشار همین نسخه در مقصد و زمان نمایش‌داده‌شده است. "
-                         "پس از شروع ارسال، نتیجه مبهم به‌صورت خودکار تکرار نخواهد شد.",
-                    style="Muted.TLabel", wraplength=850, justify="right",
-                ).pack(anchor="e", padx=16, pady=5)
-
-                def confirm_schedule():
-                    try:
-                        current_draft = self.operations.get_content_draft(selected_id["value"])
-                        current_assets = self.operations.list_content_assets(selected_id["value"])
-                        if (
-                            not self.operations.content_is_ready_for_owner_approval(current_draft)
-                            or self.operations.content_publication_review_digest(
-                                current_draft, current_assets
-                            ) != reviewed_content_digest
-                        ):
-                            raise OperationsError(
-                                "متن، منابع، وضعیت بازبینی یا رسانه‌ها پس از نمایش پنجره تأیید تغییر کرده‌اند؛ "
-                                "این تأیید ثبت نشد. پنجره را ببند و نسخه تازه را دوباره بازبینی کن."
-                            )
-                        self.operations.validate_content_disclosure(selected_id["value"])
-                        self.operations.validate_content_claim_review(selected_id["value"])
-                        if not all(
-                            self.operations.verify_content_asset(asset)
-                            for asset in current_assets
-                        ):
-                            raise OperationsError(
-                                "هش یکی از رسانه‌ها پس از بازبینی تغییر کرده است؛ زمان‌بندی ثبت نشد."
-                            )
-                        if self._require_verified_eitaayar_channel(channel) != channel:
-                            raise OperationsError(
-                                "مقصد ایتایار پس از بازبینی تغییر کرده است؛ زمان‌بندی ثبت نشد."
-                            )
-                        schedule_id = self.operations.plan_content_publication(
-                            selected_id["value"], local_time.isoformat(timespec="minutes"),
-                            owner_confirmed=True, destination=channel,
-                            expected_review_digest=reviewed_content_digest,
-                        )
-                    except (ValueError, OperationsError) as exc:
-                        messagebox.showerror("ثبت زمان‌بندی ناموفق بود", str(exc), parent=review)
-                        return
-                    review.destroy()
-                    dialog.destroy()
-                    messagebox.showinfo(
-                        "انتشار خودکار فعال شد",
-                        f"زمان‌بندی ثبت شد. شناسه برنامه: {schedule_id}\n"
-                        "برای انتشار، ویترین باید در زمان مقرر باز و آنلاین باشد. "
-                        "اگر برنامه بسته باشد، ارسال در زمان دیگری به‌صورت خودکار جبران نمی‌شود؛ "
-                        "برنامه‌های بیش از ۱۵ دقیقه دیرشده منقضی می‌شوند.",
-                        parent=window,
-                    )
-                    open_content_calendar()
-
-                actions = ttk.Frame(review)
-                actions.pack(fill="x", padx=16, pady=12)
-                ttk.Button(
-                    actions, text="تأیید و فعال‌سازی انتشار خودکار",
-                    command=confirm_schedule, style="Accent.TButton",
-                ).pack(side="right", padx=4)
-                ttk.Button(actions, text="بازگشت", command=review.destroy).pack(side="right", padx=4)
-                review.grab_set()
-
-            ttk.Button(dialog, text="بازبینی متن و مقصد", command=submit_schedule,
-                       style="Accent.TButton").pack(pady=12)
-
 
         def show_revision_history():
             if not selected_id["value"]:
@@ -2676,16 +2748,16 @@ class VitrinApp:
 
         def open_content_calendar():
             calendar = tk.Toplevel(window)
-            calendar.title("تقویم محتوای کانال")
+            calendar.title("تقویم محتوایی کانال")
             calendar.geometry("1050x560")
             calendar.transient(window)
-            ttk.Label(calendar, text="تقویم و انتشار خودکار کانال", style="Title.TLabel").pack(
+            ttk.Label(calendar, text="تقویم محتوایی کانال", style="Title.TLabel").pack(
                 anchor="e", padx=16, pady=(14, 8)
             )
             ttk.Label(
                 calendar,
-                text="انتشار فقط برای برنامه‌هایی فعال است که مالک متن کامل و مقصد را تأیید کرده باشد. "
-                     "ویترین باید در موعد مقرر باز و آنلاین باشد؛ موارد بیش از ۱۵ دقیقه دیرشده منقضی می‌شوند.",
+                text="این تقویم فقط برنامه‌ریزی محتوایی محلی را نشان می‌دهد. ارسال زمان‌بندی‌شده ایتایار در این نسخه غیرفعال است؛ "
+                     "برنامه‌های قدیمی ارسال در موعد مقرر اجرا نمی‌شوند و پیش از هر درخواست شبکه‌ای متوقف خواهند شد.",
                 style="Muted.TLabel", wraplength=1000, justify="right",
             ).pack(anchor="e", padx=16, pady=(0, 10))
             calendar_tree = ttk.Treeview(
@@ -2705,9 +2777,9 @@ class VitrinApp:
             calendar_tree.pack(fill="both", expand=True, padx=16, pady=8)
             state_labels = {
                 "internal": "فقط تقویم",
-                "ready": "منتظر موعد",
-                "sending": "در حال ارسال",
-                "published": "منتشر شد",
+                "ready": "ارسال غیرفعال؛ فقط سابقه محلی",
+                "sending": "وضعیت قدیمی؛ ارسال غیرفعال",
+                "published": "وضعیت ثبت‌شده قبلی",
                 "ambiguous": "نتیجه نامشخص",
                 "failed": "متوقف",
                 "expired": "منقضی",
@@ -2718,9 +2790,9 @@ class VitrinApp:
                 )
                 if item["publication_state"] == "ready":
                     state_label = (
-                        "منتظر موعد؛ تأیید مالک ثبت شده"
+                        "ارسال غیرفعال در این نسخه"
                         if item.get("owner_approved") == 1
-                        else "فاقد تأیید مالک؛ ارسال مسدود"
+                        else "فاقد تأیید مالک؛ ارسال غیرفعال"
                     )
                 qa_label = {
                     "draft": "پیش‌نویس",
@@ -2773,12 +2845,29 @@ class VitrinApp:
                    style="Accent.TButton").pack(anchor="e", pady=(4, 4))
         controls = ttk.Frame(right)
         controls.pack(fill="x", pady=4)
-        ttk.Button(controls, text="QA دستی", command=run_qa).pack(side="right", padx=4)
-        ttk.Button(controls, text="تاریخچه نسخه‌ها", command=show_revision_history).pack(side="right", padx=4)
-        ttk.Button(controls, text="افزودن به تقویم", command=plan_schedule).pack(side="right", padx=4)
-        ttk.Button(controls, text="افزودن رسانه", command=add_media).pack(side="right", padx=4)
-        ttk.Button(controls, text="مشاهده رسانه انتخاب‌شده", command=preview_media).pack(side="right", padx=4)
-        ttk.Button(controls, text="حذف رسانه", command=remove_media).pack(side="right", padx=4)
+        action_row = ttk.Frame(controls)
+        action_row.pack(fill="x", pady=(0, 4))
+        media_row = ttk.Frame(controls)
+        media_row.pack(fill="x", pady=(0, 4))
+        ttk.Button(action_row, text="کپی متن پست", command=copy_post_text).pack(side="right", padx=4)
+        ttk.Button(action_row, text="QA دستی", command=run_qa).pack(side="right", padx=4)
+        ttk.Button(action_row, text="تاریخچه نسخه‌ها", command=show_revision_history).pack(side="right", padx=4)
+        ttk.Button(
+            action_row, text="ارسال ایتایار (غیرفعال)",
+            command=lambda: None, state="disabled",
+        ).pack(side="right", padx=4)
+        ttk.Button(media_row, text="افزودن رسانه", command=add_media).pack(side="right", padx=4)
+        ttk.Button(media_row, text="مشاهده رسانه انتخاب‌شده", command=preview_media).pack(side="right", padx=4)
+        ttk.Button(media_row, text="حذف رسانه", command=remove_media).pack(side="right", padx=4)
+        ttk.Button(
+            media_row, text="زمان‌بندی انتشار (غیرفعال)",
+            command=lambda: None, state="disabled",
+        ).pack(side="right", padx=4)
+        ttk.Label(
+            controls,
+            text="در نسخه فعلی هیچ انتشار ایتایاری یا زمان‌بندی خودکاری انجام نمی‌شود؛ تقویم و صف محتوا فقط برای برنامه‌ریزی و بازبینی محلی هستند.",
+            style="Muted.TLabel", wraplength=760, justify="right",
+        ).pack(anchor="e", fill="x", padx=6, pady=(2, 0))
 
         def request_channel_publication():
             if not save_draft():
@@ -2807,6 +2896,11 @@ class VitrinApp:
                     "ابتدا در تنظیم هوش مصنوعی، توکن ایتایار و شناسه کانال را ذخیره و اتصال را آزمایش کن.",
                     parent=window,
                 )
+                return
+            try:
+                channel = self._require_verified_eitaayar_channel(channel)
+            except EitaaYarError as exc:
+                messagebox.showwarning("اتصال کانال آماده نیست", str(exc), parent=window)
                 return
             assets = self.operations.list_content_assets(selected_id["value"])
             if len(assets) > 1:
@@ -2845,10 +2939,7 @@ class VitrinApp:
             if approval:
                 self._show_approval_popup(approval)
 
-        ttk.Button(
-            controls, text="ارسال به کانال ایتا",
-            command=request_channel_publication, style="Accent.TButton",
-        ).pack(side="right", padx=4)
+        # The publication control is intentionally disabled in this candidate.
         tree.bind("<<TreeviewSelect>>", load_selected)
         refresh_tree()
 
@@ -3147,7 +3238,7 @@ class VitrinApp:
         ttk.Label(channel_card, text="اتصال کانال ایتا", style="Section.TLabel").pack(anchor="e")
         ttk.Label(
             channel_card,
-            text="Firefox فقط برای ورود دستی و بررسی محدودِ سربرگ صفحه ایتا استفاده می‌شود. انتشار کانال مسیر جداگانه‌ای دارد: توکن ایتایار و شناسه دقیق کانال را در تنظیمات ثبت کن و آزمون امن getMe را اجرا کن. این آزمون هیچ پیامی نمی‌فرستد و مجوز انتشار در کانال را ثابت نمی‌کند؛ ارسال فقط پس از کنترل کیفیت و تأیید نهایی متن و مقصد انجام می‌شود.",
+            text="Firefox فقط برای ورود دستی و بررسی محدودِ سربرگ صفحه ایتا استفاده می‌شود. اتصال ایتایار جداگانه است؛ getMe هویت بات و صفحه عمومی وجود صفحه را نشان می‌دهد، اما نوع مقصد API را ثابت نمی‌کند. انتشار متن و فایل و زمان‌بندی در این نسخه غیرفعال‌اند.",
             style="Muted.TLabel", justify="right", wraplength=900,
         ).pack(anchor="e", fill="x", pady=(6, 12))
         channel_actions = ttk.Frame(channel_card)
@@ -3187,6 +3278,12 @@ class VitrinApp:
         self.store.set_setting("eitaayar_verified_channel", "")
         self.store.set_setting("eitaayar_verified_revision", "")
         self.store.set_setting("eitaayar_verified_token_sha256", "")
+        self.store.set_setting("eitaayar_diagnostic_channel", "")
+        self.store.set_setting("eitaayar_diagnostic_revision", "")
+        self.store.set_setting("eitaayar_diagnostic_token_sha256", "")
+        self.store.set_setting("eitaayar_attested_channel", "")
+        self.store.set_setting("eitaayar_attested_revision", "")
+        self.store.set_setting("eitaayar_attested_token_sha256", "")
         return revision
 
     def _eitaayar_verification_is_current(self, channel: str) -> bool:
@@ -3194,10 +3291,18 @@ class VitrinApp:
             normalized = EitaaYarClient.validate_chat_id(channel)
         except EitaaYarError:
             return False
-        if self.store.get_setting("eitaayar_verified_channel", "") != normalized:
+        try:
+            configured = EitaaYarClient.validate_chat_id(
+                self.store.get_setting("eitaayar_channel_id", "")
+            )
+        except EitaaYarError:
+            return False
+        if configured != normalized:
+            return False
+        if self.store.get_setting("eitaayar_diagnostic_channel", "") != normalized:
             return False
         revision = str(self._eitaayar_verification_revision())
-        if self.store.get_setting("eitaayar_verified_revision", "").strip() != revision:
+        if self.store.get_setting("eitaayar_diagnostic_revision", "").strip() != revision:
             return False
         token_store = getattr(self, "eitaayar_token_store", None)
         token_path = getattr(token_store, "path", None)
@@ -3208,23 +3313,44 @@ class VitrinApp:
         except (EitaaYarError, OSError):
             return False
         fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()
-        return fingerprint == self.store.get_setting("eitaayar_verified_token_sha256", "").strip()
+        return fingerprint == self.store.get_setting("eitaayar_diagnostic_token_sha256", "").strip()
+
+    def _eitaayar_channel_attestation_is_current(self, channel: str) -> bool:
+        try:
+            normalized = EitaaYarClient.validate_chat_id(channel)
+            configured = EitaaYarClient.validate_chat_id(
+                self.store.get_setting("eitaayar_channel_id", "")
+            )
+        except EitaaYarError:
+            return False
+        if normalized != configured:
+            return False
+        attestation_var = getattr(self, "eitaayar_channel_attestation_var", None)
+        if attestation_var is not None and not bool(attestation_var.get()):
+            return False
+        revision = str(self._eitaayar_verification_revision())
+        if self.store.get_setting("eitaayar_attested_channel", "") != normalized:
+            return False
+        if self.store.get_setting("eitaayar_attested_revision", "") != revision:
+            return False
+        token_store = getattr(self, "eitaayar_token_store", None)
+        token_path = getattr(token_store, "path", None)
+        if token_path is None or not token_path.is_file():
+            return False
+        try:
+            token = token_store.load()
+        except (EitaaYarError, OSError):
+            return False
+        fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        return fingerprint == self.store.get_setting("eitaayar_attested_token_sha256", "")
 
     def _require_verified_eitaayar_channel(self, channel: str) -> str:
-        """Fail closed unless this exact saved token/channel settings generation was verified."""
-        normalized = EitaaYarClient.validate_chat_id(channel)
-        configured = self.store.get_setting("eitaayar_channel_id", "")
-        if not configured:
-            raise EitaaYarError("ابتدا نام کاربری عمومی کانال را در تنظیمات ایتایار ثبت کن.")
-        configured = EitaaYarClient.validate_chat_id(configured)
-        if configured != normalized:
-            raise EitaaYarError("مقصد با کانال ذخیره‌شده در تنظیمات ایتایار یکسان نیست.")
-        if not self._eitaayar_verification_is_current(normalized):
-            raise EitaaYarError(
-                "آزمون بدون ارسال برای توکن و مقصد فعلی معتبر نیست؛ "
-                "ابتدا «بررسی اتصال ایتایار» را دوباره اجرا کن."
-            )
-        return normalized
+        """Fail closed: no documented no-send method currently proves API channel type."""
+        EitaaYarClient.validate_chat_id(channel)
+        raise EitaaYarError(
+            "انتشار ایتایار در این نسخه غیرفعال است؛ getMe و صفحه عمومی نوع مقصد API را پیش از ارسال ثابت نمی‌کنند. "
+            "هیچ پیام یا فایلی ارسال نشد."
+        )
 
     def _refresh_eitaayar_channel_status(self):
         label = getattr(self, "channel_connection_status", None)
@@ -3233,21 +3359,28 @@ class VitrinApp:
         token_path = getattr(getattr(self, "eitaayar_token_store", None), "path", None)
         token_saved = bool(token_path and token_path.is_file())
         channel = self.store.get_setting("eitaayar_channel_id", "")
-        verified = self.store.get_setting("eitaayar_verified_channel", "")
         if not token_saved:
-            detail = "وضعیت انتشار: توکن ایتایار هنوز در این رایانه ثبت نشده است."
+            detail = "وضعیت اتصال: توکن ایتایار هنوز در این رایانه ثبت نشده است."
         elif not channel:
             detail = "توکن ایتایار ذخیره شده؛ نام کاربری عمومی کانال را ثبت کن."
-        elif self._eitaayar_verification_is_current(channel):
+        elif not self._eitaayar_verification_is_current(channel):
             detail = (
-                f"آزمون بدون ارسال برای @{channel.lstrip('@')} موفق بوده است؛ "
-                "هویت بات و وجود پست عمومی بررسی شده‌اند. این آزمون مجوز مدیریتی بات یا انتشار واقعی را ثابت نمی‌کند؛ "
-                "هر پست همچنان به تأیید دقیق مالک نیاز دارد."
+                f"توکن و مقصد @{channel.lstrip('@')} ذخیره شده‌اند؛ ابتدا بررسی بدون ارسال getMe و صفحه عمومی را اجرا کن."
+            )
+        elif not EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED:
+            detail = (
+                f"getMe و صفحه عمومی @{channel.lstrip('@')} فقط برای تشخیص بررسی شده‌اند؛ "
+                "در این نسخه ارسال متن و فایل ایتایار غیرفعال است و تأیید مقصد مجوز انتشار ایجاد نمی‌کند."
+            )
+        elif not self._eitaayar_channel_attestation_is_current(channel):
+            detail = (
+                f"بررسی getMe و صفحه عمومی @{channel.lstrip('@')} انجام شده است؛ "
+                "تأیید مالک درباره ثبت همین کانال در فهرست کانال‌های پنل ایتایار لازم است."
             )
         else:
             detail = (
-                f"توکن و مقصد @{channel.lstrip('@')} ذخیره شده‌اند؛ آزمون بدون ارسال لازم است. "
-                "تا پیش از موفقیت آزمون، انتشار غیرفعال می‌ماند."
+                f"بررسی getMe، صفحه عمومی و تأیید مالک برای @{channel.lstrip('@')} ثبت شده‌اند؛ "
+                "هر پست فقط پس از نمایش مقصد و تأیید نهایی مالک ارسال می‌شود."
             )
         label.configure(text=detail)
 
@@ -3317,7 +3450,7 @@ class VitrinApp:
     def _eitaa_connection_worker(self, generation: int, open_browser: bool) -> None:
         snapshot = None
         error = None
-        try:
+        def inspect_browser_session():
             if open_browser and not self.browser.open_eitaa_automation():
                 raise EitaaConnectionError(
                     self.browser.last_error or "Firefox نتوانست در حالت کنترل‌شده باز شود."
@@ -3348,6 +3481,10 @@ class VitrinApp:
                     "Firefox باز شد، اما اتصال کنترل‌شده یا صفحه ایتا در مهلت تعیین‌شده آماده نشد. "
                     + (str(last_error) if last_error else "")
                 ) from last_error
+            return snapshot
+
+        try:
+            snapshot = self._run_browser_exclusive(inspect_browser_session)
         except Exception as exc:
             error = str(exc)
 
@@ -4403,7 +4540,7 @@ class VitrinApp:
         window.transient(self.root)
         body = ttk.Frame(window, padding=18)
         body.pack(fill="both", expand=True)
-        ttk.Label(body, text="درخواست تأیید انتشار در کانال", style="Title.TLabel").pack(anchor="e", pady=(0, 12))
+        ttk.Label(body, text="درخواست بررسی پیش‌نویس کانال", style="Title.TLabel").pack(anchor="e", pady=(0, 12))
         ttk.Label(body, text=f"مقصد دقیق: {item['destination']}", wraplength=700).pack(anchor="e", fill="x", pady=5)
         ttk.Label(body, text=f"شناسه درخواست: {item['id']}", style="Muted.TLabel").pack(anchor="e", pady=3)
         ttk.Label(body, text="متن کامل پست کانال:", style="Muted.TLabel").pack(anchor="e", pady=(12, 4))
@@ -4432,6 +4569,7 @@ class VitrinApp:
                 ),
             ).pack(anchor="e", pady=3)
         publication_drafts = []
+        approval_ready = True
         if str(item["destination"]).startswith("eitaayar:"):
             approved_hashes = sorted(
                 str(asset.get("sha256") or "") for asset in attachments
@@ -4463,32 +4601,54 @@ class VitrinApp:
                     text="منابع ثبت‌شده برای این پیش‌نویس:\n" + "\n".join(source_urls),
                     style="Muted.TLabel", wraplength=700, justify="right",
                 ).pack(anchor="e", fill="x", pady=6)
+            channel = str(item["destination"]).split(":", 1)[1]
+            channel_preflight_ok = False
+            channel_preflight_reason = ""
+            try:
+                self._require_verified_eitaayar_channel(channel)
+                channel_preflight_ok = True
+            except EitaaYarError as exc:
+                channel_preflight_reason = str(exc)
+            approval_ready = (
+                EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED
+                and len(publication_drafts) == 1
+                and channel_preflight_ok
+            )
             approval_note = (
-                "با تأیید، همین متنِ نمایش‌داده‌شده به شناسه کانال ثبت‌شده در ایتایار ارسال می‌شود. "
-                "این مرحله تنها تصمیم نهایی مالک است. "
+                "در این نسخه هیچ پیام یا فایلی از طریق ایتایار ارسال نخواهد شد. بررسی getMe و صفحه عمومی فقط تشخیصی است؛ "
+                "نوع مقصد API پیش از ارسال قابل اثبات نیست و هیچ تأیید مالک یا تنظیمی مجوز انتشار ایجاد نمی‌کند. "
+                "زمان‌بندی خودکار نیز غیرفعال است. "
             )
             if len(publication_drafts) == 1 and publication_drafts[0].get("claim_review_required") == 1:
                 approval_note += "کنترل ساختاری شواهد و خودبازبینی مدل انجام شده، اما خودبازبینی مستقل نیست. "
             elif len(publication_drafts) == 1:
                 approval_note += "چک‌لیست دستی QA این پیش‌نویس تکمیل شده است. "
             approval_note += (
-                "مسئولیت بررسی نهایی ادعاها، حقوق استفاده از رسانه و رضایت اشخاص با مالک است. "
-                "API ایتایار پیش از ارسال متد رسمی getChat برای راستی‌آزمایی کانال ندارد؛ شناسه مقصد را با پنل ایتایار تطبیق بده."
+                "این پنجره فقط برای بررسی محلی متن، مقصد و هش پیوست‌هاست؛ دکمه تأیید انتشار عمداً غیرفعال می‌ماند."
             )
-            if len(publication_drafts) != 1:
+            if not approval_ready and EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED:
                 approval_note += (
-                    " پیش‌نویس یکتای منطبق با متن و رسانه پیدا نشد؛ "
-                    "تا رفع ابهام دکمه تأیید غیرفعال خواهد بود."
+                    " انتشار هنوز آماده نیست: "
+                    + (
+                        channel_preflight_reason
+                        if channel_preflight_reason else
+                        "پیش‌نویس یکتای منطبق با متن و رسانه پیدا نشد."
+                    )
                 )
             if item.get("attachments"):
-                approval_note += (
-                    " بایت‌های فایل اصلی پیش از بارگذاری با هش نمایش‌داده‌شده تطبیق داده می‌شود؛ "
-                    "هر پست فقط یک رسانه و زیرنویس حداکثر ۱۰۰۰ نویسه دارد."
-                )
-                conversion_note = _eitaayar_media_conversion_note(item["attachments"])
-                if conversion_note:
-                    approval_note += " " + conversion_note
-                approval_note += " " + _eitaayar_file_method_ambiguity_note()
+                if EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED:
+                    approval_note += (
+                        " بایت‌های فایل اصلی پیش از بارگذاری با هش نمایش‌داده‌شده تطبیق داده می‌شود؛ "
+                        "هر پست فقط یک رسانه و زیرنویس حداکثر ۱۰۰۰ نویسه دارد."
+                    )
+                    conversion_note = _eitaayar_media_conversion_note(item["attachments"])
+                    if conversion_note:
+                        approval_note += " " + conversion_note
+                    approval_note += " " + _eitaayar_file_method_ambiguity_note()
+                else:
+                    approval_note += (
+                        " هش رسانه فقط برای بررسی محلی نمایش داده می‌شود؛ در این نسخه هیچ فایل یا زیرنویسی بارگذاری نمی‌شود."
+                    )
         else:
             approval_note = "تأیید فقط برای همین مقصد، متن و هش پیوست‌ها ثبت می‌شود."
         ttk.Label(body, text=approval_note,
@@ -4496,12 +4656,27 @@ class VitrinApp:
         controls = ttk.Frame(body)
         controls.pack(fill="x", pady=(12, 0))
         approve_button = ttk.Button(
-            controls, text="تأیید و انتشار همین پست", style="Accent.TButton",
+            controls,
+            text=(
+                "تأیید و انتشار نهایی"
+                if approval_ready else
+                "انتشار ایتایار در این نسخه غیرفعال است"
+                if not EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED else
+                "تأیید انتشار (نیازمند بررسی)"
+            ),
+            style="Accent.TButton",
             command=lambda: self._popup_decide(item["id"], "approved", window),
+            state="normal" if approval_ready else "disabled",
         )
         approve_button.pack(side="right", padx=4)
-        if str(item["destination"]).startswith("eitaayar:") and len(publication_drafts) != 1:
-            approve_button.configure(state="disabled")
+        if str(item["destination"]).startswith("eitaayar:") and not approval_ready:
+            ttk.Label(
+                controls,
+                text=(
+                    "انتشار ایتایار در این نسخه غیرفعال است؛ هیچ پیام یا فایلی ارسال نمی‌شود."
+                ),
+                style="Muted.TLabel", wraplength=480, justify="right",
+            ).pack(side="right", padx=8)
         ttk.Button(controls, text="رد درخواست",
                    command=lambda: self._popup_decide(item["id"], "rejected", window)).pack(side="right", padx=4)
         ttk.Button(controls, text="ویرایش",
@@ -4520,10 +4695,33 @@ class VitrinApp:
             window.destroy()
             self.refresh()
             return
+        if decision == "approved" and str(item["destination"]).startswith("eitaayar:"):
+            if not EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED:
+                messagebox.showwarning(
+                    "انتشار ایتایار غیرفعال است",
+                    "برای ارسال، ابتدا بررسی اتصال و تأیید مالک برای همین مقصد را تکمیل کن.",
+                    parent=window,
+                )
+                return
+            try:
+                self._require_verified_eitaayar_channel(item["destination"].split(":", 1)[1])
+            except EitaaYarError as exc:
+                messagebox.showwarning("اتصال کانال نیازمند بررسی است", str(exc), parent=window)
+                return
         # The approval window already displays the exact destination, full
         # message, and attachment hashes. Its explicit Approve/Reject button is
         # the owner's single final decision; do not add a second confirmation.
-        self.store.decide_approval(approval_id, decision)
+        try:
+            self.store.decide_approval(approval_id, decision)
+        except ValueError as exc:
+            messagebox.showwarning(
+                "درخواست دیگر فعال نیست",
+                str(exc) or "درخواست هم‌زمان در پنجره دیگری تغییر کرده است.",
+                parent=window,
+            )
+            window.destroy()
+            self.refresh()
+            return
         window.destroy()
         if decision == "approved" and str(item["destination"]).startswith("eitaayar:"):
             self._publish_approved_eitaayar(approval_id)
@@ -4536,164 +4734,13 @@ class VitrinApp:
         self.refresh()
 
     def _publish_approved_eitaayar(self, approval_id: str):
-        if approval_id in self._publishing_approvals:
-            return
-        self._publishing_approvals.add(approval_id)
-        item = next(
-            (record for record in self.store.list_approvals() if record["id"] == approval_id),
-            None,
+        """Hard stop: no outbound EitaaYar transport is reachable in this candidate."""
+        messagebox.showerror(
+            "انتشار ایتایار غیرفعال است",
+            "در این نسخه هیچ درخواست ارسال به شبکه فرستاده نمی‌شود؛ تأیید و صف انتشار تغییر نکرد.",
+            parent=self.root,
         )
-        if not item or item["status"] != "approved" or not item["destination"].startswith("eitaayar:"):
-            self._publishing_approvals.discard(approval_id)
-            messagebox.showerror("انتشار متوقف شد", "درخواست تأیید معتبر و فعال پیدا نشد.", parent=self.root)
-            return
-        channel = item["destination"].split(":", 1)[1]
-        prior_attempt = self.store.db.execute(
-            "SELECT 1 FROM events WHERE entity_id=? AND event_type IN "
-            "('eitaayar.send_started','eitaayar.message_sent') LIMIT 1",
-            (approval_id,),
-        ).fetchone()
-        if prior_attempt:
-            self._publishing_approvals.discard(approval_id)
-            messagebox.showwarning(
-                "جلوگیری از ارسال تکراری",
-                "برای این تأیید قبلاً درخواست ارسال آغاز شده است. حتی اگر نتیجه مبهم بوده باشد، "
-                "ارسال مجدد خودکار مجاز نیست؛ ابتدا کانال را دستی بررسی کن.",
-                parent=self.root,
-            )
-            return
-        try:
-            channel = self._require_verified_eitaayar_channel(channel)
-            approved_assets = item.get("attachments", [])
-            attachment_paths = [asset["path"] for asset in approved_assets]
-            if len(attachment_paths) > 1:
-                raise EitaaYarError("این نسخه برای هر پست فقط یک رسانه می‌فرستد.")
-            if attachment_paths and len(item["message"]) > 1000:
-                raise EitaaYarError("متن زیرنویس رسانه باید حداکثر ۱۰۰۰ نویسه باشد.")
-            if not attachment_paths and len(item["message"]) > 4000:
-                raise EitaaYarError("متن انتشار باید حداکثر ۴۰۰۰ نویسه باشد.")
-            if not self.store.verify_approval_payload(
-                approval_id, item["destination"], item["message"], attachments=attachment_paths
-            ):
-                raise EitaaYarError("هش مقصد، متن یا رسانه با نسخه تأییدشده یکسان نیست؛ ارسال مسدود شد.")
-            approved_hashes = sorted(asset["sha256"] for asset in approved_assets)
-            matching_drafts = []
-            for draft in self.operations.list_content_drafts():
-                if (
-                    draft["channel"] != "eitaa"
-                    or draft["body"] != item["message"]
-                    or not self.operations.content_is_ready_for_owner_approval(draft)
-                ):
-                    continue
-                current_assets = self.operations.list_content_assets(draft["id"])
-                if sorted(asset["sha256"] for asset in current_assets) != approved_hashes:
-                    continue
-                if all(self.operations.verify_content_asset(asset) for asset in current_assets):
-                    self.operations.validate_content_disclosure(draft["id"])
-                    matching_drafts.append(draft)
-            if len(matching_drafts) != 1:
-                raise EitaaYarError(
-                    "باید دقیقاً یک پیش‌نویس ایتای منطبق با متن و رسانه تأییدشده وجود داشته باشد؛ ارسال مسدود شد."
-                )
-            self.operations.validate_content_claim_review(matching_drafts[0]["id"])
-            token = self.eitaayar_token_store.load()
-            # Persist the one-shot marker before starting network I/O. If the
-            # process stops or the result becomes ambiguous, this approval can
-            # never trigger an automatic duplicate send.
-            self.store._event("eitaayar.send_started", approval_id, item["payload_sha256"])
-            self.store.db.commit()
-        except (EitaaYarError, OSError, ValueError, KeyError) as exc:
-            self._publishing_approvals.discard(approval_id)
-            messagebox.showerror("انتشار متوقف شد", str(exc), parent=self.root)
-            return
 
-        self.mission_status.configure(text="تأیید ثبت شد؛ درخواست انتشار در پس‌زمینه ارسال می‌شود…")
-
-        def worker():
-            result = None
-            error = None
-            preflight_error = None
-            try:
-                client = EitaaYarClient(token)
-                result = (
-                    client.send_file(
-                        channel, Path(attachment_paths[0]), caption=item["message"],
-                        expected_sha256=approved_assets[0]["sha256"],
-                    )
-                    if attachment_paths
-                    else client.send_message(channel, item["message"])
-                )
-                if result.chat_type != "public" or result.chat_username.lstrip("@") != channel:
-                    raise EitaaYarError(
-                        "API پیام را پذیرفت اما پاسخ، همان کانال عمومی تأییدشده را مشخص نکرد؛ "
-                        "ارسال تکرار نشود و کانال را دستی بررسی کن."
-                    )
-            except EitaaYarPreflightError as exc:
-                preflight_error = str(exc)
-            except Exception as exc:
-                error = str(exc)
-
-            def finish():
-                self._publishing_approvals.discard(approval_id)
-                if preflight_error:
-                    self.store._event(
-                        "eitaayar.message_send_failed_before_network", approval_id, preflight_error
-                    )
-                    self.store.db.commit()
-                    messagebox.showerror(
-                        "ارسال انجام نشد",
-                        f"{preflight_error}\n\nهیچ درخواست شبکه‌ای ارسال نشد. "
-                        "این تأیید یک‌بارمصرف باقی می‌ماند؛ پس از اصلاح فایل، درخواست تأیید تازه بساز.",
-                        parent=self.root,
-                    )
-                    self.mission_status.configure(
-                        text="فایل پیش از ارسال رد شد؛ هیچ درخواستی به ایتایار نرفت. پس از اصلاح، تأیید تازه بساز."
-                    )
-                    return
-                if error:
-                    self.store._event("eitaayar.message_send_failed_or_ambiguous", approval_id, error)
-                    self.store.db.commit()
-                    messagebox.showerror(
-                        "نتیجه انتشار قطعی نیست",
-                        f"{error}\n\nبرای جلوگیری از ارسال تکراری، درخواست دوباره فرستاده نشد. "
-                        "ابتدا کانال را دستی بررسی کن.",
-                        parent=self.root,
-                    )
-                    self.mission_status.configure(text="نتیجه انتشار مبهم یا ناموفق است؛ پیش از هر اقدام، کانال را دستی بررسی کن.")
-                    return
-                self.store._event(
-                    "eitaayar.message_sent", approval_id,
-                    f"message_id={result.message_id}; chat_id={result.chat_id}; username={result.chat_username}",
-                )
-                self.store.db.commit()
-                messagebox.showinfo(
-                    "پاسخ API ایتایار موفق بود",
-                    f"درخواست ارسال با موفقیت پذیرفته شد.\nشناسه پیام: {result.message_id or 'در پاسخ نبود'}\n"
-                    f"شناسه مقصد بازگشتی: {result.chat_id or 'در پاسخ نبود'}\n"
-                    f"نام کاربری مقصد: {result.chat_username or 'در پاسخ نبود'}\n\n"
-                    "برای تأیید نمایش عمومی، کانال را بازبینی کن. در صورت ابهام، ویترین پیام را خودکار تکرار نمی‌کند.",
-                    parent=self.root,
-                )
-                self.mission_status.configure(text="API انتشار را پذیرفت؛ نمایش عمومی پست را در کانال بررسی کن.")
-                self.refresh()
-
-            try:
-                self.root.after(0, finish)
-            except tk.TclError:
-                self._publishing_approvals.discard(approval_id)
-
-        try:
-            threading.Thread(target=worker, daemon=True).start()
-        except Exception as exc:
-            # The durable send_started marker remains; do not retry an uncertain start.
-            self._publishing_approvals.discard(approval_id)
-            self.store._event("eitaayar.message_send_failed_or_ambiguous", approval_id, str(exc))
-            self.store.db.commit()
-            messagebox.showerror(
-                "شروع ارسال ناموفق بود",
-                "فرایند پس‌زمینه آغاز نشد. برای جلوگیری از ارسال تکراری، این تأیید دوباره استفاده نمی‌شود.",
-                parent=self.root,
-            )
 
     def _poll_due_content_publications(self):
         try:
@@ -4717,121 +4764,17 @@ class VitrinApp:
             return
         if item.get("owner_approved") != 1:
             self.mission_status.configure(
-                text="زمان‌بندی فاقد ثبت تأیید صریح مالک است؛ انتشار خودکار مسدود شد."
+                text="زمان‌بندی فاقد ثبت تأیید صریح مالک است؛ هیچ درخواست شبکه‌ای ارسال نشد."
             )
             return
-        try:
-            if item.get("channel") not in (None, "eitaa"):
-                raise EitaaYarError(
-                    "این زمان‌بندی برای کانال دیگری ثبت شده است؛ انتشار آن در ایتا مسدود شد."
-                )
-            configured_channel = self._require_verified_eitaayar_channel(item["destination"])
-            if not self.operations.content_is_ready_for_owner_approval(item):
-                raise EitaaYarError("بازبینی محتوا پس از تأیید دیگر معتبر نیست.")
-            self.operations.validate_content_disclosure(item["content_id"])
-            self.operations.validate_content_claim_review(item["content_id"])
-            body_digest = hashlib.sha256(item["body"].encode("utf-8")).hexdigest()
-            if body_digest != item["approved_body_sha256"]:
-                raise EitaaYarError("متن پس از تأیید زمان‌بندی تغییر کرده است.")
-            current_assets = self.operations.list_content_assets(item["content_id"])
-            approved_assets = item["attachments"]
-            if sorted((asset["id"], asset["sha256"]) for asset in current_assets) != sorted(
-                (asset["id"], asset["sha256"]) for asset in approved_assets
-            ):
-                raise EitaaYarError("فهرست رسانه‌ها پس از تأیید زمان‌بندی تغییر کرده است.")
-            if not all(self.operations.verify_content_asset(asset) for asset in current_assets):
-                raise EitaaYarError("هش یکی از فایل‌های رسانه‌ای تغییر کرده است.")
-            if len(approved_assets) > 1:
-                raise EitaaYarError("زمان‌بندی فقط یک رسانه برای هر پست پشتیبانی می‌کند.")
-            if approved_assets and len(item["body"]) > 1000:
-                raise EitaaYarError("زیرنویس رسانه بیش از ۱۰۰۰ نویسه است.")
-            if not approved_assets and len(item["body"]) > 4000:
-                raise EitaaYarError("متن انتشار باید حداکثر ۴۰۰۰ نویسه باشد.")
-            token = self.eitaayar_token_store.load()
-        except (EitaaYarError, OSError, ValueError) as exc:
-            if self.operations.begin_scheduled_publication(schedule_id):
-                self.operations.fail_scheduled_publication(schedule_id, str(exc), ambiguous=False)
-            self.mission_status.configure(text=f"زمان‌بندی {item['title']} متوقف شد: {exc}")
-            return
-
-        if not self.operations.begin_scheduled_publication(schedule_id):
-            return
-        self._scheduled_publications_running.add(schedule_id)
-        self.mission_status.configure(text=f"در حال انتشار زمان‌بندی‌شده: {item['title']}…")
-
-        def worker():
-            result = None
-            error = None
-            preflight_error = None
-            try:
-                client = EitaaYarClient(token)
-                if approved_assets:
-                    result = client.send_file(
-                        configured_channel, Path(approved_assets[0]["stored_path"]),
-                        caption=item["body"],
-                        expected_sha256=approved_assets[0]["sha256"],
-                    )
-                else:
-                    result = client.send_message(configured_channel, item["body"])
-            except EitaaYarPreflightError as exc:
-                preflight_error = str(exc)
-            except Exception as exc:
-                error = str(exc)
-
-            def finish():
-                self._scheduled_publications_running.discard(schedule_id)
-                if preflight_error:
-                    self.operations.fail_scheduled_publication(
-                        schedule_id, preflight_error, ambiguous=False
-                    )
-                    self.mission_status.configure(
-                        text=f"فایل «{item['title']}» پیش از ارسال رد شد؛ هیچ درخواست شبکه‌ای ارسال نشد و برنامه متوقف شد."
-                    )
-                    return
-                if error:
-                    self.operations.fail_scheduled_publication(schedule_id, error, ambiguous=True)
-                    self.mission_status.configure(
-                        text=f"نتیجه انتشار «{item['title']}» نامشخص است؛ برای جلوگیری از تکرار، ارسال مجدد انجام نمی‌شود."
-                    )
-                    return
-                if result.chat_type != "public" or result.chat_username.lstrip("@") != configured_channel:
-                    self.operations.fail_scheduled_publication(
-                        schedule_id,
-                        "پاسخ API همان کانال عمومی تأییدشده را مشخص نکرد.",
-                        ambiguous=True,
-                    )
-                    self.mission_status.configure(
-                        text="API پاسخ ارسال داد اما هویت مقصد در پاسخ تطبیق نداشت؛ کانال را دستی بررسی کن."
-                    )
-                    return
-                self.operations.complete_scheduled_publication(
-                    schedule_id, message_id=result.message_id, chat_id=result.chat_id,
-                    chat_username=result.chat_username,
-                )
-                self.mission_status.configure(
-                    text=f"انتشار زمان‌بندی‌شده «{item['title']}» توسط API پذیرفته شد؛ نمایش عمومی را در کانال بررسی کن."
-                )
-
-            try:
-                self.root.after(0, finish)
-            except tk.TclError:
-                pass
-
-        try:
-            threading.Thread(target=worker, daemon=True).start()
-        except Exception as exc:
-            # The durable sending marker is already committed. Treat failure to
-            # launch the worker as ambiguous and never put this schedule back
-            # into the ready queue: a thread may have started before raising.
-            self._scheduled_publications_running.discard(schedule_id)
+        disabled_reason = (
+            "انتشار زمان‌بندی‌شده در این نسخه غیرفعال است؛ هیچ درخواست شبکه‌ای ارسال نشد."
+        )
+        if self.operations.begin_scheduled_publication(schedule_id):
             self.operations.fail_scheduled_publication(
-                schedule_id,
-                f"شروع فرایند انتشار زمان‌بندی‌شده ناموفق بود: {exc}",
-                ambiguous=True,
+                schedule_id, disabled_reason, ambiguous=False
             )
-            self.mission_status.configure(
-                text=f"شروع انتشار «{item['title']}» قطعی نیست؛ برای جلوگیری از ارسال تکراری، برنامه به بررسی دستی نیاز دارد."
-            )
+        self.mission_status.configure(text=disabled_reason)
 
     def _popup_edit(self, approval_id, window):
         window.destroy()
@@ -4912,7 +4855,7 @@ class VitrinApp:
         self.chatgpt_web_consent_status.pack(anchor="e", fill="x", pady=(6, 0))
         ttk.Label(
             consent_panel,
-            text="این اجازه یک‌باره است و برای مراحل داخلی تکرار نمی‌شود. متن مأموریت، مشخصات کانال، شواهد عمومی و متن استخراج‌شده از مستندات انتخابی به ChatGPT ارسال می‌شود. ورود به حساب را خودت انجام می‌دهی؛ هیچ کوکی یا رمز عبوری خوانده نمی‌شود. ویترین پیام خصوصی ایتا را نمی‌خواند؛ اما متن هر سندی که خودت پیوست می‌کنی ارسال می‌شود، پس اطلاعات محرمانه و شخصی را پیش از انتخاب حذف کن. پاسخ فقط پیش‌نویس است و انتشار کانال همچنان تأیید نهایی تو را می‌خواهد. اگر رابط ChatGPT تغییر کند یا ارسال/دریافت قابل‌تأیید نباشد، ویترین متوقف می‌شود و ادعای موفقیت نمی‌کند.",
+            text="این اجازه یک‌باره است و برای مراحل داخلی تکرار نمی‌شود. متن مأموریت، مشخصات کانال، شواهد عمومی و متن استخراج‌شده از مستندات انتخابی به ChatGPT ارسال می‌شود. ورود به حساب را خودت انجام می‌دهی؛ هیچ کوکی یا رمز عبوری خوانده نمی‌شود. ویترین پیام خصوصی ایتا را نمی‌خواند؛ اما متن هر سندی که خودت پیوست می‌کنی ارسال می‌شود، پس اطلاعات محرمانه و شخصی را پیش از انتخاب حذف کن. پاسخ فقط پیش‌نویس محلی است؛ انتشار کانال در مرحله‌ای جداگانه و فقط با تأیید نهایی مالک انجام می‌شود. اگر رابط ChatGPT تغییر کند یا ارسال/دریافت قابل‌تأیید نباشد، ویترین متوقف می‌شود و ادعای موفقیت نمی‌کند.",
             style="Muted.TLabel", justify="right", wraplength=950,
         ).pack(anchor="e", fill="x", pady=(6, 0))
         controls = ttk.Frame(self.ai_services_tab)
@@ -5061,11 +5004,13 @@ class VitrinApp:
         ]
         models = [PRIMARY_MODEL, *EVALUATION_ONLY_MODELS]
         def worker():
+            worker_store = None
             try:
+                worker_store, worker_provider = self._open_worker_groq_provider()
                 rows = []
                 for model in models:
                     for label, prompt in cases:
-                        result = self.groq_ai.evaluate(model=model, prompt=prompt)
+                        result = worker_provider.evaluate(model=model, prompt=prompt)
                         rows.append(f"## {model} — {label}\n{result['content']}\n")
                 from datetime import datetime
                 folder = app_data_dir() / "ai-evaluations"
@@ -5081,33 +5026,66 @@ class VitrinApp:
             except Exception as exc:
                 safe = str(exc)
                 self.root.after(0, lambda: self.groq_status.configure(text=f"آزمون متوقف شد: {safe}"))
-        threading.Thread(target=worker, daemon=True).start()
+            finally:
+                if worker_store is not None:
+                    try:
+                        worker_store.close()
+                    except Exception:
+                        pass
+        try:
+            threading.Thread(target=worker, name="Vitrin-Groq-Benchmark", daemon=True).start()
+        except RuntimeError as exc:
+            self.groq_status.configure(text=f"شروع آزمون Groq ناموفق بود: {exc}")
+
+    def _clear_eitaayar_attestation_after_edit(self, *_args):
+        if getattr(self, "_saving_eitaayar_settings", False):
+            return
+        variable = getattr(self, "eitaayar_channel_attestation_var", None)
+        if variable is not None:
+            variable.set(False)
 
     def _build_eitaayar_controls(self):
-        panel = ttk.LabelFrame(self.eitaayar_tab, text="اتصال مستقیم انتشار کانال از طریق ایتایار", padding=12)
+        panel = ttk.LabelFrame(self.eitaayar_tab, text="اتصال تشخیصی ایتایار (انتشار غیرفعال)", padding=12)
         panel.pack(fill="x", pady=12)
         ttk.Label(
             panel,
-            text="توکن را از پنل ایتایار دریافت کن و فقط نام کاربری عمومی کانال را وارد کن؛ شناسه عددی و نام کاربری شخصی پذیرفته نیست. "
-                 "توکن فقط با DPAPI ویندوز برای همین کاربر رمزگذاری می‌شود. آزمون امن، getMe و وجود پست عمومی کانال را بررسی می‌کند "
-                 "و هیچ پیامی نمی‌فرستد. انتشار تا موفقیت این بررسی و تأیید پاسخ API به‌عنوان همان کانال عمومی مسدود می‌ماند. "
-                 + _eitaayar_file_method_ambiguity_note(),
+            text="توکن را از پنل ایتایار دریافت کن و نام کاربری عمومی کانال را وارد کن. توکن فقط با DPAPI ویندوز برای همین کاربر رمزگذاری می‌شود. "
+                 "بررسی اتصال فقط getMe و صفحه عمومی را بدون ارسال پیام می‌سنجد. در نسخه فعلی انتشار متن و فایل کاملاً غیرفعال است؛ "
+                 "این بررسی‌ها مجوز ارسال ایجاد نمی‌کنند و هیچ پست یا پیام خصوصی فرستاده نمی‌شود.",
             style="Muted.TLabel", justify="right", wraplength=950,
         ).pack(anchor="e", fill="x", pady=(0, 8))
         token_row = ttk.Frame(panel)
         token_row.pack(fill="x", pady=4)
         ttk.Label(token_row, text="توکن ایتایار:").pack(side="right", padx=5)
         self.eitaayar_token_var = tk.StringVar()
+        self.eitaayar_token_var.trace_add("write", self._clear_eitaayar_attestation_after_edit)
         ttk.Entry(token_row, textvariable=self.eitaayar_token_var, show="•", width=54).pack(side="right", padx=5)
         channel_row = ttk.Frame(panel)
         channel_row.pack(fill="x", pady=4)
         ttk.Label(channel_row, text="نام کاربری عمومی کانال:").pack(side="right", padx=5)
         self.eitaayar_channel_var = tk.StringVar(value=self._default_eitaayar_channel_id())
         ttk.Entry(channel_row, textvariable=self.eitaayar_channel_var, width=40, justify="left").pack(side="right", padx=5)
+        self.eitaayar_channel_var.trace_add("write", self._clear_eitaayar_attestation_after_edit)
+        self.eitaayar_channel_attestation_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            panel,
+            text="تأیید مالک برای فعال‌سازی انتشار در این نسخه در دسترس نیست.",
+            variable=self.eitaayar_channel_attestation_var,
+            state="disabled",
+            justify="right",
+        ).pack(anchor="e", fill="x", pady=(8, 4))
+        ttk.Label(
+            panel,
+            text=(
+                "مستندات فعلی ایتایار روش مستند و بدون ارسال برای اثبات نوع دقیق مقصد ارائه نمی‌کند. "
+                "بنابراین توکن و صفحه عمومی فقط برای بررسی تشخیصی‌اند؛ انتشار متن و فایل تا رفع این محدودیت غیرفعال است."
+            ),
+            style="Muted.TLabel", justify="right", wraplength=940,
+        ).pack(anchor="e", fill="x", pady=(0, 6))
         actions = ttk.Frame(panel)
         actions.pack(anchor="e", pady=5)
         ttk.Button(actions, text="ذخیره اتصال", command=self.save_eitaayar_settings).pack(side="right", padx=4)
-        ttk.Button(actions, text="آزمون امن اتصال و کانال (بدون ارسال پیام)",
+        ttk.Button(actions, text="بررسی اتصال (بدون ارسال آزمایشی)",
                    command=self.test_eitaayar_connection, style="Accent.TButton").pack(side="right", padx=4)
         ttk.Button(actions, text="حذف توکن", command=self.delete_eitaayar_token).pack(side="right", padx=4)
         self.eitaayar_status = ttk.Label(
@@ -5125,15 +5103,30 @@ class VitrinApp:
             token = self.eitaayar_token_var.get().strip()
             if token:
                 self.eitaayar_token_store.save(token)
-                self.eitaayar_token_var.set("")
+                self._saving_eitaayar_settings = True
+                try:
+                    self.eitaayar_token_var.set("")
+                finally:
+                    self._saving_eitaayar_settings = False
             elif not self.eitaayar_token_store.path.is_file():
                 raise EitaaYarError("ابتدا توکن ایتایار را وارد کن.")
             self.store.set_setting("eitaayar_channel_id", normalized_channel)
-            # Advance a generation so an older asynchronous verification
-            # cannot re-enable publication after the token/destination changes.
+            # This build is diagnostic-only. Clear every legacy or experimental
+            # attestation marker so no prior version can accidentally authorize a send.
             self._invalidate_eitaayar_verification()
+            if hasattr(self, "eitaayar_channel_attestation_var"):
+                self.eitaayar_channel_attestation_var.set(False)
+            for key in (
+                "eitaayar_attested_channel",
+                "eitaayar_attested_revision",
+                "eitaayar_attested_token_sha256",
+            ):
+                self.store.set_setting(key, "")
             self.eitaayar_status.configure(
-                text="تنظیمات ذخیره شد؛ تا آزمون موفق اتصال و تشخیص صفحه عمومی کانال، هیچ ارسالی فعال نیست."
+                text=(
+                    "تنظیمات تشخیصی ذخیره شد؛ getMe و صفحه عمومی را می‌توان بدون ارسال بررسی کرد. "
+                    "انتشار متن و فایل در این نسخه غیرفعال است."
+                )
             )
             self._refresh_eitaayar_channel_status()
             return True
@@ -5144,6 +5137,8 @@ class VitrinApp:
     def delete_eitaayar_token(self):
         self.eitaayar_token_store.delete()
         self._invalidate_eitaayar_verification()
+        if hasattr(self, "eitaayar_channel_attestation_var"):
+            self.eitaayar_channel_attestation_var.set(False)
         self.eitaayar_status.configure(text="توکن رمزگذاری‌شده و تأیید مقصد کانال از این رایانه حذف شدند.")
         self._refresh_eitaayar_channel_status()
 
@@ -5157,8 +5152,9 @@ class VitrinApp:
             channel = EitaaYarClient.validate_chat_id(self.eitaayar_channel_var.get())
         except (EitaaYarError, OSError):
             return
-        self.eitaayar_status.configure(text="در حال بررسی توکن بات و وجود پست عمومی در کانال؛ هیچ پیامی ارسال نمی‌شود…")
-
+        self.eitaayar_status.configure(
+            text="در حال بررسی getMe و صفحه عمومی کانال؛ هیچ پیام آزمایشی ارسال نمی‌شود…"
+        )
         verification_revision = self._eitaayar_verification_revision()
         token_fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()
 
@@ -5173,44 +5169,49 @@ class VitrinApp:
                     else f"شناسه {bot.bot_id or 'نامشخص'}"
                 )
                 detail = (
-                    f"هویت بات {bot_identity} با getMe پاسخ داد و کانال عمومی "
-                    f"@{channel.lstrip('@')} بررسی شد؛ {len(snapshot.posts)} پست عمومی قابل مشاهده است. "
-                    "این بررسی مجوز مدیریتی بات را ثابت نمی‌کند؛ هیچ پیامی ارسال نشده است."
+                    f"هویت بات {bot_identity} با getMe پاسخ داد و صفحه عمومی @{channel.lstrip('@')} "
+                    f"با {len(snapshot.posts)} پست به همان نام کاربری تطبیق دارد. این نتیجه فقط تشخیصی است؛ "
+                    "این بررسی نوع مقصد API یا مجوز بات را ثابت نمی‌کند و در این نسخه انتشار متن و فایل غیرفعال است."
                 )
                 verified = True
             except Exception as exc:
-                detail = f"اتصال یا تشخیص کانال عمومی ناموفق بود: {exc}"
+                detail = f"بررسی getMe یا صفحه عمومی ناموفق بود: {exc}"
                 verified = False
 
             def finish():
                 current_revision = self._eitaayar_verification_revision()
-                # Never let a delayed worker overwrite a newer settings save or
-                # a newer verification attempt.
                 if current_revision != verification_revision:
-                    self.eitaayar_status.configure(
-                        text="تنظیمات اتصال هنگام آزمون تغییر کرده‌اند؛ نتیجه قدیمی نادیده گرفته شد. آزمون را دوباره اجرا کن."
-                    )
-                    self._refresh_eitaayar_channel_status()
-                    return
-                current_channel = self.store.get_setting("eitaayar_channel_id", "")
-                token_store = self.eitaayar_token_store
-                try:
-                    current_token = token_store.load()
-                    current_fingerprint = hashlib.sha256(current_token.encode("utf-8")).hexdigest()
-                except (EitaaYarError, OSError):
-                    current_fingerprint = ""
-                if current_channel != channel or current_fingerprint != token_fingerprint:
                     verified_now = False
-                    detail_now = "توکن یا مقصد هنگام آزمون تغییر کرده است؛ نتیجه تأیید نشد. آزمون را دوباره اجرا کن."
+                    detail_now = "تنظیمات اتصال هنگام آزمون تغییر کرده‌اند؛ نتیجه قدیمی نادیده گرفته شد. آزمون را دوباره اجرا کن."
                 else:
-                    verified_now = verified
-                    detail_now = detail
-                self.store.set_setting("eitaayar_verified_channel", channel if verified_now else "")
+                    current_channel = self.store.get_setting("eitaayar_channel_id", "")
+                    try:
+                        current_token = self.eitaayar_token_store.load()
+                        current_fingerprint = hashlib.sha256(current_token.encode("utf-8")).hexdigest()
+                    except (EitaaYarError, OSError):
+                        current_fingerprint = ""
+                    verified_now = bool(
+                        verified and current_channel == channel
+                        and current_fingerprint == token_fingerprint
+                    )
+                    detail_now = (
+                        detail if verified_now else
+                        detail if not verified else
+                        "توکن یا مقصد هنگام آزمون تغییر کرده است؛ نتیجه قدیمی نادیده گرفته شد."
+                    )
+                # Diagnostic markers are deliberately separate from the legacy
+                # publication-authorization keys. A getMe + public-page check
+                # must never leave a marker that an older build could interpret
+                # as permission to send.
+                self.store.set_setting("eitaayar_verified_channel", "")
+                self.store.set_setting("eitaayar_verified_revision", "")
+                self.store.set_setting("eitaayar_verified_token_sha256", "")
+                self.store.set_setting("eitaayar_diagnostic_channel", channel if verified_now else "")
                 self.store.set_setting(
-                    "eitaayar_verified_revision", str(verification_revision) if verified_now else ""
+                    "eitaayar_diagnostic_revision", str(verification_revision) if verified_now else ""
                 )
                 self.store.set_setting(
-                    "eitaayar_verified_token_sha256", token_fingerprint if verified_now else ""
+                    "eitaayar_diagnostic_token_sha256", token_fingerprint if verified_now else ""
                 )
                 self.eitaayar_status.configure(text=detail_now)
                 self._refresh_eitaayar_channel_status()
@@ -5220,7 +5221,17 @@ class VitrinApp:
             except tk.TclError:
                 pass
 
-        threading.Thread(target=worker, daemon=True).start()
+        try:
+            threading.Thread(
+                target=worker, name="Vitrin-EitaaYar-Diagnostic", daemon=True
+            ).start()
+        except RuntimeError as exc:
+            self.eitaayar_status.configure(
+                text=f"شروع بررسی تشخیصی ایتایار ناموفق بود: {exc}"
+            )
+            messagebox.showerror(
+                "شروع بررسی ایتایار ناموفق بود", str(exc), parent=self.root
+            )
 
     def _save_ai_provider(self, _event=None):
         label = self.ai_provider_var.get()
@@ -5325,9 +5336,16 @@ class VitrinApp:
         self.store.add_task(title, details)
         self.refresh()
 
-    def open_browser(self, url: str) -> bool:
-        if self.browser.open(url):
+    def open_browser(self, url: str, *, notify: bool = True) -> bool:
+        try:
+            opened = self._run_browser_exclusive(lambda: self.browser.open(url))
+        except BrowserAutomationBusyError as exc:
+            self.browser.last_error = str(exc)
+            opened = False
+        if opened:
             return True
+        if not notify:
+            return False
         if "ثبت نشده است" in self.browser.last_error:
             if messagebox.askyesno(
                 "نمایه Firefox آماده نیست",

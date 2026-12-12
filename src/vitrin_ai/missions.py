@@ -432,6 +432,84 @@ class MissionManager:
         ).fetchall()
         return [dict(row) for row in rows]
 
+    def has_event(self, mission_id: str, event_type: str) -> bool:
+        if self.get(mission_id) is None:
+            raise MissionError("مأموریت برای بررسی رویداد پیدا نشد.")
+        row = self.db.execute(
+            "SELECT 1 FROM mission_events WHERE mission_id=? AND event_type=? LIMIT 1",
+            (mission_id, event_type),
+        ).fetchone()
+        return row is not None
+
+    def claim_event(self, mission_id: str, event_type: str, detail: str = "") -> bool:
+        """Atomically insert a one-shot mission event across app/database connections."""
+        if not event_type.startswith("mission.") or len(event_type) > 100:
+            raise MissionError("نوع رویداد مأموریت معتبر نیست.")
+        if self.get(mission_id) is None:
+            raise MissionError("مأموریت برای رزرو رویداد پیدا نشد.")
+        try:
+            self.db.execute("BEGIN IMMEDIATE")
+            existing = self.db.execute(
+                "SELECT 1 FROM mission_events WHERE mission_id=? AND event_type=? LIMIT 1",
+                (mission_id, event_type),
+            ).fetchone()
+            if existing is not None:
+                self.db.rollback()
+                return False
+            self.db.execute(
+                """INSERT INTO mission_events(mission_id,event_type,detail,created_at)
+                   VALUES(?,?,?,?)""",
+                (mission_id, event_type, detail[:4000], utc_now()),
+            )
+            self.db.commit()
+            return True
+        except MissionError:
+            if self.db.in_transaction:
+                self.db.rollback()
+            raise
+        except Exception as exc:
+            if self.db.in_transaction:
+                self.db.rollback()
+            raise MissionError(
+                "ثبت امن تلاش یک‌باره انجام نشد؛ برای جلوگیری از ارسال تکراری، اجرای خودکار متوقف شد."
+            ) from exc
+
+    def release_chatgpt_submission_attempt(self, mission_id: str) -> bool:
+        """Release only a known pre-submit reservation; never clear an ambiguous send marker."""
+        event_type = "mission.chatgpt_web_submission_attempted"
+        expected_detail = (
+            "Automatic visible ChatGPT submission attempt reserved before browser interaction."
+        )
+        if self.get(mission_id) is None:
+            raise MissionError("مأموریت برای آزادسازی رزرو ارسال پیدا نشد.")
+        try:
+            self.db.execute("BEGIN IMMEDIATE")
+            cursor = self.db.execute(
+                """DELETE FROM mission_events
+                   WHERE mission_id=? AND event_type=? AND detail=?""",
+                (mission_id, event_type, expected_detail),
+            )
+            self.db.commit()
+            return cursor.rowcount == 1
+        except Exception as exc:
+            if self.db.in_transaction:
+                self.db.rollback()
+            raise MissionError(
+                "آزادسازی امن رزرو ارسال ناموفق بود؛ برای جلوگیری از ارسال تکراری، اجرای خودکار دوباره فعال نشد."
+            ) from exc
+
+    def record_event(self, mission_id: str, event_type: str, detail: str = "") -> None:
+        if not event_type.startswith("mission.") or len(event_type) > 100:
+            raise MissionError("نوع رویداد مأموریت معتبر نیست.")
+        if self.get(mission_id) is None:
+            raise MissionError("مأموریت برای ثبت رویداد پیدا نشد.")
+        self.db.execute(
+            """INSERT INTO mission_events(mission_id,event_type,detail,created_at)
+               VALUES(?,?,?,?)""",
+            (mission_id, event_type, detail[:4000], utc_now()),
+        )
+        self.db.commit()
+
     def list_steps(self, limit: int = 200) -> list[dict[str, Any]]:
         rows = self.db.execute(
             """SELECT s.*,m.title AS mission_title,m.scope AS mission_scope

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from vitrin_ai import desktop
 
 
-def test_explicit_approval_button_is_the_only_final_confirmation(monkeypatch):
+def test_eitaayar_approval_is_blocked_without_current_channel_attestation(monkeypatch):
     item = {
         "id": "approval-1",
         "status": "pending",
@@ -14,10 +14,14 @@ def test_explicit_approval_button_is_the_only_final_confirmation(monkeypatch):
     }
     decisions = []
     publications = []
+    warnings = []
 
     class Store:
         def list_approvals(self):
             return [item]
+
+        def get_setting(self, key, default=""):
+            return default
 
         def decide_approval(self, approval_id, decision):
             decisions.append((approval_id, decision))
@@ -36,16 +40,104 @@ def test_explicit_approval_button_is_the_only_final_confirmation(monkeypatch):
     app._publish_approved_eitaayar = lambda approval_id: publications.append(approval_id)
     window = Window()
 
-    def unexpected_second_confirmation(*args, **kwargs):
-        raise AssertionError("A second confirmation dialog must not appear.")
-
-    monkeypatch.setattr(desktop.messagebox, "askyesno", unexpected_second_confirmation)
+    monkeypatch.setattr(
+        desktop.messagebox, "showwarning",
+        lambda *args, **kwargs: warnings.append(args[0]),
+    )
 
     app._popup_decide("approval-1", "approved", window)
 
-    assert decisions == [("approval-1", "approved")]
-    assert publications == ["approval-1"]
-    assert window.destroyed
+    assert decisions == []
+    assert publications == []
+    assert item["status"] == "pending"
+    assert window.destroyed is False
+    assert warnings == ["انتشار ایتایار غیرفعال است"]
+
+
+def test_legacy_diagnostic_and_attestation_markers_cannot_enable_eitaayar_approval(monkeypatch):
+    item = {
+        "id": "approval-owner-approved",
+        "status": "pending",
+        "destination": "eitaayar:vitrin_Ai",
+        "message": "متن کامل پست",
+    }
+    decisions = []
+    publications = []
+    warnings = []
+
+    class Store:
+        def list_approvals(self):
+            return [item]
+
+        def decide_approval(self, approval_id, decision):
+            decisions.append((approval_id, decision))
+            item["status"] = decision
+
+    class Window:
+        destroyed = False
+        def destroy(self):
+            self.destroyed = True
+
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.store = Store()
+    app.root = object()
+    app.refresh = lambda: None
+    app._require_verified_eitaayar_channel = lambda channel: channel
+    app._publish_approved_eitaayar = lambda approval_id: publications.append(approval_id)
+    window = Window()
+    monkeypatch.setattr(
+        desktop.messagebox, "showwarning",
+        lambda *args, **kwargs: warnings.append(args[0]),
+    )
+
+    assert desktop.EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED is False
+    app._popup_decide("approval-owner-approved", "approved", window)
+
+    assert decisions == []
+    assert publications == []
+    assert item["status"] == "pending"
+    assert window.destroyed is False
+    assert warnings == ["انتشار ایتایار غیرفعال است"]
+
+
+def test_direct_eitaayar_publication_entry_point_stops_before_database_or_network(monkeypatch):
+    errors = []
+
+    class Store:
+        def list_approvals(self):
+            raise AssertionError("disabled publication must not inspect approvals")
+
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.store = Store()
+    app.root = object()
+    monkeypatch.setattr(
+        desktop.messagebox, "showerror",
+        lambda *args, **kwargs: errors.append(args),
+    )
+
+    app._publish_approved_eitaayar("approval-direct-call")
+
+    assert errors and errors[0][0] == "انتشار ایتایار غیرفعال است"
+    assert "هیچ درخواست ارسال به شبکه فرستاده نمی‌شود" in errors[0][1]
+def test_approval_popup_keeps_eitaayar_approval_disabled_in_diagnostic_only_build():
+    import inspect
+
+    source = inspect.getsource(desktop.VitrinApp._show_approval_popup)
+    assert "EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED" in source
+    assert "دکمه تأیید انتشار عمداً غیرفعال می‌ماند" in source
+    assert 'state="normal" if approval_ready else "disabled"' in source
+    assert "هیچ پیام یا فایلی از طریق ایتایار ارسال نخواهد شد" in source
+
+
+def test_content_library_has_manual_copy_and_no_active_eitaayar_send_button():
+    import inspect
+
+    source = inspect.getsource(desktop.VitrinApp.open_content_library)
+    assert "def copy_post_text" in source
+    assert "clipboard_append(content)" in source
+    assert "کپی متن پست" in source
+    assert 'text="ارسال ایتایار (غیرفعال)"' in source
+    assert 'state="disabled"' in source
 
 
 def test_content_library_actions_stop_when_draft_save_fails():
@@ -71,16 +163,34 @@ def test_content_library_actions_stop_when_draft_save_fails():
     }
     assert save_returns == {True, False}
 
-    for action_name in ("run_qa", "plan_schedule", "request_channel_publication"):
+    for action_name in ("run_qa", "request_channel_publication"):
         action = nested[action_name]
-        first = action.body[0]
-        assert isinstance(first, ast.If)
-        assert isinstance(first.test, ast.UnaryOp)
-        assert isinstance(first.test.op, ast.Not)
-        assert isinstance(first.test.operand, ast.Call)
-        assert isinstance(first.test.operand.func, ast.Name)
-        assert first.test.operand.func.id == "save_draft"
-        assert isinstance(first.body[0], ast.Return)
+        guard = next(
+            (
+                node for node in action.body
+                if isinstance(node, ast.If)
+                and isinstance(node.test, ast.UnaryOp)
+                and isinstance(node.test.op, ast.Not)
+                and isinstance(node.test.operand, ast.Call)
+                and isinstance(node.test.operand.func, ast.Name)
+                and node.test.operand.func.id == "save_draft"
+            ),
+            None,
+        )
+        assert guard is not None
+        assert isinstance(guard.body[0], ast.Return)
+
+    schedule = nested["plan_schedule"]
+    assert isinstance(schedule.body[0], ast.Expr)
+    assert isinstance(schedule.body[0].value, ast.Call)
+    assert isinstance(schedule.body[0].value.func, ast.Attribute)
+    assert schedule.body[0].value.func.attr == "showinfo"
+    assert not any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "plan_content_publication"
+        for node in ast.walk(schedule)
+    )
 
 
 def test_verified_media_preview_opens_exact_file_only_after_hash_check(tmp_path, monkeypatch):
@@ -532,40 +642,33 @@ def test_verified_media_preview_rejects_non_mapping_manifest(monkeypatch):
     assert "مشخصات رسانه تأییدشده معتبر نیست" in errors[0][1]
 
 
-def test_all_desktop_media_uploads_pass_the_approved_snapshot_hash():
+def test_desktop_has_no_reachable_eitaayar_send_call_sites():
     source = Path(desktop.__file__).read_text(encoding="utf-8")
     syntax = ast.parse(source)
     calls = [
         node for node in ast.walk(syntax)
         if isinstance(node, ast.Call)
         and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "send_file"
+        and node.func.attr in {"send_message", "send_file"}
     ]
-    assert len(calls) == 2
-
-    expected_hash = ast.parse('approved_assets[0]["sha256"]', mode="eval").body
-    for call in calls:
-        expected_kw = next(
-            (keyword for keyword in call.keywords if keyword.arg == "expected_sha256"),
-            None,
-        )
-        assert expected_kw is not None
-        assert ast.dump(expected_kw.value) == ast.dump(expected_hash)
+    assert calls == []
 
 
-
-def test_immediate_media_preflight_failures_are_reported_as_not_sent():
+def test_immediate_publication_handler_is_a_hard_stop():
     import inspect
 
     source = inspect.getsource(desktop.VitrinApp._publish_approved_eitaayar)
-    assert "except EitaaYarPreflightError as exc" in source
-    assert "eitaayar.message_send_failed_before_network" in source
-    assert "هیچ درخواست شبکه‌ای ارسال نشد" in source
+    assert "انتشار ایتایار غیرفعال است" in source
+    assert "showerror" in source
+    assert "Thread(" not in source
+    assert "send_message" not in source
+    assert "send_file" not in source
 
 
-
-def test_immediate_approval_rechecks_hypothetical_disclosure_before_send():
+def test_owner_approval_handler_blocks_before_state_transition():
     import inspect
 
-    source = inspect.getsource(desktop.VitrinApp._publish_approved_eitaayar)
-    assert "validate_content_disclosure(draft[\"id\"])" in source
+    source = inspect.getsource(desktop.VitrinApp._popup_decide)
+    guard = source.index("OUTBOUND_PUBLICATION_ENABLED")
+    transition = source.index("self.store.decide_approval")
+    assert guard < transition

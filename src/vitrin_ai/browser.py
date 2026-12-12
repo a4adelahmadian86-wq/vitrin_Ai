@@ -265,6 +265,8 @@ class FirefoxProfile:
                 client.navigate(EITAA_WEB)
             elif navigation == "research":
                 client.navigate_public_research(url)
+            elif navigation == "ai":
+                client.navigate_ai_provider(url)
             else:
                 _validate_public_page_url(url)
                 client.navigate_public_page(url)
@@ -322,32 +324,19 @@ class FirefoxProfile:
         )
 
     def open_public_research(self, query: str | None = None) -> bool:
-        """Open public research in a new tab of the selected controlled profile."""
-        from .research import build_search_url
-
-        if self.executable is None:
-            self.last_error = "Firefox نصب‌شده پیدا نشد."
-            return False
-        if not self.ensure_profile():
-            return False
-        url = build_search_url(query or "بازار کسب و کارهای کوچک ایران")
-        if self._port_is_open():
-            return self._open_in_existing_profile(url, navigation="research")
-        return self._launch_controlled_profile(
-            url,
-            failure_message=(
-                f"Firefox نتوانست نمایه «{self.profile_name}» را برای تحقیق عمومی باز کند. "
-                "اگر این نمایه باز است، همه پنجره‌های Firefox را ببندید و دوباره تلاش کنید."
-            ),
+        """Disabled: research uses DNS-pinned static HTTPS, not browser navigation."""
+        self.last_error = (
+            "تحقیق عمومی از Firefox غیرفعال است؛ برای جلوگیری از تغییرمسیر و درخواست‌های جانبی، "
+            "از اتصال HTTPS محدودشده و بدون تغییرمسیر استفاده می‌شود."
         )
+        return False
 
     def open(self, url: str) -> bool:
-        from .eitaa import _validate_public_page_url
+        """Open only the explicitly configured official AI provider origin."""
+        from .eitaa import _is_official_ai_provider_url
 
-        try:
-            _validate_public_page_url(url)
-        except (TypeError, ValueError) as exc:
-            self.last_error = f"نشانی صفحه معتبر نیست: {exc}"
+        if not _is_official_ai_provider_url(url):
+            self.last_error = "Vitrin فقط اجازه بازکردن دامنه رسمی ChatGPT را دارد."
             return False
         if self.executable is None:
             self.last_error = "Firefox نصب‌شده پیدا نشد."
@@ -355,7 +344,7 @@ class FirefoxProfile:
         if not self.ensure_profile():
             return False
         if self._port_is_open():
-            return self._open_in_existing_profile(url, navigation="public")
+            return self._open_in_existing_profile(url, navigation="ai")
         return self._launch_controlled_profile(
             url,
             failure_message=(

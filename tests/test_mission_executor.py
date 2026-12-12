@@ -375,11 +375,17 @@ def test_channel_content_research_stage_uses_research_task_and_public_evidence(t
 
     provider = CitingProvider()
     executor = GroqMissionExecutor(missions, provider, tmp_path / "deliveries")
-    digest = hashlib.sha256(
-        executor.build_approval_manifest(mission_id).encode("utf-8")
-    ).hexdigest()
+    manifest = executor.build_approval_manifest(mission_id)
+    assert "سرنخ‌های جست‌وجوی عمومی ثبت‌شده" in manifest
+    assert "سرنخ عمومی و تأییدنشده" in manifest
+    assert "هیچ منبع عمومی از Firefox" not in manifest
+    digest = hashlib.sha256(manifest.encode("utf-8")).hexdigest()
     result = executor.execute(mission_id, approved_scope_sha256=digest)
     assert provider.calls[1]["task_type"] == "research"
+    assert "endpoint ثابت DuckDuckGo" in provider.calls[1]["prompt"]
+    assert "فقط snippetهای endpoint ثابت DuckDuckGo موجودند" in provider.calls[1]["prompt"]
+    assert "نه متن صفحه یا مدرک factual" in provider.calls[1]["prompt"]
+    assert "هیچ نتیجه عمومی قابل‌مشاهده‌ای از Firefox" not in provider.calls[1]["prompt"]
     assert "https://example.com/trends" in provider.calls[1]["prompt"]
     assert "VITRIN_CLAIM_EVIDENCE" in provider.calls[1]["prompt"]
     assert "## الزام خروجی" not in provider.calls[1]["prompt"]

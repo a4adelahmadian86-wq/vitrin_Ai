@@ -396,6 +396,32 @@ def test_handoff_remembers_selected_provider_across_response_import(tmp_path):
 
 
 
+def test_chatgpt_research_context_describes_pinned_search_snippets_without_pages(tmp_path):
+    from vitrin_ai.research import SearchResult
+
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        source = SearchResult(
+            query="موضوع کانال",
+            engine="duckduckgo",
+            title="سرنخ عمومی",
+            url="https://example.com/lead",
+            snippet="این فقط یک سرنخ جست‌وجوی تأییدنشده است.",
+            collected_at="2026-12-12T10:00:00+00:00",
+        )
+        manager.save_research_sources(mission_id, [source])
+        prompt = ChatGPTWebHandoff(store, tmp_path / "deliveries").prepare(mission_id)
+
+        assert "endpoint ثابت DuckDuckGo HTML" in prompt
+        assert "DNS-pinned" in prompt
+        assert "در اجرای فعلی هیچ صفحه نتیجه‌ای در Firefox باز نشده است" in prompt
+        assert "متن صفحه منبع در دسترس نیست" in prompt
+        assert "هیچ ادعای factual، عدد، روند بازار یا نقل‌قول را فقط بر پایه snippet مطرح نکن" in prompt
+        assert "نتایج قابل‌مشاهده جست‌وجوی عمومی Firefox ثبت شده‌اند" not in prompt
+    finally:
+        store.close()
+
+
 def test_manual_chatgpt_handoff_includes_channel_research_as_untrusted_evidence(tmp_path):
     from vitrin_ai.research import PageEvidence, SearchResult
 
@@ -420,6 +446,8 @@ def test_manual_chatgpt_handoff_includes_channel_research_as_untrusted_evidence(
         assert "تحقیق عمومی مرتبط با موضوع کانال" in prompt
         assert "https://example.com/questions" in prompt
         assert "متن صفحه پرسش‌ها" in prompt
+        assert "متن صفحه‌های ثبت‌شده قبلی" in prompt
+        assert "در اجرای فعلی هیچ صفحه نتیجه‌ای در Firefox باز نشده است" in prompt
         assert "غیرقابل‌اعتمادند" in prompt
     finally:
         store.close()
@@ -567,6 +595,42 @@ def test_manual_channel_handoff_requires_all_evidence_and_review_blocks(tmp_path
         with pytest.raises(ChatGPTWebHandoffError, match="بلوک‌های بازبینی معنایی"):
             handoff.deliver(mission_id, response)
         assert manager.get(mission_id)["status"] == "waiting_for_web_response"
+    finally:
+        store.close()
+
+
+def test_search_snippet_only_handoff_can_deliver_nonfactual_draft_with_limitations(tmp_path):
+    from vitrin_ai.research import SearchResult
+
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        source = SearchResult(
+            query="موضوع کانال",
+            engine="duckduckgo",
+            title="سرنخ عمومی",
+            url="https://example.com/lead",
+            snippet="یک سرنخ عمومی تأییدنشده",
+            collected_at="2026-12-12T10:00:00+00:00",
+        )
+        manager.save_research_sources(mission_id, [source])
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        handoff.prepare(mission_id)
+        response = structured_post_response(
+            source_urls=[],
+            claims=[],
+            research_reviews=[],
+            assertions=[],
+            unmapped_assertions=[],
+            draft_title="یک راهنمای کاربردی برای شروع",
+            draft_body="یک راهنمای کاربردی برای شروع\n\nچند گام ساده برای برنامه‌ریزی محتوای بهتر.",
+            visual_brief="",
+        )
+        result = handoff.deliver(mission_id, response)
+
+        assert result["claim_evidence_status"] == "traceable_review_required"
+        assert result["research_review_status"] == "not_required"
+        assert result["final_draft_review_status"] == "no_factual_assertions_review_required"
+        assert manager.get(mission_id)["status"] == "completed"
     finally:
         store.close()
 

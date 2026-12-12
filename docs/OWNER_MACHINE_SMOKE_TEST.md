@@ -4,9 +4,11 @@ Last reconciled: 2026-12-12.
 
 ## Important version gate
 
-- Current release candidate: `v0.3.69` Preview. The Windows branch verification on PR head `9111fd131ccf060700d6c3ecf7a16fda14026ade` completed with 555 passed / 1 skipped; the one-file PyInstaller build succeeded and the packaged EXE remained running through the 15-second startup smoke. The main-branch release workflow must also complete successfully before downloading this version.
-- This is not yet owner-accepted product readiness. Automated checks do not establish live ChatGPT DOM compatibility, owner-machine UI responsiveness, the authenticated Firefox session, or EitaaYar publishing.
-- Automated tests simulate Marionette and ChatGPT page responses. They do not prove the owner's live Firefox session, authenticated ChatGPT page, current DOM selectors, EitaaYar permissions or public post delivery.
+- Latest published Preview: `v0.3.69`. It is not owner-accepted.
+- Next engineering candidate: `v0.3.70` on branch `fix/channel-safety-and-atomic-publication-v0369`. **Do not begin owner-machine acceptance yet.** Linux and Windows test suites pass, the one-file EXE builds, and the 15-second packaged startup smoke passes. Full diff/security review and further UI/ChatGPT Web interaction work remain. The PR workflow intentionally does not publish an EXE artifact or release while this remains a draft.
+- v0.3.70 disables arbitrary external-page navigation in Firefox because current checks cannot constrain redirects, DNS rebinding or subresource requests. Public search snippets remain available.
+- v0.3.70 uses getMe and the public Eitaa page as diagnostics only. The provider does not document a no-send destination-type method, so the owner-attestation control is disabled, all text/file publication and approval actions are blocked, and no live post may be attempted.
+- Automated tests simulate Marionette and ChatGPT page responses. They do not prove the owner's live Firefox session, authenticated ChatGPT page, current DOM selectors, UI responsiveness or public post delivery.
 
 
 ## 1. Launch and local persistence
@@ -32,19 +34,26 @@ Last reconciled: 2026-12-12.
 2. Sign in manually on the official Eitaa Web page if required. Do not give Vitrin a password, cookie or verification code.
 3. Run «بررسی اتصال و کانال». Confirm the UI distinguishes Firefox bridge status, login requirement and possible channel-page detection.
 4. Confirm diagnostics do not display private message text or composer contents.
-5. If using «خواندن پست‌های عمومی», test only a public channel. Confirm post IDs, dates, visible text and view counts are clearly presented as public observations with pagination/coverage limits.
+5. Public channel reading remains limited to the supported Eitaa public-page reader. Generic navigation from search results to arbitrary external pages is disabled in v0.3.70 until a request-enforcing network boundary is implemented.
 6. Do not infer that a private channel, full archive or authenticated analytics have been read.
 
 ## 4. ChatGPT Web connection and automatic mission execution
 
 1. Open Settings → AI → «اتصال Firefox». Confirm the selected Firefox profile is the existing default profile unless the owner explicitly chose another.
 2. Select «اتصال و بررسی حساب ChatGPT». Vitrin should open the selected existing Firefox profile and verify the visible ChatGPT composer. If sign-in is required, complete it yourself in Firefox and repeat the check.
-3. On the first «شروع» action, Vitrin should show a clear one-time consent dialog before opening Firefox for public research. Accepting it stores consent and starts visible ChatGPT automation; declining it must leave the manual clipboard/import workflow active. The same setting remains available under AI settings.
+3. On the first «شروع» action, Vitrin should show a clear one-time consent dialog before automatic ChatGPT Web submission. Accepting it stores consent and starts visible ChatGPT automation in the selected Firefox profile. Declining it must move directly to the manual clipboard/import workflow without opening Firefox for background research. The same setting remains available under AI settings.
 4. Start one harmless public-topic channel mission. Confirm the progress indicator starts, duplicate starts are disabled, and after consent the prompt is inserted and submitted in the visible ChatGPT page without manual Ctrl+V.
 5. Wait for the answer to finish. Confirm Vitrin imports only the new response for that mission, saves a draft in the content library, and shows a clear success status. Confirm no channel post is published.
 6. Start another harmless mission and use «توقف» before submission; verify no prompt is sent. If stopping after submission, verify the visible generation is stopped and no partial response is imported.
 7. Disable automatic consent during a running task; verify the cancellation request is honored. With consent off, confirm the manual fallback remains available.
 8. If Firefox cannot open the selected profile, confirm the mission stops before ChatGPT dispatch and gives the selected-profile recovery instruction; it must not open Firefox again and then show a second unrelated failure. If ChatGPT's UI changes or the composer/send control cannot be verified, confirm the app fails closed and does not claim success; the prompt remains available for manual submission/import.
+
+### Manual fallback and Firefox concurrency
+
+- If first-run automatic submission is declined, verify the manual prompt handoff is available.
+- If the selected Firefox profile is busy or cannot open, verify the exact prompt is copied to the clipboard and the app explains how to continue manually.
+- While ChatGPT Web is active, start an Eitaa Web connection check; verify the second operation reports that Firefox is busy instead of navigating the shared profile concurrently.
+- After the assistant response, verify the result returns to Vitrin and is stored as a local draft with provenance; no publication is triggered.
 
 ## 5. Content creation and AI paths
 
@@ -70,29 +79,29 @@ Last reconciled: 2026-12-12.
 6. Change one criterion to no and confirm the draft becomes blocked/not passed.
 7. Confirm edits or asset changes invalidate any pending publication approval/schedule.
 
-## 6. EitaaYar connection — no test send by default
+### Manual draft copy
 
-1. Open AI/connection settings and enter the EitaaYar token only in the local Vitrin field. Never paste it into chat, GitHub, logs or a document.
-2. Confirm the token is stored locally using Windows DPAPI.
-3. Run `getMe` and inspect the returned bot identity.
-4. If no destination was saved, confirm the field is prefilled from the approved channel profile as `vitrin_Ai`; an explicitly saved destination must take precedence. Verify the exact username before saving. The prefill itself is not a verification.
-5. Do not send a real post merely to test connectivity. A real send requires an explicitly approved harmless test draft and exact destination.
-6. Before any test send, inspect the full text/caption and media shown in the final approval window. Confirm the result manually in the intended public channel.
-7. If the network times out or the result is ambiguous, do not retry. Inspect the channel manually first.
+1. Open a generated draft in the content library.
+2. Select «کپی متن پست» and confirm the exact visible draft body is copied.
+3. Confirm the UI explains that EitaaYar publishing is disabled in this candidate and attached media must be uploaded manually.
+4. Verify the disabled EitaaYar publication button cannot create an approval or send request.
+5. Confirm local draft saving, revision history, media hash checks and the manual QA checklist remain usable.
 
-## 7. Scheduled publication — current preview
+## 6. EitaaYar — diagnostics only; publication disabled
 
-This workflow is present in the v0.3.66 preview. The no-send verification is bound to the exact saved token fingerprint and settings revision; after upgrading from an earlier version, run the no-send check again before scheduling. It still requires a successful owner-account connection test and an explicit approval of the exact scheduled payload.
+1. Do not attempt to publish a text post or upload a file in v0.3.70.
+2. If the owner has chosen to configure diagnostics, enter the EitaaYar token only in the local Vitrin field. Never share it in chat, GitHub, logs, screenshots or documents.
+3. Enter the exact public channel username for the read-only public-page check.
+4. Save settings and run the no-send diagnostic. It may call `getMe` and inspect the public Eitaa page only.
+5. Confirm the UI states that the result is diagnostic-only and that outbound text/file publication is disabled.
+6. Confirm the owner-attestation control is disabled and legacy attestation markers are cleared when settings are saved.
+7. Confirm the approval window's EitaaYar publication button is disabled. A direct approval attempt must not change approval state or create a publication claim.
+8. Confirm direct publication and historical scheduled-publication entry points stop before token access, worker creation or network I/O.
+9. Do not use the provider's `/testApi` page or a real channel post as a substitute for a documented no-send destination-type preflight.
 
-1. Create a harmless test draft and pass all seven QA checks.
-2. Configure the exact EitaaYar destination and run the no-send connection/channel test. Confirm `getMe` and the public-channel check succeed for that exact saved username; a token alone is not sufficient. The verification is bound to the exact token fingerprint and settings generation; saving/replacing the token or channel invalidates it. v0.3.63 binds this verification to the token fingerprint and settings revision, so any later token/destination change requires a fresh check.
-3. Choose a future time only after that verification succeeds. Confirm both immediate and scheduled sends revalidate the same token-bound verification at send time. Confirm the selected wall-clock time is valid for the computer's timezone on that target date; Vitrin must reject nonexistent or ambiguous daylight-saving transition times. Then inspect the separate review window: full text, exact destination, local time, and each media name/size/SHA-256.
-4. Decline once and confirm no schedule is created.
-5. Repeat and explicitly approve only the harmless test payload.
-6. Keep Vitrin open and online through the scheduled time. The local dispatcher polls every 30 seconds; it does not run while the PC is off/asleep.
-7. Confirm the schedule transitions to sending and then to the API result state. Inspect the public channel manually.
-8. Confirm a schedule more than 15 minutes late expires rather than publishing stale content.
-9. Confirm an interrupted/ambiguous send is never automatically retried. Check the channel manually before any further action.
+## 7. Scheduled publication — disabled in v0.3.70
+
+Do not create a live EitaaYar schedule or expect queued posts to dispatch. The local calendar is for editorial planning only; scheduled outbound delivery remains disabled and queued records are failed locally before token access or network I/O.
 
 ## 8. Backup and recovery
 
@@ -107,7 +116,7 @@ Record only:
 - exact Vitrin version shown in the app;
 - numbered test step;
 - visible error text;
-- whether the app remained open;
-- whether the public test post is visible (yes/no/unknown).
+- whether the app remained open.
+Do not perform any public test post in v0.3.70. Record only the version, diagnostic UI state and any error text; no outbound EitaaYar request should occur.
 
 Never send passwords, verification codes, API keys, bot tokens, private messages or screenshots containing secrets.

@@ -54,6 +54,102 @@ def test_parse_visible_results_enforces_limit_and_snippet_bound():
     assert len(results[0].snippet) == 600
 
 
+def test_pinned_search_uses_public_ip_and_parses_static_result_html(monkeypatch):
+    from vitrin_ai import research
+
+    html = (
+        '<div class="result results_links">'
+        '<a class="result__a" href="https://example.com/report">گزارش بازار</a>'
+        '<a class="result__snippet">نشانه عمومی تأییدنشده</a>'
+        '</div>'
+    ).encode()
+
+    class Response:
+        status = 200
+
+        def getheader(self, name, default=""):
+            return "text/html; charset=UTF-8" if name == "Content-Type" else default
+
+        def read(self, limit):
+            return html
+
+    calls = []
+
+    class Connection:
+        def __init__(self, host, address, *, timeout):
+            calls.append(("connect", host, address, timeout))
+
+        def request(self, method, target, headers):
+            calls.append(("request", method, target, headers.get("Host")))
+
+        def getresponse(self):
+            return Response()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(
+        research.socket, "getaddrinfo",
+        lambda host, port, type: [(research.socket.AF_INET, research.socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))],
+    )
+    monkeypatch.setattr(research, "_PinnedHTTPSConnection", Connection)
+
+    results = research.collect_pinned_search_results("موضوع بازار")
+
+    assert len(results) == 1
+    assert results[0].title == "گزارش بازار"
+    assert results[0].url == "https://example.com/report"
+    assert "تأییدنشده" in results[0].snippet
+    assert calls[0][1:3] == ("html.duckduckgo.com", "93.184.216.34")
+    assert calls[1][1:4] == ("GET", "/html/?q=%D9%85%D9%88%D8%B6%D9%88%D8%B9+%D8%A8%D8%A7%D8%B2%D8%A7%D8%B1", "html.duckduckgo.com")
+
+
+def test_pinned_search_rejects_private_dns_and_never_opens_connection(monkeypatch):
+    from vitrin_ai import research
+
+    monkeypatch.setattr(
+        research.socket, "getaddrinfo",
+        lambda host, port, type: [(research.socket.AF_INET, research.socket.SOCK_STREAM, 6, "", ("192.168.1.10", 443))],
+    )
+    monkeypatch.setattr(
+        research, "_PinnedHTTPSConnection",
+        lambda *args, **kwargs: pytest.fail("private DNS must be rejected before connect"),
+    )
+    with pytest.raises(ResearchError, match="IP خصوصی"):
+        research._fetch_allowlisted_search_html(research.build_search_url("test"))
+
+
+def test_pinned_search_rejects_redirect_without_following_it(monkeypatch):
+    from vitrin_ai import research
+
+    class Response:
+        status = 302
+
+        def getheader(self, name, default=""):
+            return "https://127.0.0.1/admin" if name == "Location" else default
+
+    class Connection:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def request(self, *args, **kwargs):
+            pass
+
+        def getresponse(self):
+            return Response()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(
+        research.socket, "getaddrinfo",
+        lambda host, port, type: [(research.socket.AF_INET, research.socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))],
+    )
+    monkeypatch.setattr(research, "_PinnedHTTPSConnection", Connection)
+    with pytest.raises(ResearchError, match="تغییرمسیر"):
+        research._fetch_allowlisted_search_html(research.build_search_url("test"))
+
+
 def test_collector_fails_closed_when_no_visible_search_results():
     class BrokenClient:
         def navigate_public_research(self, url):

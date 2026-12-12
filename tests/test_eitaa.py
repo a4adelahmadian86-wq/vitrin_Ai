@@ -219,86 +219,57 @@ def test_eitaa_acceptance_is_version_scoped_and_empty_snapshot_never_ingests():
     assert inbox.calls == 1
 
 
-def test_public_research_navigation_rejects_unapproved_initial_targets():
+def test_public_research_browser_navigation_is_disabled_before_any_request():
+    client = MarionetteClient()
+    calls = []
+    client.command = lambda *args, **kwargs: calls.append(args)
+
+    with pytest.raises(ValueError, match="تحقیق عمومی از Firefox غیرفعال"):
+        client.navigate_public_research("https://html.duckduckgo.com/html/?q=public")
+
+    assert calls == []
+
+
+def test_generic_public_page_navigation_is_disabled_before_any_browser_request():
     client = MarionetteClient()
     calls = []
     client.command = lambda *args, **kwargs: calls.append(args)
 
     for url in (
-        "http://html.duckduckgo.com/html/?q=test",
-        "https://duckduckgo.com/html/?q=test",
-        "https://html.duckduckgo.com.evil.example/html/?q=test",
-        "https://html.duckduckgo.com:8443/html/?q=test",
-        "https://user@html.duckduckgo.com/html/?q=test",
-        "https://html.duckduckgo.com/redirect",
+        "https://public.example.com/article",
+        "https://public.example.com/redirect",
+        "https://127.0.0.1/private",
+        "https://printer.internal/",
     ):
-        with pytest.raises(ValueError, match="صفحه جست‌وجوی مجاز"):
-            client.navigate_public_research(url)
+        with pytest.raises(ValueError, match="فعلاً غیرفعال"):
+            client.navigate_public_page(url)
 
     assert calls == []
 
 
-def test_public_research_navigation_rejects_off_site_redirect_before_reading_results():
+def test_chatgpt_navigation_allows_only_official_origins_and_rejects_redirects():
     client = MarionetteClient()
     calls = []
     client.command = lambda *args, **kwargs: calls.append(args)
+    client.execute_script = lambda script: "https://chatgpt.com/"
+    client.navigate_ai_provider("https://chatgpt.com/")
+    assert calls == [("WebDriver:Navigate", {"url": "https://chatgpt.com/"})]
+
+    calls.clear()
+    client.execute_script = lambda script: "https://auth.openai.com/log-in"
+    client.navigate_ai_provider("https://chatgpt.com/")
+    assert calls == [("WebDriver:Navigate", {"url": "https://chatgpt.com/"})]
+
+    calls.clear()
     client.execute_script = lambda script: "https://attacker.example/collect"
+    with pytest.raises(ValueError, match="دامنه رسمی خارج"):
+        client.navigate_ai_provider("https://chatgpt.com/")
+    assert calls == [("WebDriver:Navigate", {"url": "https://chatgpt.com/"})]
 
-    with pytest.raises(ValueError, match="پس از هدایت"):
-        client.navigate_public_research("https://html.duckduckgo.com/html/?q=public")
-
-    assert calls == [("WebDriver:Navigate", {"url": "https://html.duckduckgo.com/html/?q=public"})]
-
-
-def test_public_research_navigation_accepts_only_same_allowlisted_search_page():
-    client = MarionetteClient()
-    calls = []
-    client.command = lambda *args, **kwargs: calls.append(args)
-    client.execute_script = lambda script: "https://html.duckduckgo.com/html/?q=public"
-
-    client.navigate_public_research("https://html.duckduckgo.com/html/?q=public")
-
-    assert calls == [("WebDriver:Navigate", {"url": "https://html.duckduckgo.com/html/?q=public"})]
-
-
-def test_public_page_navigation_rejects_private_and_reserved_targets_before_navigation(monkeypatch):
-    client = MarionetteClient()
-    calls = []
-    client.command = lambda *args, **kwargs: calls.append(args)
-    with pytest.raises(ValueError, match="عمومی HTTPS"):
-        client.navigate_public_page("http://example.com/")
-    with pytest.raises(ValueError, match="رزروشده"):
-        client.navigate_public_page("https://127.0.0.1/")
-    with pytest.raises(ValueError, match="عمومی HTTPS"):
-        client.navigate_public_page("https://printer.internal/")
+    calls.clear()
+    with pytest.raises(ValueError, match="دامنه رسمی ChatGPT"):
+        client.navigate_ai_provider("https://chatgpt.com.evil.example/")
     assert calls == []
-
-
-def test_public_page_navigation_rejects_dns_names_resolving_to_private_addresses(monkeypatch):
-    monkeypatch.setattr(
-        "vitrin_ai.eitaa.socket.getaddrinfo",
-        lambda *args, **kwargs: [(2, 1, 6, "", ("192.168.1.20", 443))],
-    )
-    client = MarionetteClient()
-    calls = []
-    client.command = lambda *args, **kwargs: calls.append(args)
-    with pytest.raises(ValueError, match="IP خصوصی"):
-        client.navigate_public_page("https://public-looking.example.com/article")
-    assert calls == []
-
-
-def test_public_page_navigation_checks_redirect_destination(monkeypatch):
-    monkeypatch.setattr(
-        "vitrin_ai.eitaa.socket.getaddrinfo",
-        lambda *args, **kwargs: [(2, 1, 6, "", ("93.184.216.34", 443))],
-    )
-    client = MarionetteClient()
-    calls = []
-    client.command = lambda *args, **kwargs: calls.append(args)
-    client.execute_script = lambda script: "https://127.0.0.1/private"
-    with pytest.raises(ValueError, match="IP خصوصی"):
-        client.navigate_public_page("https://public.example.com/article")
-    assert len(calls) == 1
 
 
 def test_eitaa_navigation_rejects_lookalike_and_userinfo_urls():

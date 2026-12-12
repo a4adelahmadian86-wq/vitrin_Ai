@@ -1,7 +1,9 @@
-"""Visible, public web-search collection through the owner's isolated Firefox profile.
+"""Bounded public search through a DNS-pinned, no-redirect HTTPS connection.
 
-Search snippets are candidate leads, not verified evidence. No HTTP scraping,
-cookies, credentials, profile files, private messages, or attachments are read.
+Only the fixed DuckDuckGo HTML search endpoint is fetched. Search snippets are
+candidate leads, not verified evidence. Firefox is not used to navigate search
+results or arbitrary pages; cookies, credentials, browser profiles, private
+messages and attachments are never read by this module.
 """
 from __future__ import annotations
 
@@ -10,8 +12,12 @@ from datetime import datetime, timezone
 import json
 import re
 import ipaddress
+import http.client
+import socket
+import ssl
+from html.parser import HTMLParser
 from typing import Any
-from urllib.parse import quote_plus, urlparse
+from urllib.parse import quote_plus, urlparse, parse_qs
 
 
 SEARCH_ENGINES = {"duckduckgo": "https://html.duckduckgo.com/html/?q="}
@@ -21,6 +27,7 @@ MAX_TITLE_CHARS = 300
 MAX_SNIPPET_CHARS = 600
 MAX_PAGE_CHARS = 2500
 MAX_PAGES_PER_MISSION = 2
+MAX_SEARCH_RESPONSE_BYTES = 1_000_000
 VISIBLE_PAGE_SCRIPT = r"""
 return (() => {
   const body = document.body;
@@ -84,6 +91,175 @@ def build_search_url(query: str, engine: str = "duckduckgo") -> str:
     if not base:
         raise ResearchError("موتور جست‌وجوی مجاز شناخته نشد.")
     return base + quote_plus(query)
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """HTTPS connection pinned to one DNS-resolved global IP address."""
+
+    def __init__(self, host: str, address: str, *, timeout: float):
+        super().__init__(host, port=443, timeout=timeout, context=ssl.create_default_context())
+        self._pinned_address = address
+
+    def connect(self) -> None:
+        raw = socket.create_connection((self._pinned_address, self.port), self.timeout)
+        try:
+            self.sock = self._context.wrap_socket(raw, server_hostname=self.host)
+        except Exception:
+            raw.close()
+            raise
+
+
+class _DuckDuckGoHTMLParser(HTMLParser):
+    """Extract only result title, target URL and snippet from static HTML."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.results: list[dict[str, str]] = []
+        self.current: dict[str, str] | None = None
+        self.depth = 0
+        self.active_field = ""
+        self.active_tag = ""
+        self._buffers: dict[str, list[str]] = {"title": [], "snippet": []}
+
+    @staticmethod
+    def _target_url(raw: str) -> str:
+        parsed = urlparse(raw)
+        if parsed.hostname in {"duckduckgo.com", "www.duckduckgo.com"}:
+            target = parse_qs(parsed.query).get("uddg", [""])[0]
+            return target or raw
+        return raw
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        values = dict(attrs)
+        classes = set(str(values.get("class", "")).split())
+        if self.current is None and tag in {"div", "article"} and "result" in classes:
+            self.current = {"title": "", "url": "", "snippet": ""}
+            self.depth = 1
+            self._buffers = {"title": [], "snippet": []}
+            return
+        if self.current is None:
+            return
+        if tag in {"div", "article"}:
+            self.depth += 1
+        if tag == "a" and ({"result__a", "result-title-a"} & classes):
+            self.active_field = "title"
+            self.active_tag = tag
+            self.current["url"] = self._target_url(str(values.get("href", "")))
+        elif "result__snippet" in classes or values.get("data-result") == "snippet":
+            self.active_field = "snippet"
+            self.active_tag = tag
+
+    def handle_data(self, data: str) -> None:
+        if self.active_field in self._buffers:
+            self._buffers[self.active_field].append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if self.active_tag == tag:
+            self.active_field = ""
+            self.active_tag = ""
+        if self.current is not None and tag in {"div", "article"}:
+            self.depth -= 1
+            if self.depth <= 0:
+                for key, parts in self._buffers.items():
+                    self.current[key] = " ".join(" ".join(parts).split())
+                self.results.append(self.current)
+                self.current = None
+                self.depth = 0
+
+
+def _fetch_allowlisted_search_html(url: str, *, timeout: float = 8.0) -> str:
+    """Fetch only the fixed search endpoint over a DNS-pinned, no-redirect TLS connection."""
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower().rstrip(".")
+    if (
+        parsed.scheme != "https" or host != "html.duckduckgo.com"
+        or parsed.port not in (None, 443) or parsed.username or parsed.password
+        or parsed.path != "/html/"
+    ):
+        raise ResearchError("فقط نشانی ثابت جست‌وجوی عمومی مجاز است.")
+    try:
+        resolved = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise ResearchError("میزبان جست‌وجوی عمومی قابل resolve نیست؛ تحقیق متوقف شد.") from exc
+    addresses: list[str] = []
+    for item in resolved:
+        try:
+            address = ipaddress.ip_address(item[4][0])
+        except (ValueError, IndexError, TypeError):
+            raise ResearchError("پاسخ DNS جست‌وجوی عمومی معتبر نیست.")
+        if not address.is_global:
+            raise ResearchError("DNS جست‌وجوی عمومی به IP خصوصی یا رزروشده اشاره می‌کند.")
+        if str(address) not in addresses:
+            addresses.append(str(address))
+    if not addresses:
+        raise ResearchError("برای جست‌وجوی عمومی IP عمومی قابل‌استفاده پیدا نشد.")
+
+    target = parsed.path + (f"?{parsed.query}" if parsed.query else "")
+    last_error = None
+    for address in addresses:
+        connection = _PinnedHTTPSConnection(host, address, timeout=timeout)
+        try:
+            connection.request(
+                "GET", target,
+                headers={
+                    "Host": host,
+                    "User-Agent": "VitrinAI/0.3.70 public-research",
+                    "Accept": "text/html",
+                    "Accept-Encoding": "identity",
+                    "Connection": "close",
+                },
+            )
+            response = connection.getresponse()
+            if 300 <= response.status < 400:
+                raise ResearchError("تغییرمسیر صفحه جست‌وجو پذیرفته نیست؛ تحقیق متوقف شد.")
+            if response.status != 200:
+                raise ResearchError(f"صفحه جست‌وجوی عمومی پاسخ HTTP {response.status} داد.")
+            content_type = response.getheader("Content-Type", "").lower()
+            if "text/html" not in content_type:
+                raise ResearchError("پاسخ موتور جست‌وجو HTML معتبر نیست.")
+            raw = response.read(MAX_SEARCH_RESPONSE_BYTES + 1)
+            if len(raw) > MAX_SEARCH_RESPONSE_BYTES:
+                raise ResearchError("پاسخ جست‌وجوی عمومی از سقف اندازه مجاز فراتر رفت.")
+            return raw.decode("utf-8", errors="replace")
+        except ResearchError:
+            raise
+        except (OSError, ssl.SSLError, http.client.HTTPException) as exc:
+            last_error = exc
+        finally:
+            connection.close()
+    raise ResearchError("دریافت امن نتایج جست‌وجوی عمومی ناموفق بود.") from last_error
+
+
+def collect_pinned_search_results(
+    query: str, *, engine: str = "duckduckgo", limit: int = MAX_RESULTS_PER_QUERY
+) -> list[SearchResult]:
+    url = build_search_url(query, engine)
+    html = _fetch_allowlisted_search_html(url)
+    parser = _DuckDuckGoHTMLParser()
+    parser.feed(html)
+    return parse_visible_results(parser.results, query, engine=engine, limit=limit)
+
+
+def collect_market_research_pinned(queries: list[str] | None = None) -> list[SearchResult]:
+    """Collect search snippets without a browser, scripts, redirects or unpinned DNS."""
+    chosen = (queries or default_market_queries())[:MAX_QUERIES]
+    results: list[SearchResult] = []
+    seen: set[str] = set()
+    for query in chosen:
+        try:
+            items = collect_pinned_search_results(query, limit=1)
+        except ResearchError:
+            continue
+        for item in items:
+            if item.url not in seen:
+                seen.add(item.url)
+                results.append(item)
+    if not results:
+        raise ResearchError(
+            "هیچ نتیجه عمومی قابل‌مشاهده‌ای از جست‌وجوی امن دریافت نشد؛ هیچ نتیجه قابل‌استفاده‌ای ثبت نشده است؛ "
+            "مأموریت باید کمبود شواهد زنده را صریح اعلام کند."
+        )
+    return results
 
 
 def _safe_public_url(raw: str) -> str | None:
