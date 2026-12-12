@@ -7,7 +7,7 @@ from vitrin_ai import desktop
 
 
 @pytest.mark.parametrize("public_channel_found", [True, False])
-def test_eitaayar_connection_never_marks_publication_verified_from_getme_and_public_page(
+def test_eitaayar_connection_marks_verified_only_after_getme_and_public_page(
     monkeypatch, public_channel_found
 ):
     settings = {}
@@ -77,13 +77,16 @@ def test_eitaayar_connection_never_marks_publication_verified_from_getme_and_pub
 
     app.test_eitaayar_connection()
 
-    assert settings["eitaayar_verified_channel"] == ""
-    assert settings["eitaayar_verified_revision"] == ""
-    assert settings["eitaayar_verified_token_sha256"] == ""
+    expected = "my_channel" if public_channel_found else ""
+    assert settings["eitaayar_verified_channel"] == expected
+    assert settings["eitaayar_verified_revision"] == ("1" if public_channel_found else "")
+    assert settings["eitaayar_verified_token_sha256"] == (
+        hashlib.sha256(b"local-token").hexdigest() if public_channel_found else ""
+    )
     assert status
     if public_channel_found:
-        assert "نوع مقصد API" in status[-1]
-        assert "غیرفعال است" in status[-1]
+        assert "chat_id" in status[-1]
+        assert "دسترسی انتشار" in status[-1]
     else:
         assert "صفحه عمومی کانال پیدا نشد" in status[-1]
 
@@ -155,37 +158,49 @@ def test_saving_eitaayar_settings_invalidates_previous_channel_verification():
 
 
 @pytest.mark.parametrize(
-    ("configured", "requested"),
+    ("token_saved", "configured", "verified", "requested", "should_pass"),
     [
-        ("my_channel", "@my_channel"),
-        ("my_channel", "my_channel"),
-        ("other_channel", "@my_channel"),
-        ("my_channel ", "@my_channel"),
+        (True, "my_channel", "my_channel", "@my_channel", True),
+        (True, "my_channel", "", "@my_channel", False),
+        (True, "other_channel", "my_channel", "@my_channel", False),
+        (True, "my_channel ", "my_channel", "@my_channel", False),
+        (True, "my_channel", "my_channel ", "@my_channel", False),
+        (False, "my_channel", "my_channel", "@my_channel", False),
     ],
 )
-def test_scheduled_publication_is_always_disabled_without_documented_no_send_probe(
-    configured, requested
+def test_publication_requires_matching_username_token_and_revision(
+    token_saved, configured, verified, requested, should_pass
 ):
     from vitrin_ai.eitaayar import EitaaYarError
 
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
-    settings = {"eitaayar_channel_id": configured}
+    settings = {
+        "eitaayar_channel_id": configured,
+        "eitaayar_verified_channel": verified,
+        "eitaayar_verification_revision": "1",
+        "eitaayar_verified_revision": "1" if verified == "my_channel" else "",
+        "eitaayar_verified_token_sha256": hashlib.sha256(b"local-token").hexdigest()
+        if verified == "my_channel" else "",
+    }
     app.store = SimpleNamespace(
         get_setting=lambda key, default="": settings.get(key, default)
     )
     app.eitaayar_token_store = SimpleNamespace(
-        path=SimpleNamespace(is_file=lambda: True),
+        path=SimpleNamespace(is_file=lambda: token_saved),
         load=lambda: "local-token",
     )
 
-    with pytest.raises(EitaaYarError) as error:
-        app._require_verified_eitaayar_channel(requested)
-    if configured == "other_channel":
-        assert "یکسان نیست" in str(error.value)
-    elif configured == "my_channel ":
-        assert "نام کاربری عمومی" in str(error.value)
+    if should_pass:
+        assert app._require_verified_eitaayar_channel(requested) == "my_channel"
     else:
-        assert "انتشار ایتایار در این نسخه غیرفعال است" in str(error.value)
+        with pytest.raises(EitaaYarError) as error:
+            app._require_verified_eitaayar_channel(requested)
+        if configured == "other_channel":
+            assert "یکسان نیست" in str(error.value)
+        elif configured == "my_channel ":
+            assert "نام کاربری عمومی" in str(error.value)
+        else:
+            assert "بررسی اتصال ایتایار" in str(error.value)
 
 
 
@@ -225,7 +240,7 @@ def test_verified_channel_is_invalidated_if_saved_token_changes():
         path=SimpleNamespace(is_file=lambda: True),
         load=lambda: token["value"],
     )
-    with pytest.raises(EitaaYarError, match="انتشار ایتایار در این نسخه غیرفعال است"):
+    with pytest.raises(EitaaYarError, match="بررسی اتصال ایتایار"):
         app._require_verified_eitaayar_channel("@my_channel")
 
 

@@ -27,11 +27,11 @@ class SettingsStore:
     [
         (False, "@vitrin_Ai", "@vitrin_Ai", "توکن ایتایار هنوز"),
         (True, "", "", "نام کاربری عمومی کانال"),
-        (True, "@vitrin_Ai", "", "نوع مقصد API"),
-        (True, "@vitrin_Ai", "@vitrin_Ai", "نوع مقصد API"),
+        (True, "@vitrin_Ai", "", "بررسی اتصال ایتایار"),
+        (True, "@vitrin_Ai", "@vitrin_Ai", "نام کاربری کانال بدون @"),
     ],
 )
-def test_channel_connection_status_never_claims_publication_is_verified(
+def test_channel_connection_status_reports_only_current_username_verification(
     token_saved, channel, verified, expected
 ):
     app = VitrinApp.__new__(VitrinApp)

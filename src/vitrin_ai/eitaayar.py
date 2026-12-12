@@ -73,11 +73,11 @@ def _safe_upload_filename(original_name: str) -> str:
 
 
 class EitaaYarClient:
-    """Small EitaaYar HTTPS client with outbound publication disabled.
+    """EitaaYar client for documented username-based channel delivery.
 
-    The official provider PDF does not document a no-send method that resolves
-    the exact destination as a public channel. Public send methods therefore
-    fail before network I/O; private transport helpers remain for isolated tests.
+    The desktop verifies the exact public Eitaa username and bot identity before
+    an owner-approved send. The official API accepts a channel username without
+    '@' as chat_id; no undocumented getChat method is used.
 
     Only the official HTTPS origin is used. Redirects are rejected, credentials
     are never logged, and requests are never retried because a timeout can leave
@@ -161,22 +161,22 @@ class EitaaYarClient:
 
     def send_message(self, chat_id: str, text: str, *, title: str | None = None,
                      disable_notification: bool = False, date: int | None = None) -> EitaaYarSendResult:
-        """Fail closed: the official EitaaYar PDF documents no no-send destination probe."""
-        self.validate_chat_id(chat_id)
+        """Send to the documented channel username; the desktop owns pre-send verification and approval."""
+        destination = self.validate_chat_id(chat_id)
         if not isinstance(text, str) or not text.strip() or len(text) > 4000:
             raise EitaaYarPreflightError("متن انتشار باید بین ۱ تا ۴۰۰۰ نویسه باشد.")
         if date is not None and (type(date) is not int or date <= 0):
             raise EitaaYarPreflightError("زمان‌بندی API باید timestamp مثبت باشد.")
-        raise EitaaYarPreflightError(
-            "انتشار ایتایار در این نسخه غیرفعال است؛ PDF رسمی متد بدون ارسال برای اثبات نوع مقصد کانال عمومی ندارد. "
-            "هیچ درخواست شبکه‌ای ارسال نشد."
+        return self._send_message_after_public_channel_preflight(
+            destination, text, title=title,
+            disable_notification=disable_notification, date=date,
         )
 
     def _send_message_after_public_channel_preflight(
         self, chat_id: str, text: str, *, title: str | None = None,
         disable_notification: bool = False, date: int | None = None
     ) -> EitaaYarSendResult:
-        """Private transport helper retained for isolated protocol tests; do not call in production."""
+        """Transport step after the desktop has verified the public username and owner approval."""
         destination = self.validate_chat_id(chat_id)
         if not isinstance(text, str) or not text.strip() or len(text) > 4000:
             raise EitaaYarPreflightError("متن انتشار باید بین ۱ تا ۴۰۰۰ نویسه باشد.")
@@ -224,35 +224,12 @@ class EitaaYarClient:
     def send_file(self, chat_id: str, file_path: Path, *, caption: str = "",
                   title: str | None = None, disable_notification: bool = False,
                   date: int | None = None, expected_sha256: str | None = None) -> EitaaYarSendResult:
-        """Fail closed after local validation; no undocumented API method is used as a preflight."""
+        """Upload to the documented channel username after desktop verification and owner approval."""
         destination = self.validate_chat_id(chat_id)
-        try:
-            path = Path(file_path).expanduser().resolve(strict=True)
-            if not path.is_file() or path.stat().st_size <= 0 or path.stat().st_size > MAX_UPLOAD_BYTES:
-                raise EitaaYarPreflightError("فایل پیوست خالی، نامعتبر یا بزرگ‌تر از سقف ۲۰ مگابایت است.")
-            content = path.read_bytes()
-        except EitaaYarPreflightError:
-            raise
-        except (OSError, RuntimeError, TypeError, ValueError) as exc:
-            raise EitaaYarPreflightError("دسترسی به فایل پیوست پیش از ارسال ناموفق بود؛ هیچ درخواستی ارسال نشد.") from exc
-        if not content or len(content) > MAX_UPLOAD_BYTES:
-            raise EitaaYarPreflightError("اندازه فایل هنگام خواندن تغییر کرده یا از سقف مجاز فراتر رفته است.")
-        if not isinstance(caption, str) or len(caption) > 1000:
-            raise EitaaYarPreflightError("توضیح پیوست باید متن و حداکثر ۱۰۰۰ نویسه باشد.")
-        if date is not None and (type(date) is not int or date <= 0):
-            raise EitaaYarPreflightError("زمان‌بندی API باید timestamp مثبت باشد.")
-        if expected_sha256 is not None:
-            if not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
-                raise EitaaYarPreflightError("هش مرجع رسانه معتبر نیست؛ ارسال برای جلوگیری از انتشار فایل تأییدنشده متوقف شد.")
-            if not hmac.compare_digest(hashlib.sha256(content).hexdigest(), expected_sha256):
-                raise EitaaYarPreflightError("بایت‌های فایل با رسانه تأییدشده یکسان نیست؛ ارسال مسدود شد.")
-        try:
-            validate_media_payload(path.name, content)
-        except MediaValidationError as exc:
-            raise EitaaYarPreflightError(f"{exc} ارسال فایل متوقف شد.") from exc
-        raise EitaaYarPreflightError(
-            f"انتشار فایل به @{destination} در این نسخه غیرفعال است؛ PDF رسمی ایتایار "
-            "متد بدون ارسال برای اثبات نوع مقصد کانال عمومی را مستند نمی‌کند. هیچ درخواست شبکه‌ای ارسال نشد."
+        return self._send_file_after_public_channel_preflight(
+            destination, Path(file_path), caption=caption, title=title,
+            disable_notification=disable_notification, date=date,
+            expected_sha256=expected_sha256,
         )
 
     def _send_file_after_public_channel_preflight(
@@ -260,7 +237,7 @@ class EitaaYarClient:
         title: str | None = None, disable_notification: bool = False,
         date: int | None = None, expected_sha256: str | None = None
     ) -> EitaaYarSendResult:
-        """Private upload helper retained for isolated protocol tests; do not call in production."""
+        """Upload step after the desktop has verified the public username and owner approval."""
         try:
             destination = self.validate_chat_id(chat_id)
         except EitaaYarError as exc:

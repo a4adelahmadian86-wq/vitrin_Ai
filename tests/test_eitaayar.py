@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import urllib.error
@@ -113,20 +114,37 @@ def test_token_and_chat_id_validation():
         EitaaYarClient.validate_chat_id("123456789")
 
 
-def test_public_send_methods_fail_closed_without_any_undocumented_api_probe(tmp_path):
+def test_public_send_methods_use_documented_channel_username_without_getchat(tmp_path):
     token = "bot123456:abcdefghijklmnop"
-    opener = FakeOpener(response({"ok": True, "result": {
-        "id": -100, "username": "my_channel", "type": "channel"
-    }}, "getChat"))
-    client = EitaaYarClient(token, opener=opener)
-    with pytest.raises(EitaaYarPreflightError, match="PDF رسمی.*متد بدون ارسال"):
-        client.send_message("my_channel", "نباید ارسال شود")
+    message_opener = FakeOpener(response({"ok": True, "result": {
+        "message_id": 88,
+        "chat": {"id": -100, "username": "my_channel", "type": "public"},
+        "text": "سلام کانال",
+    }}, "sendMessage", token))
+    sent = EitaaYarClient(token, opener=message_opener).send_message("@my_channel", "سلام کانال")
+    assert sent.message_id == 88
+    assert sent.chat_type == "public"
+    assert sent.chat_username == "my_channel"
+    assert message_opener.request.full_url.endswith("/sendMessage")
+    assert b"chat_id=my_channel" in message_opener.request.data
+
     source = tmp_path / "cover.png"
-    source.write_bytes(_png_bytes())
-    with pytest.raises(EitaaYarPreflightError, match="PDF رسمی.*متد بدون ارسال"):
-        client.send_file("my_channel", source)
-    assert opener.request is None
-    assert opener.calls == 0
+    payload = _png_bytes()
+    source.write_bytes(payload)
+    file_opener = FakeOpener(response({"ok": True, "result": {
+        "message_id": 91,
+        "chat": {"id": -100, "username": "my_channel", "type": "public"},
+        "caption": "کپشن",
+    }}, "sendFile", token))
+    sent_file = EitaaYarClient(token, opener=file_opener).send_file(
+        "my_channel", source, caption="کپشن",
+        expected_sha256=hashlib.sha256(payload).hexdigest(),
+    )
+    assert sent_file.message_id == 91
+    assert sent_file.chat_type == "public"
+    assert sent_file.chat_username == "my_channel"
+    assert file_opener.request.full_url.endswith("/sendFile")
+    assert b"my_channel" in file_opener.request.data
 
 
 def test_get_me_uses_documented_endpoint_and_parses_bot():

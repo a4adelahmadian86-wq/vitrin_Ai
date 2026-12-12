@@ -61,7 +61,7 @@ def test_approved_eitaayar_send_fails_closed_before_creating_worker(monkeypatch)
     assert workers == []
     assert app._publishing_approvals == set()
     assert notices and notices[0][0] == "انتشار متوقف شد"
-    assert "انتشار ایتایار در این نسخه غیرفعال است" in notices[0][1]
+    assert "بررسی اتصال ایتایار" in notices[0][1]
 
 
 def test_immediate_publication_is_blocked_until_public_channel_is_verified(monkeypatch):
