@@ -5091,8 +5091,9 @@ class VitrinApp:
         ttk.Label(
             panel,
             text="توکن را از پنل ایتایار دریافت کن و فقط نام کاربری عمومی کانال را وارد کن؛ شناسه عددی و نام کاربری شخصی پذیرفته نیست. "
-                 "توکن فقط با DPAPI ویندوز برای همین کاربر رمزگذاری می‌شود. آزمون امن، getMe و وجود پست عمومی کانال را بررسی می‌کند "
-                 "و هیچ پیامی نمی‌فرستد. انتشار تا موفقیت این بررسی و تأیید پاسخ API به‌عنوان همان کانال عمومی مسدود می‌ماند. "
+                 "توکن فقط با DPAPI ویندوز برای همین کاربر رمزگذاری می‌شود. بررسی اتصال فقط getMe و مشاهده صفحه عمومی را انجام می‌دهد؛ "
+                 "این دو مورد نوع مقصدی را که API دریافت می‌کند پیش از ارسال ثابت نمی‌کنند. بنابراین انتشار و زمان‌بندی تا ارائه روش مستند "
+                 "و بدون ارسال برای تأیید نوع کانال عمومی غیرفعال است. هیچ پیام آزمایشی ارسال نمی‌شود. "
                  + _eitaayar_file_method_ambiguity_note(),
             style="Muted.TLabel", justify="right", wraplength=950,
         ).pack(anchor="e", fill="x", pady=(0, 8))
@@ -5109,7 +5110,7 @@ class VitrinApp:
         actions = ttk.Frame(panel)
         actions.pack(anchor="e", pady=5)
         ttk.Button(actions, text="ذخیره اتصال", command=self.save_eitaayar_settings).pack(side="right", padx=4)
-        ttk.Button(actions, text="آزمون امن اتصال و کانال (بدون ارسال پیام)",
+        ttk.Button(actions, text="بررسی اتصال بات و صفحه کانال (بدون تأیید مقصد API)",
                    command=self.test_eitaayar_connection, style="Accent.TButton").pack(side="right", padx=4)
         ttk.Button(actions, text="حذف توکن", command=self.delete_eitaayar_token).pack(side="right", padx=4)
         self.eitaayar_status = ttk.Label(
@@ -5135,7 +5136,7 @@ class VitrinApp:
             # cannot re-enable publication after the token/destination changes.
             self._invalidate_eitaayar_verification()
             self.eitaayar_status.configure(
-                text="تنظیمات ذخیره شد؛ تا آزمون موفق اتصال و تشخیص صفحه عمومی کانال، هیچ ارسالی فعال نیست."
+                text="تنظیمات ذخیره شد؛ اتصال بات و صفحه عمومی قابل بررسی است، اما انتشار تا وجود پیش‌آزمون امن نوع مقصد API غیرفعال می‌ماند."
             )
             self._refresh_eitaayar_channel_status()
             return True
