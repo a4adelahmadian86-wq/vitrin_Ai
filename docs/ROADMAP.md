@@ -1,6 +1,6 @@
 ## Current release — 2026-12-12
 
-- PR [#154](https://github.com/a4adelahmadian86-wq/vitrin_Ai/pull/154) merged as `f08e1d447bb186f2393da6a1d16dd0320189bc16`: first-run ChatGPT consent now appears before Firefox research; existing default Firefox profile is reused when no explicit profile is saved; a visible Firefox profile settings tab is available; selected-profile launch failures stop safely before AI dispatch.
+- PR [#154](https://github.com/a4adelahmadian86-wq/vitrin_Ai/pull/154) merged as `f08e1d447bb186f2393da6a1d16dd0320189bc16`: first-run consent gates automatic ChatGPT Web submission; public research is now performed through a fixed DNS-pinned HTTPS search endpoint rather than Firefox; the existing default Firefox profile is reused for Eitaa and ChatGPT Web when no explicit profile is saved; selected-profile launch failures stop safely before AI dispatch.
 - Package version advanced to `0.3.69`. Windows branch verification: 555 passed / 1 skipped; one-file PyInstaller build and 15-second startup smoke succeeded on PR head `9111fd131ccf060700d6c3ecf7a16fda14026ade`.
 - v0.3.69 is a Preview. Live authenticated ChatGPT DOM compatibility, owner-machine UI responsiveness, EitaaYar permissions, media upload and actual channel delivery remain unverified and must not be described as completed.
 - The CI workflow now cancels superseded runs per ref to conserve Actions capacity.
@@ -65,7 +65,7 @@ These changes passed their branch CI and Windows test/build workflows where appl
 - EitaaYar connection status distinguishes missing token, saved destination, no-send verification, and the still-unverified bot admin permission. The no-send result is bound to the exact token SHA-256 fingerprint and settings revision; stale asynchronous results cannot restore a previous verification. Immediate send, schedule creation and scheduled dispatch enforce the same token-bound check. Live authenticated delivery and public visibility on the owner's actual channel remain unverified.
 - Media publication checks the returned caption against the approved caption when the API includes it; a mismatch is marked ambiguous and is never automatically retried.
 - Scheduled publication creation is blocked until the saved EitaaYar token, configured public channel and successful no-send channel verification all match.
-- Eitaa, public research and web-provider navigation reuse Firefox only after the running session reports the exact Vitrin-AI profile path. A different profile is refused.
+- Eitaa and ChatGPT Web navigation reuse Firefox only after the running session reports the exact selected profile path. A different profile is refused. Public research does not use Firefox; it uses the fixed pinned-HTTPS search path.
 - The app and local publication calendar require the owner's Windows machine to remain running and online at the scheduled time. A local timer is not an always-on cloud scheduler.
 - Local scheduled wall-clock times are resolved with the operating system's target-date timezone rules; nonexistent spring-forward times and ambiguous fall-back times are rejected.
 
