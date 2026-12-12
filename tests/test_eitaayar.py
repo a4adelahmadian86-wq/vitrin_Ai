@@ -279,6 +279,23 @@ def test_upload_filename_sanitizer_rejects_header_injection():
     assert _safe_upload_filename("payload.bad-extension-with-unsafe-chars!") == "attachment.bin"
 
 
+def test_public_send_file_performs_get_chat_before_upload(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    source = tmp_path / "cover.png"
+    source.write_bytes(_png_bytes())
+    opener = SequenceOpener([
+        response({"ok": True, "result": {"id": -10, "username": "my_channel", "type": "channel"}}, "getChat", token),
+        response({"ok": True, "result": {
+            "message_id": 91, "chat": {"id": -10, "username": "my_channel", "type": "channel"},
+            "caption": "کپشن"
+        }}, "sendFile", token),
+    ])
+    sent = EitaaYarClient(token, opener=opener).send_file("my_channel", source, caption="کپشن")
+    assert sent.message_id == 91
+    assert sent.chat_type == "public"
+    assert [request.full_url.rsplit("/", 1)[-1] for request in opener.requests] == ["getChat", "sendFile"]
+
+
 def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
     token = "bot123456:abcdefghijklmnop"
     url = f"https://eitaayar.ir/api/{token}/sendFile"
