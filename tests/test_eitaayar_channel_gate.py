@@ -7,7 +7,7 @@ from vitrin_ai import desktop
 
 
 @pytest.mark.parametrize("public_channel_found", [True, False])
-def test_eitaayar_connection_never_marks_publication_verified_from_getme_and_public_page(
+def test_eitaayar_connection_marks_verified_only_after_getchat_and_public_page(
     monkeypatch, public_channel_found
 ):
     settings = {}
@@ -36,6 +36,10 @@ def test_eitaayar_connection_never_marks_publication_verified_from_getme_and_pub
 
         def get_me(self):
             return SimpleNamespace(first_name="Vitrin Bot", username="vitrin_bot", bot_id=10)
+
+        def get_chat(self, username):
+            assert username == "my_channel"
+            return SimpleNamespace(username=username, chat_type="public")
 
     class FakeReader:
         def fetch(self, username, *, max_pages):
@@ -76,12 +80,15 @@ def test_eitaayar_connection_never_marks_publication_verified_from_getme_and_pub
 
     app.test_eitaayar_connection()
 
-    assert settings["eitaayar_verified_channel"] == ""
-    assert settings["eitaayar_verified_revision"] == ""
-    assert settings["eitaayar_verified_token_sha256"] == ""
+    expected = "my_channel" if public_channel_found else ""
+    assert settings["eitaayar_verified_channel"] == expected
+    assert settings["eitaayar_verified_revision"] == ("1" if public_channel_found else "")
+    assert settings["eitaayar_verified_token_sha256"] == (
+        hashlib.sha256(b"local-token").hexdigest() if public_channel_found else ""
+    )
     assert status
     if public_channel_found:
-        assert "نوع chat پیش از ارسال قابل تأیید نیست" in status[-1]
+        assert "getChat بدون ارسال" in status[-1]
     else:
         assert "صفحه عمومی کانال پیدا نشد" in status[-1]
 
@@ -184,12 +191,13 @@ def test_scheduled_publication_requires_matching_no_send_channel_verification(
         load=lambda: "local-token",
     )
 
-    with pytest.raises(EitaaYarError) as error:
-        app._require_verified_eitaayar_channel(requested)
     if should_pass:
-        assert "انتشار ایتایار فعلاً غیرفعال است" in str(error.value)
-    elif configured == "other_channel":
-        assert "یکسان نیست" in str(error.value)
+        assert app._require_verified_eitaayar_channel(requested) == "my_channel"
+    else:
+        with pytest.raises(EitaaYarError) as error:
+            app._require_verified_eitaayar_channel(requested)
+        if configured == "other_channel":
+            assert "یکسان نیست" in str(error.value)
 
 
 
@@ -264,6 +272,9 @@ def test_stale_no_send_result_cannot_restore_verification_after_settings_save(mo
 
         def get_me(self):
             return SimpleNamespace(username="vitrin_bot", bot_id=10)
+
+        def get_chat(self, username):
+            return SimpleNamespace(username=username, chat_type="public")
 
     class FakeReader:
         def fetch(self, username, *, max_pages):
