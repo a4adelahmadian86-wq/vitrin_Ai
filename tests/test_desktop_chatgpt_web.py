@@ -224,6 +224,10 @@ def test_first_run_consent_is_requested_before_firefox_research_starts(monkeypat
     app.store = SimpleNamespace(set_setting=lambda key, value: events.append(("saved", key, value)))
     app.mission_status = FakeLabel()
     app._chatgpt_first_run_consent_decisions = {}
+    app.missions = SimpleNamespace(get=lambda mission_id: {"id": mission_id, "scope": "channel_content"})
+    app.operations = SimpleNamespace(get_channel_profile=lambda: {"channel_name": "ویترین"})
+    app._sync_mission_activity = lambda: None
+    monkeypatch.setattr(desktop, "build_channel_research_queries", lambda *args, **kwargs: ["query"])
 
     class DeferredThread:
         def __init__(self, *, target, name=None, daemon):
