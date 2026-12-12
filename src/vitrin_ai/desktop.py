@@ -482,6 +482,10 @@ class VitrinApp:
         self._publishing_approvals = set()
         self._start_running = False
         self._public_channel_read_running = False
+        self._eitaa_connecting = False
+        self._eitaa_connect_generation = 0
+        self._eitaa_connect_buttons = []
+        self._closing = False
         self.ai_provider_id = self.store.get_setting("ai_web_provider", DEFAULT_AI_PROVIDER)
         # Migrate the previous application-selected defaults to ChatGPT Web.
         # This catalogue intentionally contains only the quality-first free path.
@@ -665,10 +669,12 @@ class VitrinApp:
         ).pack(anchor="e", fill="x", pady=(5, 10))
         connect_actions = ttk.Frame(connect_panel, style="Panel.TFrame")
         connect_actions.pack(fill="x")
-        ttk.Button(
+        self.home_eitaa_connect_button = ttk.Button(
             connect_actions, text="اتصال امن به ایتا",
             command=self.start_eitaa_automation, style="Accent.TButton",
-        ).pack(side="right", padx=4)
+        )
+        self.home_eitaa_connect_button.pack(side="right", padx=4)
+        self._eitaa_connect_buttons.append(self.home_eitaa_connect_button)
         ttk.Button(
             connect_actions, text="بررسی اتصال و کانال",
             command=self.verify_eitaa_channel_connection,
@@ -2931,66 +2937,136 @@ class VitrinApp:
             )
         label.configure(text=detail)
 
+    def _set_eitaa_connection_status(self, text: str) -> None:
+        """Update every visible Firefox connection status without blocking the UI."""
+        for name in ("home_channel_connection_status",):
+            label = getattr(self, name, None)
+            if label is None:
+                continue
+            try:
+                label.configure(text=text)
+            except tk.TclError:
+                pass
+
+    def _set_eitaa_connect_buttons(self, *, busy: bool) -> None:
+        state = "disabled" if busy else "normal"
+        for button in tuple(getattr(self, "_eitaa_connect_buttons", ())):
+            try:
+                button.configure(state=state)
+            except tk.TclError:
+                pass
+
     def start_eitaa_automation(self):
-        """Launch the dedicated Firefox profile with Marionette, then verify the bridge."""
-        if not self.browser.open_eitaa_automation():
-            detail = self.browser.last_error or "Firefox نتوانست اجرا شود."
-            self.home_channel_connection_status.configure(text=f"اتصال برقرار نشد: {detail}")
-            if "ثبت نشده است" in detail and messagebox.askyesno(
-                "نمایه Firefox آماده نیست",
-                detail + "\n\nآیا مدیر نمایه‌های Firefox باز شود؟",
-                parent=self.root,
-            ):
-                self._open_firefox_profile_manager()
-            else:
-                messagebox.showerror("اتصال ایتا ناموفق بود", detail, parent=self.root)
+        """Open the controlled Firefox profile and verify its live Marionette bridge off the UI thread."""
+        if getattr(self, "_eitaa_connecting", False):
             return
-        self.home_channel_connection_status.configure(
-            text="Firefox اختصاصی باز شد؛ در حال برقراری و آزمون کنترل‌گر محلی…"
+        self._eitaa_connecting = True
+        self._eitaa_connect_generation = getattr(self, "_eitaa_connect_generation", 0) + 1
+        generation = self._eitaa_connect_generation
+        self._set_eitaa_connect_buttons(busy=True)
+        self._set_eitaa_connection_status(
+            "در حال آماده‌سازی Firefox اختصاصی و برقراری اتصال کنترل‌شده؛ پنجره ویترین قابل استفاده می‌ماند…"
         )
-        self.root.after(500, lambda: self._verify_eitaa_channel_connection(attempt=0))
+        try:
+            threading.Thread(
+                target=self._eitaa_connection_worker,
+                args=(generation, True),
+                name="Vitrin-Eitaa-Connection",
+                daemon=True,
+            ).start()
+        except RuntimeError as exc:
+            self._finish_eitaa_connection_check(generation, None, f"شروع بررسی اتصال ناموفق بود: {exc}")
 
     def verify_eitaa_channel_connection(self):
-        self._verify_eitaa_channel_connection(attempt=0)
+        """Check the already-open controlled Firefox session without launching another browser."""
+        if getattr(self, "_eitaa_connecting", False):
+            return
+        self._eitaa_connecting = True
+        self._eitaa_connect_generation = getattr(self, "_eitaa_connect_generation", 0) + 1
+        generation = self._eitaa_connect_generation
+        self._set_eitaa_connect_buttons(busy=True)
+        self._set_eitaa_connection_status("در حال بررسی نشست واقعی Firefox و وضعیت صفحه ایتا…")
+        try:
+            threading.Thread(
+                target=self._eitaa_connection_worker,
+                args=(generation, False),
+                name="Vitrin-Eitaa-Verification",
+                daemon=True,
+            ).start()
+        except RuntimeError as exc:
+            self._finish_eitaa_connection_check(generation, None, f"شروع بررسی اتصال ناموفق بود: {exc}")
 
     def _verify_eitaa_channel_connection(self, attempt: int = 0):
-        """Verify Firefox's actual Marionette session and inspect only channel page chrome."""
-        client = MarionetteClient(timeout=2.5)
+        """Backward-compatible entry point for a one-shot connection verification."""
+        self.verify_eitaa_channel_connection()
+
+    def _eitaa_connection_worker(self, generation: int, open_browser: bool) -> None:
         snapshot = None
         error = None
         try:
-            client.connect()
-            client.start_session()
-            snapshot = inspect_eitaa_channel_page(client)
-        except (EitaaConnectionError, EitaaPageError, OSError, ValueError) as exc:
+            if open_browser and not self.browser.open_eitaa_automation():
+                raise EitaaConnectionError(
+                    self.browser.last_error or "Firefox نتوانست در حالت کنترل‌شده باز شود."
+                )
+            attempts = 19 if open_browser else 1
+            last_error = None
+            for attempt in range(attempts):
+                client = MarionetteClient(timeout=0.8)
+                try:
+                    client.connect()
+                    client.start_session()
+                    snapshot = inspect_eitaa_channel_page(client)
+                    last_error = None
+                    break
+                except (EitaaConnectionError, EitaaPageError, OSError, ValueError) as exc:
+                    last_error = exc
+                finally:
+                    client.end_session()
+                if attempt + 1 < attempts:
+                    time.sleep(0.5)
+            if snapshot is None:
+                if not open_browser:
+                    raise EitaaConnectionError(
+                        "نشست کنترل‌شده Firefox پیدا نشد یا صفحه رسمی ایتا آماده نیست. "
+                        "ابتدا «اتصال امن به ایتا» را اجرا کن."
+                    ) from last_error
+                raise EitaaConnectionError(
+                    "Firefox باز شد، اما اتصال کنترل‌شده یا صفحه ایتا در مهلت تعیین‌شده آماده نشد. "
+                    + (str(last_error) if last_error else "")
+                ) from last_error
+        except Exception as exc:
             error = str(exc)
-        finally:
-            client.end_session()
 
-        if error:
-            if attempt < 18:
-                self.home_channel_connection_status.configure(
-                    text=f"در انتظار آماده‌شدن اتصال Firefox… ({attempt + 1}/19)"
-                )
-                self.root.after(
-                    650, lambda: self._verify_eitaa_channel_connection(attempt=attempt + 1)
-                )
-                return
-            self.home_channel_connection_status.configure(
-                text="اتصال واقعی برقرار نشد: کنترل‌گر Firefox پاسخ نداد یا صفحه رسمی ایتا آماده نیست. "
-                     + error
+        if getattr(self, "_closing", False):
+            return
+        try:
+            self.root.after(
+                0,
+                lambda: self._finish_eitaa_connection_check(generation, snapshot, error),
             )
+        except tk.TclError:
+            pass
+
+    def _finish_eitaa_connection_check(self, generation: int, snapshot, error: str | None) -> None:
+        if getattr(self, "_closing", False):
+            return
+        if generation != getattr(self, "_eitaa_connect_generation", generation):
+            return
+        self._eitaa_connecting = False
+        self._set_eitaa_connect_buttons(busy=False)
+        if error:
+            self._set_eitaa_connection_status("اتصال واقعی برقرار نشد: " + error)
             return
 
         if snapshot["login_required"]:
             detail = (
-                "اتصال Firefox و کنترل‌گر محلی برقرار است؛ اما ورود به ایتا انجام نشده. "
+                "اتصال کنترل‌گر Firefox برقرار است؛ اما ورود به ایتا انجام نشده. "
                 "در پنجره Firefox فقط خودت وارد حساب شو، سپس «بررسی اتصال و کانال» را بزن."
             )
         elif snapshot["channel_verified"]:
             detail = (
                 f"کنترل‌گر متصل است و نشانه‌های صفحه کانال شناسایی شد: «{snapshot['channel_title']}». "
-                "عنوان و مقصد را خودت با کانال موردنظر تطبیق بده. خواندن پیام‌ها و انتشار هنوز فعال نیست."
+                "عنوان و مقصد را خودت با کانال موردنظر تطبیق بده. هیچ پیام خصوصی یا متن پیام خوانده نشده است."
             )
         elif snapshot["chat_header_visible"]:
             detail = (
@@ -3007,7 +3083,7 @@ class VitrinApp:
                 "Firefox به ایتا وصل شده، اما ورود یا محیط اصلی ایتا از نشانه‌های قابل‌مشاهده تأیید نشد. "
                 "صفحه رسمی را بررسی و دوباره امتحان کن."
             )
-        self.home_channel_connection_status.configure(text="وضعیت: " + detail)
+        self._set_eitaa_connection_status("وضعیت: " + detail)
 
     def _refresh_firefox_profiles(self):
         profiles = self.browser.refresh_profiles()
@@ -4892,6 +4968,8 @@ class VitrinApp:
         self.refresh_business_summary()
 
     def close(self):
+        self._closing = True
+        self._eitaa_connect_generation = getattr(self, "_eitaa_connect_generation", 0) + 1
         try:
             path = self.store.backup_snapshot(app_data_dir() / "backups")
             self.backup_scheduler.mark_completed(path)
