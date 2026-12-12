@@ -287,6 +287,11 @@ def test_chatgpt_navigation_allows_only_official_origins_and_rejects_redirects()
     assert calls == [("WebDriver:Navigate", {"url": "https://chatgpt.com/"})]
 
     calls.clear()
+    client.execute_script = lambda script: "https://auth.openai.com/log-in"
+    client.navigate_ai_provider("https://chatgpt.com/")
+    assert calls == [("WebDriver:Navigate", {"url": "https://chatgpt.com/"})]
+
+    calls.clear()
     client.execute_script = lambda script: "https://attacker.example/collect"
     with pytest.raises(ValueError, match="دامنه رسمی خارج"):
         client.navigate_ai_provider("https://chatgpt.com/")
