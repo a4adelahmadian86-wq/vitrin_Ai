@@ -265,6 +265,8 @@ class FirefoxProfile:
                 client.navigate(EITAA_WEB)
             elif navigation == "research":
                 client.navigate_public_research(url)
+            elif navigation == "ai":
+                client.navigate_ai_provider(url)
             else:
                 _validate_public_page_url(url)
                 client.navigate_public_page(url)
@@ -342,12 +344,11 @@ class FirefoxProfile:
         )
 
     def open(self, url: str) -> bool:
-        from .eitaa import _validate_public_page_url
+        """Open only the explicitly configured official AI provider origin."""
+        from .eitaa import _is_official_ai_provider_url
 
-        try:
-            _validate_public_page_url(url)
-        except (TypeError, ValueError) as exc:
-            self.last_error = f"نشانی صفحه معتبر نیست: {exc}"
+        if not _is_official_ai_provider_url(url):
+            self.last_error = "Vitrin فقط اجازه بازکردن دامنه رسمی ChatGPT را دارد."
             return False
         if self.executable is None:
             self.last_error = "Firefox نصب‌شده پیدا نشد."
@@ -355,7 +356,7 @@ class FirefoxProfile:
         if not self.ensure_profile():
             return False
         if self._port_is_open():
-            return self._open_in_existing_profile(url, navigation="public")
+            return self._open_in_existing_profile(url, navigation="ai")
         return self._launch_controlled_profile(
             url,
             failure_message=(
