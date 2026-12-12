@@ -314,6 +314,9 @@ def test_stale_no_send_result_cannot_restore_verification_after_settings_save(mo
     assert settings["eitaayar_verified_channel"] == ""
     assert settings["eitaayar_verified_revision"] == ""
     assert settings["eitaayar_verified_token_sha256"] == ""
+    assert settings["eitaayar_diagnostic_channel"] == ""
+    assert settings["eitaayar_diagnostic_revision"] == ""
+    assert settings["eitaayar_diagnostic_token_sha256"] == ""
     assert "نتیجه قدیمی نادیده گرفته شد" in status[-1]
 
 
