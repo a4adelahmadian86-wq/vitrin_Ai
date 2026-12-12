@@ -219,46 +219,15 @@ def test_eitaa_acceptance_is_version_scoped_and_empty_snapshot_never_ingests():
     assert inbox.calls == 1
 
 
-def test_public_research_navigation_rejects_unapproved_initial_targets():
+def test_public_research_browser_navigation_is_disabled_before_any_request():
     client = MarionetteClient()
     calls = []
     client.command = lambda *args, **kwargs: calls.append(args)
 
-    for url in (
-        "http://html.duckduckgo.com/html/?q=test",
-        "https://duckduckgo.com/html/?q=test",
-        "https://html.duckduckgo.com.evil.example/html/?q=test",
-        "https://html.duckduckgo.com:8443/html/?q=test",
-        "https://user@html.duckduckgo.com/html/?q=test",
-        "https://html.duckduckgo.com/redirect",
-    ):
-        with pytest.raises(ValueError, match="صفحه جست‌وجوی مجاز"):
-            client.navigate_public_research(url)
-
-    assert calls == []
-
-
-def test_public_research_navigation_rejects_off_site_redirect_before_reading_results():
-    client = MarionetteClient()
-    calls = []
-    client.command = lambda *args, **kwargs: calls.append(args)
-    client.execute_script = lambda script: "https://attacker.example/collect"
-
-    with pytest.raises(ValueError, match="پس از هدایت"):
+    with pytest.raises(ValueError, match="تحقیق عمومی از Firefox غیرفعال"):
         client.navigate_public_research("https://html.duckduckgo.com/html/?q=public")
 
-    assert calls == [("WebDriver:Navigate", {"url": "https://html.duckduckgo.com/html/?q=public"})]
-
-
-def test_public_research_navigation_accepts_only_same_allowlisted_search_page():
-    client = MarionetteClient()
-    calls = []
-    client.command = lambda *args, **kwargs: calls.append(args)
-    client.execute_script = lambda script: "https://html.duckduckgo.com/html/?q=public"
-
-    client.navigate_public_research("https://html.duckduckgo.com/html/?q=public")
-
-    assert calls == [("WebDriver:Navigate", {"url": "https://html.duckduckgo.com/html/?q=public"})]
+    assert calls == []
 
 
 def test_generic_public_page_navigation_is_disabled_before_any_browser_request():
