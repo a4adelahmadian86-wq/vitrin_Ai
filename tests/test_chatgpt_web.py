@@ -6,6 +6,7 @@ from vitrin_ai.chatgpt_web import (
     RESPONSE_STATE_SCRIPT,
     SEND_PROMPT_SCRIPT,
     STOP_GENERATION_SCRIPT,
+    USER_MESSAGE_STATE_SCRIPT,
     ChatGPTLoginRequired,
     ChatGPTPageUnsupported,
     ChatGPTWebAutomation,
@@ -27,7 +28,7 @@ class FakeBrowser:
 
 
 class FakeClient:
-    def __init__(self, *, state=None, responses=None, fill=None, send=None, url="https://chatgpt.com/", on_send=None):
+    def __init__(self, *, state=None, responses=None, fill=None, send=None, url="https://chatgpt.com/", on_send=None, user_state=None):
         self.profile_path = None
         self.expected_profile_path = None
         self.state = state or {
@@ -41,6 +42,8 @@ class FakeClient:
         self.fill = fill or {"ok": True}
         self.send = send or {"sent": True}
         self.on_send = on_send
+        self.user_state = user_state
+        self.prompt = ""
         self.calls = []
         self.ended = False
 
@@ -57,11 +60,17 @@ class FakeClient:
         if script == CHATGPT_STATE_SCRIPT:
             return self.state
         if script == FILL_PROMPT_SCRIPT:
+            if args:
+                self.prompt = args[0]
             return self.fill
         if script == SEND_PROMPT_SCRIPT:
             if self.on_send:
                 self.on_send()
+            if self.user_state is None:
+                self.user_state = {"count": 1, "text": self.prompt}
             return self.send
+        if script == USER_MESSAGE_STATE_SCRIPT:
+            return self.user_state or {"count": 0, "text": ""}
         if script == STOP_GENERATION_SCRIPT:
             return {"stopped": True}
         if script == RESPONSE_STATE_SCRIPT:
@@ -103,6 +112,18 @@ def test_run_submits_prompt_and_returns_only_new_stable_assistant_response(tmp_p
     fill_call = next(call for call in client.calls if len(call) > 1 and call[1] == FILL_PROMPT_SCRIPT)
     assert fill_call[2] == ["این متن مأموریت است"]
     assert any(len(call) > 1 and call[1] == SEND_PROMPT_SCRIPT for call in client.calls)
+    assert client.ended is True
+
+
+def test_mismatched_user_message_blocks_response_import(tmp_path):
+    client = FakeClient(user_state={"count": 1, "text": "پرامپت دیگری"})
+    automation = make_automation(tmp_path, client)
+
+    with pytest.raises(ChatGPTPageUnsupported, match="با پرامپت مأموریت یکسان نیست"):
+        automation.run("پرامپت اصلی مأموریت", timeout=10, poll_interval=0.01)
+
+    assert any(len(call) > 1 and call[1] == USER_MESSAGE_STATE_SCRIPT for call in client.calls)
+    assert not any(len(call) > 1 and call[1] == RESPONSE_STATE_SCRIPT for call in client.calls)
     assert client.ended is True
 
 
