@@ -661,9 +661,9 @@ class VitrinApp:
         calendar = ttk.Frame(actions, style="Panel.TFrame", padding=16)
         calendar.grid(row=0, column=1, sticky="nsew", padx=6)
         ttk.Label(calendar, text="۲. تقویم و برنامه انتشار", style="PanelSection.TLabel").pack(anchor="e")
-        ttk.Label(calendar, text="پیشنهاد موضوعات روزانه و هفتگی، زمان‌بندی پیشنهادی و صف محتوای آماده.",
+        ttk.Label(calendar, text="تقویم محتوایی محلی، پیشنهاد موضوعات روزانه و هفتگی و صف پیش‌نویس‌های آماده.",
                   style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e", fill="x", pady=(8, 4))
-        ttk.Label(calendar, text="انتشار بیرونی فقط پس از اتصال واقعی و تأیید دقیق فعال می‌شود.",
+        ttk.Label(calendar, text="زمان‌بندی و انتشار ایتایار در این نسخه موقتاً غیرفعال است.",
                   style="PanelMuted.TLabel", justify="right", wraplength=300).pack(anchor="e")
 
         growth = ttk.Frame(actions, style="Panel.TFrame", padding=16)
@@ -4316,6 +4316,14 @@ class VitrinApp:
                                    "این درخواست دیگر در وضعیت انتظار نیست.", parent=window)
             window.destroy()
             self.refresh()
+            return
+        if decision == "approved" and str(item["destination"]).startswith("eitaayar:"):
+            messagebox.showwarning(
+                "انتشار موقتاً غیرفعال است",
+                "تا زمانی که ایتایار پیش‌آزمون مستند و بدون ارسال برای اثبات نوع کانال عمومی نداشته باشد، "
+                "تأیید انتشار ثبت نمی‌شود و هیچ پیامی ارسال نخواهد شد.",
+                parent=window,
+            )
             return
         # The approval window already displays the exact destination, full
         # message, and attachment hashes. Its explicit Approve/Reject button is
