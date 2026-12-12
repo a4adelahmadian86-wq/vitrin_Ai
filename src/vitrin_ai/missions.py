@@ -441,6 +441,33 @@ class MissionManager:
         ).fetchone()
         return row is not None
 
+    def claim_event(self, mission_id: str, event_type: str, detail: str = "") -> bool:
+        """Atomically insert a one-shot mission event across app/database connections."""
+        if not event_type.startswith("mission.") or len(event_type) > 100:
+            raise MissionError("نوع رویداد مأموریت معتبر نیست.")
+        if self.get(mission_id) is None:
+            raise MissionError("مأموریت برای رزرو رویداد پیدا نشد.")
+        try:
+            self.db.execute("BEGIN IMMEDIATE")
+            existing = self.db.execute(
+                "SELECT 1 FROM mission_events WHERE mission_id=? AND event_type=? LIMIT 1",
+                (mission_id, event_type),
+            ).fetchone()
+            if existing is not None:
+                self.db.rollback()
+                return False
+            self.db.execute(
+                """INSERT INTO mission_events(mission_id,event_type,detail,created_at)
+                   VALUES(?,?,?,?)""",
+                (mission_id, event_type, detail[:4000], utc_now()),
+            )
+            self.db.commit()
+            return True
+        except Exception:
+            if self.db.in_transaction:
+                self.db.rollback()
+            raise
+
     def record_event(self, mission_id: str, event_type: str, detail: str = "") -> None:
         if not event_type.startswith("mission.") or len(event_type) > 100:
             raise MissionError("نوع رویداد مأموریت معتبر نیست.")
