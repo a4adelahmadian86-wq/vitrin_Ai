@@ -362,6 +362,35 @@ def test_start_resumes_existing_web_mission_when_auto_consent_is_enabled():
     assert app._start_running is False
 
 
+def test_start_resumes_waiting_web_mission_in_manual_mode_too():
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._start_running = False
+    app._chatgpt_web_running = set()
+    app._scope_by_label = {"محتوای کانال": "channel_content"}
+    app.scope_choice = FakeVar("محتوای کانال")
+    app.start_button = SimpleNamespace(configure=lambda **kwargs: None)
+    app.missions = SimpleNamespace(list_runs=lambda: [{
+        "id": "waiting-manual-mission",
+        "scope": "channel_content",
+        "status": "waiting_for_web_response",
+    }])
+    app.mission_tree = SimpleNamespace(
+        exists=lambda mission_id: mission_id == "waiting-manual-mission",
+        selection_set=lambda mission_id: None,
+        focus=lambda mission_id: None,
+    )
+    app.refresh_missions = lambda: None
+    app.show_mission_detail = lambda: None
+    app._chatgpt_web_auto_send_enabled = lambda: False
+    dispatched = []
+    app._dispatch_mission = lambda mission_id: dispatched.append(mission_id) or True
+
+    app.start_selected_mission()
+
+    assert dispatched == ["waiting-manual-mission"]
+    assert app._start_running is False
+
+
 def test_chatgpt_connection_check_runs_in_background_and_reports_real_state(monkeypatch):
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app._ai_connection_check_running = False
