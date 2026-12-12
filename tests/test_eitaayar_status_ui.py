@@ -37,10 +37,10 @@ def test_channel_connection_status_reports_only_current_username_verification(
     app = VitrinApp.__new__(VitrinApp)
     app.store = SettingsStore({
         "eitaayar_channel_id": channel,
-        "eitaayar_verified_channel": verified.lstrip("@") if verified else "",
+        "eitaayar_diagnostic_channel": verified.lstrip("@") if verified else "",
         "eitaayar_verification_revision": "1",
-        "eitaayar_verified_revision": "1" if verified == channel and channel else "",
-        "eitaayar_verified_token_sha256": (
+        "eitaayar_diagnostic_revision": "1" if verified == channel and channel else "",
+        "eitaayar_diagnostic_token_sha256": (
             hashlib.sha256(b"local-token").hexdigest()
             if verified == channel and channel else ""
         ),
