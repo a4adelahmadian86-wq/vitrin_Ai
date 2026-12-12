@@ -2815,6 +2815,11 @@ class VitrinApp:
                     parent=window,
                 )
                 return
+            try:
+                channel = self._require_verified_eitaayar_channel(channel)
+            except EitaaYarError as exc:
+                messagebox.showwarning("اتصال کانال آماده نیست", str(exc), parent=window)
+                return
             assets = self.operations.list_content_assets(selected_id["value"])
             if len(assets) > 1:
                 messagebox.showwarning(
@@ -3197,6 +3202,9 @@ class VitrinApp:
         self.store.set_setting("eitaayar_diagnostic_channel", "")
         self.store.set_setting("eitaayar_diagnostic_revision", "")
         self.store.set_setting("eitaayar_diagnostic_token_sha256", "")
+        self.store.set_setting("eitaayar_attested_channel", "")
+        self.store.set_setting("eitaayar_attested_revision", "")
+        self.store.set_setting("eitaayar_attested_token_sha256", "")
         return revision
 
     def _eitaayar_verification_is_current(self, channel: str) -> bool:
@@ -3228,16 +3236,50 @@ class VitrinApp:
         fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()
         return fingerprint == self.store.get_setting("eitaayar_diagnostic_token_sha256", "").strip()
 
-    def _require_verified_eitaayar_channel(self, channel: str) -> str:
-        """No-send identity checks are diagnostic only and never authorize outbound delivery."""
+    def _eitaayar_channel_attestation_is_current(self, channel: str) -> bool:
         try:
-            EitaaYarClient.validate_chat_id(channel)
+            normalized = EitaaYarClient.validate_chat_id(channel)
+            configured = EitaaYarClient.validate_chat_id(
+                self.store.get_setting("eitaayar_channel_id", "")
+            )
         except EitaaYarError:
-            raise
-        raise EitaaYarError(
-            "انتشار ایتایار در این نسخه غیرفعال است؛ getMe و صفحه عمومی، نوع مقصد API را پیش از ارسال ثابت نمی‌کنند. "
-            "هیچ پیام یا فایلی ارسال نشد."
+            return False
+        if normalized != configured:
+            return False
+        revision = str(self._eitaayar_verification_revision())
+        if self.store.get_setting("eitaayar_attested_channel", "") != normalized:
+            return False
+        if self.store.get_setting("eitaayar_attested_revision", "") != revision:
+            return False
+        token_store = getattr(self, "eitaayar_token_store", None)
+        token_path = getattr(token_store, "path", None)
+        if token_path is None or not token_path.is_file():
+            return False
+        try:
+            token = token_store.load()
+        except (EitaaYarError, OSError):
+            return False
+        fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        return fingerprint == self.store.get_setting("eitaayar_attested_token_sha256", "")
+
+    def _require_verified_eitaayar_channel(self, channel: str) -> str:
+        """Require current diagnostics and the owner's explicit public-channel attestation."""
+        normalized = EitaaYarClient.validate_chat_id(channel)
+        configured = EitaaYarClient.validate_chat_id(
+            self.store.get_setting("eitaayar_channel_id", "")
         )
+        if configured != normalized:
+            raise EitaaYarError("مقصد با نام کاربری عمومی کانال ذخیره‌شده یکسان نیست.")
+        if not self._eitaayar_verification_is_current(normalized):
+            raise EitaaYarError(
+                "ابتدا بررسی بدون ارسال getMe و صفحه عمومی همین کانال را با توکن فعلی اجرا کن."
+            )
+        if not self._eitaayar_channel_attestation_is_current(normalized):
+            raise EitaaYarError(
+                "برای فعال‌سازی انتشار، در تنظیمات تأیید کن که همین مقصد در فهرست کانال‌های پنل ایتایار ثبت شده "
+                "و کانال عمومی ویترین است، نه گروه یا حساب شخصی."
+            )
+        return normalized
 
     def _refresh_eitaayar_channel_status(self):
         label = getattr(self, "channel_connection_status", None)
@@ -3250,15 +3292,19 @@ class VitrinApp:
             detail = "وضعیت اتصال: توکن ایتایار هنوز در این رایانه ثبت نشده است."
         elif not channel:
             detail = "توکن ایتایار ذخیره شده؛ نام کاربری عمومی کانال را ثبت کن."
-        elif self._eitaayar_verification_is_current(channel):
+        elif not self._eitaayar_verification_is_current(channel):
             detail = (
-                f"هویت بات و صفحه عمومی @{channel.lstrip('@')} با توکن فعلی تطبیق داده شده‌اند؛ این فقط بررسی تشخیصی است. "
-                "نوع مقصد API پیش از ارسال ثابت نمی‌شود؛ انتشار متن و فایل در این نسخه غیرفعال است."
+                f"توکن و مقصد @{channel.lstrip('@')} ذخیره شده‌اند؛ ابتدا بررسی بدون ارسال getMe و صفحه عمومی را اجرا کن."
+            )
+        elif not self._eitaayar_channel_attestation_is_current(channel):
+            detail = (
+                f"اتصال و صفحه عمومی @{channel.lstrip('@')} بررسی شده‌اند؛ برای انتشار، تأیید مالک درباره ثبت همین کانال "
+                "در فهرست کانال‌های پنل ایتایار لازم است. هر پست همچنان تأیید نهایی جداگانه می‌خواهد."
             )
         else:
             detail = (
-                f"توکن و نام کاربری @{channel.lstrip('@')} ذخیره شده‌اند؛ می‌توانی اتصال و صفحه عمومی را بررسی کنی، "
-                "اما انتشار در این نسخه غیرفعال است و بررسی اتصال مجوز ارسال ایجاد نمی‌کند."
+                f"کانال عمومی @{channel.lstrip('@')} با توکن فعلی بررسی و توسط مالک در پنل ایتایار تأیید شده است. "
+                "هر متن یا فایل فقط پس از نمایش مقصد و تأیید نهایی همان پست ارسال می‌شود."
             )
         label.configure(text=detail)
 
@@ -4539,13 +4585,11 @@ class VitrinApp:
             self.refresh()
             return
         if decision == "approved" and str(item["destination"]).startswith("eitaayar:"):
-            messagebox.showwarning(
-                "انتشار ایتایار غیرفعال است",
-                "در این نسخه هیچ پیام یا فایلی از طریق ایتایار ارسال نمی‌شود. "
-                "می‌توانی درخواست را رد کنی یا پیش‌نویس محلی را نگه داری.",
-                parent=window,
-            )
-            return
+            try:
+                self._require_verified_eitaayar_channel(item["destination"].split(":", 1)[1])
+            except EitaaYarError as exc:
+                messagebox.showwarning("اتصال کانال نیازمند بررسی است", str(exc), parent=window)
+                return
         # The approval window already displays the exact destination, full
         # message, and attachment hashes. Its explicit Approve/Reject button is
         # the owner's single final decision; do not add a second confirmation.
