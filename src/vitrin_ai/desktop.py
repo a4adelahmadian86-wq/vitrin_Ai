@@ -1285,7 +1285,10 @@ class VitrinApp:
             self.ai_status.configure(text=f"شروع آزمون اتصال ChatGPT ناموفق بود: {exc}")
 
     def _dispatch_mission(self, mission_id: str) -> bool:
-        """Prepare one supported channel mission for manual execution in the selected free web AI."""
+        """Prepare a supported channel mission for the selected free web AI."""
+        if mission_id in self._chatgpt_web_running:
+            self.mission_status.configure(text="این مأموریت هم‌اکنون در ChatGPT در حال اجراست.")
+            return True
         mission = self.missions.get(mission_id)
         if not mission or mission["scope"] not in SUPPORTED_MISSION_SCOPES:
             messagebox.showwarning(
@@ -5264,6 +5267,8 @@ class VitrinApp:
     def close(self):
         self._closing = True
         self._eitaa_connect_generation = getattr(self, "_eitaa_connect_generation", 0) + 1
+        for cancel_event in getattr(self, "_chatgpt_cancel_events", {}).values():
+            cancel_event.set()
         try:
             path = self.store.backup_snapshot(app_data_dir() / "backups")
             self.backup_scheduler.mark_completed(path)
