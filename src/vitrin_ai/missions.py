@@ -432,6 +432,27 @@ class MissionManager:
         ).fetchall()
         return [dict(row) for row in rows]
 
+    def has_event(self, mission_id: str, event_type: str) -> bool:
+        if self.get(mission_id) is None:
+            raise MissionError("مأموریت برای بررسی رویداد پیدا نشد.")
+        row = self.db.execute(
+            "SELECT 1 FROM mission_events WHERE mission_id=? AND event_type=? LIMIT 1",
+            (mission_id, event_type),
+        ).fetchone()
+        return row is not None
+
+    def record_event(self, mission_id: str, event_type: str, detail: str = "") -> None:
+        if not event_type.startswith("mission.") or len(event_type) > 100:
+            raise MissionError("نوع رویداد مأموریت معتبر نیست.")
+        if self.get(mission_id) is None:
+            raise MissionError("مأموریت برای ثبت رویداد پیدا نشد.")
+        self.db.execute(
+            """INSERT INTO mission_events(mission_id,event_type,detail,created_at)
+               VALUES(?,?,?,?)""",
+            (mission_id, event_type, detail[:4000], utc_now()),
+        )
+        self.db.commit()
+
     def list_steps(self, limit: int = 200) -> list[dict[str, Any]]:
         rows = self.db.execute(
             """SELECT s.*,m.title AS mission_title,m.scope AS mission_scope
