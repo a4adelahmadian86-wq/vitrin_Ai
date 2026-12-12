@@ -12,6 +12,9 @@
 
 ## Verification
 
-- Main-branch Linux CI and Windows tests, PyInstaller packaging and 15-second startup smoke are run by the release workflow for this exact commit.
+- Exact release commit: `5d3faa55b025f542155dcbf0fb2c92e71b32d23c`.
+- Linux CI: 522 passed, 3 skipped ([run 48944297957](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/48944297957)).
+- Windows tests: 524 passed, 1 skipped; PyInstaller one-file packaging and 15-second packaged-startup smoke succeeded ([run 48944297971](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/48944297971)).
+- Published EXE: 21,535,693 bytes; SHA-256 `f537bf59587ba2bf46e5fcab141b38f6dddb403553f78de64e1b73a566b60a88`; [GitHub Release v0.3.67](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/tag/v0.3.67).
 - The packaged startup check validates process startup only. It does not prove live EitaaYar bot permissions, media upload acceptance or public post delivery.
 - Live channel publication remains behind the owner's final approval.
