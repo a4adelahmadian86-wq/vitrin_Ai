@@ -98,6 +98,20 @@ def test_token_and_chat_id_validation():
         EitaaYarClient.validate_chat_id("123456789")
 
 
+def test_public_send_methods_fail_closed_without_network_preflight(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
+    opener = FakeOpener()
+    client = EitaaYarClient(token, opener=opener)
+    with pytest.raises(EitaaYarPreflightError, match="روش مستند و بدون ارسال"):
+        client.send_message("my_channel", "نباید ارسال شود")
+    source = tmp_path / "cover.png"
+    source.write_bytes(_png_bytes())
+    with pytest.raises(EitaaYarPreflightError, match="روش مستند و بدون ارسال"):
+        client.send_file("my_channel", source)
+    assert opener.request is None
+    assert opener.calls == 0
+
+
 def test_get_me_uses_documented_endpoint_and_parses_bot():
     opener = FakeOpener(response({"ok": True, "result": {
         "id": 42, "username": "vitrin_bot", "first_name": "Vitrin"
@@ -116,7 +130,7 @@ def test_send_message_form_encodes_channel_and_verifies_response():
         "text": "سلام کانال"
     }}, "sendMessage"))
     client = EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener)
-    sent = client.send_message("@my_channel", "سلام کانال")
+    sent = client._send_message_after_public_channel_preflight("@my_channel", "سلام کانال")
     assert sent.message_id == 88
     assert sent.chat_username == "my_channel"
     assert b"chat_id=my_channel" in opener.request.data
@@ -132,7 +146,7 @@ def test_send_message_requires_documented_message_id_after_network_response():
     ):
         opener = FakeOpener(response({"ok": True, "result": result}, "sendMessage"))
         with pytest.raises(EitaaYarError, match="نتیجه انتشار نامشخص"):
-            EitaaYarClient(token, opener=opener).send_message("my_channel", "سلام")
+            EitaaYarClient(token, opener=opener)._send_message_after_public_channel_preflight("my_channel", "سلام")
         assert opener.request is not None
 
 
@@ -140,12 +154,12 @@ def test_send_message_rejects_non_success_and_text_mismatch():
     opener = FakeOpener(response({"ok": False, "description": "denied"}, "sendMessage"))
     client = EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener)
     with pytest.raises(EitaaYarError):
-        client.send_message("my_channel", "سلام")
+        client._send_message_after_public_channel_preflight("my_channel", "سلام")
     opener = FakeOpener(response({"ok": True, "result": {
         "message_id": 88, "chat": {"username": "my_channel", "type": "public"}, "text": "متن دیگر"
     }}, "sendMessage"))
     with pytest.raises(EitaaYarError):
-        EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener).send_message(
+        EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener)._send_message_after_public_channel_preflight(
             "my_channel", "متن تأییدشده"
         )
 
@@ -154,7 +168,7 @@ def test_timeout_is_not_retried_and_reported_ambiguous():
     opener = FakeOpener(error=TimeoutError())
     client = EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener)
     with pytest.raises(EitaaYarError, match="نتیجه عملیات نامشخص"):
-        client.send_message("my_channel", "متن")
+        client._send_message_after_public_channel_preflight("my_channel", "متن")
     assert opener.request is not None
     assert opener.calls == 1
 
@@ -164,7 +178,7 @@ def test_http_server_error_after_send_is_reported_ambiguous_without_retry():
     url = f"https://eitaayar.ir/api/{token}/sendMessage"
     opener = FakeOpener(error=urllib.error.HTTPError(url, 503, "service unavailable", {}, io.BytesIO()))
     with pytest.raises(EitaaYarError, match="نتیجه نامشخص.*تکرار نکن"):
-        EitaaYarClient(token, opener=opener).send_message("my_channel", "متن")
+        EitaaYarClient(token, opener=opener)._send_message_after_public_channel_preflight("my_channel", "متن")
     assert opener.request is not None
     assert opener.calls == 1
 
@@ -174,7 +188,7 @@ def test_http_client_error_is_reported_as_rejected_not_ambiguous():
     url = f"https://eitaayar.ir/api/{token}/sendMessage"
     opener = FakeOpener(error=urllib.error.HTTPError(url, 400, "bad request", {}, io.BytesIO()))
     with pytest.raises(EitaaYarError, match="درخواست را نپذیرفت"):
-        EitaaYarClient(token, opener=opener).send_message("my_channel", "متن")
+        EitaaYarClient(token, opener=opener)._send_message_after_public_channel_preflight("my_channel", "متن")
     assert opener.request is not None
 
 
@@ -185,7 +199,7 @@ def test_http_server_error_during_file_send_is_reported_ambiguous_without_retry(
     source.write_bytes(_png_bytes())
     opener = FakeOpener(error=urllib.error.HTTPError(url, 502, "bad gateway", {}, io.BytesIO()))
     with pytest.raises(EitaaYarError, match="نتیجه نامشخص.*تکرار نکن"):
-        EitaaYarClient(token, opener=opener).send_file("my_channel", source)
+        EitaaYarClient(token, opener=opener)._send_file_after_public_channel_preflight("my_channel", source)
     assert opener.request is not None
     assert opener.calls == 1
 
@@ -210,7 +224,7 @@ def test_send_file_uses_multipart_and_returns_message_identity(tmp_path):
     }}).encode(), url))
     source = tmp_path / "cover.png"
     source.write_bytes(_png_bytes())
-    result = EitaaYarClient(token, opener=opener).send_file(
+    result = EitaaYarClient(token, opener=opener)._send_file_after_public_channel_preflight(
         "@my_channel", source, caption="کپشن", title="عنوان",
         date=1790000000, disable_notification=True,
     )
@@ -239,7 +253,7 @@ def test_send_file_rejects_bytes_changed_after_approval_before_network_request(t
 
     approved_hash = hashlib.sha256(approved_bytes).hexdigest()
     with pytest.raises(EitaaYarPreflightError, match="رسانه تأییدشده"):
-        EitaaYarClient(token, opener=opener).send_file(
+        EitaaYarClient(token, opener=opener)._send_file_after_public_channel_preflight(
             "my_channel", source, caption="کپشن", expected_sha256=approved_hash
         )
     assert opener.request is None
@@ -251,7 +265,7 @@ def test_send_file_rejects_malformed_expected_hash_before_network_request(tmp_pa
     source = tmp_path / "cover.png"
     source.write_bytes(_png_bytes())
     with pytest.raises(EitaaYarPreflightError, match="هش مرجع رسانه معتبر نیست"):
-        EitaaYarClient(token, opener=opener).send_file(
+        EitaaYarClient(token, opener=opener)._send_file_after_public_channel_preflight(
             "my_channel", source, expected_sha256="not-a-sha256"
         )
     assert opener.request is None
@@ -263,7 +277,7 @@ def test_send_file_rejects_mislabeled_media_before_network_request(tmp_path):
     source = tmp_path / "not-really.png"
     source.write_bytes(b"this is not a PNG")
     with pytest.raises(EitaaYarError, match="محتوای واقعی"):
-        EitaaYarClient(token, opener=opener).send_file("my_channel", source)
+        EitaaYarClient(token, opener=opener)._send_file_after_public_channel_preflight("my_channel", source)
     assert opener.request is None
 
 
@@ -273,7 +287,7 @@ def test_send_file_rejects_invalid_scheduled_timestamp(tmp_path):
     source.write_bytes(_png_bytes())
     client = EitaaYarClient(token, opener=FakeOpener())
     with pytest.raises(EitaaYarError, match="timestamp مثبت"):
-        client.send_file("my_channel", source, date=0)
+        client._send_file_after_public_channel_preflight("my_channel", source, date=0)
 
 
 def test_send_file_rejects_long_caption_and_empty_file(tmp_path):
@@ -284,10 +298,10 @@ def test_send_file_rejects_long_caption_and_empty_file(tmp_path):
     source = tmp_path / "cover.png"
     source.write_bytes(b"x")
     with pytest.raises(EitaaYarError, match="۱۰۰۰ نویسه"):
-        client.send_file("my_channel", source, caption="x" * 1001)
+        client._send_file_after_public_channel_preflight("my_channel", source, caption="x" * 1001)
     source.write_bytes(b"")
     with pytest.raises(EitaaYarError, match="۲۰ مگابایت"):
-        client.send_file("my_channel", source)
+        client._send_file_after_public_channel_preflight("my_channel", source)
 
 
 def test_send_message_rejects_private_or_mismatched_destination():
@@ -302,7 +316,7 @@ def test_send_message_rejects_private_or_mismatched_destination():
             "result": {"message_id": 90, "chat": chat, "text": "سلام"},
         }, "sendMessage"))
         with pytest.raises(EitaaYarError, match="کانال عمومی"):
-            EitaaYarClient(token, opener=opener).send_message("my_channel", "سلام")
+            EitaaYarClient(token, opener=opener)._send_message_after_public_channel_preflight("my_channel", "سلام")
 
 
 def test_send_file_requires_documented_message_id_after_network_response(tmp_path):
@@ -316,7 +330,7 @@ def test_send_file_requires_documented_message_id_after_network_response(tmp_pat
     ):
         opener = FakeOpener(FakeResponse(json.dumps({"ok": True, "result": result}).encode(), url))
         with pytest.raises(EitaaYarError, match="نتیجه انتشار نامشخص"):
-            EitaaYarClient(token, opener=opener).send_file("my_channel", source, caption="کپشن")
+            EitaaYarClient(token, opener=opener)._send_file_after_public_channel_preflight("my_channel", source, caption="کپشن")
         assert opener.request is not None
 
 
@@ -330,7 +344,7 @@ def test_send_file_rejects_private_destination(tmp_path):
     source = tmp_path / "cover.png"
     source.write_bytes(_png_bytes())
     with pytest.raises(EitaaYarError, match="کانال عمومی"):
-        EitaaYarClient(token, opener=opener).send_file("my_channel", source)
+        EitaaYarClient(token, opener=opener)._send_file_after_public_channel_preflight("my_channel", source)
 
 
 def test_send_file_rejects_mismatched_returned_caption(tmp_path):
@@ -347,7 +361,7 @@ def test_send_file_rejects_mismatched_returned_caption(tmp_path):
     source.write_bytes(_png_bytes())
 
     with pytest.raises(EitaaYarError, match="کپشن بازگشتی"):
-        EitaaYarClient(token, opener=opener).send_file(
+        EitaaYarClient(token, opener=opener)._send_file_after_public_channel_preflight(
             "my_channel", source, caption="کپشن تأییدشده"
         )
 
@@ -383,7 +397,7 @@ def test_send_file_uploads_every_supported_media_type_with_matching_mime(
     source = tmp_path / filename
     source.write_bytes(payload)
 
-    result = EitaaYarClient(token, opener=opener).send_file(
+    result = EitaaYarClient(token, opener=opener)._send_file_after_public_channel_preflight(
         "my_channel", source, caption="کپشن تأییدشده",
         expected_sha256=hashlib.sha256(payload).hexdigest(),
     )
@@ -404,13 +418,13 @@ def test_send_file_missing_file_and_non_text_caption_are_preflight_failures(tmp_
     missing = tmp_path / "missing.png"
 
     with pytest.raises(EitaaYarPreflightError, match="فایل پیوست"):
-        client.send_file("my_channel", missing)
+        client._send_file_after_public_channel_preflight("my_channel", missing)
     assert opener.request is None
 
     source = tmp_path / "cover.png"
     source.write_bytes(_png_bytes())
     with pytest.raises(EitaaYarPreflightError, match="باید متن"):
-        client.send_file("my_channel", source, caption=None)
+        client._send_file_after_public_channel_preflight("my_channel", source, caption=None)
     assert opener.request is None
 
 
@@ -428,9 +442,9 @@ def test_token_destination_and_message_argument_errors_are_preflight_failures(tm
 
     client = EitaaYarClient(token, opener=opener)
     with pytest.raises(EitaaYarPreflightError, match="بین ۱ تا ۴۰۰۰"):
-        client.send_message("my_channel", "")
+        client._send_message_after_public_channel_preflight("my_channel", "")
     with pytest.raises(EitaaYarPreflightError, match="timestamp مثبت"):
-        client.send_message("my_channel", "متن معتبر", date=0)
+        client._send_message_after_public_channel_preflight("my_channel", "متن معتبر", date=0)
     assert opener.request is None
 
 
@@ -441,7 +455,7 @@ def test_send_file_rejects_corrupt_image_before_network_request(tmp_path):
     source = tmp_path / "broken.png"
     source.write_bytes(b"\x89PNG\r\n\x1a\n" + b"not a real image")
     with pytest.raises(EitaaYarPreflightError, match="رمزگشایی نشد"):
-        EitaaYarClient(token, opener=opener).send_file("my_channel", source)
+        EitaaYarClient(token, opener=opener)._send_file_after_public_channel_preflight("my_channel", source)
     assert opener.request is None
 
 
@@ -456,7 +470,7 @@ def test_send_message_rejects_noncanonical_returned_channel_username(returned_us
         },
     }, "sendMessage"))
     with pytest.raises(EitaaYarError, match="همان کانال عمومی"):
-        EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener).send_message(
+        EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener)._send_message_after_public_channel_preflight(
             "my_channel", "متن"
         )
 
@@ -477,6 +491,6 @@ def test_send_file_rejects_noncanonical_returned_channel_username(tmp_path, retu
         },
     }, "sendFile"))
     with pytest.raises(EitaaYarError, match="همان کانال عمومی"):
-        EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener).send_file(
+        EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener)._send_file_after_public_channel_preflight(
             "my_channel", source, caption="کپشن"
         )
