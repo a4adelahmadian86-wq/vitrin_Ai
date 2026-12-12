@@ -3023,6 +3023,14 @@ class VitrinApp:
             normalized = EitaaYarClient.validate_chat_id(channel)
         except EitaaYarError:
             return False
+        try:
+            configured = EitaaYarClient.validate_chat_id(
+                self.store.get_setting("eitaayar_channel_id", "")
+            )
+        except EitaaYarError:
+            return False
+        if configured != normalized:
+            return False
         if self.store.get_setting("eitaayar_verified_channel", "") != normalized:
             return False
         revision = str(self._eitaayar_verification_revision())
@@ -4373,7 +4381,7 @@ class VitrinApp:
             channel = str(item["destination"]).split(":", 1)[1]
             if not self._eitaayar_verification_is_current(channel):
                 messagebox.showwarning(
-                    "انتشار ایتایار غیرفعال است",
+                    "بررسی اتصال کانال لازم است",
                     "توکن یا مقصد از آخرین بررسی تغییر کرده، یا صفحه عمومی با نام کاربری تنظیم‌شده تطبیق ندارد. "
                     "ابتدا بررسی اتصال را دوباره اجرا کن؛ هیچ پیامی ارسال نشد.",
                     parent=window,
