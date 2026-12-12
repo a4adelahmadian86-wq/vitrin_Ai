@@ -3297,7 +3297,8 @@ class VitrinApp:
             detail = "توکن ایتایار ذخیره شده؛ نام کاربری عمومی کانال را ثبت کن."
         elif not self._eitaayar_verification_is_current(channel):
             detail = (
-                f"توکن و مقصد @{channel.lstrip('@')} ذخیره شده‌اند؛ ابتدا بررسی بدون ارسال getMe و صفحه عمومی را اجرا کن."
+                f"توکن و مقصد @{channel.lstrip('@')} ذخیره شده‌اند؛ ابتدا بررسی بدون ارسال getMe و صفحه عمومی را اجرا کن. "
+                "انتشار متن و فایل در این نسخه غیرفعال است."
             )
         elif not EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED:
             detail = (
