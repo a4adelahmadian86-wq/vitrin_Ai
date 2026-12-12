@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from vitrin_ai import desktop
 
 
-def test_explicit_approval_button_is_the_only_final_confirmation(monkeypatch):
+def test_disabled_eitaayar_approval_does_not_change_request_state(monkeypatch):
     item = {
         "id": "approval-1",
         "status": "pending",
@@ -14,6 +14,7 @@ def test_explicit_approval_button_is_the_only_final_confirmation(monkeypatch):
     }
     decisions = []
     publications = []
+    warnings = []
 
     class Store:
         def list_approvals(self):
@@ -36,16 +37,18 @@ def test_explicit_approval_button_is_the_only_final_confirmation(monkeypatch):
     app._publish_approved_eitaayar = lambda approval_id: publications.append(approval_id)
     window = Window()
 
-    def unexpected_second_confirmation(*args, **kwargs):
-        raise AssertionError("A second confirmation dialog must not appear.")
-
-    monkeypatch.setattr(desktop.messagebox, "askyesno", unexpected_second_confirmation)
+    monkeypatch.setattr(
+        desktop.messagebox, "showwarning",
+        lambda *args, **kwargs: warnings.append(args[0]),
+    )
 
     app._popup_decide("approval-1", "approved", window)
 
-    assert decisions == [("approval-1", "approved")]
-    assert publications == ["approval-1"]
-    assert window.destroyed
+    assert decisions == []
+    assert publications == []
+    assert item["status"] == "pending"
+    assert window.destroyed is False
+    assert warnings == ["انتشار موقتاً غیرفعال است"]
 
 
 def test_content_library_actions_stop_when_draft_save_fails():
@@ -71,7 +74,7 @@ def test_content_library_actions_stop_when_draft_save_fails():
     }
     assert save_returns == {True, False}
 
-    for action_name in ("run_qa", "plan_schedule", "request_channel_publication"):
+    for action_name in ("run_qa", "request_channel_publication"):
         action = nested[action_name]
         first = action.body[0]
         assert isinstance(first, ast.If)
@@ -81,6 +84,19 @@ def test_content_library_actions_stop_when_draft_save_fails():
         assert isinstance(first.test.operand.func, ast.Name)
         assert first.test.operand.func.id == "save_draft"
         assert isinstance(first.body[0], ast.Return)
+
+    # Scheduling is disabled at the action itself, not just at the visible button.
+    schedule = nested["plan_schedule"]
+    assert isinstance(schedule.body[0], ast.Expr)
+    assert isinstance(schedule.body[0].value, ast.Call)
+    assert isinstance(schedule.body[0].value.func, ast.Attribute)
+    assert schedule.body[0].value.func.attr == "showinfo"
+    assert not any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "plan_content_publication"
+        for node in ast.walk(schedule)
+    )
 
 
 def test_verified_media_preview_opens_exact_file_only_after_hash_check(tmp_path, monkeypatch):
