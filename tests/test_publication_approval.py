@@ -601,33 +601,43 @@ def test_verified_media_preview_rejects_non_mapping_manifest(monkeypatch):
     assert "مشخصات رسانه تأییدشده معتبر نیست" in errors[0][1]
 
 
-def test_desktop_has_no_reachable_eitaayar_send_call_sites():
+def test_desktop_eitaayar_send_call_sites_are_confined_to_approved_publication():
     source = Path(desktop.__file__).read_text(encoding="utf-8")
     syntax = ast.parse(source)
-    calls = [
+    send_calls = [
         node for node in ast.walk(syntax)
         if isinstance(node, ast.Call)
         and isinstance(node.func, ast.Attribute)
         and node.func.attr in {"send_message", "send_file"}
     ]
-    assert calls == []
+    method = next(
+        node for node in ast.walk(syntax)
+        if isinstance(node, ast.FunctionDef)
+        and node.name == "_publish_approved_eitaayar"
+    )
+    assert len(send_calls) == 2
+    assert all(method.lineno <= call.lineno <= method.end_lineno for call in send_calls)
+    method_source = ast.get_source_segment(source, method)
+    assert method_source.index("_require_verified_eitaayar_channel") < method_source.index("claim_eitaayar_publication")
+    assert method_source.index("claim_eitaayar_publication") < method_source.index("send_message")
+    assert method_source.index("claim_eitaayar_publication") < method_source.index("send_file")
 
 
-def test_immediate_publication_handler_is_a_hard_stop():
+def test_immediate_publication_handler_requires_approval_and_one_shot_claim():
     import inspect
 
     source = inspect.getsource(desktop.VitrinApp._publish_approved_eitaayar)
-    assert "انتشار ایتایار غیرفعال است" in source
-    assert "showerror" in source
-    assert "Thread(" not in source
-    assert "send_message" not in source
-    assert "send_file" not in source
+    assert "_require_verified_eitaayar_channel" in source
+    assert "claim_eitaayar_publication" in source
+    assert "verify_approval_payload" in source
+    assert "Thread(" in source
+    assert "send_message" in source
+    assert "send_file" in source
 
-
-def test_owner_approval_handler_rejects_eitaayar_before_state_transition():
+def test_owner_approval_handler_rechecks_channel_attestation_before_state_transition():
     import inspect
 
     source = inspect.getsource(desktop.VitrinApp._popup_decide)
-    guard = source.index("انتشار ایتایار غیرفعال است")
+    guard = source.index("_require_verified_eitaayar_channel")
     transition = source.index("self.store.decide_approval")
     assert guard < transition
