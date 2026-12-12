@@ -868,6 +868,19 @@ class VitrinApp:
                 # ChatGPT handoff instead of opening Firefox without explanation.
                 self._dispatch_mission(mission_id)
                 return
+        try:
+            mission = self.missions.get(mission_id)
+            if mission is None:
+                raise ResearchError("مأموریت برای تحقیق عمومی پیدا نشد.")
+            # Read SQLite-backed mission/profile data on Tk's owner thread.
+            # The worker below receives only immutable query strings.
+            queries = build_channel_research_queries(
+                self.operations.get_channel_profile(), scope=mission["scope"]
+            )
+        except Exception as exc:
+            self.mission_status.configure(text=f"آماده‌سازی تحقیق عمومی ناموفق بود: {exc}")
+            messagebox.showerror("آماده‌سازی تحقیق ناموفق بود", str(exc), parent=self.root)
+            return
         self._research_running.add(mission_id)
         self._sync_mission_activity()
         self.mission_status.configure(
@@ -879,12 +892,6 @@ class VitrinApp:
             pages = []
             error = None
             try:
-                mission = self.missions.get(mission_id)
-                if mission is None:
-                    raise ResearchError("مأموریت برای تحقیق عمومی پیدا نشد.")
-                queries = build_channel_research_queries(
-                    self.operations.get_channel_profile(), scope=mission["scope"]
-                )
                 sources = collect_market_research_pinned(queries)
             except Exception as exc:
                 error = str(exc)
@@ -928,7 +935,29 @@ class VitrinApp:
                 self._research_running.discard(mission_id)
                 self._sync_mission_activity()
 
-        threading.Thread(target=worker, daemon=True).start()
+        try:
+            threading.Thread(
+                target=worker, name=f"Vitrin-Public-Research-{mission_id[:8]}", daemon=True
+            ).start()
+        except RuntimeError as exc:
+            self._research_running.discard(mission_id)
+            self._sync_mission_activity()
+            self.mission_status.configure(text=f"شروع تحقیق عمومی ناموفق بود: {exc}")
+            messagebox.showerror("شروع تحقیق ناموفق بود", str(exc), parent=self.root)
+
+    def _open_worker_groq_provider(self):
+        """Create a worker-owned SQLite connection for background Groq work."""
+        worker_store = Store(self.store.path)
+        try:
+            worker_provider = GroqAIProvider(
+                worker_store,
+                WindowsDPAPISecretStore(self.groq_ai.secret_store.path),
+                timeout=getattr(self.groq_ai, "timeout", 90.0),
+            )
+        except Exception:
+            worker_store.close()
+            raise
+        return worker_store, worker_provider
 
     def execute_selected_mission_with_groq(self, mission_id: str | None = None, _research_ready: bool = False):
         selected = self.mission_tree.selection()
@@ -973,8 +1002,17 @@ class VitrinApp:
         self._sync_mission_activity()
         self.mission_status.configure(text="مجوزهای سرویس قبلاً ثبت شده‌اند؛ اجرای مراحل داخلی مأموریت آغاز شد…")
 
+        output_root = self.mission_executor.output_root
+
         def worker():
+            worker_store = None
             try:
+                worker_store, worker_provider = self._open_worker_groq_provider()
+                worker_missions = MissionManager(worker_store)
+                worker_executor = GroqMissionExecutor(
+                    worker_missions, worker_provider, output_root
+                )
+
                 def report_stage(index, total, title, status):
                     labels = {
                         "running": "در حال اجرا",
@@ -987,7 +1025,7 @@ class VitrinApp:
                     except tk.TclError:
                         pass
 
-                result = self.mission_executor.execute(
+                result = worker_executor.execute(
                     mission_id,
                     approved_scope_sha256=manifest_digest,
                     progress_callback=report_stage,
@@ -996,6 +1034,12 @@ class VitrinApp:
             except Exception as exc:
                 result = None
                 error = str(exc)
+            finally:
+                if worker_store is not None:
+                    try:
+                        worker_store.close()
+                    except Exception:
+                        pass
 
             def finish():
                 self._api_mission_running.discard(mission_id)
@@ -1026,7 +1070,15 @@ class VitrinApp:
             except tk.TclError:
                 pass
 
-        threading.Thread(target=worker, daemon=True).start()
+        try:
+            threading.Thread(
+                target=worker, name=f"Vitrin-Groq-Mission-{mission_id[:8]}", daemon=True
+            ).start()
+        except RuntimeError as exc:
+            self._api_mission_running.discard(mission_id)
+            self._sync_mission_activity()
+            self.mission_status.configure(text=f"شروع اجرای Groq ناموفق بود: {exc}")
+            messagebox.showerror("شروع اجرای مأموریت ناموفق بود", str(exc), parent=self.root)
 
     def request_mission_revision(self):
         selected = self.mission_tree.selection()
@@ -4774,11 +4826,13 @@ class VitrinApp:
         ]
         models = [PRIMARY_MODEL, *EVALUATION_ONLY_MODELS]
         def worker():
+            worker_store = None
             try:
+                worker_store, worker_provider = self._open_worker_groq_provider()
                 rows = []
                 for model in models:
                     for label, prompt in cases:
-                        result = self.groq_ai.evaluate(model=model, prompt=prompt)
+                        result = worker_provider.evaluate(model=model, prompt=prompt)
                         rows.append(f"## {model} — {label}\n{result['content']}\n")
                 from datetime import datetime
                 folder = app_data_dir() / "ai-evaluations"
@@ -4794,7 +4848,16 @@ class VitrinApp:
             except Exception as exc:
                 safe = str(exc)
                 self.root.after(0, lambda: self.groq_status.configure(text=f"آزمون متوقف شد: {safe}"))
-        threading.Thread(target=worker, daemon=True).start()
+            finally:
+                if worker_store is not None:
+                    try:
+                        worker_store.close()
+                    except Exception:
+                        pass
+        try:
+            threading.Thread(target=worker, name="Vitrin-Groq-Benchmark", daemon=True).start()
+        except RuntimeError as exc:
+            self.groq_status.configure(text=f"شروع آزمون Groq ناموفق بود: {exc}")
 
     def _build_eitaayar_controls(self):
         panel = ttk.LabelFrame(self.eitaayar_tab, text="بررسی تشخیصی اتصال ایتایار (بدون امکان انتشار)", padding=12)
