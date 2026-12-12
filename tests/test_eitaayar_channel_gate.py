@@ -325,7 +325,7 @@ def test_stale_no_send_result_cannot_restore_verification_after_settings_save(mo
             return SimpleNamespace(username=username, posts=[object()])
 
     class QueuedThread:
-        def __init__(self, *, target, daemon):
+        def __init__(self, *, target, daemon, name=None):
             self.target = target
 
         def start(self):
