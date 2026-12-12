@@ -3266,23 +3266,12 @@ class VitrinApp:
         return fingerprint == self.store.get_setting("eitaayar_attested_token_sha256", "")
 
     def _require_verified_eitaayar_channel(self, channel: str) -> str:
-        """Require current diagnostics and the owner's explicit public-channel attestation."""
-        normalized = EitaaYarClient.validate_chat_id(channel)
-        configured = EitaaYarClient.validate_chat_id(
-            self.store.get_setting("eitaayar_channel_id", "")
+        """Fail closed: no documented no-send method currently proves API channel type."""
+        EitaaYarClient.validate_chat_id(channel)
+        raise EitaaYarError(
+            "انتشار ایتایار در این نسخه غیرفعال است؛ getMe و صفحه عمومی نوع مقصد API را پیش از ارسال ثابت نمی‌کنند. "
+            "هیچ پیام یا فایلی ارسال نشد."
         )
-        if configured != normalized:
-            raise EitaaYarError("مقصد با نام کاربری عمومی کانال ذخیره‌شده یکسان نیست.")
-        if not self._eitaayar_verification_is_current(normalized):
-            raise EitaaYarError(
-                "ابتدا بررسی بدون ارسال getMe و صفحه عمومی همین کانال را با توکن فعلی اجرا کن."
-            )
-        if not self._eitaayar_channel_attestation_is_current(normalized):
-            raise EitaaYarError(
-                "برای فعال‌سازی انتشار، در تنظیمات تأیید کن که همین مقصد در فهرست کانال‌های پنل ایتایار ثبت شده "
-                "و کانال عمومی ویترین است، نه گروه یا حساب شخصی."
-            )
-        return normalized
 
     def _refresh_eitaayar_channel_status(self):
         label = getattr(self, "channel_connection_status", None)
