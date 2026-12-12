@@ -148,6 +148,42 @@ def test_declining_first_start_consent_keeps_the_manual_handoff(monkeypatch):
     assert app._dispatch_mission("mission-declined") is True
     assert app.root.clipboard == prompt
 
+
+
+def test_first_run_consent_is_requested_before_firefox_research_starts(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    events = []
+    app._research_running = set()
+    app.ai_provider_id = "chatgpt"
+    app._chatgpt_web_auto_send_enabled = lambda: False
+    app.root = object()
+    app.store = SimpleNamespace(set_setting=lambda key, value: events.append(("saved", key, value)))
+    app.mission_status = FakeLabel()
+    app._chatgpt_first_run_consent_decisions = {}
+
+    class DeferredThread:
+        def __init__(self, *, target, name, daemon):
+            self.target = target
+            self.name = name
+            self.daemon = daemon
+
+        def start(self):
+            events.append(("thread-start", self.name))
+
+    monkeypatch.setattr(desktop.threading, "Thread", DeferredThread)
+    monkeypatch.setattr(
+        desktop.messagebox,
+        "askyesno",
+        lambda *args, **kwargs: events.append(("consent-dialog",)) or True,
+    )
+
+    app._collect_public_research_before_approval("mission-before-research", for_groq=False)
+
+    assert events[0] == ("consent-dialog",)
+    assert events[1] == ("saved", "chatgpt_web_auto_send", "1")
+    assert events[2][0] == "thread-start"
+    assert app._chatgpt_first_run_consent_decisions["mission-before-research"] is True
+
 def test_auto_send_consent_is_saved_only_after_explicit_confirmation(monkeypatch):
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app.chatgpt_web_auto_send_var = FakeVar(True)
