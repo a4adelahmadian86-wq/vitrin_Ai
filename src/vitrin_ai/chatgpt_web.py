@@ -146,6 +146,26 @@ return (() => {
 })();
 """
 
+STOP_GENERATION_SCRIPT = r"""
+return (() => {
+  const button = [...document.querySelectorAll('button')].find(el => {
+    const label = [
+      el.getAttribute('aria-label') || '',
+      el.getAttribute('data-testid') || '',
+      el.getAttribute('title') || ''
+    ].join(' ');
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return /stop-button|stop generating|توقف/i.test(label) &&
+      !el.disabled && rect.width > 0 && rect.height > 0 &&
+      style.display !== 'none' && style.visibility !== 'hidden';
+  });
+  if (!button) return {stopped: false};
+  button.click();
+  return {stopped: true};
+})();
+"""
+
 RESPONSE_STATE_SCRIPT = r"""
 return (() => {
   const baseline = Number(arguments[0] || 0);
@@ -280,6 +300,8 @@ class ChatGPTWebAutomation:
     ) -> str:
         if not isinstance(prompt, str) or not prompt.strip():
             raise ChatGPTWebError("متن مأموریت برای ارسال خالی است.")
+        if cancel_event is not None and cancel_event.is_set():
+            raise ChatGPTWebError("اجرای خودکار ChatGPT پیش از بازکردن مرورگر لغو شد.")
         if not self.browser.open(self.url):
             raise ChatGPTWebError(
                 self.browser.last_error or "صفحه ChatGPT در Firefox باز نشد."
@@ -296,11 +318,15 @@ class ChatGPTWebAutomation:
                     "کادر گفت‌وگوی ChatGPT پیدا نشد؛ هیچ متنی ارسال نشد."
                 )
             baseline = int(state.get("assistant_count") or 0)
+            if cancel_event is not None and cancel_event.is_set():
+                raise ChatGPTWebError("اجرای خودکار ChatGPT پیش از واردکردن متن لغو شد.")
             filled = client.execute_script(FILL_PROMPT_SCRIPT, [prompt])
             if not isinstance(filled, dict) or filled.get("ok") is not True:
                 raise ChatGPTPageUnsupported(
                     "ویترین نتوانست متن را با اطمینان در کادر ChatGPT قرار دهد؛ هیچ ارسالی انجام نشد."
                 )
+            if cancel_event is not None and cancel_event.is_set():
+                raise ChatGPTWebError("اجرای خودکار ChatGPT پس از آماده‌سازی متن و پیش از ارسال لغو شد.")
             sent = client.execute_script(SEND_PROMPT_SCRIPT)
             if not isinstance(sent, dict) or sent.get("sent") is not True:
                 raise ChatGPTPageUnsupported(
@@ -335,6 +361,10 @@ class ChatGPTWebAutomation:
         last_progress = 0.0
         while self.monotonic() < deadline:
             if cancel_event is not None and cancel_event.is_set():
+                try:
+                    client.execute_script(STOP_GENERATION_SCRIPT)
+                except (EitaaConnectionError, OSError, ValueError):
+                    pass
                 raise ChatGPTWebError("اجرای خودکار ChatGPT به درخواست مالک متوقف شد.")
             try:
                 state = client.execute_script(RESPONSE_STATE_SCRIPT, [baseline])
