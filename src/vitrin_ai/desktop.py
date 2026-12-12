@@ -2099,7 +2099,7 @@ class VitrinApp:
                     parent=window,
                 )
                 return
-            channel = self.store.get_setting("eitaayar_channel_id", "").strip()
+            channel = self.store.get_setting("eitaayar_channel_id", "")
             try:
                 channel = self._require_verified_eitaayar_channel(channel)
                 assets = self.operations.list_content_assets(selected_id["value"])
@@ -2402,7 +2402,7 @@ class VitrinApp:
             except OperationsError as exc:
                 messagebox.showerror("افشای نمونه‌کار فرضی", str(exc), parent=window)
                 return
-            channel = self.store.get_setting("eitaayar_channel_id", "").strip()
+            channel = self.store.get_setting("eitaayar_channel_id", "")
             if not channel or not self.eitaayar_token_store.path.is_file():
                 messagebox.showwarning(
                     "اتصال ایتایار آماده نیست",
@@ -2793,7 +2793,7 @@ class VitrinApp:
 
     def _eitaayar_verification_is_current(self, channel: str) -> bool:
         normalized = EitaaYarClient.validate_chat_id(channel)
-        if self.store.get_setting("eitaayar_verified_channel", "").strip() != normalized:
+        if self.store.get_setting("eitaayar_verified_channel", "") != normalized:
             return False
         revision = str(self._eitaayar_verification_revision())
         if self.store.get_setting("eitaayar_verified_revision", "").strip() != revision:
@@ -2812,7 +2812,7 @@ class VitrinApp:
     def _require_verified_eitaayar_channel(self, channel: str) -> str:
         """Fail closed unless this exact saved token/channel settings generation was verified."""
         normalized = EitaaYarClient.validate_chat_id(channel)
-        configured = self.store.get_setting("eitaayar_channel_id", "").strip()
+        configured = self.store.get_setting("eitaayar_channel_id", "")
         if not configured:
             raise EitaaYarError("ابتدا نام کاربری عمومی کانال را در تنظیمات ایتایار ثبت کن.")
         configured = EitaaYarClient.validate_chat_id(configured)
@@ -2831,8 +2831,8 @@ class VitrinApp:
             return
         token_path = getattr(getattr(self, "eitaayar_token_store", None), "path", None)
         token_saved = bool(token_path and token_path.is_file())
-        channel = self.store.get_setting("eitaayar_channel_id", "").strip()
-        verified = self.store.get_setting("eitaayar_verified_channel", "").strip()
+        channel = self.store.get_setting("eitaayar_channel_id", "")
+        verified = self.store.get_setting("eitaayar_verified_channel", "")
         if not token_saved:
             detail = "وضعیت انتشار: توکن ایتایار هنوز در این رایانه ثبت نشده است."
         elif not channel:
@@ -4510,7 +4510,7 @@ class VitrinApp:
         self.eitaayar_status.pack(anchor="e", fill="x", pady=4)
 
     def save_eitaayar_settings(self):
-        channel = self.eitaayar_channel_var.get().strip()
+        channel = self.eitaayar_channel_var.get()
         try:
             normalized_channel = EitaaYarClient.validate_chat_id(channel)
             token = self.eitaayar_token_var.get().strip()
@@ -4545,7 +4545,7 @@ class VitrinApp:
             if not self.eitaayar_token_store.path.is_file():
                 return
             token = self.eitaayar_token_store.load()
-            channel = EitaaYarClient.validate_chat_id(self.eitaayar_channel_var.get().strip())
+            channel = EitaaYarClient.validate_chat_id(self.eitaayar_channel_var.get())
         except (EitaaYarError, OSError):
             return
         self.eitaayar_status.configure(text="در حال بررسی توکن بات و وجود پست عمومی در کانال؛ هیچ پیامی ارسال نمی‌شود…")
@@ -4583,7 +4583,7 @@ class VitrinApp:
                     )
                     self._refresh_eitaayar_channel_status()
                     return
-                current_channel = self.store.get_setting("eitaayar_channel_id", "").strip()
+                current_channel = self.store.get_setting("eitaayar_channel_id", "")
                 token_store = self.eitaayar_token_store
                 try:
                     current_token = token_store.load()

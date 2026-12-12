@@ -84,6 +84,39 @@ def test_eitaayar_connection_verifies_public_channel_before_enabling_publication
     assert status
 
 
+@pytest.mark.parametrize("channel_input", [" my_channel", "my_channel ", "\\tmy_channel", "@my_channel "])
+def test_saving_eitaayar_settings_rejects_noncanonical_whitespace(monkeypatch, channel_input):
+    settings = {}
+
+    class Store:
+        def set_setting(self, key, value):
+            settings[key] = value
+
+        def get_setting(self, key, default=""):
+            return settings.get(key, default)
+
+    class TokenStore:
+        path = SimpleNamespace(is_file=lambda: True)
+
+    class Status:
+        def configure(self, **kwargs):
+            pass
+
+    errors = []
+    monkeypatch.setattr(desktop.messagebox, "showerror", lambda *args, **kwargs: errors.append(args))
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.root = None
+    app.eitaayar_channel_var = SimpleNamespace(get=lambda: channel_input)
+    app.eitaayar_token_var = SimpleNamespace(get=lambda: "")
+    app.eitaayar_token_store = TokenStore()
+    app.store = Store()
+    app.eitaayar_status = Status()
+
+    assert app.save_eitaayar_settings() is False
+    assert "eitaayar_channel_id" not in settings
+    assert errors
+
+
 def test_saving_eitaayar_settings_invalidates_previous_channel_verification():
     settings = {}
 
