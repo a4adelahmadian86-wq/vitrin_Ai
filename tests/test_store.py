@@ -215,3 +215,88 @@ def test_recovery_rejects_invalid_snapshot_without_touching_corrupt_database(tmp
     with pytest.raises(ValueError, match="سلامت فایل پشتیبان"):
         Store.recover_from_snapshot(path, invalid)
     assert path.read_bytes() == original
+
+
+
+def test_concurrent_approval_decision_is_atomic_across_store_connections(tmp_path: Path):
+    import threading
+
+    path = tmp_path / "concurrent-approval.sqlite3"
+    setup = Store(path)
+    approval_id = setup.add_approval("@vitrin_Ai", "پست آزمایشی")
+    setup.close()
+    barrier = threading.Barrier(2)
+    outcomes = []
+    lock = threading.Lock()
+
+    def decide(decision):
+        store = Store(path)
+        barrier.wait()
+        try:
+            store.decide_approval(approval_id, decision)
+            result = "success"
+        except ValueError:
+            result = "rejected"
+        finally:
+            store.close()
+        with lock:
+            outcomes.append(result)
+
+    threads = [
+        threading.Thread(target=decide, args=("approved",)),
+        threading.Thread(target=decide, args=("rejected",)),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10)
+    assert all(not thread.is_alive() for thread in threads)
+    assert sorted(outcomes) == ["rejected", "success"]
+    check = Store(path)
+    events = check.db.execute(
+        "SELECT COUNT(*) FROM events WHERE entity_id=? AND event_type IN "
+        "('approval.approved','approval.rejected')",
+        (approval_id,),
+    ).fetchone()[0]
+    assert events == 1
+    check.close()
+
+
+def test_concurrent_publication_claim_is_one_shot_across_store_connections(tmp_path: Path):
+    import threading
+
+    path = tmp_path / "concurrent-send-claim.sqlite3"
+    setup = Store(path)
+    approval_id = setup.add_approval("@vitrin_Ai", "پست آزمایشی")
+    setup.decide_approval(approval_id, "approved")
+    setup.close()
+    barrier = threading.Barrier(2)
+    outcomes = []
+    lock = threading.Lock()
+
+    def claim():
+        store = Store(path)
+        barrier.wait()
+        result = store.claim_eitaayar_publication(approval_id)
+        store.close()
+        with lock:
+            outcomes.append(result)
+
+    threads = [threading.Thread(target=claim), threading.Thread(target=claim)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10)
+    assert all(not thread.is_alive() for thread in threads)
+    assert outcomes.count(True) == 1
+    assert outcomes.count(False) == 1
+    check = Store(path)
+    assert check.db.execute(
+        "SELECT COUNT(*) FROM events WHERE entity_id=? AND event_type='eitaayar.send_started'",
+        (approval_id,),
+    ).fetchone()[0] == 1
+    assert check.db.execute(
+        "SELECT COUNT(*) FROM eitaayar_send_claims WHERE approval_id=?",
+        (approval_id,),
+    ).fetchone()[0] == 1
+    check.close()
