@@ -20,6 +20,9 @@ def test_disabled_eitaayar_approval_does_not_change_request_state(monkeypatch):
         def list_approvals(self):
             return [item]
 
+        def get_setting(self, key, default=""):
+            return default
+
         def decide_approval(self, approval_id, decision):
             decisions.append((approval_id, decision))
             item["status"] = decision
