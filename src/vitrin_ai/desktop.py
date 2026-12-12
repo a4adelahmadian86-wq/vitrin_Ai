@@ -1288,6 +1288,38 @@ class VitrinApp:
             self._ai_connection_check_running = False
             self.ai_status.configure(text=f"شروع آزمون اتصال ChatGPT ناموفق بود: {exc}")
 
+    def _confirm_chatgpt_web_auto_send_for_first_run(self) -> bool:
+        """Ask for the existing one-time disclosure at the moment the owner starts a mission.
+
+        This avoids requiring the owner to discover a hidden settings checkbox before
+        the first useful run, while preserving explicit consent and the manual fallback.
+        """
+        if self._chatgpt_web_auto_send_enabled():
+            return True
+        accepted = messagebox.askyesno(
+            "اجازه اجرای خودکار با ChatGPT Web",
+            "برای اینکه دکمه «شروع» واقعاً مأموریت را اجرا کند، ویترین باید متن مأموریت، "
+            "مشخصات کانال، شواهد عمومی و متن اسناد انتخابی را از طریق صفحه قابل‌مشاهده "
+            "به حساب ChatGPT واردشده در Firefox بفرستد و پاسخ همان مأموریت را دریافت کند.\n\n"
+            "ورود به حساب را خودت انجام می‌دهی؛ ویترین رمز، کوکی یا داده پنهان مرورگر را نمی‌خواند. "
+            "اطلاعات محرمانه یا شخصی را در مأموریت یا اسناد انتخابی قرار نده. پاسخ فقط پیش‌نویس است "
+            "و انتشار کانال همچنان به تأیید نهایی تو نیاز دارد.\n\n"
+            "آیا این اجازه را برای مأموریت‌های بعدی ذخیره می‌کنی؟",
+            parent=self.root,
+        )
+        if not accepted:
+            return False
+        self.store.set_setting("chatgpt_web_auto_send", "1")
+        consent_var = getattr(self, "chatgpt_web_auto_send_var", None)
+        if consent_var is not None:
+            consent_var.set(True)
+        status = getattr(self, "chatgpt_web_consent_status", None)
+        if status is not None:
+            status.configure(
+                text="اجرای خودکار فعال است؛ مأموریت‌های داخلی پس از آماده‌سازی به ChatGPT ارسال می‌شوند."
+            )
+        return True
+
     def _dispatch_mission(self, mission_id: str) -> bool:
         """Prepare a supported channel mission for the selected free web AI."""
         if mission_id in getattr(self, "_chatgpt_web_running", set()):
@@ -1310,9 +1342,10 @@ class VitrinApp:
             self.mission_tree.selection_set(mission_id)
             self.mission_tree.focus(mission_id)
             self.show_mission_detail()
-        if self._chatgpt_web_auto_send_enabled() and self.ai_provider_id == DEFAULT_AI_PROVIDER:
-            self._start_chatgpt_web_execution(mission_id, prompt)
-            return True
+        if self.ai_provider_id == DEFAULT_AI_PROVIDER:
+            if self._confirm_chatgpt_web_auto_send_for_first_run():
+                self._start_chatgpt_web_execution(mission_id, prompt)
+                return True
         if not self.open_browser(AI_WEB_PROVIDERS[self.ai_provider_id]["url"]):
             return False
         try:
