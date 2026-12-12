@@ -378,6 +378,12 @@ class Store:
             self._event("eitaayar.send_started", approval_id, row["payload_sha256"])
             self.db.commit()
             return True
+        except sqlite3.Error as exc:
+            if self.db.in_transaction:
+                self.db.rollback()
+            raise RuntimeError(
+                "رزرو یک‌باره انتشار در پایگاه داده انجام نشد؛ برای جلوگیری از ارسال تکراری، انتشار متوقف شد."
+            ) from exc
         except Exception:
             if self.db.in_transaction:
                 self.db.rollback()
