@@ -341,44 +341,26 @@ def test_scheduled_dispatch_stops_before_channel_or_token_access_without_owner_a
     assert "تأیید صریح مالک" in messages[-1]
 
 
-def test_scheduled_dispatch_accepts_ai_preflighted_draft_for_final_owner_approved_send():
-    body = "متن بازبینی‌شده"
+def test_scheduled_dispatch_never_starts_network_worker_while_eitaayar_sends_disabled(monkeypatch):
     item = {
-        "id": "schedule-ai-reviewed",
+        "id": "schedule-disabled",
         "status": "planned",
         "publication_state": "ready",
         "owner_approved": 1,
-        "destination": "channel",
+        "destination": "my_channel",
         "title": "پست بازبینی‌شده",
-        "qa_status": "needs_review",
-        "claim_review_required": 1,
-        "content_id": "draft-ai-reviewed",
-        "body": body,
-        "approved_body_sha256": hashlib.sha256(body.encode("utf-8")).hexdigest(),
-        "attachments": [],
     }
-    calls = []
+    transitions = []
     failures = []
+    workers = []
+    messages = []
 
     class Operations:
-        content_is_ready_for_owner_approval = staticmethod(
-            desktop.BusinessOperations.content_is_ready_for_owner_approval
-        )
-
         def get_content_calendar_item(self, schedule_id):
             return item
 
-        def validate_content_disclosure(self, content_id):
-            calls.append(("disclosure", content_id))
-
-        def validate_content_claim_review(self, content_id):
-            calls.append(("claims", content_id))
-
-        def list_content_assets(self, content_id):
-            return []
-
         def begin_scheduled_publication(self, schedule_id):
-            calls.append(("begin", schedule_id))
+            transitions.append(schedule_id)
             return True
 
         def fail_scheduled_publication(self, schedule_id, error, *, ambiguous):
@@ -386,21 +368,24 @@ def test_scheduled_dispatch_accepts_ai_preflighted_draft_for_final_owner_approve
 
     class Status:
         def configure(self, **kwargs):
-            calls.append(("status", kwargs["text"]))
+            messages.append(kwargs["text"])
 
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app.operations = Operations()
     app.mission_status = Status()
-    app._require_verified_eitaayar_channel = lambda destination: "channel"
+    app._scheduled_publications_running = set()
 
-    def stop_before_network():
-        raise OSError("test stop before network")
+    monkeypatch.setattr(
+        desktop.threading, "Thread",
+        lambda **kwargs: workers.append(kwargs),
+    )
 
-    app.eitaayar_token_store = SimpleNamespace(load=stop_before_network)
+    app._dispatch_scheduled_content(item["id"])
 
-    app._dispatch_scheduled_content("schedule-ai-reviewed")
-
-    assert ("claims", "draft-ai-reviewed") in calls
-    assert ("begin", "schedule-ai-reviewed") in calls
-    assert failures
+    assert transitions == ["schedule-disabled"]
+    assert len(failures) == 1
+    assert failures[0][0] == "schedule-disabled"
     assert failures[0][2] is False
+    assert "هیچ درخواست شبکه‌ای ارسال نشد" in failures[0][1]
+    assert workers == []
+    assert "زمان‌بندی‌شده متوقف شد" in messages[-1]
