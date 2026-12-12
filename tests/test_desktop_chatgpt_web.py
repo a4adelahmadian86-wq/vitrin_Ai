@@ -345,3 +345,36 @@ def test_ai_settings_exposes_firefox_profile_controls_in_a_visible_tab():
     assert "settings_notebook" in attributes
     assert "_build_firefox_profile_controls" in attributes
 
+
+
+
+def test_research_firefox_launch_failure_stops_before_chatgpt_dispatch(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._research_running = set()
+    app.ai_provider_id = "other"
+    app.mission_status = FakeLabel()
+    app.browser = SimpleNamespace(
+        open_public_research=lambda: False,
+        last_error="selected Firefox profile is already running",
+    )
+    app.missions = SimpleNamespace()
+    app.root = SimpleNamespace(after=lambda delay, callback: callback())
+    app._dispatch_mission = lambda mission_id: (_ for _ in ()).throw(
+        AssertionError("ChatGPT must not be dispatched when Firefox cannot be opened")
+    )
+    app.execute_selected_mission_with_groq = lambda *args, **kwargs: (_ for _ in ()).throw(
+        AssertionError("Groq must not be dispatched when Firefox cannot be opened")
+    )
+    errors = []
+    monkeypatch.setattr(desktop, "persist_research_results", lambda *args: (0, None))
+    monkeypatch.setattr(desktop.threading, "Thread", lambda target, daemon: SimpleNamespace(start=target))
+    monkeypatch.setattr(
+        desktop.messagebox, "showerror",
+        lambda title, message, **kwargs: errors.append((title, message)),
+    )
+
+    app._collect_public_research_before_approval("mission-firefox-failure", for_groq=False)
+
+    assert errors and errors[0][0] == "اتصال Firefox برقرار نشد"
+    assert "همه پنجره‌های آن را ببند" in errors[0][1]
+    assert "Firefox با نمایه انتخاب‌شده باز نشد" in app.mission_status.text

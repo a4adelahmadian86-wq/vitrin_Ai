@@ -333,6 +333,7 @@ def test_firefox_profile_from_store_defaults_to_existing_default_profile(tmp_pat
     from vitrin_ai.browser import FirefoxProfile
 
     ini = tmp_path / "profiles.ini"
+    (tmp_path / "Profiles" / "personal.default").mkdir(parents=True)
     ini.write_text(
         "[Profile0]\nName=personal-release\nIsRelative=1\nPath=Profiles/personal.default\nDefault=1\n"
         "[Profile1]\nName=Vitrin-AI\nIsRelative=1\nPath=Profiles/vitrin.default\n",
@@ -350,8 +351,11 @@ def test_firefox_profile_from_store_defaults_to_existing_default_profile(tmp_pat
     assert profile.profile_dir == (tmp_path / "Profiles" / "personal.default").resolve()
     assert profile.create_if_missing is False
 
-def test_firefox_profile_from_store_defaults_to_dedicated_vitrin_profile():
+def test_firefox_profile_from_store_defaults_to_dedicated_vitrin_profile(tmp_path, monkeypatch):
+    from vitrin_ai import browser as browser_module
     from vitrin_ai.browser import FirefoxProfile, PROFILE_NAME
+
+    monkeypatch.setattr(browser_module, "firefox_profiles_ini", lambda: tmp_path / "profiles.ini")
 
     class Settings:
         def get_setting(self, key, default=""):

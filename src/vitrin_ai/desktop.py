@@ -867,9 +867,11 @@ class VitrinApp:
             sources = []
             pages = []
             error = None
+            browser_open_failed = False
             try:
                 if not self.browser.open_public_research():
-                    raise ResearchError(self.browser.last_error or "Firefox اختصاصی باز نشد.")
+                    browser_open_failed = True
+                    raise ResearchError(self.browser.last_error or "Firefox با نمایه انتخاب‌شده باز نشد.")
                 mission = self.missions.get(mission_id)
                 if mission is None:
                     raise ResearchError("مأموریت برای تحقیق عمومی پیدا نشد.")
@@ -907,6 +909,17 @@ class VitrinApp:
                     messagebox.showerror(
                         "ثبت منابع ناموفق بود",
                         f"{save_error}\n\nبرای جلوگیری از ارسال منابع قدیمی یا ناقص به Groq، این مأموریت اجرا نشد.",
+                        parent=self.root,
+                    )
+                    return
+                if error and browser_open_failed:
+                    self.mission_status.configure(
+                        text="Firefox با نمایه انتخاب‌شده باز نشد؛ اتصال مرورگر را اصلاح کن و سپس مأموریت را دوباره شروع کن."
+                    )
+                    messagebox.showerror(
+                        "اتصال Firefox برقرار نشد",
+                        f"{error}\n\nبرای جلوگیری از بازشدن دوباره Firefox و خطای تکراری، مأموریت فعلاً اجرا نشد. "
+                        "اگر همین نمایه در Firefox باز است، همه پنجره‌های آن را ببند و دوباره تلاش کن.",
                         parent=self.root,
                     )
                     return

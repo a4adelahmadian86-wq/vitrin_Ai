@@ -149,8 +149,11 @@ class FirefoxProfile:
         # unambiguous default (or no profiles at all), retain the isolated
         # Vitrin-AI fallback rather than guessing between multiple profiles.
         profiles = list_registered_profiles()
-        default_profile = next((profile for profile in profiles if profile.is_default), None)
-        if default_profile is None and len(profiles) == 1:
+        default_profile = next(
+            (profile for profile in profiles if profile.is_default and profile.path.is_dir()),
+            None,
+        )
+        if default_profile is None and len(profiles) == 1 and profiles[0].path.is_dir():
             default_profile = profiles[0]
         if default_profile is not None:
             return cls(default_profile.name, create_if_missing=False)
