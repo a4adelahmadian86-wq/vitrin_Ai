@@ -5,6 +5,7 @@ from vitrin_ai.chatgpt_web import (
     FILL_PROMPT_SCRIPT,
     RESPONSE_STATE_SCRIPT,
     SEND_PROMPT_SCRIPT,
+    STOP_GENERATION_SCRIPT,
     ChatGPTLoginRequired,
     ChatGPTPageUnsupported,
     ChatGPTWebAutomation,
@@ -26,7 +27,7 @@ class FakeBrowser:
 
 
 class FakeClient:
-    def __init__(self, *, state=None, responses=None, fill=None, send=None, url="https://chatgpt.com/"):
+    def __init__(self, *, state=None, responses=None, fill=None, send=None, url="https://chatgpt.com/", on_send=None):
         self.profile_path = None
         self.expected_profile_path = None
         self.state = state or {
@@ -39,6 +40,7 @@ class FakeClient:
         self.responses = list(responses or [])
         self.fill = fill or {"ok": True}
         self.send = send or {"sent": True}
+        self.on_send = on_send
         self.calls = []
         self.ended = False
 
@@ -57,7 +59,11 @@ class FakeClient:
         if script == FILL_PROMPT_SCRIPT:
             return self.fill
         if script == SEND_PROMPT_SCRIPT:
+            if self.on_send:
+                self.on_send()
             return self.send
+        if script == STOP_GENERATION_SCRIPT:
+            return {"stopped": True}
         if script == RESPONSE_STATE_SCRIPT:
             return self.responses.pop(0) if self.responses else {
                 "count": 0, "text": "", "generating": False
@@ -167,3 +173,49 @@ def test_open_failure_is_reported_without_creating_browser_session(tmp_path):
 
     with pytest.raises(ChatGPTWebError, match="Firefox unavailable"):
         automation.run("mission prompt")
+
+
+
+def test_profile_mismatch_blocks_chatgpt_interaction(tmp_path):
+    client = FakeClient()
+    automation = make_automation(tmp_path, client)
+    client.expected_profile_path = str(tmp_path / "another-profile")
+
+    with pytest.raises(ChatGPTWebError, match="نمایه انتخاب‌شده"):
+        automation.run("mission prompt")
+
+    assert not any(len(call) > 1 and call[1] in {CHATGPT_STATE_SCRIPT, FILL_PROMPT_SCRIPT, SEND_PROMPT_SCRIPT} for call in client.calls)
+    assert client.ended is True
+
+
+def test_cancel_before_browser_open_does_not_send_or_open_anything(tmp_path):
+    class Cancelled:
+        def is_set(self):
+            return True
+
+    client = FakeClient()
+    automation = make_automation(tmp_path, client)
+
+    with pytest.raises(ChatGPTWebError, match="پیش از بازکردن مرورگر"):
+        automation.run("mission prompt", cancel_event=Cancelled())
+
+    assert browser.opened == []
+    assert client.calls == []
+
+
+def test_cancel_after_submission_requests_chatgpt_to_stop_generation(tmp_path):
+    class CancelAfterSend:
+        cancelled = False
+
+        def is_set(self):
+            return self.cancelled
+
+    event = CancelAfterSend()
+    client = FakeClient(on_send=lambda: setattr(event, "cancelled", True))
+    automation = make_automation(tmp_path, client)
+
+    with pytest.raises(ChatGPTWebError, match="به درخواست مالک متوقف شد"):
+        automation.run("mission prompt", cancel_event=event)
+
+    assert any(len(call) > 1 and call[1] == STOP_GENERATION_SCRIPT for call in client.calls)
+    assert client.ended is True
