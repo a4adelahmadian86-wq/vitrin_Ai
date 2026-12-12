@@ -860,7 +860,7 @@ class VitrinApp:
             self._confirm_chatgpt_web_auto_send_for_first_run(mission_id)
         self._research_running.add(mission_id)
         self.mission_status.configure(
-            text="در حال آماده‌سازی Firefox اختصاصی و گردآوری منابع عمومی مرتبط با موضوع و مخاطب کانال؛ هنوز داده‌ای به هوش مصنوعی ارسال نشده است…"
+            text="در حال آماده‌سازی Firefox با نمایه انتخاب‌شده و گردآوری منابع عمومی مرتبط با موضوع و مخاطب کانال؛ هنوز داده‌ای به هوش مصنوعی ارسال نشده است…"
         )
 
         def worker():
@@ -3154,6 +3154,50 @@ class VitrinApp:
         self.channel_connection_status.pack(anchor="e", fill="x", pady=(10, 0))
         self._refresh_eitaayar_channel_status()
 
+        profile_panel = ttk.LabelFrame(
+            self.connections, text="نمایه Firefox مورد استفاده ویترین", padding=12
+        )
+        profile_panel.pack(fill="x", pady=(18, 8))
+        ttk.Label(
+            profile_panel,
+            text=(
+                "برای حفظ نشست واردشده، نمایه پیش‌فرض فعلی Firefox به‌صورت پیش‌فرض انتخاب می‌شود. "
+                "می‌توانی هر نمایه ثبت‌شده دیگری را هم انتخاب کنی. اگر Firefox با نمایه انتخابی باز است "
+                "ولی کنترل‌گر ویترین فعال نیست، ابتدا همه پنجره‌های همان نمایه را ببند و سپس اتصال را دوباره بزن. "
+                "ویترین فقط صفحه قابل‌مشاهده را کنترل می‌کند و کوکی، رمز یا توکن مرورگر را نمی‌خواند."
+            ),
+            style="Muted.TLabel", justify="right", wraplength=900,
+        ).pack(anchor="e", fill="x", pady=(0, 8))
+        profile_row = ttk.Frame(profile_panel)
+        profile_row.pack(fill="x", pady=4)
+        ttk.Label(profile_row, text="نمایه ثبت‌شده Firefox:").pack(side="right", padx=5)
+        self.profile_choice = tk.StringVar(value=self.browser.profile_name)
+        self.profile_combo = ttk.Combobox(
+            profile_row, textvariable=self.profile_choice, state="readonly",
+            width=38, justify="left",
+        )
+        self.profile_combo.pack(side="right", padx=5)
+        profile_actions = ttk.Frame(profile_panel)
+        profile_actions.pack(anchor="e", pady=4)
+        ttk.Button(
+            profile_actions, text="به‌روزرسانی فهرست",
+            command=self._refresh_firefox_profiles,
+        ).pack(side="right", padx=4)
+        ttk.Button(
+            profile_actions, text="ثبت نمایه انتخاب‌شده",
+            command=self._save_firefox_profile, style="Accent.TButton",
+        ).pack(side="right", padx=4)
+        ttk.Button(
+            profile_actions, text="مدیر نمایه‌های Firefox",
+            command=self._open_firefox_profile_manager,
+        ).pack(side="right", padx=4)
+        self.profile_status = ttk.Label(
+            profile_panel, text="", style="Muted.TLabel",
+            justify="right", wraplength=900,
+        )
+        self.profile_status.pack(anchor="e", fill="x", pady=(6, 0))
+        self._refresh_firefox_profiles()
+
     def _default_eitaayar_channel_id(self) -> str:
         configured = self.store.get_setting("eitaayar_channel_id", "")
         if configured:
@@ -3265,7 +3309,7 @@ class VitrinApp:
         generation = self._eitaa_connect_generation
         self._set_eitaa_connect_buttons(busy=True)
         self._set_eitaa_connection_status(
-            "در حال آماده‌سازی Firefox اختصاصی و برقراری اتصال کنترل‌شده؛ پنجره ویترین قابل استفاده می‌ماند…"
+            "در حال آماده‌سازی Firefox با نمایه انتخاب‌شده و برقراری اتصال کنترل‌شده؛ پنجره ویترین قابل استفاده می‌ماند…"
         )
         try:
             threading.Thread(

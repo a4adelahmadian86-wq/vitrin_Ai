@@ -324,3 +324,24 @@ def test_chatgpt_connection_check_runs_in_background_and_reports_real_state(monk
 
     assert app._ai_connection_check_running is False
     assert "اتصال حساب تأیید شد" in app.ai_status.text
+
+
+
+def test_connections_screen_exposes_firefox_profile_selection_and_refresh():
+    import ast
+    from pathlib import Path
+
+    source = Path("src/vitrin_ai/desktop.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    method = next(
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef) and node.name == "_connections_tab"
+    )
+    attributes = {
+        node.attr for node in ast.walk(method)
+        if isinstance(node, ast.Attribute)
+    }
+    assert "profile_choice" in attributes
+    assert "profile_combo" in attributes
+    assert "_refresh_firefox_profiles" in attributes
+    assert "_save_firefox_profile" in attributes
