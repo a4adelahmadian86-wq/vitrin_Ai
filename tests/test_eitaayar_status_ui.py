@@ -28,8 +28,8 @@ class SettingsStore:
         (False, "@vitrin_Ai", "@vitrin_Ai", False, "توکن ایتایار هنوز"),
         (True, "", "", False, "نام کاربری عمومی کانال"),
         (True, "@vitrin_Ai", "", False, "ابتدا بررسی بدون ارسال"),
-        (True, "@vitrin_Ai", "@vitrin_Ai", False, "تأیید مالک درباره ثبت همین کانال در پنل"),
-        (True, "@vitrin_Ai", "@vitrin_Ai", True, "ارسال متن و فایل ایتایار در این نسخه غیرفعال است"),
+        (True, "@vitrin_Ai", "@vitrin_Ai", False, "در این نسخه ارسال متن و فایل ایتایار غیرفعال است"),
+        (True, "@vitrin_Ai", "@vitrin_Ai", True, "در این نسخه ارسال متن و فایل ایتایار غیرفعال است"),
     ],
 )
 def test_channel_connection_status_reports_diagnostic_and_attestation_state(
