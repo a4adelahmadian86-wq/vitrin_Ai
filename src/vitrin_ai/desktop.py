@@ -2392,6 +2392,13 @@ class VitrinApp:
                        style="Accent.TButton").pack(pady=12)
 
         def plan_schedule():
+            messagebox.showinfo(
+                "زمان‌بندی موقتاً غیرفعال است",
+                "تا زمانی که ایتایار روش مستند و بدون ارسال برای اثبات نوع کانال عمومی ارائه نکند، "
+                "زمان‌بندی انتشار غیرفعال می‌ماند. پیش‌نویس و تقویم محتوایی محلی همچنان قابل استفاده‌اند.",
+                parent=window,
+            )
+            return
             if not save_draft():
                 return
             if not selected_id["value"]:
@@ -2761,7 +2768,10 @@ class VitrinApp:
         controls.pack(fill="x", pady=4)
         ttk.Button(controls, text="QA دستی", command=run_qa).pack(side="right", padx=4)
         ttk.Button(controls, text="تاریخچه نسخه‌ها", command=show_revision_history).pack(side="right", padx=4)
-        ttk.Button(controls, text="افزودن به تقویم", command=plan_schedule).pack(side="right", padx=4)
+        ttk.Button(
+            controls, text="زمان‌بندی انتشار (موقتاً غیرفعال)",
+            command=plan_schedule, state="disabled",
+        ).pack(side="right", padx=4)
         ttk.Button(controls, text="افزودن رسانه", command=add_media).pack(side="right", padx=4)
         ttk.Button(controls, text="مشاهده رسانه انتخاب‌شده", command=preview_media).pack(side="right", padx=4)
         ttk.Button(controls, text="حذف رسانه", command=remove_media).pack(side="right", padx=4)
@@ -3205,6 +3215,11 @@ class VitrinApp:
         configured = EitaaYarClient.validate_chat_id(configured)
         if configured != normalized:
             raise EitaaYarError("مقصد با کانال ذخیره‌شده در تنظیمات ایتایار یکسان نیست.")
+        if not self._eitaayar_verification_is_current(normalized):
+            raise EitaaYarError(
+                "آزمون بدون ارسال برای توکن و مقصد فعلی معتبر نیست؛ ابتدا بررسی اتصال را دوباره اجرا کن. "
+                "این بررسی فقط هویت بات و صفحه عمومی را می‌سنجد و مجوز انتشار ایجاد نمی‌کند."
+            )
         raise EitaaYarError(
             "انتشار ایتایار فعلاً غیرفعال است: بررسی getMe و مشاهده صفحه عمومی، "
             "نوع مقصدی را که API دریافت می‌کند پیش از ارسال ثابت نمی‌کند. "
@@ -3226,8 +3241,8 @@ class VitrinApp:
             detail = "توکن ایتایار ذخیره شده؛ نام کاربری عمومی کانال را ثبت کن."
         else:
             detail = (
-                f"توکن و نام کاربری @{channel.lstrip('@')} ذخیره شده‌اند؛ اتصال getMe و مشاهده صفحه عمومی قابل بررسی است، "
-                "اما این دو مورد نوع مقصد API را پیش از ارسال اثبات نمی‌کنند. انتشار و زمان‌بندی تا وجود پیش‌آزمون امن ایتایار غیرفعال است."
+                f"توکن و نام کاربری @{channel.lstrip('@')} ذخیره شده‌اند؛ getMe و صفحه عمومی فقط اتصال و وجود صفحه را نشان می‌دهند، "
+                "نه نوع مقصد API یا مجوز مدیریتی بات. انتشار و زمان‌بندی غیرفعال است و هیچ پیام آزمایشی ارسال نمی‌شود."
             )
         label.configure(text=detail)
 
@@ -4718,6 +4733,18 @@ class VitrinApp:
                 text="زمان‌بندی فاقد ثبت تأیید صریح مالک است؛ انتشار خودکار مسدود شد."
             )
             return
+        # Older locally stored schedules must not reach token access or the
+        # network worker while the EitaaYar destination preflight is unavailable.
+        disabled_reason = (
+            "انتشار زمان‌بندی‌شده متوقف شد: ایتایار پیش‌آزمون مستند و بدون ارسال برای "
+            "تأیید نوع کانال عمومی ندارد؛ هیچ درخواست شبکه‌ای ارسال نشد."
+        )
+        if self.operations.begin_scheduled_publication(schedule_id):
+            self.operations.fail_scheduled_publication(
+                schedule_id, disabled_reason, ambiguous=False
+            )
+        self.mission_status.configure(text=disabled_reason)
+        return
         try:
             if item.get("channel") not in (None, "eitaa"):
                 raise EitaaYarError(
