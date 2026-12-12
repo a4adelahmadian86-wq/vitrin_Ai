@@ -129,6 +129,17 @@ def test_approval_popup_keeps_eitaayar_approval_disabled_in_diagnostic_only_buil
     assert "هیچ پیام یا فایلی از طریق ایتایار ارسال نخواهد شد" in source
 
 
+def test_content_library_has_manual_copy_and_no_active_eitaayar_send_button():
+    import inspect
+
+    source = inspect.getsource(desktop.VitrinApp.open_content_library)
+    assert "def copy_post_text" in source
+    assert "clipboard_append(content)" in source
+    assert "کپی متن پست" in source
+    assert 'text="ارسال ایتایار (غیرفعال)"' in source
+    assert 'state="disabled"' in source
+
+
 def test_content_library_actions_stop_when_draft_save_fails():
     import ast
     import inspect
