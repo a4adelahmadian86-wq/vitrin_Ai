@@ -571,6 +571,44 @@ def test_ai_settings_exposes_firefox_profile_controls_in_a_visible_tab():
 
 
 
+def test_manual_handoff_copies_prompt_when_controlled_firefox_cannot_open(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._chatgpt_web_running = set()
+    app.ai_provider_id = "chatgpt"
+    app.missions = SimpleNamespace(
+        get=lambda mission_id: {"id": mission_id, "scope": "channel_content"},
+        has_event=lambda *args: False,
+    )
+    app.web_handoff = SimpleNamespace(prepare=lambda *args: "پرامپت دقیق مأموریت")
+    app.mission_tree = SimpleNamespace(exists=lambda mission_id: False)
+    app._confirm_chatgpt_web_auto_send_for_first_run = lambda mission_id: False
+    app.browser = SimpleNamespace(last_error="نمایه Firefox در حال استفاده است.")
+    app.mission_status = FakeLabel()
+    copied = []
+    notices = []
+
+    class ClipboardRoot:
+        def clipboard_clear(self):
+            copied.clear()
+        def clipboard_append(self, value):
+            copied.append(value)
+
+    app.root = ClipboardRoot()
+    app.open_browser = lambda url, **kwargs: False
+    monkeypatch.setattr(
+        desktop.messagebox, "showwarning",
+        lambda *args, **kwargs: notices.append(args),
+    )
+
+    result = app._dispatch_mission("mission-manual-fallback")
+
+    assert result is False
+    assert copied == ["پرامپت دقیق مأموریت"]
+    assert notices and notices[0][0] == "مسیر دستی ChatGPT آماده است"
+    assert "پرامپت مأموریت در حافظه موقت کپی شد" in notices[0][1]
+    assert "Firefox باز نشد" in app.mission_status.text
+
+
 def test_public_research_uses_pinned_https_without_opening_firefox(monkeypatch):
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app._research_running = set()
