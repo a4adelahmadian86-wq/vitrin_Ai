@@ -4532,16 +4532,16 @@ class VitrinApp:
                 and channel_preflight_ok
             )
             approval_note = (
-                "مقصد دقیق در این پنجره نمایش داده شده است. پاسخ getMe و صفحه عمومی به‌تنهایی نوع مقصد را ثابت نمی‌کنند؛ "
-                "مالک باید ثبت همین کانال عمومی در بخش «کانال‌ها»ی پنل ایتایار را تأیید کرده باشد. "
+                "در این نسخه هیچ پیام یا فایلی از طریق ایتایار ارسال نخواهد شد. بررسی getMe و صفحه عمومی فقط تشخیصی است؛ "
+                "نوع مقصد API پیش از ارسال قابل اثبات نیست و هیچ تأیید مالک یا تنظیمی مجوز انتشار ایجاد نمی‌کند. "
+                "زمان‌بندی خودکار نیز غیرفعال است. "
             )
             if len(publication_drafts) == 1 and publication_drafts[0].get("claim_review_required") == 1:
                 approval_note += "کنترل ساختاری شواهد و خودبازبینی مدل انجام شده، اما خودبازبینی مستقل نیست. "
             elif len(publication_drafts) == 1:
                 approval_note += "چک‌لیست دستی QA این پیش‌نویس تکمیل شده است. "
             approval_note += (
-                "اگر بررسی بدون ارسال و تأیید مالک برای همین مقصد معتبر باشند، با تأیید این پنجره همین متن و پیوست‌ها "
-                "فقط یک‌بار به همین کانال ارسال می‌شوند. نتیجه مبهم خودکار تکرار نمی‌شود؛ زمان‌بندی خودکار غیرفعال است."
+                "این پنجره فقط برای بررسی محلی متن، مقصد و هش پیوست‌هاست؛ دکمه تأیید انتشار عمداً غیرفعال می‌ماند."
             )
             if not approval_ready and EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED:
                 approval_note += (
@@ -4577,6 +4577,8 @@ class VitrinApp:
             text=(
                 "تأیید و انتشار نهایی"
                 if approval_ready else
+                "انتشار ایتایار در این نسخه غیرفعال است"
+                if not EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED else
                 "تأیید انتشار (نیازمند بررسی)"
             ),
             style="Accent.TButton",
@@ -4588,7 +4590,7 @@ class VitrinApp:
             ttk.Label(
                 controls,
                 text=(
-                    "ابتدا اتصال و تأیید مقصد کانال را در تنظیمات تکمیل کن."
+                    "انتشار ایتایار در این نسخه غیرفعال است؛ هیچ پیام یا فایلی ارسال نمی‌شود."
                 ),
                 style="Muted.TLabel", wraplength=480, justify="right",
             ).pack(side="right", padx=8)
