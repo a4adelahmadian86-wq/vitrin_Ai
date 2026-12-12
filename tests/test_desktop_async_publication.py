@@ -86,7 +86,9 @@ def test_verified_owner_approved_publication_is_blocked_before_worker_or_network
 
     assert workers == []
     assert notices and notices[0][0] == "انتشار ایتایار غیرفعال است"
-\n\ndef test_immediate_publication_is_blocked_even_after_diagnostic_verification(monkeypatch):
+
+
+def test_immediate_publication_is_blocked_even_after_diagnostic_verification(monkeypatch):
     item = {
         "id": "approval-unverified",
         "status": "approved",
