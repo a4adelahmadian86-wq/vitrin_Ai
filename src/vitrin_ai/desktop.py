@@ -817,9 +817,12 @@ class VitrinApp:
                     else:
                         self._collect_public_research_before_approval(mission_id, for_groq=False)
                 else:
-                    self.mission_status.configure(
-                        text="این حوزه از قبل مأموریتی در انتظار بازگشت پاسخ دارد؛ همان مورد انتخاب شد و مأموریت تازه ساخته نشد."
-                    )
+                    if self._chatgpt_web_auto_send_enabled():
+                        self._dispatch_mission(mission_id)
+                    else:
+                        self.mission_status.configure(
+                            text="این حوزه از قبل مأموریتی در انتظار پاسخ ChatGPT دارد؛ همان مورد انتخاب شد. برای ادامه، حالت خودکار را فعال کن یا پاسخ را دستی ثبت کن."
+                        )
                 return
 
             try:
@@ -842,7 +845,8 @@ class VitrinApp:
                 self._collect_public_research_before_approval(mission_id, for_groq=False)
         finally:
             self._start_running = False
-            self.start_button.configure(state="normal")
+            if not self._chatgpt_web_running:
+                self.start_button.configure(state="normal")
 
 
     def _collect_public_research_before_approval(self, mission_id: str, *, for_groq: bool = True) -> None:
@@ -1095,6 +1099,9 @@ class VitrinApp:
             self.mission_tree.selection_set(mission_id)
             self.mission_tree.focus(mission_id)
             self.show_mission_detail()
+        if self._chatgpt_web_auto_send_enabled() and self.ai_provider_id == DEFAULT_AI_PROVIDER:
+            self._start_chatgpt_web_execution(mission_id, prompt)
+            return True
         if not self.open_browser(AI_WEB_PROVIDERS[self.ai_provider_id]["url"]):
             return False
         messagebox.showinfo(
@@ -1103,7 +1110,7 @@ class VitrinApp:
             "۱) در سایت بازشده Ctrl+V را بزن و پیام را خودت ارسال کن.\n"
             "۲) پس از دریافت پاسخ کامل، پاسخ را کپی کن.\n"
             "۳) به ویترین برگرد و «ثبت پاسخ هوش مصنوعی» را بزن.\n\n"
-            "ویترین هیچ سایت خارجی را خودکار کنترل یا از آن پاسخ استخراج نمی‌کند.",
+            "حالت خودکار در تنظیمات و اتصال‌ها قابل فعال‌سازی است؛ در حالت دستی هیچ ارسالی بدون اقدام خودت انجام نمی‌شود.",
             parent=self.root,
         )
         return True
