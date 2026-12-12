@@ -161,75 +161,27 @@ class EitaaYarClient:
 
     def send_message(self, chat_id: str, text: str, *, title: str | None = None,
                      disable_notification: bool = False, date: int | None = None) -> EitaaYarSendResult:
-        """Send to the documented channel username; the desktop owns pre-send verification and approval."""
-        destination = self.validate_chat_id(chat_id)
-        if not isinstance(text, str) or not text.strip() or len(text) > 4000:
-            raise EitaaYarPreflightError("متن انتشار باید بین ۱ تا ۴۰۰۰ نویسه باشد.")
-        if date is not None and (type(date) is not int or date <= 0):
-            raise EitaaYarPreflightError("زمان‌بندی API باید timestamp مثبت باشد.")
-        return self._send_message_after_public_channel_preflight(
-            destination, text, title=title,
-            disable_notification=disable_notification, date=date,
+        """Outbound delivery is disabled until a documented no-send channel-type preflight exists."""
+        raise EitaaYarPreflightError(
+            "انتشار ایتایار در این نسخه غیرفعال است؛ getMe و صفحه عمومی، نوع مقصد API را پیش از ارسال ثابت نمی‌کنند. "
+            "هیچ درخواست ارسال انجام نشد."
         )
 
     def _send_message_after_public_channel_preflight(
         self, chat_id: str, text: str, *, title: str | None = None,
         disable_notification: bool = False, date: int | None = None
     ) -> EitaaYarSendResult:
-        """Transport step after the desktop has verified the public username and owner approval."""
-        destination = self.validate_chat_id(chat_id)
-        if not isinstance(text, str) or not text.strip() or len(text) > 4000:
-            raise EitaaYarPreflightError("متن انتشار باید بین ۱ تا ۴۰۰۰ نویسه باشد.")
-        if date is not None and (type(date) is not int or date <= 0):
-            raise EitaaYarPreflightError("زمان‌بندی API باید timestamp مثبت باشد.")
-        data = self._request("sendMessage", {
-            "chat_id": destination,
-            "text": text,
-            "title": title,
-            "disable_notification": 1 if disable_notification else None,
-            "date": date,
-        })
-        result = data.get("result")
-        if not isinstance(result, dict):
-            raise EitaaYarError("پاسخ ارسال ایتایار ساختار نتیجه معتبر ندارد؛ وضعیت انتشار نامشخص است.")
-        message_id = _require_message_id(result)
-        chat = result.get("chat") if isinstance(result.get("chat"), dict) else {}
-        raw_returned_username = chat.get("username")
-        returned_username = (
-            raw_returned_username[1:]
-            if isinstance(raw_returned_username, str)
-            and raw_returned_username.startswith("@")
-            and not raw_returned_username.startswith("@@")
-            else raw_returned_username
-        )
-        raw_chat_type = str(chat.get("type") or "").strip().lower()
-        chat_type = "public" if raw_chat_type in {"public", "channel"} and returned_username else raw_chat_type
-        if chat_type != "public" or returned_username != destination:
-            raise EitaaYarError(
-                "پاسخ API مقصد را به‌عنوان همان کانال عمومی تأییدشده مشخص نکرد؛ "
-                "نتیجه ارسال باید دستی بررسی شود و درخواست تکرار نمی‌شود."
-            )
-        returned_text = result.get("text")
-        if returned_text is not None and returned_text != text:
-            raise EitaaYarError("متن بازگشتی با متن تأییدشده یکسان نیست؛ وضعیت انتشار نیازمند بررسی دستی است.")
-        return EitaaYarSendResult(
-            message_id=message_id,
-            chat_id=chat.get("id"),
-            chat_username=returned_username,
-            chat_type=chat_type,
-            text=str(returned_text if returned_text is not None else text),
-            raw=result,
+        """Private transport is also blocked; desktop checks are not an API-level channel-type proof."""
+        raise EitaaYarPreflightError(
+            "انتشار ایتایار در این نسخه غیرفعال است؛ هیچ درخواست ارسال انجام نشد."
         )
 
     def send_file(self, chat_id: str, file_path: Path, *, caption: str = "",
                   title: str | None = None, disable_notification: bool = False,
                   date: int | None = None, expected_sha256: str | None = None) -> EitaaYarSendResult:
-        """Upload to the documented channel username after desktop verification and owner approval."""
-        destination = self.validate_chat_id(chat_id)
-        return self._send_file_after_public_channel_preflight(
-            destination, Path(file_path), caption=caption, title=title,
-            disable_notification=disable_notification, date=date,
-            expected_sha256=expected_sha256,
+        """Outbound media delivery is disabled until a documented no-send channel preflight exists."""
+        raise EitaaYarPreflightError(
+            "انتشار رسانه در ایتایار در این نسخه غیرفعال است؛ هیچ فایل یا درخواستی ارسال نشد."
         )
 
     def _send_file_after_public_channel_preflight(
@@ -237,129 +189,9 @@ class EitaaYarClient:
         title: str | None = None, disable_notification: bool = False,
         date: int | None = None, expected_sha256: str | None = None
     ) -> EitaaYarSendResult:
-        """Upload step after the desktop has verified the public username and owner approval."""
-        try:
-            destination = self.validate_chat_id(chat_id)
-        except EitaaYarError as exc:
-            raise EitaaYarPreflightError(str(exc)) from exc
-        try:
-            path = Path(file_path).expanduser().resolve(strict=True)
-            if not path.is_file():
-                raise EitaaYarPreflightError("فایل پیوست در مسیر ثبت‌شده پیدا نشد؛ هیچ درخواستی ارسال نشد.")
-            file_size = path.stat().st_size
-        except EitaaYarPreflightError:
-            raise
-        except (OSError, RuntimeError, TypeError, ValueError) as exc:
-            raise EitaaYarPreflightError("دسترسی به فایل پیوست پیش از ارسال ناموفق بود؛ هیچ درخواستی ارسال نشد.") from exc
-        if file_size <= 0 or file_size > MAX_UPLOAD_BYTES:
-            raise EitaaYarPreflightError("فایل پیوست خالی، نامعتبر یا بزرگ‌تر از سقف ۲۰ مگابایت است.")
-        if not isinstance(caption, str) or len(caption) > 1000:
-            raise EitaaYarPreflightError("توضیح پیوست باید متن و حداکثر ۱۰۰۰ نویسه باشد.")
-        if date is not None and (type(date) is not int or date <= 0):
-            raise EitaaYarPreflightError("زمان‌بندی API باید timestamp مثبت باشد.")
-        try:
-            content = path.read_bytes()
-        except OSError as exc:
-            raise EitaaYarPreflightError("خواندن فایل پیوست پیش از ارسال ناموفق بود؛ هیچ درخواستی ارسال نشد.") from exc
-        if not content or len(content) > MAX_UPLOAD_BYTES:
-            raise EitaaYarPreflightError("اندازه فایل هنگام خواندن تغییر کرده یا از سقف ۲۰ مگابایت فراتر رفته است.")
-        if expected_sha256 is not None:
-            if not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
-                raise EitaaYarPreflightError("هش مرجع رسانه معتبر نیست؛ ارسال برای جلوگیری از انتشار فایل تأییدنشده متوقف شد.")
-            actual_sha256 = hashlib.sha256(content).hexdigest()
-            if not hmac.compare_digest(actual_sha256, expected_sha256):
-                raise EitaaYarPreflightError(
-                    "بایت‌های فایل با رسانه تأییدشده یکسان نیست؛ فایل پس از تأیید تغییر کرده و ارسال مسدود شد."
-                )
-        try:
-            mime = validate_media_payload(path.name, content)
-        except MediaValidationError as exc:
-            raise EitaaYarPreflightError(
-                f"{exc} فایل تصویر پیش از ارسال کامل رمزگشایی شد؛ MP4 و PDF فقط بررسی ساختاری محدود دارند و پویش بدافزار انجام نمی‌شود."
-            ) from exc
-        boundary = "----VitrinAI" + uuid.uuid4().hex
-        # Never place an owner-controlled filename in a MIME header.
-        upload_name = _safe_upload_filename(path.name)
-        parts = []
-        for name, value in (
-            ("chat_id", destination),
-            ("caption", caption),
-            ("title", title),
-            ("disable_notification", 1 if disable_notification else None),
-            ("date", date),
-        ):
-            if value:
-                parts.extend([
-                    f"--{boundary}\r\n".encode(),
-                    f'Content-Disposition: form-data; name="{name}"\r\n\r\n'.encode(),
-                    str(value).encode("utf-8") + b"\r\n",
-                ])
-        parts.extend([
-            f"--{boundary}\r\n".encode(),
-            f'Content-Disposition: form-data; name="file"; filename="{upload_name}"\r\n'.encode(),
-            f"Content-Type: {mime}\r\n\r\n".encode(),
-            content + b"\r\n",
-            f"--{boundary}--\r\n".encode(),
-        ])
-        body = b"".join(parts)
-        url = f"{API_ORIGIN}/api/{self._token}/sendFile"
-        request = urllib.request.Request(
-            url, data=body,
-            headers={"Content-Type": f"multipart/form-data; boundary={boundary}",
-                     "Accept": "application/json", "User-Agent": "VitrinAI/0.4 EitaaYar"},
-            method="POST",
-        )
-        try:
-            with self._opener.open(request, timeout=self.timeout) as response:
-                if response.geturl() != url:
-                    raise EitaaYarError("تغییرمسیر API ایتایار رد شد.")
-                raw = response.read(MAX_RESPONSE_BYTES + 1)
-        except urllib.error.HTTPError as exc:
-            if 500 <= exc.code <= 599:
-                raise EitaaYarError(
-                    f"سرور ایتایار هنگام ارسال فایل خطای HTTP {exc.code} برگرداند؛ ممکن است فایل دریافت شده باشد. "
-                    "نتیجه نامشخص است؛ کانال را دستی بررسی کن و درخواست را تکرار نکن."
-                ) from None
-            raise EitaaYarError(f"API ایتایار ارسال فایل را نپذیرفت (HTTP {exc.code}).") from None
-        except (urllib.error.URLError, TimeoutError, OSError):
-            raise EitaaYarError(
-                "پاسخ ارسال فایل دریافت نشد؛ نتیجه نامشخص است و درخواست تکرار نشد."
-            ) from None
-        if len(raw) > MAX_RESPONSE_BYTES:
-            raise EitaaYarError("پاسخ API ایتایار بیش از اندازه مجاز است.")
-        try:
-            data = json.loads(raw.decode("utf-8"))
-        except (UnicodeError, json.JSONDecodeError):
-            raise EitaaYarError("پاسخ ارسال فایل JSON معتبر نیست.") from None
-        if not isinstance(data, dict) or data.get("ok") is not True or not isinstance(data.get("result"), dict):
-            raise EitaaYarError("ایتایار ارسال فایل را تأیید نکرد؛ وضعیت انتشار نامشخص است.")
-        result = data["result"]
-        message_id = _require_message_id(result)
-        chat = result.get("chat") if isinstance(result.get("chat"), dict) else {}
-        raw_returned_username = chat.get("username")
-        returned_username = (
-            raw_returned_username[1:]
-            if isinstance(raw_returned_username, str)
-            and raw_returned_username.startswith("@")
-            and not raw_returned_username.startswith("@@")
-            else raw_returned_username
-        )
-        raw_chat_type = str(chat.get("type") or "").strip().lower()
-        chat_type = "public" if raw_chat_type in {"public", "channel"} and returned_username else raw_chat_type
-        if chat_type != "public" or returned_username != destination:
-            raise EitaaYarError(
-                "پاسخ API مقصد فایل را به‌عنوان همان کانال عمومی تأییدشده مشخص نکرد؛ "
-                "نتیجه ارسال باید دستی بررسی شود و درخواست تکرار نمی‌شود."
-            )
-        returned_caption = result.get("caption")
-        if returned_caption is not None and returned_caption != caption:
-            raise EitaaYarError(
-                "کپشن بازگشتی با کپشن تأییدشده یکسان نیست؛ نتیجه انتشار باید دستی بررسی شود و درخواست تکرار نمی‌شود."
-            )
-        return EitaaYarSendResult(
-            message_id=message_id, chat_id=chat.get("id"),
-            chat_username=returned_username, chat_type=chat_type,
-            text=caption, raw=result,
+        """Private upload transport is blocked as well as the public API method."""
+        raise EitaaYarPreflightError(
+            "انتشار رسانه در ایتایار در این نسخه غیرفعال است؛ هیچ درخواست یا فایلی ارسال نشد."
         )
 
 
