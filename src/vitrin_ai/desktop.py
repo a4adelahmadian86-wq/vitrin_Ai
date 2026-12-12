@@ -1393,10 +1393,10 @@ class VitrinApp:
                 not auto_submission_attempted
                 and self._confirm_chatgpt_web_auto_send_for_first_run(mission_id)
             ):
-                record_attempt = getattr(self.missions, "record_event", None)
-                if callable(record_attempt):
+                claim_attempt = getattr(self.missions, "claim_event", None)
+                if callable(claim_attempt):
                     try:
-                        record_attempt(
+                        claimed = claim_attempt(
                             mission_id,
                             "mission.chatgpt_web_submission_attempted",
                             "Automatic visible ChatGPT submission attempt reserved before browser interaction.",
@@ -1408,8 +1408,29 @@ class VitrinApp:
                             parent=self.root,
                         )
                         return False
-                self._start_chatgpt_web_execution(mission_id, prompt)
-                return True
+                    if not claimed:
+                        auto_submission_attempted = True
+                    else:
+                        self._start_chatgpt_web_execution(mission_id, prompt)
+                        return True
+                else:
+                    record_attempt = getattr(self.missions, "record_event", None)
+                    if callable(record_attempt):
+                        try:
+                            record_attempt(
+                                mission_id,
+                                "mission.chatgpt_web_submission_attempted",
+                                "Automatic visible ChatGPT submission attempt reserved before browser interaction.",
+                            )
+                        except MissionError as exc:
+                            messagebox.showerror(
+                                "ثبت ایمن تلاش ارسال ناموفق بود",
+                                f"{exc}\nهیچ متنی به ChatGPT ارسال نشد.",
+                                parent=self.root,
+                            )
+                            return False
+                    self._start_chatgpt_web_execution(mission_id, prompt)
+                    return True
         if not self.open_browser(AI_WEB_PROVIDERS[self.ai_provider_id]["url"]):
             return False
         try:
