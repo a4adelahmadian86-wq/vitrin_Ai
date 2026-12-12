@@ -113,63 +113,20 @@ def test_token_and_chat_id_validation():
         EitaaYarClient.validate_chat_id("123456789")
 
 
-def test_get_chat_is_a_no_send_public_channel_preflight():
+def test_public_send_methods_fail_closed_without_any_undocumented_api_probe(tmp_path):
+    token = "bot123456:abcdefghijklmnop"
     opener = FakeOpener(response({"ok": True, "result": {
         "id": -100, "username": "my_channel", "type": "channel"
     }}, "getChat"))
-    chat = EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener).get_chat("@my_channel")
-    assert chat.chat_id == -100
-    assert chat.username == "my_channel"
-    assert chat.chat_type == "public"
-    assert opener.request.full_url.endswith("/getChat")
-    assert b"chat_id=my_channel" in opener.request.data
-
-
-@pytest.mark.parametrize(
-    "result",
-    [
-        {"id": 10, "username": "my_channel", "type": "private"},
-        {"id": -10, "username": "other_channel", "type": "channel"},
-        {"id": -10, "type": "channel"},
-        {"id": -10, "username": "my_channel", "type": "group"},
-    ],
-)
-def test_get_chat_rejects_non_public_or_mismatched_destination(result):
-    opener = FakeOpener(response({"ok": True, "result": result}, "getChat"))
-    with pytest.raises(EitaaYarPreflightError, match="کانال عمومی"):
-        EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener).get_chat("my_channel")
-    assert opener.request.full_url.endswith("/getChat")
-
-
-def test_public_send_methods_run_get_chat_before_outbound_requests(tmp_path):
-    token = "bot123456:abcdefghijklmnop"
-    message_opener = SequenceOpener([
-        response({"ok": True, "result": {"id": -100, "username": "my_channel", "type": "channel"}}, "getChat", token),
-        response({"ok": True, "result": {
-            "message_id": 88,
-            "chat": {"id": -100, "username": "my_channel", "type": "channel"},
-            "text": "سلام کانال",
-        }}, "sendMessage", token),
-    ])
-    sent = EitaaYarClient(token, opener=message_opener).send_message("my_channel", "سلام کانال")
-    assert sent.message_id == 88
-    assert sent.chat_type == "public"
-    assert [r.full_url.rsplit("/", 1)[-1] for r in message_opener.requests] == ["getChat", "sendMessage"]
-
+    client = EitaaYarClient(token, opener=opener)
+    with pytest.raises(EitaaYarPreflightError, match="PDF رسمی.*متد بدون ارسال"):
+        client.send_message("my_channel", "نباید ارسال شود")
     source = tmp_path / "cover.png"
     source.write_bytes(_png_bytes())
-    file_opener = SequenceOpener([
-        response({"ok": True, "result": {"id": -100, "username": "my_channel", "type": "channel"}}, "getChat", token),
-        response({"ok": True, "result": {
-            "message_id": 91,
-            "chat": {"id": -100, "username": "my_channel", "type": "channel"},
-            "caption": "کپشن",
-        }}, "sendFile", token),
-    ])
-    sent_file = EitaaYarClient(token, opener=file_opener).send_file("my_channel", source, caption="کپشن")
-    assert sent_file.message_id == 91
-    assert sent_file.chat_type == "public"
-    assert [r.full_url.rsplit("/", 1)[-1] for r in file_opener.requests] == ["getChat", "sendFile"]
+    with pytest.raises(EitaaYarPreflightError, match="PDF رسمی.*متد بدون ارسال"):
+        client.send_file("my_channel", source)
+    assert opener.request is None
+    assert opener.calls == 0
 
 
 def test_get_me_uses_documented_endpoint_and_parses_bot():
