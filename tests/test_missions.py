@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import hashlib
 
 import pytest
@@ -68,6 +69,41 @@ def test_channel_content_accepts_brief_and_reference_asset_for_revision(tmp_path
     assert mission["attachments"][0]["sha256"]
     store.close()
 
+
+
+
+def test_create_revision_uses_real_line_breaks_in_owner_feedback(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("vitrin_ai.missions.app_data_dir", lambda: tmp_path / "appdata")
+    store = Store(tmp_path / "vitrin.sqlite3")
+    missions = MissionManager(store)
+    mission_id = missions.create(
+        scope="channel_content",
+        title="پست معرفی",
+        brief="مبنای اولیه",
+    )
+    artifact = tmp_path / "delivery.md"
+    artifact.write_text("# خروجی قبلی", encoding="utf-8")
+    last_step = store.db.execute(
+        "SELECT id FROM mission_steps WHERE mission_id=? ORDER BY sequence DESC LIMIT 1",
+        (mission_id,),
+    ).fetchone()
+    store.db.execute("UPDATE mission_runs SET status='completed' WHERE id=?", (mission_id,))
+    store.db.execute(
+        "UPDATE mission_steps SET result=? WHERE id=?",
+        (json.dumps({"artifact_path": str(artifact)}, ensure_ascii=False), last_step["id"]),
+    )
+    store.db.commit()
+
+    revision_id = missions.create_revision(mission_id, "اصلاح متن و عنوان")
+    revision = missions.get(revision_id)
+    assert revision is not None
+    assert revision["brief"] == (
+        "مبنای اولیه\n\n"
+        "## بازخورد مالک برای نسخه اصلاحی\n"
+        "اصلاح متن و عنوان\n\n"
+        "نسخه تحویل قبلی را نیز در مستندات داری؛ ایرادها را برطرف کن و خروجی کامل و اصلاح‌شده ارائه بده."
+    )
+    store.close()
 
 
 def test_mission_attachment_is_copied_and_hashed_incrementally(tmp_path, monkeypatch):

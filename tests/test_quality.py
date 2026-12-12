@@ -502,6 +502,33 @@ def test_final_draft_review_blocks_non_string_unmapped_verdict():
 
 
 
+
+def test_final_draft_review_joins_post_and_media_brief_with_real_newline(monkeypatch):
+    import vitrin_ai.quality as quality
+
+    captured = []
+    original_extract_urls = quality.extract_urls
+
+    def capture_review_text(value):
+        captured.append(value)
+        return original_extract_urls(value)
+
+    monkeypatch.setattr(quality, "extract_urls", capture_review_text)
+    ledger = """[[VITRIN_CLAIM_EVIDENCE]]
+{"claims":[],"limitations":["هیچ ادعای factual پشتیبانی‌شده‌ای ثبت نشده است."]}
+[[/VITRIN_CLAIM_EVIDENCE]]"""
+    review = """[[VITRIN_DRAFT_SEMANTIC_REVIEW]]
+{"assertions":[],"unmapped_assertions":[]}
+[[/VITRIN_DRAFT_SEMANTIC_REVIEW]]"""
+
+    quality.validate_final_draft_review(
+        review, "متن پست", ledger, media_brief="بریف رسانه"
+    )
+
+    assert "متن پست\nبریف رسانه" in captured
+    assert "متن پست\\nبریف رسانه" not in captured
+
+
 def test_final_draft_review_checks_factual_statements_in_media_brief():
     from vitrin_ai.quality import validate_final_draft_review
 

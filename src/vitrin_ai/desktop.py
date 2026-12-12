@@ -862,7 +862,7 @@ class VitrinApp:
                     )
                     messagebox.showerror(
                         "ثبت منابع ناموفق بود",
-                        f"{save_error}\\n\\nبرای جلوگیری از ارسال منابع قدیمی یا ناقص به Groq، این مأموریت اجرا نشد.",
+                        f"{save_error}\n\nبرای جلوگیری از ارسال منابع قدیمی یا ناقص به Groq، این مأموریت اجرا نشد.",
                         parent=self.root,
                     )
                     return
@@ -872,7 +872,7 @@ class VitrinApp:
                     )
                     messagebox.showwarning(
                         "تحقیق بازار در دسترس نیست",
-                        f"{error}\\n\\nمأموریت بدون منبع زنده و با اعلام صریح کمبود شواهد ادامه می‌یابد.",
+                        f"{error}\n\nمأموریت بدون منبع زنده و با اعلام صریح کمبود شواهد ادامه می‌یابد.",
                         parent=self.root,
                     )
                 else:
