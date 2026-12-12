@@ -34,14 +34,17 @@ class FakeResponse:
 
 
 class FakeOpener:
-    def __init__(self, response=None):
+    def __init__(self, response=None, error=None):
         self.response = response
+        self.error = error
         self.calls = 0
         self.request = None
 
     def open(self, request, timeout):
         self.calls += 1
         self.request = request
+        if self.error is not None:
+            raise self.error
         if self.response is None:
             raise AssertionError("outbound send must be blocked before network I/O")
         return self.response
@@ -76,6 +79,17 @@ def test_get_me_uses_documented_no_send_endpoint_and_parses_bot():
     assert opener.calls == 1
     assert opener.request.full_url.endswith("/getMe")
     assert opener.request.get_method() == "POST"
+
+
+def test_get_me_network_failure_is_reported_as_diagnostic_not_ambiguous():
+    import urllib.error
+
+    opener = FakeOpener(error=TimeoutError())
+    client = EitaaYarClient(TOKEN, opener=opener)
+    with pytest.raises(EitaaYarError, match="بررسی تشخیصی اتصال ناموفق بود"):
+        client.get_me()
+    assert opener.calls == 1
+    assert opener.request is not None
 
 
 @pytest.mark.parametrize("destination", ["my_channel", "@my_channel"])
