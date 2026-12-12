@@ -84,6 +84,39 @@ def test_eitaayar_connection_verifies_public_channel_before_enabling_publication
     assert status
 
 
+@pytest.mark.parametrize("channel_input", [" my_channel", "my_channel ", "\\tmy_channel", "@my_channel "])
+def test_saving_eitaayar_settings_rejects_noncanonical_whitespace(monkeypatch, channel_input):
+    settings = {}
+
+    class Store:
+        def set_setting(self, key, value):
+            settings[key] = value
+
+        def get_setting(self, key, default=""):
+            return settings.get(key, default)
+
+    class TokenStore:
+        path = SimpleNamespace(is_file=lambda: True)
+
+    class Status:
+        def configure(self, **kwargs):
+            pass
+
+    errors = []
+    monkeypatch.setattr(desktop.messagebox, "showerror", lambda *args, **kwargs: errors.append(args))
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.root = None
+    app.eitaayar_channel_var = SimpleNamespace(get=lambda: channel_input)
+    app.eitaayar_token_var = SimpleNamespace(get=lambda: "")
+    app.eitaayar_token_store = TokenStore()
+    app.store = Store()
+    app.eitaayar_status = Status()
+
+    assert app.save_eitaayar_settings() is False
+    assert "eitaayar_channel_id" not in settings
+    assert errors
+
+
 def test_saving_eitaayar_settings_invalidates_previous_channel_verification():
     settings = {}
 
@@ -123,6 +156,8 @@ def test_saving_eitaayar_settings_invalidates_previous_channel_verification():
         (True, "my_channel", "my_channel", "@my_channel", True),
         (True, "my_channel", "", "@my_channel", False),
         (True, "other_channel", "my_channel", "@my_channel", False),
+        (True, "my_channel ", "my_channel", "@my_channel", False),
+        (True, "my_channel", "my_channel ", "@my_channel", False),
         (False, "my_channel", "my_channel", "@my_channel", False),
     ],
 )
@@ -153,6 +188,24 @@ def test_scheduled_publication_requires_matching_no_send_channel_verification(
         with pytest.raises(EitaaYarError):
             app._require_verified_eitaayar_channel(requested)
 
+
+
+def test_invalid_saved_channel_does_not_crash_verification_status():
+    settings = {
+        "eitaayar_channel_id": " my_channel ",
+        "eitaayar_verified_channel": "my_channel",
+        "eitaayar_verification_revision": "1",
+        "eitaayar_verified_revision": "1",
+        "eitaayar_verified_token_sha256": hashlib.sha256(b"local-token").hexdigest(),
+    }
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.store = SimpleNamespace(get_setting=lambda key, default="": settings.get(key, default))
+    app.eitaayar_token_store = SimpleNamespace(
+        path=SimpleNamespace(is_file=lambda: True),
+        load=lambda: "local-token",
+    )
+
+    assert app._eitaayar_verification_is_current(" my_channel ") is False
 
 
 def test_verified_channel_is_invalidated_if_saved_token_changes():

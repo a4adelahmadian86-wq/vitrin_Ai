@@ -393,7 +393,17 @@ class BusinessOperations:
             value = profile[key]
             if not isinstance(value, str):
                 raise OperationsError("همه مشخصات کانال باید متن باشند.")
-            value = value.strip()
+            if key == "public_channel_username":
+                if value != value.strip():
+                    raise OperationsError("شناسه عمومی کانال نباید فاصله ابتدا یا انتها داشته باشد.")
+                if value:
+                    from .eitaa_public import PublicChannelError, PublicEitaaChannelReader
+                    try:
+                        value = PublicEitaaChannelReader.validate_username(value)
+                    except PublicChannelError as exc:
+                        raise OperationsError(str(exc)) from exc
+            else:
+                value = value.strip()
             if len(value) > 2500:
                 raise OperationsError("طول یکی از فیلدهای مشخصات کانال بیش از حد مجاز است.")
             normalized[key] = value

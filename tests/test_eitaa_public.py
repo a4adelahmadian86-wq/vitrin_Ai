@@ -45,7 +45,10 @@ def test_public_channel_parser_extracts_only_public_post_metadata():
 def test_public_channel_username_is_strictly_validated():
     reader = PublicEitaaChannelReader()
     assert reader.validate_username("@sample_channel") == "sample_channel"
-    for invalid in ("https://evil.example/channel", "a/b", "two words", "", "x"):
+    for invalid in (
+        "https://evil.example/channel", "a/b", "two words", "", "x",
+        " sample_channel", "sample_channel ", "\\tsample_channel", "@sample_channel ",
+    ):
         with pytest.raises(PublicChannelError):
             reader.validate_username(invalid)
 
@@ -160,4 +163,35 @@ def test_public_channel_parser_ignores_posts_owned_by_another_channel():
       <div class="etme_widget_message_text">متن کانال دیگر</div>
     </div>
     """)
+    assert parser.posts == []
+
+
+@pytest.mark.parametrize("username", ["@@sample_channel", "@@@sample_channel"])
+def test_public_channel_username_rejects_repeated_at_prefix(username):
+    with pytest.raises(PublicChannelError):
+        PublicEitaaChannelReader.validate_username(username)
+
+
+@pytest.mark.parametrize(
+    "data_post",
+    [
+        "sample_channel//125",
+        "prefix/sample_channel/125",
+        "sample_channel/١٢٥",
+        "sample_channel/１２５",
+        "sample_channel/125/extra",
+        "//sample_channel/125",
+        "@@sample_channel/125",
+        " sample_channel/125",
+        "sample_channel/125 ",
+        "sample_channel/0",
+        "sample_channel/123456789012345678901",
+    ],
+)
+def test_public_parser_rejects_noncanonical_post_identity(data_post):
+    parser = _ChannelHTMLParser("sample_channel")
+    parser.feed(
+        f'<div class="etme_widget_message" data-post="{data_post}">'
+        '<div class="etme_widget_message_text">نباید پذیرفته شود</div></div>'
+    )
     assert parser.posts == []

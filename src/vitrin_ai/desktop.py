@@ -1156,7 +1156,7 @@ class VitrinApp:
 
     def open_public_channel_overview(self, *, auto_start: bool = False):
         profile = self.operations.get_channel_profile()
-        username = profile.get("public_channel_username", "").strip()
+        username = profile.get("public_channel_username", "")
         if not username:
             if auto_start:
                 self.home_channel_connection_status.configure(
@@ -1245,7 +1245,7 @@ class VitrinApp:
             )
             return
         profile = self.operations.get_channel_profile()
-        username = profile.get("public_channel_username", "").strip()
+        username = profile.get("public_channel_username", "")
         if username:
             self.open_public_channel_overview(auto_start=True)
         else:
@@ -1569,7 +1569,11 @@ class VitrinApp:
 
         def save():
             values = {
-                key: editor.get("1.0", "end").strip()
+                key: (
+                    editor.get("1.0", "end-1c")
+                    if key == "public_channel_username"
+                    else editor.get("1.0", "end-1c").strip()
+                )
                 for key, editor in editors.items()
             }
             try:
@@ -2099,7 +2103,7 @@ class VitrinApp:
                     parent=window,
                 )
                 return
-            channel = self.store.get_setting("eitaayar_channel_id", "").strip()
+            channel = self.store.get_setting("eitaayar_channel_id", "")
             try:
                 channel = self._require_verified_eitaayar_channel(channel)
                 assets = self.operations.list_content_assets(selected_id["value"])
@@ -2402,7 +2406,7 @@ class VitrinApp:
             except OperationsError as exc:
                 messagebox.showerror("افشای نمونه‌کار فرضی", str(exc), parent=window)
                 return
-            channel = self.store.get_setting("eitaayar_channel_id", "").strip()
+            channel = self.store.get_setting("eitaayar_channel_id", "")
             if not channel or not self.eitaayar_token_store.path.is_file():
                 messagebox.showwarning(
                     "اتصال ایتایار آماده نیست",
@@ -2792,8 +2796,11 @@ class VitrinApp:
         return revision
 
     def _eitaayar_verification_is_current(self, channel: str) -> bool:
-        normalized = EitaaYarClient.validate_chat_id(channel)
-        if self.store.get_setting("eitaayar_verified_channel", "").strip() != normalized:
+        try:
+            normalized = EitaaYarClient.validate_chat_id(channel)
+        except EitaaYarError:
+            return False
+        if self.store.get_setting("eitaayar_verified_channel", "") != normalized:
             return False
         revision = str(self._eitaayar_verification_revision())
         if self.store.get_setting("eitaayar_verified_revision", "").strip() != revision:
@@ -2812,7 +2819,7 @@ class VitrinApp:
     def _require_verified_eitaayar_channel(self, channel: str) -> str:
         """Fail closed unless this exact saved token/channel settings generation was verified."""
         normalized = EitaaYarClient.validate_chat_id(channel)
-        configured = self.store.get_setting("eitaayar_channel_id", "").strip()
+        configured = self.store.get_setting("eitaayar_channel_id", "")
         if not configured:
             raise EitaaYarError("ابتدا نام کاربری عمومی کانال را در تنظیمات ایتایار ثبت کن.")
         configured = EitaaYarClient.validate_chat_id(configured)
@@ -2831,8 +2838,8 @@ class VitrinApp:
             return
         token_path = getattr(getattr(self, "eitaayar_token_store", None), "path", None)
         token_saved = bool(token_path and token_path.is_file())
-        channel = self.store.get_setting("eitaayar_channel_id", "").strip()
-        verified = self.store.get_setting("eitaayar_verified_channel", "").strip()
+        channel = self.store.get_setting("eitaayar_channel_id", "")
+        verified = self.store.get_setting("eitaayar_verified_channel", "")
         if not token_saved:
             detail = "وضعیت انتشار: توکن ایتایار هنوز در این رایانه ثبت نشده است."
         elif not channel:
@@ -4510,7 +4517,7 @@ class VitrinApp:
         self.eitaayar_status.pack(anchor="e", fill="x", pady=4)
 
     def save_eitaayar_settings(self):
-        channel = self.eitaayar_channel_var.get().strip()
+        channel = self.eitaayar_channel_var.get()
         try:
             normalized_channel = EitaaYarClient.validate_chat_id(channel)
             token = self.eitaayar_token_var.get().strip()
@@ -4545,7 +4552,7 @@ class VitrinApp:
             if not self.eitaayar_token_store.path.is_file():
                 return
             token = self.eitaayar_token_store.load()
-            channel = EitaaYarClient.validate_chat_id(self.eitaayar_channel_var.get().strip())
+            channel = EitaaYarClient.validate_chat_id(self.eitaayar_channel_var.get())
         except (EitaaYarError, OSError):
             return
         self.eitaayar_status.configure(text="در حال بررسی توکن بات و وجود پست عمومی در کانال؛ هیچ پیامی ارسال نمی‌شود…")
@@ -4583,7 +4590,7 @@ class VitrinApp:
                     )
                     self._refresh_eitaayar_channel_status()
                     return
-                current_channel = self.store.get_setting("eitaayar_channel_id", "").strip()
+                current_channel = self.store.get_setting("eitaayar_channel_id", "")
                 token_store = self.eitaayar_token_store
                 try:
                     current_token = token_store.load()

@@ -94,9 +94,9 @@ class EitaaYarClient:
 
     @staticmethod
     def validate_chat_id(chat_id: str) -> str:
-        if not isinstance(chat_id, str) or not _CHAT_RE.fullmatch(chat_id.strip()):
+        if not isinstance(chat_id, str) or not _CHAT_RE.fullmatch(chat_id):
             raise EitaaYarPreflightError("برای جلوگیری از پیام خصوصی، فقط نام کاربری عمومی کانال را وارد کن.")
-        normalized = chat_id.strip().lstrip("@")
+        normalized = chat_id[1:] if chat_id.startswith("@") else chat_id
         if normalized.isdigit():
             raise EitaaYarPreflightError("شناسه عددی پذیرفته نیست؛ فقط نام کاربری عمومی کانال قابل استفاده است.")
         return normalized
@@ -174,7 +174,14 @@ class EitaaYarClient:
             raise EitaaYarError("پاسخ ارسال ایتایار ساختار نتیجه معتبر ندارد؛ وضعیت انتشار نامشخص است.")
         message_id = _require_message_id(result)
         chat = result.get("chat") if isinstance(result.get("chat"), dict) else {}
-        returned_username = str(chat.get("username") or "").lstrip("@")
+        raw_returned_username = chat.get("username")
+        returned_username = (
+            raw_returned_username[1:]
+            if isinstance(raw_returned_username, str)
+            and raw_returned_username.startswith("@")
+            and not raw_returned_username.startswith("@@")
+            else raw_returned_username
+        )
         chat_type = str(chat.get("type") or "").strip().lower()
         if chat_type != "public" or returned_username != destination:
             raise EitaaYarError(
@@ -294,7 +301,14 @@ class EitaaYarClient:
         result = data["result"]
         message_id = _require_message_id(result)
         chat = result.get("chat") if isinstance(result.get("chat"), dict) else {}
-        returned_username = str(chat.get("username") or "").lstrip("@")
+        raw_returned_username = chat.get("username")
+        returned_username = (
+            raw_returned_username[1:]
+            if isinstance(raw_returned_username, str)
+            and raw_returned_username.startswith("@")
+            and not raw_returned_username.startswith("@@")
+            else raw_returned_username
+        )
         chat_type = str(chat.get("type") or "").strip().lower()
         if chat_type != "public" or returned_username != destination:
             raise EitaaYarError(

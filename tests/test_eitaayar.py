@@ -90,6 +90,10 @@ def test_token_and_chat_id_validation():
     with pytest.raises(EitaaYarError):
         EitaaYarClient.validate_chat_id("@bad channel")
     assert EitaaYarClient.validate_chat_id("@my_channel") == "my_channel"
+    assert EitaaYarClient.validate_chat_id("my_channel") == "my_channel"
+    for invalid in (" my_channel", "my_channel ", "\tmy_channel", "@my_channel "):
+        with pytest.raises(EitaaYarError):
+            EitaaYarClient.validate_chat_id(invalid)
     with pytest.raises(EitaaYarError, match="شناسه عددی"):
         EitaaYarClient.validate_chat_id("123456789")
 
@@ -439,3 +443,40 @@ def test_send_file_rejects_corrupt_image_before_network_request(tmp_path):
     with pytest.raises(EitaaYarPreflightError, match="رمزگشایی نشد"):
         EitaaYarClient(token, opener=opener).send_file("my_channel", source)
     assert opener.request is None
+
+
+@pytest.mark.parametrize("returned_username", ["@@my_channel", "@@@my_channel", " my_channel", "my_channel "])
+def test_send_message_rejects_noncanonical_returned_channel_username(returned_username):
+    opener = FakeOpener(response({
+        "ok": True,
+        "result": {
+            "message_id": 101,
+            "chat": {"id": -10, "username": returned_username, "type": "public"},
+            "text": "متن",
+        },
+    }, "sendMessage"))
+    with pytest.raises(EitaaYarError, match="همان کانال عمومی"):
+        EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener).send_message(
+            "my_channel", "متن"
+        )
+
+
+@pytest.mark.parametrize(
+    "returned_username",
+    ["@@my_channel", "@@@my_channel", " my_channel", "my_channel ", None, 123],
+)
+def test_send_file_rejects_noncanonical_returned_channel_username(tmp_path, returned_username):
+    source = tmp_path / "cover.png"
+    source.write_bytes(_png_bytes())
+    opener = FakeOpener(response({
+        "ok": True,
+        "result": {
+            "message_id": 102,
+            "chat": {"id": -10, "username": returned_username, "type": "public"},
+            "caption": "کپشن",
+        },
+    }, "sendFile"))
+    with pytest.raises(EitaaYarError, match="همان کانال عمومی"):
+        EitaaYarClient("bot123456:abcdefghijklmnop", opener=opener).send_file(
+            "my_channel", source, caption="کپشن"
+        )

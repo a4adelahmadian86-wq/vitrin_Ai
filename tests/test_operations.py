@@ -545,6 +545,16 @@ def test_channel_profile_rejects_missing_fields_and_oversized_values(tmp_path: P
     store.close()
 
 
+def test_channel_profile_rejects_noncanonical_public_username_whitespace(tmp_path: Path):
+    store, ops = setup_ops(tmp_path)
+    profile = {key: "" for key in ops.CHANNEL_PROFILE_FIELDS}
+    profile["public_channel_username"] = " sample_channel "
+    with pytest.raises(OperationsError, match="فاصله ابتدا یا انتها"):
+        ops.save_channel_profile(profile)
+    assert ops.get_channel_profile()["public_channel_username"] == "vitrin_Ai"
+    store.close()
+
+
 def test_channel_profile_upgrades_only_untouched_legacy_defaults(tmp_path: Path):
     store, ops = setup_ops(tmp_path)
     legacy = {
