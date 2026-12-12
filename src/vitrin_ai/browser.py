@@ -237,7 +237,7 @@ class FirefoxProfile:
             return False
 
     def _open_in_existing_profile(self, url: str, *, navigation: str) -> bool:
-        """Reuse only a Marionette session whose moz:profile matches Vitrin-AI."""
+        """Reuse only a Marionette session whose moz:profile matches the selected profile."""
         from .eitaa import MarionetteClient, _validate_public_page_url
 
         client = MarionetteClient(timeout=3.0)
@@ -302,7 +302,7 @@ class FirefoxProfile:
             return False
 
     def open_eitaa_automation(self) -> bool:
-        """Open Eitaa in the dedicated profile, reusing it only after profile identity verification."""
+        """Open Eitaa in the selected profile, reusing it only after profile identity verification."""
         if self.executable is None:
             self.last_error = "Firefox نصب‌شده پیدا نشد."
             return False
@@ -319,7 +319,7 @@ class FirefoxProfile:
         )
 
     def open_public_research(self, query: str | None = None) -> bool:
-        """Open public research in a new tab of the dedicated controlled profile."""
+        """Open public research in a new tab of the selected controlled profile."""
         from .research import build_search_url
 
         if self.executable is None:
@@ -356,7 +356,7 @@ class FirefoxProfile:
         return self._launch_controlled_profile(
             url,
             failure_message=(
-                "Firefox نتوانست نمایه اختصاصی را برای بازکردن صفحه آماده کند. "
-                "همه پنجره‌های Firefox با نمایه Vitrin-AI را ببندید و دوباره تلاش کنید."
+                f"Firefox نتوانست نمایه «{self.profile_name}» را برای بازکردن صفحه آماده کند. "
+                "اگر این نمایه باز است، همه پنجره‌های Firefox را ببندید و دوباره تلاش کنید."
             ),
         )
