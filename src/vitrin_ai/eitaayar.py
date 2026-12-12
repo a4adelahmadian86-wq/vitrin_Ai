@@ -157,6 +157,20 @@ class EitaaYarClient:
 
     def send_message(self, chat_id: str, text: str, *, title: str | None = None,
                      disable_notification: bool = False, date: int | None = None) -> EitaaYarSendResult:
+        raise EitaaYarPreflightError(
+            "ارسال ایتایار تا زمان وجود روش مستند و بدون ارسال برای تأیید نوع کانال عمومی غیرفعال است؛ "
+            "getMe و مشاهده صفحه عمومی، مقصد API را پیش از ارسال ثابت نمی‌کنند."
+        )
+
+    def _send_message_after_public_channel_preflight(
+        self, chat_id: str, text: str, *, title: str | None = None,
+        disable_notification: bool = False, date: int | None = None
+    ) -> EitaaYarSendResult:
+        """Transport implementation retained for isolated protocol tests only.
+
+        Production callers must use send_message(), which remains fail-closed
+        until EitaaYar exposes an authoritative no-send channel-type preflight.
+        """
         destination = self.validate_chat_id(chat_id)
         if not isinstance(text, str) or not text.strip() or len(text) > 4000:
             raise EitaaYarPreflightError("متن انتشار باید بین ۱ تا ۴۰۰۰ نویسه باشد.")
@@ -203,6 +217,17 @@ class EitaaYarClient:
     def send_file(self, chat_id: str, file_path: Path, *, caption: str = "",
                   title: str | None = None, disable_notification: bool = False,
                   date: int | None = None, expected_sha256: str | None = None) -> EitaaYarSendResult:
+        raise EitaaYarPreflightError(
+            "ارسال فایل ایتایار تا زمان وجود روش مستند و بدون ارسال برای تأیید نوع کانال عمومی غیرفعال است؛ "
+            "هیچ درخواست شبکه‌ای ارسال نشد."
+        )
+
+    def _send_file_after_public_channel_preflight(
+        self, chat_id: str, file_path: Path, *, caption: str = "",
+        title: str | None = None, disable_notification: bool = False,
+        date: int | None = None, expected_sha256: str | None = None
+    ) -> EitaaYarSendResult:
+        """Transport implementation retained for isolated protocol tests only."""
         try:
             destination = self.validate_chat_id(chat_id)
         except EitaaYarError as exc:
