@@ -73,10 +73,11 @@ def _safe_upload_filename(original_name: str) -> str:
 
 
 class EitaaYarClient:
-    """Small client for EitaaYar's HTTPS API with a fail-closed destination probe.
+    """Small EitaaYar HTTPS client with outbound publication disabled.
 
-    getChat is used only as a no-send capability probe; if the provider does not
-    support it or the response is ambiguous, no outbound send is attempted.
+    The official provider PDF does not document a no-send method that resolves
+    the exact destination as a public channel. Public send methods therefore
+    fail before network I/O; private transport helpers remain for isolated tests.
 
     Only the official HTTPS origin is used. Redirects are rejected, credentials
     are never logged, and requests are never retried because a timeout can leave
