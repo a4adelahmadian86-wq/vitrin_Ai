@@ -84,17 +84,7 @@ Last reconciled: 2026-12-12.
 
 ## 7. Scheduled publication — disabled in v0.3.70
 
-Scheduled EitaaYar dispatch is disabled for the same channel-type preflight reason. Do not create a live schedule or expect a queued post to dispatch. Existing schedule records remain local; no outbound request should occur.
-
-1. Create a harmless test draft and pass all seven QA checks.
-2. Configure the exact EitaaYar destination and run the no-send connection/channel test. Confirm `getMe` and the public-channel check succeed for that exact saved username; a token alone is not sufficient. The verification is bound to the exact token fingerprint and settings generation; saving/replacing the token or channel invalidates it. v0.3.63 binds this verification to the token fingerprint and settings revision, so any later token/destination change requires a fresh check.
-3. Choose a future time only after that verification succeeds. Confirm both immediate and scheduled sends revalidate the same token-bound verification at send time. Confirm the selected wall-clock time is valid for the computer's timezone on that target date; Vitrin must reject nonexistent or ambiguous daylight-saving transition times. Then inspect the separate review window: full text, exact destination, local time, and each media name/size/SHA-256.
-4. Decline once and confirm no schedule is created.
-5. Repeat and explicitly approve only the harmless test payload.
-6. Keep Vitrin open and online through the scheduled time. The local dispatcher polls every 30 seconds; it does not run while the PC is off/asleep.
-7. Confirm the schedule transitions to sending and then to the API result state. Inspect the public channel manually.
-8. Confirm a schedule more than 15 minutes late expires rather than publishing stale content.
-9. Confirm an interrupted/ambiguous send is never automatically retried. Check the channel manually before any further action.
+Do not create a live EitaaYar schedule or expect queued posts to dispatch. The channel-type preflight finding blocks immediate and scheduled sends alike. Existing schedule records remain local and must not trigger outbound requests.
 
 ## 8. Backup and recovery
 
