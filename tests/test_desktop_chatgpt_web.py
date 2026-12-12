@@ -113,6 +113,32 @@ def test_dispatch_uses_visible_chatgpt_automation_when_one_time_consent_is_saved
     assert started == [("mission-1", prompt)]
 
 
+def test_prior_automatic_submission_attempt_routes_to_manual_without_resending(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    prompt = "same mission prompt"
+    app._chatgpt_web_running = set()
+    app.missions = SimpleNamespace(
+        get=lambda mission_id: {"id": mission_id, "scope": "channel_content"},
+        has_event=lambda mission_id, event_type: True,
+        record_event=lambda *args: pytest.fail("must not record a second attempt"),
+    )
+    app.web_handoff = SimpleNamespace(prepare=lambda mission_id, provider: prompt)
+    app.root = QueuedRoot()
+    app.mission_tree = SimpleNamespace(exists=lambda mission_id: False)
+    app.ai_provider_id = "chatgpt"
+    app.open_browser = lambda url: True
+    app._confirm_chatgpt_web_auto_send_for_first_run = lambda mission_id: pytest.fail(
+        "prior ambiguous attempt must bypass automatic send confirmation"
+    )
+    messages = []
+    monkeypatch.setattr(desktop.messagebox, "showinfo", lambda *args, **kwargs: messages.append(args))
+
+    assert app._dispatch_mission("mission-retry") is True
+    assert app.root.clipboard == prompt
+    assert messages and "قبلاً ثبت شده است" in messages[0][1]
+    assert "دوباره نفرست" in messages[0][1]
+
+
 def test_dispatch_keeps_manual_handoff_when_auto_consent_is_disabled(monkeypatch):
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     prompt = "manual mission prompt"
