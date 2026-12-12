@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import pytest
 
 from vitrin_ai.chatgpt_web import (
@@ -30,6 +28,7 @@ class FakeBrowser:
 class FakeClient:
     def __init__(self, *, state=None, responses=None, fill=None, send=None, url="https://chatgpt.com/"):
         self.profile_path = None
+        self.expected_profile_path = None
         self.state = state or {
             "url": url,
             "ready": "complete",
@@ -47,7 +46,7 @@ class FakeClient:
         self.calls.append(("connect",))
 
     def start_session(self):
-        self.profile_path = str(browser.profile_dir)
+        self.profile_path = self.expected_profile_path
 
     def execute_script(self, script, args=None):
         self.calls.append(("script", script, args))
@@ -72,6 +71,7 @@ class FakeClient:
 def make_automation(tmp_path, client, *, sleep=lambda seconds: None):
     global browser
     browser = FakeBrowser(tmp_path)
+    client.expected_profile_path = str(browser.profile_dir)
     return ChatGPTWebAutomation(
         browser,
         client_factory=lambda timeout: client,
