@@ -1162,7 +1162,7 @@ class VitrinApp:
                 pass
 
         def worker():
-            delivery = None
+            response = None
             error = None
             try:
                 response = ChatGPTWebAutomation(self.browser).run(
@@ -1170,7 +1170,6 @@ class VitrinApp:
                     cancel_event=cancel_event,
                     progress_callback=report,
                 )
-                delivery = self.web_handoff.deliver(mission_id, response)
             except Exception as exc:
                 error = exc
 
@@ -1206,10 +1205,14 @@ class VitrinApp:
                         )
                     return
                 try:
+                    # SQLite-backed handoff and library writes must stay on Tk's owner thread.
+                    delivery = self.web_handoff.deliver(mission_id, response)
                     draft_id = self._save_delivery_to_content_library(mission_id, delivery)
                     note = f"\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
-                except (OperationsError, OSError, KeyError, ValueError) as exc:
-                    note = f"\nذخیره در کتابخانه محتوا ناموفق بود: {exc}"
+                except (WebAIHandoffError, MissionError, OperationsError, OSError, KeyError, ValueError) as exc:
+                    self.mission_status.configure(text=f"پاسخ دریافت شد، اما ثبت امن آن ناموفق بود: {exc}")
+                    messagebox.showerror("ثبت پاسخ ناموفق بود", str(exc), parent=self.root)
+                    return
                 self.mission_status.configure(
                     text="پاسخ ChatGPT دریافت و ثبت شد؛ خروجی به‌صورت پیش‌نویس ذخیره شد و هنوز منتشر نشده است."
                 )
