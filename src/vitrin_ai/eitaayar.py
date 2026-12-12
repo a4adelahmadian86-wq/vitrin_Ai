@@ -73,13 +73,12 @@ def _safe_upload_filename(original_name: str) -> str:
 
 
 class EitaaYarClient:
-    """EitaaYar client for one owner-attested public channel.
+    """Diagnostic-only EitaaYar client.
 
-    The owner must register the destination in the EitaaYar panel's channel
-    list, match it to the public Eitaa page, attest that it is a channel (not a
-    group or user), and approve each exact payload before delivery. Responses
-    are checked for the same public username; ambiguous outcomes are never retried.
+    Only getMe is allowed. Outbound text/file publication is intentionally
+    disabled until the provider documents a safe no-send destination preflight.
     """
+    OUTBOUND_PUBLICATION_ENABLED = False
 
     def __init__(self, token: str, *, timeout: float = 25.0, opener=None):
         token = self.validate_token(token)
