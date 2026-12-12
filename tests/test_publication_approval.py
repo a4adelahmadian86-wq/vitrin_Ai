@@ -54,7 +54,7 @@ def test_eitaayar_approval_is_blocked_without_current_channel_attestation(monkey
     assert warnings == ["اتصال کانال نیازمند بررسی است"]
 
 
-def test_final_owner_approval_starts_publication_once_for_attested_channel(monkeypatch):
+def test_eitaayar_approval_is_blocked_even_after_diagnostics_and_owner_attestation(monkeypatch):
     item = {
         "id": "approval-owner-approved",
         "status": "pending",
@@ -90,13 +90,37 @@ def test_final_owner_approval_starts_publication_once_for_attested_channel(monke
         lambda *args, **kwargs: warnings.append(args[0]),
     )
 
+    assert desktop.EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED is False
     app._popup_decide("approval-owner-approved", "approved", window)
 
-    assert decisions == [("approval-owner-approved", "approved")]
-    assert publications == ["approval-owner-approved"]
-    assert item["status"] == "approved"
-    assert window.destroyed is True
-    assert warnings == []
+    assert decisions == []
+    assert publications == []
+    assert item["status"] == "pending"
+    assert window.destroyed is False
+    assert warnings == ["انتشار ایتایار غیرفعال است"]
+
+
+def test_direct_eitaayar_publication_entry_point_returns_before_db_or_network(monkeypatch):
+    errors = []
+
+    class Store:
+        def list_approvals(self):
+            raise AssertionError("disabled publication must not inspect approvals")
+
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.store = Store()
+    app.root = object()
+    app._publishing_approvals = set()
+    monkeypatch.setattr(
+        desktop.messagebox, "showerror",
+        lambda *args, **kwargs: errors.append(args),
+    )
+
+    app._publish_approved_eitaayar("approval-direct-call")
+
+    assert app._publishing_approvals == set()
+    assert errors and errors[0][0] == "انتشار ایتایار غیرفعال است"
+    assert "هیچ درخواست ارسال به شبکه فرستاده نمی‌شود" in errors[0][1]
 
 
 def test_content_library_actions_stop_when_draft_save_fails():
