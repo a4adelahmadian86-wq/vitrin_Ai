@@ -1,0 +1,357 @@
+"""Owner-authorized, visible ChatGPT Web handoff through the controlled Firefox profile.
+
+This module never reads cookies, browser storage, passwords or hidden account data.
+It interacts only with the visible ChatGPT page in the owner's selected Firefox
+profile, submits the prepared mission prompt after the owner enables one-time
+consent in Vitrin, and returns only the new assistant response for that mission.
+"""
+
+from __future__ import annotations
+
+import os
+import time
+from pathlib import Path
+from typing import Callable
+from urllib.parse import urlsplit
+
+from .browser import AI_WEB_PROVIDERS, DEFAULT_AI_PROVIDER, FirefoxProfile
+from .eitaa import EitaaConnectionError, MarionetteClient
+
+
+class ChatGPTWebError(RuntimeError):
+    """A safe, user-facing error in the visible ChatGPT Web workflow."""
+
+
+class ChatGPTLoginRequired(ChatGPTWebError):
+    """The owner must sign in to ChatGPT in the visible Firefox window."""
+
+
+class ChatGPTPageUnsupported(ChatGPTWebError):
+    """The visible ChatGPT page does not expose a supported composer."""
+
+
+class ChatGPTResponseTimeout(ChatGPTWebError):
+    """ChatGPT did not finish the response within the bounded wait."""
+
+
+CHATGPT_STATE_SCRIPT = r"""
+return (() => {
+  const visible = el => {
+    if (!el) return false;
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return rect.width > 0 && rect.height > 0 &&
+      style.display !== 'none' && style.visibility !== 'hidden';
+  };
+  const selectors = [
+    '#prompt-textarea',
+    '[data-testid="prompt-textarea"]',
+    'textarea[placeholder*="Message"]',
+    'textarea[placeholder*="پیام"]',
+    '[contenteditable="true"][data-placeholder]',
+    '[contenteditable="true"][role="textbox"]'
+  ];
+  const composer = selectors.map(s => document.querySelector(s)).find(visible);
+  const authText = [...document.querySelectorAll('a,button')].filter(visible)
+    .map(el => (el.innerText || el.getAttribute('aria-label') || '').trim())
+    .join(' ');
+  const loginPath = /\/(auth|login|sign-in)(\/|$)/i.test(location.pathname);
+  const loginRequired = !composer && (
+    loginPath || !!document.querySelector('input[type="password"]') ||
+    /\b(log in|sign up|ورود|ثبت.?نام)\b/i.test(authText)
+  );
+  const assistants = [...document.querySelectorAll('[data-message-author-role="assistant"]')];
+  return {
+    url: location.href,
+    ready: document.readyState,
+    composer_found: !!composer,
+    login_required: !!loginRequired,
+    assistant_count: assistants.length
+  };
+})();
+"""
+
+FILL_PROMPT_SCRIPT = r"""
+return (() => {
+  const text = arguments[0];
+  if (typeof text !== 'string' || !text.trim()) return {ok: false, reason: 'empty'};
+  const visible = el => {
+    if (!el) return false;
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return rect.width > 0 && rect.height > 0 &&
+      style.display !== 'none' && style.visibility !== 'hidden';
+  };
+  const selectors = [
+    '#prompt-textarea',
+    '[data-testid="prompt-textarea"]',
+    'textarea[placeholder*="Message"]',
+    'textarea[placeholder*="پیام"]',
+    '[contenteditable="true"][data-placeholder]',
+    '[contenteditable="true"][role="textbox"]'
+  ];
+  const el = selectors.map(s => document.querySelector(s)).find(visible);
+  if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') {
+    return {ok: false, reason: 'composer-unavailable'};
+  }
+  el.focus();
+  if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
+    const proto = el.tagName === 'TEXTAREA'
+      ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+    if (!setter) return {ok: false, reason: 'value-setter-unavailable'};
+    setter.call(el, text);
+    el.dispatchEvent(new InputEvent('input', {
+      bubbles: true, inputType: 'insertText', data: text
+    }));
+    el.dispatchEvent(new Event('change', {bubbles: true}));
+    return {ok: el.value === text, length: el.value.length};
+  }
+  const selection = window.getSelection();
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  range.deleteContents();
+  range.collapse(true);
+  selection.removeAllRanges();
+  selection.addRange(range);
+  let inserted = false;
+  try { inserted = document.execCommand('insertText', false, text); } catch (_) {}
+  const current = el.innerText || el.textContent || '';
+  if (!inserted || current.trim() !== text.trim()) {
+    el.textContent = text;
+    el.dispatchEvent(new InputEvent('input', {
+      bubbles: true, inputType: 'insertText', data: text
+    }));
+  }
+  const finalText = el.innerText || el.textContent || '';
+  return {ok: finalText.trim() === text.trim(), length: finalText.length};
+})();
+"""
+
+SEND_PROMPT_SCRIPT = r"""
+return (() => {
+  const buttons = [...document.querySelectorAll('button')];
+  const send = buttons.find(button => {
+    if (button.disabled || button.getAttribute('aria-disabled') === 'true') return false;
+    const label = [
+      button.getAttribute('aria-label') || '',
+      button.getAttribute('data-testid') || '',
+      button.getAttribute('title') || ''
+    ].join(' ');
+    return /send-button|send prompt|send message|ارسال/i.test(label);
+  });
+  if (!send) return {sent: false, reason: 'send-button-not-found'};
+  send.click();
+  return {sent: true};
+})();
+"""
+
+RESPONSE_STATE_SCRIPT = r"""
+return (() => {
+  const baseline = Number(arguments[0] || 0);
+  const messages = [...document.querySelectorAll('[data-message-author-role="assistant"]')];
+  const fresh = messages.slice(Math.min(baseline, messages.length));
+  const text = fresh.map(el => (el.innerText || el.textContent || '').trim())
+    .filter(Boolean).join('\n\n').slice(0, 250000);
+  const stop = [...document.querySelectorAll('button')].some(button => {
+    const label = [
+      button.getAttribute('aria-label') || '',
+      button.getAttribute('data-testid') || '',
+      button.getAttribute('title') || ''
+    ].join(' ');
+    return /stop-button|stop generating|توقف/i.test(label) && !button.disabled;
+  });
+  return {count: messages.length, text, generating: stop};
+})();
+"""
+
+
+class ChatGPTWebAutomation:
+    """Control the visible ChatGPT page using the owner's persistent Firefox profile."""
+
+    def __init__(
+        self,
+        browser: FirefoxProfile,
+        *,
+        client_factory=None,
+        sleep: Callable[[float], None] = time.sleep,
+        monotonic: Callable[[], float] = time.monotonic,
+    ):
+        self.browser = browser
+        self.client_factory = client_factory or MarionetteClient
+        self.sleep = sleep
+        self.monotonic = monotonic
+        self.url = AI_WEB_PROVIDERS[DEFAULT_AI_PROVIDER]["url"]
+
+    @staticmethod
+    def _validate_origin(url: str) -> None:
+        parsed = urlsplit(url)
+        if (
+            parsed.scheme != "https"
+            or parsed.hostname not in {"chatgpt.com", "chat.openai.com"}
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.port not in {None, 443}
+        ):
+            raise ChatGPTWebError(
+                "صفحه فعال، دامنه رسمی ChatGPT نیست؛ برای جلوگیری از ارسال متن، عملیات متوقف شد."
+            )
+
+    def _connect(self, *, timeout: float = 30.0):
+        deadline = self.monotonic() + timeout
+        last_error = None
+        while self.monotonic() < deadline:
+            client = self.client_factory(timeout=2.0)
+            try:
+                client.connect()
+                client.start_session()
+                reported = client.profile_path
+                expected = getattr(self.browser, "profile_dir", None)
+                if not reported or expected is None:
+                    raise ChatGPTWebError(
+                        "هویت نمایه Firefox قابل تأیید نیست؛ ارسال متن مسدود شد."
+                    )
+                actual_path = os.path.normcase(str(Path(reported).resolve()))
+                expected_path = os.path.normcase(str(Path(expected).resolve()))
+                if actual_path != expected_path:
+                    raise ChatGPTWebError(
+                        "نشست Firefox متعلق به نمایه انتخاب‌شده ویترین نیست؛ ارسال متن مسدود شد."
+                    )
+                url = str(client.execute_script("return window.location.href;") or "")
+                self._validate_origin(url)
+                state = client.execute_script(CHATGPT_STATE_SCRIPT)
+                if isinstance(state, dict) and (
+                    state.get("composer_found") or state.get("login_required")
+                ):
+                    return client, state
+                last_error = ChatGPTPageUnsupported(
+                    "صفحه ChatGPT بارگذاری شد، اما کادر گفت‌وگوی پشتیبانی‌شده پیدا نشد."
+                )
+            except ChatGPTWebError:
+                client.end_session()
+                raise
+            except (EitaaConnectionError, OSError, ValueError, TypeError) as exc:
+                last_error = exc
+            client.end_session()
+            self.sleep(0.5)
+        raise ChatGPTWebError(
+            "اتصال کنترل‌شده به صفحه ChatGPT برقرار نشد. "
+            + (str(last_error) if last_error else "مهلت آماده‌سازی پایان یافت.")
+        ) from last_error
+
+    def inspect_session(self) -> dict:
+        if not self.browser.open(self.url):
+            raise ChatGPTWebError(
+                self.browser.last_error or "صفحه ChatGPT در Firefox باز نشد."
+            )
+        client, state = self._connect()
+        try:
+            if state.get("login_required"):
+                raise ChatGPTLoginRequired(
+                    "ورود به ChatGPT لازم است. در Firefox وارد حساب خودت شو و آزمون را دوباره اجرا کن."
+                )
+            if not state.get("composer_found"):
+                raise ChatGPTPageUnsupported(
+                    "کادر گفت‌وگوی ChatGPT پیدا نشد؛ ساختار صفحه ممکن است تغییر کرده باشد."
+                )
+            return {
+                "status": "ready",
+                "assistant_count": int(state.get("assistant_count") or 0),
+                "url": state.get("url", self.url),
+            }
+        finally:
+            client.end_session()
+
+    def run(
+        self,
+        prompt: str,
+        *,
+        cancel_event=None,
+        progress_callback: Callable[[str], None] | None = None,
+        timeout: float = 600.0,
+        poll_interval: float = 2.0,
+    ) -> str:
+        if not isinstance(prompt, str) or not prompt.strip():
+            raise ChatGPTWebError("متن مأموریت برای ارسال خالی است.")
+        if not self.browser.open(self.url):
+            raise ChatGPTWebError(
+                self.browser.last_error or "صفحه ChatGPT در Firefox باز نشد."
+            )
+        client, state = self._connect()
+        try:
+            if state.get("login_required"):
+                raise ChatGPTLoginRequired(
+                    "ورود به ChatGPT لازم است. در پنجره Firefox وارد حساب خودت شو؛ "
+                    "سپس در ویترین دوباره «شروع» را بزن."
+                )
+            if not state.get("composer_found"):
+                raise ChatGPTPageUnsupported(
+                    "کادر گفت‌وگوی ChatGPT پیدا نشد؛ هیچ متنی ارسال نشد."
+                )
+            baseline = int(state.get("assistant_count") or 0)
+            filled = client.execute_script(FILL_PROMPT_SCRIPT, [prompt])
+            if not isinstance(filled, dict) or filled.get("ok") is not True:
+                raise ChatGPTPageUnsupported(
+                    "ویترین نتوانست متن را با اطمینان در کادر ChatGPT قرار دهد؛ هیچ ارسالی انجام نشد."
+                )
+            sent = client.execute_script(SEND_PROMPT_SCRIPT)
+            if not isinstance(sent, dict) or sent.get("sent") is not True:
+                raise ChatGPTPageUnsupported(
+                    "دکمه ارسال ChatGPT پیدا نشد یا آماده نبود؛ متن ارسال نشد و در حافظه موقت باقی ماند."
+                )
+            if progress_callback:
+                progress_callback("پرامپت به ChatGPT ارسال شد؛ منتظر تکمیل پاسخ هستیم…")
+            return self._wait_for_response(
+                client,
+                baseline,
+                cancel_event=cancel_event,
+                progress_callback=progress_callback,
+                timeout=timeout,
+                poll_interval=poll_interval,
+            )
+        finally:
+            client.end_session()
+
+    def _wait_for_response(
+        self,
+        client,
+        baseline: int,
+        *,
+        cancel_event=None,
+        progress_callback=None,
+        timeout: float,
+        poll_interval: float,
+    ) -> str:
+        deadline = self.monotonic() + timeout
+        previous_text = ""
+        stable_polls = 0
+        last_progress = 0.0
+        while self.monotonic() < deadline:
+            if cancel_event is not None and cancel_event.is_set():
+                raise ChatGPTWebError("اجرای خودکار ChatGPT به درخواست مالک متوقف شد.")
+            try:
+                state = client.execute_script(RESPONSE_STATE_SCRIPT, [baseline])
+            except (EitaaConnectionError, OSError) as exc:
+                raise ChatGPTWebError(
+                    "ارتباط Firefox هنگام دریافت پاسخ قطع شد؛ وضعیت ارسال را در صفحه ChatGPT بررسی کن."
+                ) from exc
+            if not isinstance(state, dict):
+                raise ChatGPTWebError("پاسخ صفحه ChatGPT ساختار قابل‌خواندن ندارد.")
+            text = str(state.get("text") or "").strip()
+            generating = bool(state.get("generating"))
+            if int(state.get("count") or 0) > baseline and text:
+                if text == previous_text and not generating:
+                    stable_polls += 1
+                else:
+                    stable_polls = 0
+                previous_text = text
+                if stable_polls >= 2:
+                    return text
+            if progress_callback and self.monotonic() - last_progress >= 10.0:
+                progress_callback("ChatGPT هنوز در حال تولید پاسخ است؛ ویترین منتظر می‌ماند…")
+                last_progress = self.monotonic()
+            self.sleep(max(0.1, poll_interval))
+        raise ChatGPTResponseTimeout(
+            "مهلت دریافت پاسخ ChatGPT پایان یافت. مأموریت حذف نشده است؛ "
+            "اگر پاسخ در Firefox کامل شده، آن را در ویترین ثبت کن."
+        )

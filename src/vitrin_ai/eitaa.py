@@ -256,12 +256,15 @@ class MarionetteClient:
         _validate_public_page_url(str(current or ""))
 
 
-    def execute_script(self, script: str) -> Any:
+    def execute_script(self, script: str, args: list[Any] | None = None) -> Any:
+        """Execute a script in the current visible page with explicit WebDriver arguments."""
         if not self.session_id:
             raise EitaaConnectionError("نشست Firefox آغاز نشده است.")
+        if args is not None and not isinstance(args, list):
+            raise TypeError("آرگومان‌های اسکریپت باید فهرست باشند.")
         result = self.command(
             "WebDriver:ExecuteScript",
-            {"script": script, "args": [], "newSandbox": True},
+            {"script": script, "args": args or [], "newSandbox": True},
         )
         return result.get("value") if isinstance(result, dict) else result
 
