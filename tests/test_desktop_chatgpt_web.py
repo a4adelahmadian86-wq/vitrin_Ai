@@ -41,6 +41,20 @@ class QueuedRoot:
         self.callbacks = []
         self.callback_ready = threading.Event()
 
+    def clipboard_clear(self):
+        self.clipboard = ""
+
+    def clipboard_append(self, value):
+        self.clipboard = value
+
+    def update(self):
+        pass
+
+    def after(self, delay, callback):
+        self.callbacks.append(callback)
+        self.callback_ready.set()
+
+
 class FakeButton:
     def __init__(self):
         self.state = ""
@@ -77,21 +91,6 @@ def test_background_research_keeps_start_disabled_and_progress_visible():
     assert app.mission_progress.started is True
     assert app.start_button.state == "disabled"
     assert app.chatgpt_stop_button.state == "normal"
-
-
-
-    def clipboard_clear(self):
-        pass
-
-    def clipboard_append(self, value):
-        self.clipboard = value
-
-    def update(self):
-        pass
-
-    def after(self, delay, callback):
-        self.callbacks.append(callback)
-        self.callback_ready.set()
 
 
 def test_dispatch_uses_visible_chatgpt_automation_when_one_time_consent_is_saved():
