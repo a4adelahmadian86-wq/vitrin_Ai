@@ -22,6 +22,10 @@ from . import __version__
 from .workflow import WorkflowEngine, WorkflowError
 from .operations import BusinessOperations, OperationsError
 from .web_handoff import WebAIHandoff, WebAIHandoffError
+from .chatgpt_web import (
+    ChatGPTWebAutomation, ChatGPTLoginRequired, ChatGPTPageUnsupported,
+    ChatGPTResponseTimeout, ChatGPTWebError,
+)
 from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAPISecretStore, PRIMARY_MODEL, FAST_MODEL, EVALUATION_ONLY_MODELS
 from .missions import MissionManager, MissionError, MISSION_SCOPES, SUPPORTED_MISSION_SCOPES
 from .mission_executor import GroqMissionExecutor, MissionExecutionError
@@ -421,8 +425,14 @@ class VitrinApp:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.root.title(f"ویترین | دستیار تولید و مدیریت محتوای کانال — {__version__}")
-        self.root.geometry("1280x820")
-        self.root.minsize(1024, 700)
+        screen_width = self.root.winfo_screenwidth()
+        screen_height = self.root.winfo_screenheight()
+        window_width = min(1360, max(980, screen_width - 64))
+        window_height = min(900, max(640, screen_height - 72))
+        left = max(0, (screen_width - window_width) // 2)
+        top = max(0, (screen_height - window_height) // 2)
+        self.root.geometry(f"{window_width}x{window_height}+{left}+{top}")
+        self.root.minsize(min(980, window_width), min(640, window_height))
         self.root.configure(bg=BG)
         database_path = app_data_dir() / "data" / "vitrin.sqlite3"
         try:
@@ -485,6 +495,9 @@ class VitrinApp:
         self._eitaa_connecting = False
         self._eitaa_connect_generation = 0
         self._eitaa_connect_buttons = []
+        self._chatgpt_web_running = set()
+        self._chatgpt_cancel_events = {}
+        self._ai_connection_check_running = False
         self._closing = False
         self.ai_provider_id = self.store.get_setting("ai_web_provider", DEFAULT_AI_PROVIDER)
         # Migrate the previous application-selected defaults to ChatGPT Web.
@@ -544,8 +557,14 @@ class VitrinApp:
                         foreground=TEXT, arrowcolor=ACCENT)
         style.map("TCombobox", fieldbackground=[("readonly", PANEL)],
                   foreground=[("readonly", TEXT)])
-        style.configure("TCheckbutton", background=BG, foreground=TEXT)
-        style.map("TCheckbutton", background=[("active", BG)])
+        style.configure("TCheckbutton", background=BG, foreground=TEXT, padding=(5, 6))
+        style.map("TCheckbutton", background=[("active", BG)], foreground=[("disabled", MUTED)])
+        style.configure("TEntry", padding=(10, 8), fieldbackground=PANEL, foreground=TEXT,
+                        bordercolor=BORDER, lightcolor=BORDER, darkcolor=BORDER)
+        style.map("TEntry", fieldbackground=[("disabled", "#F1F4F8")],
+                  foreground=[("disabled", MUTED)])
+        style.configure("TProgressbar", troughcolor="#E7EDF5", background=ACCENT,
+                        bordercolor="#E7EDF5", lightcolor=ACCENT, darkcolor=ACCENT, thickness=8)
         style.configure("Scope.TCheckbutton", background=PANEL, foreground=TEXT,
                         font=("Segoe UI", 10), padding=(6, 5))
         style.map("Scope.TCheckbutton", background=[("active", PANEL)],
@@ -695,12 +714,22 @@ class VitrinApp:
 
         status = ttk.Frame(self.home, style="Panel.TFrame", padding=12)
         status.pack(fill="x", pady=(0, 12))
+        status_row = ttk.Frame(status, style="Panel.TFrame")
+        status_row.pack(fill="x")
         self.mission_status = ttk.Label(
-            status,
+            status_row,
             text="وضعیت: آماده مدیریت محتوای کانال؛ اتصال هوش مصنوعی باید جداگانه آزموده شود.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         )
-        self.mission_status.pack(anchor="e", fill="x")
+        self.mission_status.pack(side="right", fill="x", expand=True)
+        self.mission_progress = ttk.Progressbar(
+            status_row, mode="indeterminate", length=150, style="TProgressbar"
+        )
+        self.mission_progress.pack(side="left", padx=(10, 0))
+        self.chatgpt_stop_button = ttk.Button(
+            status_row, text="توقف", command=self.cancel_chatgpt_web_execution, state="disabled"
+        )
+        self.chatgpt_stop_button.pack(side="left", padx=(8, 0))
 
         deliveries = ttk.Frame(self.home, style="Panel.TFrame", padding=12)
         deliveries.pack(fill="both", expand=True)
