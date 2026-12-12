@@ -28,7 +28,7 @@ The only selectable mission scopes are `channel_management`, `channel_content`, 
 - The interface must never label a browser launch, profile selection, or HTTP landing-page probe as a successful authenticated integration.
 - No private messages, user-to-user replies, project execution, payments, or customer/order workflows are in the active product.
 
-**Status:** Current implementation boundary for v0.3.61. The remaining sections below are historical design context and are not active scope or runtime claims; the current roadmap and Eitaa boundary document take precedence. The active implementation binds no-send channel verification to the exact token fingerprint and settings generation, invalidates it after token/channel changes, and rechecks it immediately before immediate and scheduled sends. It resolves local schedule times using the operating system's target-date timezone rules, rejecting nonexistent or ambiguous daylight-saving times.
+**Status:** Historical design context for v0.3.61; not current runtime behavior. The remaining sections below are historical and are not active scope or runtime claims. As of v0.3.70, EitaaYar is diagnostic-only: owner attestation is disabled, all text/file publication is blocked before network I/O, and scheduled outbound delivery is disabled. See [the current Eitaa boundary document](EITAA_INBOX_IMPLEMENTATION.md) and [the roadmap](ROADMAP.md) for authoritative current behavior.
 
 ## 1. Product principle
 
