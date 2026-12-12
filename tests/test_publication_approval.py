@@ -551,40 +551,33 @@ def test_verified_media_preview_rejects_non_mapping_manifest(monkeypatch):
     assert "مشخصات رسانه تأییدشده معتبر نیست" in errors[0][1]
 
 
-def test_all_desktop_media_uploads_pass_the_approved_snapshot_hash():
+def test_desktop_has_no_reachable_eitaayar_send_call_sites():
     source = Path(desktop.__file__).read_text(encoding="utf-8")
     syntax = ast.parse(source)
     calls = [
         node for node in ast.walk(syntax)
         if isinstance(node, ast.Call)
         and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "send_file"
+        and node.func.attr in {"send_message", "send_file"}
     ]
-    assert len(calls) == 2
-
-    expected_hash = ast.parse('approved_assets[0]["sha256"]', mode="eval").body
-    for call in calls:
-        expected_kw = next(
-            (keyword for keyword in call.keywords if keyword.arg == "expected_sha256"),
-            None,
-        )
-        assert expected_kw is not None
-        assert ast.dump(expected_kw.value) == ast.dump(expected_hash)
+    assert calls == []
 
 
-
-def test_immediate_media_preflight_failures_are_reported_as_not_sent():
+def test_immediate_publication_handler_is_a_hard_stop():
     import inspect
 
     source = inspect.getsource(desktop.VitrinApp._publish_approved_eitaayar)
-    assert "except EitaaYarPreflightError as exc" in source
-    assert "eitaayar.message_send_failed_before_network" in source
-    assert "هیچ درخواست شبکه‌ای ارسال نشد" in source
+    assert "انتشار ایتایار غیرفعال است" in source
+    assert "showerror" in source
+    assert "Thread(" not in source
+    assert "send_message" not in source
+    assert "send_file" not in source
 
 
-
-def test_immediate_approval_rechecks_hypothetical_disclosure_before_send():
+def test_owner_approval_handler_rejects_eitaayar_before_state_transition():
     import inspect
 
-    source = inspect.getsource(desktop.VitrinApp._publish_approved_eitaayar)
-    assert "validate_content_disclosure(draft[\"id\"])" in source
+    source = inspect.getsource(desktop.VitrinApp._popup_decide)
+    guard = source.index("انتشار ایتایار غیرفعال است")
+    transition = source.index("self.store.decide_approval")
+    assert guard < transition
