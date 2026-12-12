@@ -3297,8 +3297,7 @@ class VitrinApp:
             detail = "توکن ایتایار ذخیره شده؛ نام کاربری عمومی کانال را ثبت کن."
         elif not self._eitaayar_verification_is_current(channel):
             detail = (
-                f"توکن و مقصد @{channel.lstrip('@')} ذخیره شده‌اند؛ ابتدا بررسی بدون ارسال getMe و صفحه عمومی را اجرا کن. "
-                "انتشار متن و فایل در این نسخه غیرفعال است."
+                f"توکن و مقصد @{channel.lstrip('@')} ذخیره شده‌اند؛ ابتدا بررسی بدون ارسال getMe و صفحه عمومی را اجرا کن."
             )
         elif not EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED:
             detail = (
@@ -3308,12 +3307,12 @@ class VitrinApp:
         elif not self._eitaayar_channel_attestation_is_current(channel):
             detail = (
                 f"بررسی getMe و صفحه عمومی @{channel.lstrip('@')} انجام شده است؛ "
-                "تأیید مالک برای مقصد ثبت نشده و انتشار نیز در این نسخه غیرفعال است."
+                "تأیید مالک درباره ثبت همین کانال در فهرست کانال‌های پنل ایتایار لازم است."
             )
         else:
             detail = (
                 f"بررسی getMe، صفحه عمومی و تأیید مالک برای @{channel.lstrip('@')} ثبت شده‌اند؛ "
-                "با این حال انتشار متن و فایل در این نسخه غیرفعال است."
+                "هر پست فقط پس از نمایش مقصد و تأیید نهایی مالک ارسال می‌شود."
             )
         label.configure(text=detail)
 
@@ -4544,8 +4543,8 @@ class VitrinApp:
                 and channel_preflight_ok
             )
             approval_note = (
-                "انتشار ایتایار در این نسخه موقتاً غیرفعال است؛ هیچ پیام یا فایلی ارسال نخواهد شد و این پنجره تأیید انتشار ثبت نمی‌کند. "
-                "بررسی getMe، صفحه عمومی و تأیید مالک فقط اطلاعات تشخیصی‌اند و مجوز ارسال ایجاد نمی‌کنند. "
+                "مقصد دقیق در این پنجره نمایش داده شده است. پاسخ getMe و صفحه عمومی به‌تنهایی نوع مقصد را ثابت نمی‌کنند؛ "
+                "مالک باید ثبت همین کانال عمومی در بخش «کانال‌ها»ی پنل ایتایار را تأیید کرده باشد. "
             )
             if len(publication_drafts) == 1 and publication_drafts[0].get("claim_review_required") == 1:
                 approval_note += "کنترل ساختاری شواهد و خودبازبینی مدل انجام شده، اما خودبازبینی مستقل نیست. "
@@ -4589,8 +4588,6 @@ class VitrinApp:
             text=(
                 "تأیید و انتشار نهایی"
                 if approval_ready else
-                "انتشار ایتایار در این نسخه غیرفعال است"
-                if not EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED else
                 "تأیید انتشار (نیازمند بررسی)"
             ),
             style="Accent.TButton",
@@ -4602,8 +4599,6 @@ class VitrinApp:
             ttk.Label(
                 controls,
                 text=(
-                    "انتشار در این نسخه غیرفعال است؛ هیچ پیام یا فایلی ارسال نمی‌شود."
-                    if not EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED else
                     "ابتدا اتصال و تأیید مقصد کانال را در تنظیمات تکمیل کن."
                 ),
                 style="Muted.TLabel", wraplength=480, justify="right",
@@ -4630,7 +4625,7 @@ class VitrinApp:
             if not EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED:
                 messagebox.showwarning(
                     "انتشار ایتایار غیرفعال است",
-                    "در این نسخه هیچ پیام یا فایلی ارسال نمی‌شود و هیچ تأیید انتشار ثبت نشد.",
+                    "برای ارسال، ابتدا بررسی اتصال و تأیید مالک برای همین مقصد را تکمیل کن.",
                     parent=window,
                 )
                 return
