@@ -1530,7 +1530,25 @@ class VitrinApp:
                             return False
                     self._start_chatgpt_web_execution(mission_id, prompt)
                     return True
-        if not self.open_browser(AI_WEB_PROVIDERS[self.ai_provider_id]["url"]):
+        if not self.open_browser(AI_WEB_PROVIDERS[self.ai_provider_id]["url"], notify=False):
+            try:
+                self.root.clipboard_clear()
+                self.root.clipboard_append(prompt)
+            except tk.TclError as exc:
+                messagebox.showerror(
+                    "Firefox و کپی پرامپت ناموفق بودند",
+                    f"{self.browser.last_error or 'صفحه رسمی ChatGPT باز نشد.'}\\n\\nکپی پرامپت نیز ناموفق بود: {exc}",
+                    parent=self.root,
+                )
+                return False
+            fallback_message = (
+                f"{self.browser.last_error or 'Firefox نتوانست صفحه را باز کند.'}\\n\\n"
+                "پرامپت مأموریت در حافظه موقت کپی شد. Firefox را باز کن، به chatgpt.com برو، "
+                "و فقط اگر همین پیام قبلاً ثبت نشده است Ctrl+V و ارسال را انجام بده. "
+                "پس از پاسخ کامل، آن را در ویترین ثبت کن."
+            )
+            self.mission_status.configure(text="Firefox باز نشد؛ پرامپت مأموریت کپی شد و مسیر دستی آماده است.")
+            messagebox.showwarning("مسیر دستی ChatGPT آماده است", fallback_message, parent=self.root)
             return False
         try:
             self.root.clipboard_clear()
@@ -5254,9 +5272,11 @@ class VitrinApp:
         self.store.add_task(title, details)
         self.refresh()
 
-    def open_browser(self, url: str) -> bool:
+    def open_browser(self, url: str, *, notify: bool = True) -> bool:
         if self.browser.open(url):
             return True
+        if not notify:
+            return False
         if "ثبت نشده است" in self.browser.last_error:
             if messagebox.askyesno(
                 "نمایه Firefox آماده نیست",
