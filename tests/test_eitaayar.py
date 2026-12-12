@@ -113,20 +113,35 @@ def test_token_and_chat_id_validation():
         EitaaYarClient.validate_chat_id("123456789")
 
 
-def test_public_send_methods_fail_closed_without_any_undocumented_api_probe(tmp_path):
+def test_public_send_methods_run_get_chat_before_outbound_requests(tmp_path):
     token = "bot123456:abcdefghijklmnop"
-    opener = FakeOpener(response({"ok": True, "result": {
-        "id": -100, "username": "my_channel", "type": "channel"
-    }}, "getChat"))
-    client = EitaaYarClient(token, opener=opener)
-    with pytest.raises(EitaaYarPreflightError, match="PDF رسمی.*متد بدون ارسال"):
-        client.send_message("my_channel", "نباید ارسال شود")
+    message_opener = SequenceOpener([
+        response({"ok": True, "result": {"id": -100, "username": "my_channel", "type": "channel"}}, "getChat", token),
+        response({"ok": True, "result": {
+            "message_id": 88,
+            "chat": {"id": -100, "username": "my_channel", "type": "channel"},
+            "text": "سلام کانال",
+        }}, "sendMessage", token),
+    ])
+    sent = EitaaYarClient(token, opener=message_opener).send_message("my_channel", "سلام کانال")
+    assert sent.message_id == 88
+    assert sent.chat_type == "public"
+    assert [r.full_url.rsplit("/", 1)[-1] for r in message_opener.requests] == ["getChat", "sendMessage"]
+
     source = tmp_path / "cover.png"
     source.write_bytes(_png_bytes())
-    with pytest.raises(EitaaYarPreflightError, match="PDF رسمی.*متد بدون ارسال"):
-        client.send_file("my_channel", source)
-    assert opener.request is None
-    assert opener.calls == 0
+    file_opener = SequenceOpener([
+        response({"ok": True, "result": {"id": -100, "username": "my_channel", "type": "channel"}}, "getChat", token),
+        response({"ok": True, "result": {
+            "message_id": 91,
+            "chat": {"id": -100, "username": "my_channel", "type": "channel"},
+            "caption": "کپشن",
+        }}, "sendFile", token),
+    ])
+    sent_file = EitaaYarClient(token, opener=file_opener).send_file("my_channel", source, caption="کپشن")
+    assert sent_file.message_id == 91
+    assert sent_file.chat_type == "public"
+    assert [r.full_url.rsplit("/", 1)[-1] for r in file_opener.requests] == ["getChat", "sendFile"]
 
 
 def test_get_me_uses_documented_endpoint_and_parses_bot():
