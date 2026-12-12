@@ -89,12 +89,64 @@ def test_dispatch_keeps_manual_handoff_when_auto_consent_is_disabled(monkeypatch
     app.ai_provider_id = "chatgpt"
     app.open_browser = lambda url: True
     messages = []
+    monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *args, **kwargs: False)
     monkeypatch.setattr(desktop.messagebox, "showinfo", lambda *args, **kwargs: messages.append(args))
 
     assert app._dispatch_mission("mission-2") is True
     assert app.root.clipboard == prompt
     assert messages and "پرامپت آماده است" in messages[0][0]
 
+
+
+
+def test_first_start_requests_explicit_consent_then_uses_visible_chatgpt_automation(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    prompt = "prepared channel mission prompt"
+    started = []
+    saved = []
+    app._chatgpt_web_running = set()
+    app.missions = SimpleNamespace(get=lambda mission_id: {
+        "id": mission_id, "scope": "channel_content", "status": "waiting_for_executor"
+    })
+    app.web_handoff = SimpleNamespace(prepare=lambda mission_id, provider: prompt)
+    app.root = QueuedRoot()
+    app.mission_tree = SimpleNamespace(exists=lambda mission_id: False)
+    app._chatgpt_web_auto_send_enabled = lambda: False
+    app.ai_provider_id = "chatgpt"
+    app.store = SimpleNamespace(set_setting=lambda key, value: saved.append((key, value)))
+    app.chatgpt_web_auto_send_var = FakeVar(False)
+    app.chatgpt_web_consent_status = FakeLabel()
+    app._start_chatgpt_web_execution = lambda mission_id, value: started.append((mission_id, value))
+    monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *args, **kwargs: True)
+
+    assert app._dispatch_mission("mission-first-run") is True
+
+    assert saved == [("chatgpt_web_auto_send", "1")]
+    assert app.chatgpt_web_auto_send_var.get() is True
+    assert "فعال است" in app.chatgpt_web_consent_status.text
+    assert started == [("mission-first-run", prompt)]
+    assert not hasattr(app.root, "clipboard")
+
+
+def test_declining_first_start_consent_keeps_the_manual_handoff(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    prompt = "manual mission prompt"
+    app._chatgpt_web_running = set()
+    app.missions = SimpleNamespace(get=lambda mission_id: {
+        "id": mission_id, "scope": "channel_content", "status": "waiting_for_executor"
+    })
+    app.web_handoff = SimpleNamespace(prepare=lambda mission_id, provider: prompt)
+    app.root = QueuedRoot()
+    app.mission_tree = SimpleNamespace(exists=lambda mission_id: False)
+    app._chatgpt_web_auto_send_enabled = lambda: False
+    app.ai_provider_id = "chatgpt"
+    app.store = SimpleNamespace(set_setting=lambda *args: (_ for _ in ()).throw(AssertionError("consent must not persist")))
+    app.open_browser = lambda url: True
+    monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *args, **kwargs: False)
+    monkeypatch.setattr(desktop.messagebox, "showinfo", lambda *args, **kwargs: None)
+
+    assert app._dispatch_mission("mission-declined") is True
+    assert app.root.clipboard == prompt
 
 def test_auto_send_consent_is_saved_only_after_explicit_confirmation(monkeypatch):
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
