@@ -4524,23 +4524,34 @@ class VitrinApp:
                     style="Muted.TLabel", wraplength=700, justify="right",
                 ).pack(anchor="e", fill="x", pady=6)
             channel = str(item["destination"]).split(":", 1)[1]
-            channel_preflight_ok = self._eitaayar_verification_is_current(channel)
+            channel_preflight_ok = False
+            channel_preflight_reason = ""
+            try:
+                self._require_verified_eitaayar_channel(channel)
+                channel_preflight_ok = True
+            except EitaaYarError as exc:
+                channel_preflight_reason = str(exc)
+            approval_ready = len(publication_drafts) == 1 and channel_preflight_ok
             approval_note = (
-                "این بررسی فقط هویت بات و وجود صفحه عمومی را نشان می‌دهد و نوع مقصد API را پیش از ارسال ثابت نمی‌کند. "
-                "انتشار ایتایار در این نسخه غیرفعال است؛ تأیید این پنجره هیچ پیام یا فایلی ارسال نخواهد کرد. "
+                "مقصد دقیق در این پنجره نمایش داده شده است. پاسخ getMe و صفحه عمومی به‌تنهایی نوع مقصد را ثابت نمی‌کنند؛ "
+                "مالک باید ثبت همین کانال عمومی در بخش «کانال‌ها»ی پنل ایتایار را تأیید کرده باشد. "
             )
             if len(publication_drafts) == 1 and publication_drafts[0].get("claim_review_required") == 1:
                 approval_note += "کنترل ساختاری شواهد و خودبازبینی مدل انجام شده، اما خودبازبینی مستقل نیست. "
             elif len(publication_drafts) == 1:
                 approval_note += "چک‌لیست دستی QA این پیش‌نویس تکمیل شده است. "
             approval_note += (
-                "مسئولیت بررسی نهایی ادعاها، حقوق استفاده از رسانه و رضایت اشخاص با مالک است. "
-                "توکن، نسل تنظیمات، هش متن و رسانه درست پیش از ارسال دوباره بررسی می‌شوند؛ زمان‌بندی خودکار غیرفعال است."
+                "با تأیید این پنجره، همین متن و پیوست‌های نمایش‌داده‌شده فقط یک‌بار به همین کانال ارسال می‌شود. "
+                "نتیجه مبهم خودکار تکرار نمی‌شود؛ زمان‌بندی خودکار در این نسخه غیرفعال است."
             )
-            if len(publication_drafts) != 1:
+            if not approval_ready:
                 approval_note += (
-                    " پیش‌نویس یکتای منطبق با متن و رسانه پیدا نشد؛ "
-                    "تا رفع ابهام دکمه تأیید غیرفعال خواهد بود."
+                    " انتشار هنوز آماده نیست: "
+                    + (
+                        channel_preflight_reason
+                        if channel_preflight_reason else
+                        "پیش‌نویس یکتای منطبق با متن و رسانه پیدا نشد."
+                    )
                 )
             if item.get("attachments"):
                 approval_note += (
@@ -4558,15 +4569,17 @@ class VitrinApp:
         controls = ttk.Frame(body)
         controls.pack(fill="x", pady=(12, 0))
         approve_button = ttk.Button(
-            controls, text="تأیید انتشار (غیرفعال)", style="Accent.TButton",
+            controls,
+            text="تأیید و انتشار نهایی" if approval_ready else "تأیید انتشار (نیازمند بررسی)",
+            style="Accent.TButton",
             command=lambda: self._popup_decide(item["id"], "approved", window),
-            state="disabled",
+            state="normal" if approval_ready else "disabled",
         )
         approve_button.pack(side="right", padx=4)
-        if str(item["destination"]).startswith("eitaayar:"):
+        if str(item["destination"]).startswith("eitaayar:") and not approval_ready:
             ttk.Label(
                 controls,
-                text="انتشار ایتایار تا ارائه روش مستند و بدون ارسال برای اثبات نوع کانال عمومی غیرفعال است.",
+                text="ابتدا اتصال و تأیید مقصد کانال را در تنظیمات تکمیل کن.",
                 style="Muted.TLabel", wraplength=480, justify="right",
             ).pack(side="right", padx=8)
         ttk.Button(controls, text="رد درخواست",
