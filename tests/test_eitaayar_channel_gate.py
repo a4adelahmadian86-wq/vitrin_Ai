@@ -190,6 +190,24 @@ def test_scheduled_publication_requires_matching_no_send_channel_verification(
 
 
 
+def test_invalid_saved_channel_does_not_crash_verification_status():
+    settings = {
+        "eitaayar_channel_id": " my_channel ",
+        "eitaayar_verified_channel": "my_channel",
+        "eitaayar_verification_revision": "1",
+        "eitaayar_verified_revision": "1",
+        "eitaayar_verified_token_sha256": hashlib.sha256(b"local-token").hexdigest(),
+    }
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.store = SimpleNamespace(get_setting=lambda key, default="": settings.get(key, default))
+    app.eitaayar_token_store = SimpleNamespace(
+        path=SimpleNamespace(is_file=lambda: True),
+        load=lambda: "local-token",
+    )
+
+    assert app._eitaayar_verification_is_current(" my_channel ") is False
+
+
 def test_verified_channel_is_invalidated_if_saved_token_changes():
     import hashlib
     from vitrin_ai.eitaayar import EitaaYarError

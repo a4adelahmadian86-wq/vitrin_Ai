@@ -2792,7 +2792,10 @@ class VitrinApp:
         return revision
 
     def _eitaayar_verification_is_current(self, channel: str) -> bool:
-        normalized = EitaaYarClient.validate_chat_id(channel)
+        try:
+            normalized = EitaaYarClient.validate_chat_id(channel)
+        except EitaaYarError:
+            return False
         if self.store.get_setting("eitaayar_verified_channel", "") != normalized:
             return False
         revision = str(self._eitaayar_verification_revision())
