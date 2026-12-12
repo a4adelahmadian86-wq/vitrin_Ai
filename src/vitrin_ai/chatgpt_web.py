@@ -56,8 +56,9 @@ return (() => {
     .map(el => (el.innerText || el.getAttribute('aria-label') || '').trim())
     .join(' ');
   const loginPath = /\/(auth|login|sign-in)(\/|$)/i.test(location.pathname);
+  const loginHost = location.hostname === 'auth.openai.com';
   const loginRequired = !composer && (
-    loginPath || !!document.querySelector('input[type="password"]') ||
+    loginHost || loginPath || !!document.querySelector('input[type="password"]') ||
     /(log in|sign up|ورود|ثبت.?نام)/i.test(authText)
   );
   const assistants = [...document.querySelectorAll('[data-message-author-role="assistant"]')];
