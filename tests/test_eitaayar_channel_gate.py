@@ -161,22 +161,22 @@ def test_saving_eitaayar_settings_invalidates_previous_channel_verification():
 
 
 @pytest.mark.parametrize(
-    ("token_saved", "configured", "verified", "requested"),
+    ("token_saved", "configured", "verified", "requested", "attested"),
     [
-        (True, "my_channel", "my_channel", "@my_channel"),
-        (True, "my_channel", "", "@my_channel"),
-        (True, "other_channel", "my_channel", "@my_channel"),
-        (True, "my_channel ", "my_channel", "@my_channel"),
-        (True, "my_channel", "my_channel ", "@my_channel"),
-        (False, "my_channel", "my_channel", "@my_channel"),
+        (True, "my_channel", "my_channel", "@my_channel", True),
+        (True, "my_channel", "my_channel", "@my_channel", False),
+        (True, "my_channel", "", "@my_channel", True),
+        (True, "other_channel", "my_channel", "@my_channel", True),
+        (True, "my_channel ", "my_channel", "@my_channel", True),
+        (True, "my_channel", "my_channel ", "@my_channel", True),
+        (False, "my_channel", "my_channel", "@my_channel", True),
     ],
 )
-def test_no_send_connection_check_never_authorizes_publication(
-    token_saved, configured, verified, requested
+def test_publication_requires_matching_diagnostic_and_owner_channel_attestation(
+    token_saved, configured, verified, requested, attested
 ):
     from vitrin_ai.eitaayar import EitaaYarError
 
-    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     settings = {
         "eitaayar_channel_id": configured,
         "eitaayar_diagnostic_channel": verified,
@@ -184,7 +184,12 @@ def test_no_send_connection_check_never_authorizes_publication(
         "eitaayar_diagnostic_revision": "1" if verified == "my_channel" else "",
         "eitaayar_diagnostic_token_sha256": hashlib.sha256(b"local-token").hexdigest()
         if verified == "my_channel" else "",
+        "eitaayar_attested_channel": "my_channel" if attested else "",
+        "eitaayar_attested_revision": "1" if attested else "",
+        "eitaayar_attested_token_sha256": hashlib.sha256(b"local-token").hexdigest()
+        if attested else "",
     }
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app.store = SimpleNamespace(
         get_setting=lambda key, default="": settings.get(key, default)
     )
@@ -193,8 +198,11 @@ def test_no_send_connection_check_never_authorizes_publication(
         load=lambda: "local-token",
     )
 
-    with pytest.raises(EitaaYarError, match="انتشار ایتایار در این نسخه غیرفعال است"):
-        app._require_verified_eitaayar_channel(requested)
+    if token_saved and configured == "my_channel" and verified == "my_channel" and attested:
+        assert app._require_verified_eitaayar_channel(requested) == "my_channel"
+    else:
+        with pytest.raises(EitaaYarError):
+            app._require_verified_eitaayar_channel(requested)
 
 
 def test_invalid_saved_channel_does_not_crash_verification_status():
@@ -233,7 +241,7 @@ def test_verified_channel_is_invalidated_if_saved_token_changes():
         path=SimpleNamespace(is_file=lambda: True),
         load=lambda: token["value"],
     )
-    with pytest.raises(EitaaYarError, match="انتشار ایتایار در این نسخه غیرفعال است"):
+    with pytest.raises(EitaaYarError, match="بررسی بدون ارسال"):
         app._require_verified_eitaayar_channel("@my_channel")
 
 
