@@ -4492,6 +4492,7 @@ class VitrinApp:
                 ),
             ).pack(anchor="e", pady=3)
         publication_drafts = []
+        approval_ready = True
         if str(item["destination"]).startswith("eitaayar:"):
             approved_hashes = sorted(
                 str(asset.get("sha256") or "") for asset in attachments
