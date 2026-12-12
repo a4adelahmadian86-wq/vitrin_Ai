@@ -464,6 +464,11 @@ class VitrinApp:
                 f"پایگاه داده از نسخه انتخاب‌شده بازیابی شد.\nنسخه خراب حفظ‌شده: {preserved.name}",
                 parent=self.root,
             )
+        # Remove stale publication-authorization markers left by older previews.
+        # This build uses separate diagnostic-only markers and never authorizes sends.
+        self.store.set_setting("eitaayar_verified_channel", "")
+        self.store.set_setting("eitaayar_verified_revision", "")
+        self.store.set_setting("eitaayar_verified_token_sha256", "")
         self.backup_scheduler = BackupScheduler(self.store, app_data_dir() / "backups")
         self._backup_error_shown = False
         self.workflow = WorkflowEngine(self.store)
@@ -3016,6 +3021,9 @@ class VitrinApp:
         self.store.set_setting("eitaayar_verified_channel", "")
         self.store.set_setting("eitaayar_verified_revision", "")
         self.store.set_setting("eitaayar_verified_token_sha256", "")
+        self.store.set_setting("eitaayar_diagnostic_channel", "")
+        self.store.set_setting("eitaayar_diagnostic_revision", "")
+        self.store.set_setting("eitaayar_diagnostic_token_sha256", "")
         return revision
 
     def _eitaayar_verification_is_current(self, channel: str) -> bool:
@@ -3031,10 +3039,10 @@ class VitrinApp:
             return False
         if configured != normalized:
             return False
-        if self.store.get_setting("eitaayar_verified_channel", "") != normalized:
+        if self.store.get_setting("eitaayar_diagnostic_channel", "") != normalized:
             return False
         revision = str(self._eitaayar_verification_revision())
-        if self.store.get_setting("eitaayar_verified_revision", "").strip() != revision:
+        if self.store.get_setting("eitaayar_diagnostic_revision", "").strip() != revision:
             return False
         token_store = getattr(self, "eitaayar_token_store", None)
         token_path = getattr(token_store, "path", None)
@@ -3045,7 +3053,7 @@ class VitrinApp:
         except (EitaaYarError, OSError):
             return False
         fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()
-        return fingerprint == self.store.get_setting("eitaayar_verified_token_sha256", "").strip()
+        return fingerprint == self.store.get_setting("eitaayar_diagnostic_token_sha256", "").strip()
 
     def _require_verified_eitaayar_channel(self, channel: str) -> str:
         """No-send identity checks are diagnostic only and never authorize outbound delivery."""
@@ -4798,12 +4806,19 @@ class VitrinApp:
                         detail if not verified else
                         "توکن یا مقصد هنگام آزمون تغییر کرده است؛ نتیجه قدیمی نادیده گرفته شد."
                     )
-                self.store.set_setting("eitaayar_verified_channel", channel if verified_now else "")
+                # Diagnostic markers are deliberately separate from the legacy
+                # publication-authorization keys. A getMe + public-page check
+                # must never leave a marker that an older build could interpret
+                # as permission to send.
+                self.store.set_setting("eitaayar_verified_channel", "")
+                self.store.set_setting("eitaayar_verified_revision", "")
+                self.store.set_setting("eitaayar_verified_token_sha256", "")
+                self.store.set_setting("eitaayar_diagnostic_channel", channel if verified_now else "")
                 self.store.set_setting(
-                    "eitaayar_verified_revision", str(verification_revision) if verified_now else ""
+                    "eitaayar_diagnostic_revision", str(verification_revision) if verified_now else ""
                 )
                 self.store.set_setting(
-                    "eitaayar_verified_token_sha256", token_fingerprint if verified_now else ""
+                    "eitaayar_diagnostic_token_sha256", token_fingerprint if verified_now else ""
                 )
                 self.eitaayar_status.configure(text=detail_now)
                 self._refresh_eitaayar_channel_status()
