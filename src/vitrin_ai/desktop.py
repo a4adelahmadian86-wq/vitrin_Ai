@@ -2560,10 +2560,12 @@ class VitrinApp:
             except tk.TclError as exc:
                 messagebox.showerror("کپی متن پست", str(exc), parent=window)
                 return
-            media_count = (
-                len(self.operations.list_content_assets(selected_id["value"]))
-                if selected_id["value"] else 0
-            )
+            media_count = 0
+            if selected_id["value"]:
+                try:
+                    media_count = len(self.operations.list_content_assets(selected_id["value"]))
+                except (OperationsError, OSError) as exc:
+                    messagebox.showwarning("بررسی پیوست‌ها", str(exc), parent=window)
             note = (
                 "متن پیش‌نویس در حافظه موقت کپی شد. انتشار مستقیم ایتایار در این نسخه غیرفعال است؛ "
                 "برای انتشار دستی، متن را در صفحه کانال ایتا جای‌گذاری کن."
