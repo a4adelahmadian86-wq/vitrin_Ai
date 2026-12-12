@@ -259,9 +259,6 @@ def test_stale_no_send_result_cannot_restore_verification_after_settings_save(mo
         def get_me(self):
             return SimpleNamespace(username="vitrin_bot", bot_id=10)
 
-        def get_chat(self, username):
-            return SimpleNamespace(username=username, chat_type="public")
-
     class FakeReader:
         def fetch(self, username, *, max_pages):
             return SimpleNamespace(username=username, posts=[object()])
