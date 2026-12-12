@@ -44,8 +44,9 @@ class FakeThread:
 def make_app():
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app.root = FakeRoot()
+    app._browser_open_calls = []
     app.browser = SimpleNamespace(
-        open_eitaa_automation=lambda: True,
+        open_eitaa_automation=lambda: app._browser_open_calls.append("open") or True,
         last_error="",
     )
     app.home_channel_connection_status = FakeLabel()
@@ -117,7 +118,7 @@ def test_connection_worker_opens_controlled_browser_verifies_and_restores_contro
     assert ("session",) in calls
     assert ("inspect",) in calls
     assert ("end",) in calls
-    assert app.browser.open_eitaa_automation() is True
+    assert app._browser_open_calls == ["open"]
     assert app._eitaa_connecting is False
     assert all(button.state == "normal" for button in app._eitaa_connect_buttons)
     assert "ویترین خلاق" in app.eitaa_connection_status.text
