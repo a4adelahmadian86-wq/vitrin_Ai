@@ -75,7 +75,7 @@ def test_start_eitaa_automation_runs_connection_work_off_the_ui_thread(monkeypat
 
     assert FakeThread.instances[0].started is True
     assert FakeThread.instances[0].name == "Vitrin-Eitaa-Connection"
-    assert app.browser.open_eitaa_automation is not None
+    assert app._browser_open_calls == []
     assert app._eitaa_connecting is True
     assert all(button.state == "disabled" for button in app._eitaa_connect_buttons)
     assert "در حال آماده‌سازی" in app.home_channel_connection_status.text
