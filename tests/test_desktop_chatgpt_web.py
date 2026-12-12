@@ -162,7 +162,7 @@ def test_first_run_consent_is_requested_before_firefox_research_starts(monkeypat
     app._chatgpt_first_run_consent_decisions = {}
 
     class DeferredThread:
-        def __init__(self, *, target, name, daemon):
+        def __init__(self, *, target, name=None, daemon):
             self.target = target
             self.name = name
             self.daemon = daemon

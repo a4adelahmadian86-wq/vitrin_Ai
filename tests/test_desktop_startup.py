@@ -32,7 +32,7 @@ def test_desktop_constructs_and_refreshes_before_showing_window(tmp_path, monkey
         assert app.scope_combo.winfo_exists()
         assert app.scope_choice.get() == desktop.MISSION_SCOPES["channel_management"]
         assert app.settings_notebook.winfo_exists()
-        assert app.settings_notebook.index("end") == 2
+        assert app.settings_notebook.index("end") == 3
         app.show_eitaayar_settings()
         assert app.settings_notebook.index(app.settings_notebook.select()) == 1
         app.show_ai_settings()
