@@ -320,7 +320,7 @@ def test_chatgpt_response_is_imported_on_the_ui_owner_thread(monkeypatch):
 
 
 
-def test_chatgpt_dom_failure_copies_exact_prompt_for_manual_fallback(monkeypatch):
+def test_known_pre_submit_failure_releases_attempt_and_copies_exact_prompt(monkeypatch):
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app.root = QueuedRoot()
     app.browser = object()
@@ -333,10 +333,14 @@ def test_chatgpt_dom_failure_copies_exact_prompt_for_manual_fallback(monkeypatch
     app.refresh = lambda: None
     prompt = "the exact prepared prompt must remain available"
     notices = []
+    released = []
 
     def fail_run(*args, **kwargs):
-        raise desktop.ChatGPTPageUnsupported("ChatGPT composer selector changed")
+        raise desktop.ChatGPTSubmissionNotAttempted("ChatGPT composer selector changed before send")
 
+    app.missions = SimpleNamespace(
+        release_chatgpt_submission_attempt=lambda mission_id: released.append(mission_id) or True
+    )
     monkeypatch.setattr(
         desktop, "ChatGPTWebAutomation",
         lambda browser: SimpleNamespace(run=fail_run),
@@ -352,10 +356,54 @@ def test_chatgpt_dom_failure_copies_exact_prompt_for_manual_fallback(monkeypatch
     callback = app.root.callbacks.pop(0)
     callback()
 
+    assert released == ["mission-dom-failure"]
     assert app.root.clipboard == prompt
     assert notices
-    assert "پرامپت همین مأموریت در حافظه موقت کپی شد" in notices[0][0][1]
+    assert "هیچ متنی به ChatGPT ارسال نشده است" in notices[0][0][1]
+    assert "دوباره با «شروع» اجرا کنی" in notices[0][0][1]
     assert app._chatgpt_web_running == set()
+
+
+def test_ambiguous_chatgpt_submission_keeps_one_shot_marker(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.root = QueuedRoot()
+    app.browser = object()
+    app._chatgpt_web_running = set()
+    app._chatgpt_cancel_events = {}
+    app._closing = False
+    app._set_chatgpt_busy = lambda busy: None
+    app.mission_status = FakeLabel()
+    app.refresh_missions = lambda: None
+    app.refresh = lambda: None
+    prompt = "the exact prepared prompt must remain available"
+    notices = []
+    released = []
+
+    def fail_run(*args, **kwargs):
+        raise desktop.ChatGPTPageUnsupported("Prompt was clicked but exact message confirmation timed out")
+
+    app.missions = SimpleNamespace(
+        release_chatgpt_submission_attempt=lambda mission_id: released.append(mission_id) or True
+    )
+    monkeypatch.setattr(
+        desktop, "ChatGPTWebAutomation",
+        lambda browser: SimpleNamespace(run=fail_run),
+    )
+    monkeypatch.setattr(
+        desktop.messagebox, "showwarning",
+        lambda *args, **kwargs: notices.append((args, kwargs)),
+    )
+
+    app._start_chatgpt_web_execution("mission-ambiguous", prompt)
+
+    assert app.root.callback_ready.wait(timeout=5)
+    callback = app.root.callbacks.pop(0)
+    callback()
+
+    assert released == []
+    assert notices
+    assert "پیش از هر ارسال مجدد، گفت‌وگوی ChatGPT را بررسی کن" in notices[0][0][1]
+    assert app.root.clipboard == prompt
 
 
 def test_start_resumes_existing_web_mission_when_auto_consent_is_enabled():
