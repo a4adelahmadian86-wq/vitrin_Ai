@@ -140,7 +140,7 @@ def test_verified_owner_approved_publication_is_blocked_before_worker_or_network
     assert app._publishing_approvals == set()
 
 
-def test_scheduled_publication_is_blocked_until_public_channel_is_verified():
+def test_scheduled_publication_is_disabled_even_after_diagnostic_verification():
     failures = []
 
     class Store:
@@ -204,7 +204,7 @@ def test_scheduled_publication_is_blocked_until_public_channel_is_verified():
     assert len(failures) == 1
     assert failures[0][0] == "schedule-unverified"
     assert failures[0][2] is False
-    assert "انتشار زمان‌بندی‌شده متوقف شد" in failures[0][1]
+    assert "انتشار زمان‌بندی‌شده در این نسخه غیرفعال است" in failures[0][1]
 
 
 def test_scheduled_publication_is_marked_failed_before_any_worker_or_network(monkeypatch):
