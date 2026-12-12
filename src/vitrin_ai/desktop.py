@@ -1077,6 +1077,210 @@ class VitrinApp:
         ttk.Button(window, text="ساخت نسخه اصلاحی و اجرا", command=submit,
                    style="Accent.TButton").pack(pady=14)
 
+
+    def _chatgpt_web_auto_send_enabled(self) -> bool:
+        return self.store.get_setting("chatgpt_web_auto_send", "0") == "1"
+
+    def _save_chatgpt_web_auto_send_consent(self):
+        enabled = bool(self.chatgpt_web_auto_send_var.get())
+        if enabled:
+            accepted = messagebox.askyesno(
+                "اجازه اجرای خودکار با ChatGPT Web",
+                "با فعال‌سازی این گزینه، ویترین متن مأموریت، مشخصات کانال، شواهد عمومی "
+                "و متن استخراج‌شده از مستنداتی را که خودت انتخاب کرده‌ای، از طریق صفحه قابل‌مشاهده "
+                "به حساب ChatGPT واردشده در Firefox ارسال می‌کند و پاسخ همان مأموریت را می‌خواند.\n\n"
+                "رمز، کوکی یا اطلاعات ورود مرورگر خوانده نمی‌شود. داده خصوصی مشتری یا پیام خصوصی "
+                "وارد این مسیر نمی‌شود. پاسخ فقط پیش‌نویس است؛ انتشار کانال همچنان تأیید نهایی تو را می‌خواهد.\n\n"
+                "این اجازه برای مأموریت‌های بعدی ذخیره شود؟",
+                parent=self.root,
+            )
+            if not accepted:
+                self.chatgpt_web_auto_send_var.set(False)
+                return
+        self.store.set_setting("chatgpt_web_auto_send", "1" if enabled else "0")
+        if hasattr(self, "chatgpt_web_consent_status"):
+            self.chatgpt_web_consent_status.configure(
+                text=(
+                    "اجرای خودکار فعال است؛ هر مأموریت داخلی از حساب ChatGPT واردشده استفاده می‌کند."
+                    if enabled else
+                    "اجرای خودکار خاموش است؛ ارسال پرامپت و ثبت پاسخ به روش دستی انجام می‌شود."
+                )
+            )
+
+    def _set_chatgpt_busy(self, busy: bool) -> None:
+        progress = getattr(self, "mission_progress", None)
+        stop_button = getattr(self, "chatgpt_stop_button", None)
+        start_button = getattr(self, "start_button", None)
+        if progress is not None:
+            try:
+                progress.start(12) if busy else progress.stop()
+            except tk.TclError:
+                pass
+        if stop_button is not None:
+            try:
+                stop_button.configure(state="normal" if busy else "disabled")
+            except tk.TclError:
+                pass
+        if start_button is not None:
+            try:
+                start_button.configure(state="disabled" if busy else "normal")
+            except tk.TclError:
+                pass
+
+    def cancel_chatgpt_web_execution(self) -> None:
+        events = tuple(getattr(self, "_chatgpt_cancel_events", {}).values())
+        if not events:
+            return
+        for event in events:
+            event.set()
+        self.mission_status.configure(
+            text="درخواست توقف ثبت شد؛ پس از پایان درخواست جاری Firefox، اجرای ChatGPT متوقف می‌شود…"
+        )
+        if hasattr(self, "chatgpt_stop_button"):
+            self.chatgpt_stop_button.configure(state="disabled")
+
+    def _start_chatgpt_web_execution(self, mission_id: str, prompt: str) -> None:
+        if mission_id in self._chatgpt_web_running:
+            self.mission_status.configure(text="این مأموریت هم‌اکنون در ChatGPT در حال اجراست.")
+            return
+        self._chatgpt_web_running.add(mission_id)
+        cancel_event = threading.Event()
+        self._chatgpt_cancel_events[mission_id] = cancel_event
+        self._set_chatgpt_busy(True)
+        self.mission_status.configure(
+            text="در حال اتصال به حساب ChatGPT در Firefox و آماده‌سازی ارسال مأموریت…"
+        )
+
+        def report(message: str) -> None:
+            if self._closing:
+                return
+            try:
+                self.root.after(
+                    0, lambda value=message: self.mission_status.configure(text=value)
+                )
+            except tk.TclError:
+                pass
+
+        def worker():
+            delivery = None
+            error = None
+            try:
+                response = ChatGPTWebAutomation(self.browser).run(
+                    prompt,
+                    cancel_event=cancel_event,
+                    progress_callback=report,
+                )
+                delivery = self.web_handoff.deliver(mission_id, response)
+            except Exception as exc:
+                error = exc
+
+            def finish():
+                self._chatgpt_web_running.discard(mission_id)
+                self._chatgpt_cancel_events.pop(mission_id, None)
+                if self._closing:
+                    return
+                self._set_chatgpt_busy(bool(self._chatgpt_web_running))
+                self.refresh_missions()
+                self.refresh()
+                if error is not None:
+                    if isinstance(error, ChatGPTLoginRequired):
+                        message = (
+                            "ورود به ChatGPT لازم است. در Firefox فقط خودت وارد حساب شو؛ "
+                            "سپس مأموریت منتظر را دوباره با دکمه «شروع» ادامه بده."
+                        )
+                        self.mission_status.configure(text=message)
+                        messagebox.showinfo("ورود به ChatGPT", message, parent=self.root)
+                    elif isinstance(error, ChatGPTPageUnsupported):
+                        message = (
+                            f"{error}\n\nهیچ ارسال تأییدنشده‌ای انجام نشد. "
+                            "می‌توانی پرامپت کپی‌شده را در Firefox به روش دستی ارسال و پاسخ را در ویترین ثبت کنی."
+                        )
+                        self.mission_status.configure(text="تعامل خودکار با صفحه ChatGPT ممکن نشد؛ مسیر دستی در دسترس است.")
+                        messagebox.showwarning("تعامل ChatGPT نیازمند بررسی", message, parent=self.root)
+                    else:
+                        self.mission_status.configure(text=f"اجرای ChatGPT کامل نشد: {error}")
+                        messagebox.showwarning(
+                            "اجرای مأموریت متوقف شد",
+                            f"{error}\n\nمأموریت در سوابق باقی مانده و انتشار کانال انجام نشده است.",
+                            parent=self.root,
+                        )
+                    return
+                try:
+                    draft_id = self._save_delivery_to_content_library(mission_id, delivery)
+                    note = f"\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
+                except (OperationsError, OSError, KeyError, ValueError) as exc:
+                    note = f"\nذخیره در کتابخانه محتوا ناموفق بود: {exc}"
+                self.mission_status.configure(
+                    text="پاسخ ChatGPT دریافت و ثبت شد؛ خروجی به‌صورت پیش‌نویس ذخیره شد و هنوز منتشر نشده است."
+                )
+                messagebox.showinfo(
+                    "پیش‌نویس آماده بازبینی است",
+                    f"پاسخ همان مأموریت از صفحه ChatGPT دریافت شد و فایل تحویل ثبت شد.\n"
+                    f"SHA-256: {delivery['artifact_sha256']}{note}\n\n"
+                    "این خروجی پیش‌نویس است؛ منابع و ادعاها را بررسی کن. هیچ پستی منتشر نشده است.",
+                    parent=self.root,
+                )
+
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                self._chatgpt_web_running.discard(mission_id)
+                self._chatgpt_cancel_events.pop(mission_id, None)
+
+        try:
+            threading.Thread(
+                target=worker,
+                name=f"Vitrin-ChatGPT-{mission_id[:8]}",
+                daemon=True,
+            ).start()
+        except RuntimeError as exc:
+            self._chatgpt_web_running.discard(mission_id)
+            self._chatgpt_cancel_events.pop(mission_id, None)
+            self._set_chatgpt_busy(bool(self._chatgpt_web_running))
+            self.mission_status.configure(text=f"شروع اجرای ChatGPT ناموفق بود: {exc}")
+
+    def check_chatgpt_web_connection(self) -> None:
+        if self._ai_connection_check_running:
+            return
+        self._ai_connection_check_running = True
+        self.ai_status.configure(
+            text="در حال بازکردن Firefox، بررسی نمایه امن و تشخیص کادر گفت‌وگوی واقعی ChatGPT…"
+        )
+
+        def worker():
+            try:
+                state = ChatGPTWebAutomation(self.browser).inspect_session()
+                detail = (
+                    "اتصال حساب ChatGPT آماده است؛ کادر گفت‌وگو در نمایه امن Firefox شناسایی شد. "
+                    "هنوز هیچ متنی ارسال نشده است."
+                )
+                error = None
+            except Exception as exc:
+                detail = str(exc)
+                error = exc
+
+            def finish():
+                self._ai_connection_check_running = False
+                if self._closing:
+                    return
+                self.ai_status.configure(
+                    text=("اتصال حساب تأیید شد — " if error is None else "اتصال حساب تأیید نشد — ")
+                    + detail
+                )
+
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                self._ai_connection_check_running = False
+
+        try:
+            threading.Thread(
+                target=worker, name="Vitrin-ChatGPT-Connection", daemon=True
+            ).start()
+        except RuntimeError as exc:
+            self._ai_connection_check_running = False
+            self.ai_status.configure(text=f"شروع آزمون اتصال ChatGPT ناموفق بود: {exc}")
+
     def _dispatch_mission(self, mission_id: str) -> bool:
         """Prepare one supported channel mission for manual execution in the selected free web AI."""
         mission = self.missions.get(mission_id)
