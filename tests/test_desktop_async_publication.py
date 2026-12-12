@@ -170,6 +170,10 @@ def test_verified_owner_approved_publication_runs_once_in_background(monkeypatch
             return SimpleNamespace(username=username, posts=[object()])
 
     class FakeClient:
+        @staticmethod
+        def validate_chat_id(value):
+            return value.lstrip("@")
+
         def __init__(self, token):
             assert token == "local-token"
 
