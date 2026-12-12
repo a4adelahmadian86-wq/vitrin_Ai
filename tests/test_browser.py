@@ -84,7 +84,7 @@ def test_open_rejects_non_http_url(tmp_path, monkeypatch):
     monkeypatch.setattr(browser_module, "firefox_executable", lambda: tmp_path / "firefox.exe")
     profile = FirefoxProfile()
     assert not profile.open("javascript:alert(1)")
-    assert "نشانی" in profile.last_error
+    assert "دامنه رسمی ChatGPT" in profile.last_error
 
 
 def test_open_eitaa_automation_uses_only_dedicated_profile(tmp_path, monkeypatch):
