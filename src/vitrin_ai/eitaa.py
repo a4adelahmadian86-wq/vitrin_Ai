@@ -86,6 +86,26 @@ def _is_public_research_url(raw_url: str) -> bool:
         return False
 
 
+def _is_official_ai_provider_url(raw_url: str) -> bool:
+    """Accept only the exact official ChatGPT/OpenAI web origins."""
+    if not isinstance(raw_url, str) or not raw_url or len(raw_url) > 2048:
+        return False
+    try:
+        parsed = urlparse(raw_url)
+        return (
+            parsed.scheme.lower() == "https"
+            and parsed.hostname is not None
+            and parsed.hostname.lower().rstrip(".") in {
+                "chatgpt.com", "chat.openai.com", "auth.openai.com"
+            }
+            and parsed.port in (None, 443)
+            and parsed.username is None
+            and parsed.password is None
+        )
+    except ValueError:
+        return False
+
+
 def _is_official_eitaa_url(raw_url: str) -> bool:
     """Accept only the exact HTTPS origin used by Eitaa Web."""
     if not isinstance(raw_url, str) or not raw_url or len(raw_url) > 2048:
@@ -235,6 +255,17 @@ class MarionetteClient:
         if not _is_official_eitaa_url(url):
             raise ValueError("Vitrin فقط اجازه بازکردن دامنه رسمی وب ایتا را دارد.")
         self.command("WebDriver:Navigate", {"url": url})
+
+    def navigate_ai_provider(self, url: str) -> None:
+        """Navigate only within official ChatGPT/OpenAI web origins."""
+        if not _is_official_ai_provider_url(url):
+            raise ValueError("Vitrin فقط اجازه بازکردن دامنه رسمی ChatGPT را دارد.")
+        self.command("WebDriver:Navigate", {"url": url})
+        current = self.execute_script("return window.location.href;")
+        if not _is_official_ai_provider_url(str(current or "")):
+            raise ValueError(
+                "صفحه ChatGPT پس از هدایت از دامنه رسمی خارج شد؛ برای جلوگیری از ارسال متن، عملیات متوقف شد."
+            )
 
     def navigate_public_research(self, url: str) -> None:
         """Navigate only to the allowlisted public search UI and reject off-site redirects."""
