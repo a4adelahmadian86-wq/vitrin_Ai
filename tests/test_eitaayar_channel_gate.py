@@ -46,7 +46,7 @@ def test_eitaayar_connection_marks_verified_only_after_getme_and_public_page(
             return SimpleNamespace(username=username, posts=[object()])
 
     class ImmediateThread:
-        def __init__(self, *, target, daemon):
+        def __init__(self, *, target, daemon, name=None):
             self.target = target
             self.daemon = daemon
 
