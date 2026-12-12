@@ -20,7 +20,7 @@ Two independent Eitaa paths exist and must not be conflated:
 
 ## EitaaYar outbound API
 
-- Client origin: `https://eitaayar.ir`; methods currently allowed by the client: `getMe`, `sendMessage`, and `sendDocument`.
+- Client origin: `https://eitaayar.ir`; methods currently allowed by the client: `getMe`, `sendMessage`, and `sendFile`. The official API PDF's method index lists `sendDocument`, while its detailed upload section describes `sendFile`; this discrepancy remains unresolved until a live, owner-approved upload test. No alternate-method fallback is attempted.
 - The token is stored locally using Windows DPAPI; it must never be committed, logged, pasted into chat, or included in a report.
 - Saving connection settings advances the verification generation and clears the previous verification record. The no-send connection test calls `getMe` and reads one page from the public Eitaa channel reader; a successful result is bound to the SHA-256 fingerprint of the exact DPAPI-protected token, the configured public-channel username and the settings generation that was tested.
 - Delayed verification results from an older generation are ignored. Both immediate publication and scheduled dispatch revalidate the token fingerprint, settings generation and exact configured username immediately before network I/O; a legacy channel-only marker is insufficient. The API response must identify the same username and `chat.type=public`; otherwise the result is treated as ambiguous and is never retried.

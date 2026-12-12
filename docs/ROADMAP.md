@@ -10,6 +10,15 @@ The earlier M0–M7 roadmap below is retained as historical planning context. It
 - Publish to the owner's explicitly confirmed Eitaa channel through the separately configured EitaaYar API only after exact content/destination/media approval.
 - Keep all private inbox, personal messaging, project intake, lead/order management and customer follow-up workflows out of the owner-facing product.
 
+## Engineering hardening merged — 2026-12-12
+
+- [PR #143](https://github.com/a4adelahmadian86-wq/vitrin_Ai/pull/143) merged: bounded classic-PDF cross-reference revision-chain and trailer validation. Unsupported xref streams and hybrid references are rejected rather than partially accepted.
+- [PR #147](https://github.com/a4adelahmadian86-wq/vitrin_Ai/pull/147) merged: strict validation of public Eitaa channel identity, post paths and API-returned channel usernames; non-canonical whitespace and malformed identifiers are rejected.
+- [PR #149](https://github.com/a4adelahmadian86-wq/vitrin_Ai/pull/149) merged: AI-preflighted drafts proceed to the final owner decision; manual drafts retain the full QA requirement. The final approval is bound to the exact draft and attachment metadata, and scheduled dispatch fails closed without owner approval.
+- [PR #150](https://github.com/a4adelahmadian86-wq/vitrin_Ai/pull/150) merged: real newline separators restored in mission, market-evidence and review text.
+
+These changes passed their branch CI and Windows test/build workflows where applicable. The current main-branch verification and release state is recorded below; successful CI/build checks do not prove live EitaaYar upload or publication. The published preview remains v0.3.66 until a separately verified release is created.
+
 ## Verified source state
 
 - Published preview source and package version: `0.3.66`, tag `v0.3.66`, release commit `ad4354093f4a78be700de1844df9d016c83c9f1d`.
