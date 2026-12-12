@@ -5,7 +5,7 @@ Last reconciled: 2026-12-12.
 ## Important version gate
 
 - Latest published Preview: `v0.3.69`. It is not owner-accepted.
-- Next engineering candidate: `v0.3.70` on branch `fix/channel-safety-and-atomic-publication-v0369`. **Do not begin owner-machine acceptance yet.** The candidate still needs Linux/Windows CI, packaged EXE startup verification, full diff review and further UI/ChatGPT Web interaction work.
+- Next engineering candidate: `v0.3.70` on branch `fix/channel-safety-and-atomic-publication-v0369`. **Do not begin owner-machine acceptance yet.** Linux and Windows test suites pass, the one-file EXE builds, and the 15-second packaged startup smoke passes. Full diff/security review and further UI/ChatGPT Web interaction work remain. The PR workflow intentionally does not publish an EXE artifact or release while this remains a draft.
 - v0.3.70 disables arbitrary external-page navigation in Firefox because current checks cannot constrain redirects, DNS rebinding or subresource requests. Public search snippets remain available.
 - v0.3.70 uses getMe and the public Eitaa page only as diagnostics. No documented no-send API method proves the API destination type, so all EitaaYar text/file sends, owner-approval publication and scheduled sends are disabled before network I/O.
 - Automated tests simulate Marionette and ChatGPT page responses. They do not prove the owner's live Firefox session, authenticated ChatGPT page, current DOM selectors, UI responsiveness or public post delivery.
