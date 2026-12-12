@@ -156,6 +156,8 @@ def test_saving_eitaayar_settings_invalidates_previous_channel_verification():
         (True, "my_channel", "my_channel", "@my_channel", True),
         (True, "my_channel", "", "@my_channel", False),
         (True, "other_channel", "my_channel", "@my_channel", False),
+        (True, "my_channel ", "my_channel", "@my_channel", False),
+        (True, "my_channel", "my_channel ", "@my_channel", False),
         (False, "my_channel", "my_channel", "@my_channel", False),
     ],
 )
