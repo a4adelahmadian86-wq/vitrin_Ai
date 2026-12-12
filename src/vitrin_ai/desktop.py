@@ -1708,7 +1708,22 @@ class VitrinApp:
                 self._public_channel_read_running = False
                 self._sync_mission_activity()
 
-        threading.Thread(target=worker, daemon=True).start()
+        try:
+            threading.Thread(
+                target=worker, name="Vitrin-Public-Channel-Read", daemon=True
+            ).start()
+        except RuntimeError as exc:
+            self._public_channel_read_running = False
+            self._sync_mission_activity()
+            self.home_channel_connection_status.configure(
+                text=f"شروع دریافت کانال عمومی ناموفق بود: {exc}"
+            )
+            if auto_start:
+                self._create_channel_topic_mission_from_snapshot(None)
+            else:
+                messagebox.showwarning(
+                    "شروع دریافت کانال ناموفق بود", str(exc), parent=self.root
+                )
 
     def start_content_cycle(self):
         if self._public_channel_read_running:
@@ -5002,7 +5017,17 @@ class VitrinApp:
             except tk.TclError:
                 pass
 
-        threading.Thread(target=worker, daemon=True).start()
+        try:
+            threading.Thread(
+                target=worker, name="Vitrin-EitaaYar-Diagnostic", daemon=True
+            ).start()
+        except RuntimeError as exc:
+            self.eitaayar_status.configure(
+                text=f"شروع بررسی تشخیصی ایتایار ناموفق بود: {exc}"
+            )
+            messagebox.showerror(
+                "شروع بررسی ایتایار ناموفق بود", str(exc), parent=self.root
+            )
 
     def _save_ai_provider(self, _event=None):
         label = self.ai_provider_var.get()
