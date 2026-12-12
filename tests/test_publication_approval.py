@@ -123,6 +123,16 @@ def test_direct_eitaayar_publication_entry_point_returns_before_db_or_network(mo
     assert "هیچ درخواست ارسال به شبکه فرستاده نمی‌شود" in errors[0][1]
 
 
+def test_approval_popup_never_promises_or_enables_disabled_eitaayar_publication():
+    import inspect
+
+    source = inspect.getsource(desktop.VitrinApp._show_approval_popup)
+    assert "EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED" in source
+    assert "انتشار ایتایار در این نسخه غیرفعال است" in source
+    assert 'state="normal" if approval_ready else "disabled"' in source
+    assert "با تأیید این پنجره" not in source
+
+
 def test_content_library_actions_stop_when_draft_save_fails():
     import ast
     import inspect
