@@ -1,4 +1,5 @@
 import io
+from types import SimpleNamespace
 
 import pytest
 from PIL import Image
