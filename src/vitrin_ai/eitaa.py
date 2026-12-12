@@ -268,16 +268,14 @@ class MarionetteClient:
             )
 
     def navigate_public_research(self, url: str) -> None:
-        """Navigate only to the allowlisted public search UI and reject off-site redirects."""
-        if not _is_public_research_url(url):
-            raise ValueError("مرور عمومی فقط از صفحه جست‌وجوی مجاز DuckDuckGo امکان‌پذیر است.")
-        self.command("WebDriver:Navigate", {"url": url})
-        current = self.execute_script("return window.location.href;")
-        if not _is_public_research_url(str(current or "")):
-            raise ValueError(
-                "صفحه جست‌وجوی عمومی پس از هدایت از دامنه یا مسیر مجاز خارج شد؛ "
-                "برای جلوگیری از خواندن صفحه ناخواسته، تحقیق متوقف شد."
-            )
+        """Fail closed: Firefox is not used for public web research.
+
+        Search is performed by research.py using a DNS-pinned HTTPS connection
+        that rejects redirects and never loads scripts or subresources.
+        """
+        raise ValueError(
+            "تحقیق عمومی از Firefox غیرفعال است؛ از اتصال HTTPS محدودشده و بدون تغییرمسیر استفاده می‌شود."
+        )
 
     def navigate_public_page(self, url: str) -> None:
         """Fail closed: arbitrary web pages are not opened in the owner's Firefox profile.
