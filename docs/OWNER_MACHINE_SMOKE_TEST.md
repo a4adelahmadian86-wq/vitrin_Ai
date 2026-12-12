@@ -7,7 +7,7 @@ Last reconciled: 2026-12-12.
 - Latest published Preview: `v0.3.69`. It is not owner-accepted.
 - Next engineering candidate: `v0.3.70` on branch `fix/channel-safety-and-atomic-publication-v0369`. **Do not begin owner-machine acceptance yet.** The candidate still needs Linux/Windows CI, packaged EXE startup verification, full diff review and further UI/ChatGPT Web interaction work.
 - v0.3.70 disables arbitrary external-page navigation in Firefox because current checks cannot constrain redirects, DNS rebinding or subresource requests. Public search snippets remain available.
-- v0.3.70 probes EitaaYar `getChat` without sending a message. Immediate publication is enabled only if the API returns the exact configured username as a channel/public destination and the public Eitaa page matches. If the method is unsupported or the response is ambiguous, sending stays blocked. Scheduled publication remains disabled.
+- v0.3.70 disables all EitaaYar text/file sends in both the desktop approval flow and public client methods. The official provider PDF does not document a no-send channel-type probe; the app must not call an undocumented `getChat`. Scheduled publication is also disabled.
 - Automated tests simulate Marionette and ChatGPT page responses. They do not prove the owner's live Firefox session, authenticated ChatGPT page, current DOM selectors, UI responsiveness or public post delivery.
 
 
@@ -76,13 +76,8 @@ Last reconciled: 2026-12-12.
 
 1. Open AI/connection settings and enter the EitaaYar token only in the local Vitrin field. Never paste it into chat, GitHub, logs or a document.
 2. Confirm the token is stored locally using Windows DPAPI.
-3. Run the connection check. It calls `getMe`, then the no-send `getChat` probe for the exact saved public username, and separately checks that the public Eitaa page exists.
-4. The destination is verified only if `getChat` returns the exact same username and a `channel`/`public` type, the public Eitaa page matches, and the token/settings generation has not changed. The app must repeat the no-send API check immediately before every actual send.
-5. If EitaaYar does not support `getChat`, returns no type/username, reports a different destination, or the public page does not match, confirm the approval action stays disabled. No test message is sent.
-6. If the preflight succeeds, prepare a harmless draft and complete QA. The approval window must show the exact destination, full text and attachment hashes. Approve only if all details are correct; this is the only point that may send the post.
-7. Do not send a test post just to verify the API. A real post is sent only after the owner explicitly approves the exact prepared content.
-8. Scheduled publication remains disabled in v0.3.70; no queued schedule may dispatch.
-9. Confirm token changes or destination edits invalidate the saved verification immediately.
+3. Run the connection check. It calls `getMe` only and separately checks that the public Eitaa page exists. The UI must explain that these checks do not prove the API destination type or bot admin permission.
+4. Confirm there is no active approval/send action and no scheduled send can dispatch. A test must assert that text/file sends fail before any send endpoint is called.
 
 ## 7. Scheduled publication — disabled in v0.3.70
 
