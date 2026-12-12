@@ -7,7 +7,7 @@ Last reconciled: 2026-12-12.
 - Latest published Preview: `v0.3.69`. It is not owner-accepted.
 - Next engineering candidate: `v0.3.70` on branch `fix/channel-safety-and-atomic-publication-v0369`. **Do not begin owner-machine acceptance yet.** Linux and Windows test suites pass, the one-file EXE builds, and the 15-second packaged startup smoke passes. Full diff/security review and further UI/ChatGPT Web interaction work remain. The PR workflow intentionally does not publish an EXE artifact or release while this remains a draft.
 - v0.3.70 disables arbitrary external-page navigation in Firefox because current checks cannot constrain redirects, DNS rebinding or subresource requests. Public search snippets remain available.
-- v0.3.70 uses getMe and the public Eitaa page as no-send diagnostics. Because the provider does not document a no-send destination-type method, the owner must attest that the exact username is registered in the EitaaYar panel's channel list and is the intended public channel. Immediate text/file publication is then available only after exact payload review and final owner approval; scheduled outbound publication remains disabled.
+- v0.3.70 uses getMe and the public Eitaa page as diagnostics only. The provider does not document a no-send destination-type method, so the owner-attestation control is disabled, all text/file publication and approval actions are blocked, and no live post may be attempted.
 - Automated tests simulate Marionette and ChatGPT page responses. They do not prove the owner's live Firefox session, authenticated ChatGPT page, current DOM selectors, UI responsiveness or public post delivery.
 
 
@@ -72,20 +72,17 @@ Last reconciled: 2026-12-12.
 6. Change one criterion to no and confirm the draft becomes blocked/not passed.
 7. Confirm edits or asset changes invalidate any pending publication approval/schedule.
 
-## 6. EitaaYar connection and owner-approved immediate publication
+## 6. EitaaYar — diagnostics only; publication disabled
 
-1. Open AI/connection settings and enter the EitaaYar token only in the local Vitrin field. Never paste it into chat, GitHub, logs or a document.
-2. Enter the exact public channel username that is registered in the EitaaYar panel's channels list.
-3. Confirm the bot is permitted to publish in that channel. Tick the owner attestation only after personally confirming that the destination is the intended public channel, not a group or personal account.
-4. Save settings, then run the no-send connection check. It may call `getMe` and inspect the exact public Eitaa page. Confirm the bot identity and public page match; this diagnostic does not prove admin permission or API destination type by itself.
-5. Confirm the token is stored locally using Windows DPAPI. Editing the token or channel username must clear the attestation and require a new diagnostic check.
-6. Create one harmless test draft, complete the manual QA checklist, and confirm the exact text and media hashes.
-7. Request publication. The approval window must show the exact channel username, complete message and attachment names/sizes/SHA-256. The Approve button must be enabled only when the current diagnostic, owner attestation and unique matching draft are valid.
-8. Approve one harmless test post. Confirm one send attempt starts in the background and the UI remains responsive.
-9. Confirm the API response reports `chat.type=public` and the exact same channel username. Then inspect the public channel manually and compare the resulting post with the approved payload.
-10. If the send times out, the response mismatches, or the outcome is unclear, do not retry. Inspect the channel manually first; the one-shot claim intentionally blocks duplicate sends.
-11. Confirm the public and low-level transport methods reject private/numeric destinations, and no private-message or personal-reply path is exposed.
-12. Do not expect scheduled outbound publication in v0.3.70.
+1. Do not attempt to publish a text post or upload a file in v0.3.70.
+2. If the owner has chosen to configure diagnostics, enter the EitaaYar token only in the local Vitrin field. Never share it in chat, GitHub, logs, screenshots or documents.
+3. Enter the exact public channel username for the read-only public-page check.
+4. Save settings and run the no-send diagnostic. It may call `getMe` and inspect the public Eitaa page only.
+5. Confirm the UI states that the result is diagnostic-only and that outbound text/file publication is disabled.
+6. Confirm the owner-attestation control is disabled and legacy attestation markers are cleared when settings are saved.
+7. Confirm the approval window's EitaaYar publication button is disabled. A direct approval attempt must not change approval state or create a publication claim.
+8. Confirm direct publication and historical scheduled-publication entry points stop before token access, worker creation or network I/O.
+9. Do not use the provider's `/testApi` page or a real channel post as a substitute for a documented no-send destination-type preflight.
 
 ## 7. Scheduled publication — disabled in v0.3.70
 
@@ -105,6 +102,6 @@ Record only:
 - numbered test step;
 - visible error text;
 - whether the app remained open.
-Only perform the single harmless public test post described in section 6 after the exact destination, bot permission and final payload have been verified. Never repeat an ambiguous send.
+Do not perform any public test post in v0.3.70. Record only the version, diagnostic UI state and any error text; no outbound EitaaYar request should occur.
 
 Never send passwords, verification codes, API keys, bot tokens, private messages or screenshots containing secrets.
