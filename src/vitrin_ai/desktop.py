@@ -24,7 +24,7 @@ from .operations import BusinessOperations, OperationsError
 from .web_handoff import WebAIHandoff, WebAIHandoffError
 from .chatgpt_web import (
     ChatGPTWebAutomation, ChatGPTLoginRequired, ChatGPTPageUnsupported,
-    ChatGPTResponseTimeout, ChatGPTWebError,
+    ChatGPTResponseTimeout, ChatGPTSubmissionNotAttempted, ChatGPTWebError,
 )
 from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAPISecretStore, PRIMARY_MODEL, FAST_MODEL, EVALUATION_ONLY_MODELS
 from .missions import MissionManager, MissionError, MISSION_SCOPES, SUPPORTED_MISSION_SCOPES
@@ -1201,6 +1201,15 @@ class VitrinApp:
                 self.refresh_missions()
                 self.refresh()
                 if error is not None:
+                    # A reservation is released only when the automation proves
+                    # the send command was never issued. After a click/ambiguous
+                    # outcome the marker remains to prevent duplicate submission.
+                    retry_safe = False
+                    if isinstance(error, ChatGPTSubmissionNotAttempted):
+                        try:
+                            retry_safe = self.missions.release_chatgpt_submission_attempt(mission_id)
+                        except MissionError:
+                            retry_safe = False
                     # Preserve a usable manual fallback when the live ChatGPT DOM
                     # differs from the selectors supported by this build.
                     prompt_copied = False
@@ -1217,17 +1226,33 @@ class VitrinApp:
                     )
                     if isinstance(error, ChatGPTLoginRequired):
                         message = (
-                            "ورود به ChatGPT لازم است. در Firefox فقط خودت وارد حساب شو؛ "
-                            "سپس مأموریت منتظر را دوباره با دکمه «شروع» ادامه بده.\n\n"
+                            "ورود به ChatGPT لازم است. در Firefox فقط خودت وارد حساب شو. "
+                            + (
+                                "چون هیچ متنی ارسال نشده، پس از ورود می‌توانی دوباره «شروع» را بزنی.\n\n"
+                                if retry_safe else
+                                "وضعیت رزرو ارسال قابل آزادسازی نیست؛ پیش از هر تلاش تازه، گفت‌وگو را دستی بررسی کن.\n\n"
+                            )
                             + fallback_note
                         )
                         self.mission_status.configure(text=message)
                         messagebox.showinfo("ورود به ChatGPT", message, parent=self.root)
+                    elif isinstance(error, ChatGPTSubmissionNotAttempted):
+                        message = (
+                            f"{error}\n\nهیچ متنی به ChatGPT ارسال نشده است. "
+                            + (
+                                "پس از اصلاح مشکل می‌توانی مأموریت را دوباره با «شروع» اجرا کنی. "
+                                if retry_safe else
+                                "رزرو قبلی قابل آزادسازی نبود؛ برای جلوگیری از تکرار، وضعیت را دستی بررسی کن. "
+                            )
+                            + fallback_note
+                        )
+                        self.mission_status.configure(text="ارسال انجام نشد؛ مأموریت برای تلاش دوباره یا مسیر دستی آماده است.")
+                        messagebox.showwarning("ارسال ChatGPT انجام نشد", message, parent=self.root)
                     elif isinstance(error, ChatGPTPageUnsupported):
                         message = (
-                            f"{error}\n\nهیچ ارسال تأییدنشده‌ای انجام نشد. "
+                            f"{error}\n\nفرمان ارسال اجرا شده یا نتیجه آن قطعی نیست؛ "
+                            "پیش از هر ارسال مجدد، گفت‌وگوی ChatGPT را بررسی کن. "
                             + fallback_note
-                            + "پس از دریافت پاسخ کامل، آن را در ویترین ثبت کن."
                         )
                         self.mission_status.configure(text="تعامل خودکار با صفحه ChatGPT ممکن نشد؛ مسیر دستی در دسترس است.")
                         messagebox.showwarning("تعامل ChatGPT نیازمند بررسی", message, parent=self.root)
@@ -1235,7 +1260,8 @@ class VitrinApp:
                         self.mission_status.configure(text=f"اجرای ChatGPT کامل نشد: {error}")
                         messagebox.showwarning(
                             "اجرای مأموریت متوقف شد",
-                            f"{error}\n\n{fallback_note}مأموریت در سوابق باقی مانده و انتشار کانال انجام نشده است.",
+                            f"{error}\n\nوضعیت ارسال ممکن است نامشخص باشد؛ پیش از هر ارسال مجدد، گفت‌وگوی باز ChatGPT را بررسی کن. "
+                            f"{fallback_note}مأموریت در سوابق باقی مانده و انتشار کانال انجام نشده است.",
                             parent=self.root,
                         )
                     return
