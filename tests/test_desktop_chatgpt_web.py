@@ -165,3 +165,74 @@ def test_chatgpt_response_is_imported_on_the_ui_owner_thread(monkeypatch):
     assert app.delivered_threads == [main_thread_id]
     assert app._chatgpt_web_running == set()
     assert app.mission_progress.started is False
+
+
+
+def test_start_resumes_existing_web_mission_when_auto_consent_is_enabled():
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._start_running = False
+    app._chatgpt_web_running = set()
+    app._scope_by_label = {"مدیریت کانال": "channel_management"}
+    app.scope_choice = FakeVar("مدیریت کانال")
+    app.start_button = SimpleNamespace(configure=lambda **kwargs: None)
+    app.missions = SimpleNamespace(list_runs=lambda: [{
+        "id": "waiting-mission",
+        "scope": "channel_management",
+        "status": "waiting_for_web_response",
+    }])
+    app.mission_tree = SimpleNamespace(
+        exists=lambda mission_id: mission_id == "waiting-mission",
+        selection_set=lambda mission_id: None,
+        focus=lambda mission_id: None,
+    )
+    app.refresh_missions = lambda: None
+    app.show_mission_detail = lambda: None
+    app._chatgpt_web_auto_send_enabled = lambda: True
+    dispatched = []
+    app._dispatch_mission = lambda mission_id: dispatched.append(mission_id) or True
+
+    app.start_selected_mission()
+
+    assert dispatched == ["waiting-mission"]
+    assert app._start_running is False
+
+
+def test_chatgpt_connection_check_runs_in_background_and_reports_real_state(monkeypatch):
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._ai_connection_check_running = False
+    app._closing = False
+    app.ai_status = FakeLabel()
+    app.root = QueuedRoot()
+    app.browser = object()
+
+    class FakeThread:
+        instance = None
+
+        def __init__(self, *, target, name, daemon):
+            self.target = target
+            self.name = name
+            self.daemon = daemon
+            FakeThread.instance = self
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(desktop.threading, "Thread", FakeThread)
+    monkeypatch.setattr(
+        desktop,
+        "ChatGPTWebAutomation",
+        lambda browser: SimpleNamespace(
+            inspect_session=lambda: {"status": "ready", "assistant_count": 0}
+        ),
+    )
+
+    app.check_chatgpt_web_connection()
+
+    assert FakeThread.instance.name == "Vitrin-ChatGPT-Connection"
+    assert app._ai_connection_check_running is True
+    FakeThread.instance.target()
+    assert app.root.callback_ready.wait(timeout=1)
+    app.root.callbacks.pop(0)()
+
+    assert app._ai_connection_check_running is False
+    assert "اتصال حساب تأیید شد" in app.ai_status.text
