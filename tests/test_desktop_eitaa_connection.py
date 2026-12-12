@@ -149,7 +149,7 @@ def test_one_click_start_continues_from_public_snapshot_without_intermediate_win
             return snapshot
 
     class ImmediateThread:
-        def __init__(self, *, target, daemon):
+        def __init__(self, *, target, daemon, name=None):
             self.target = target
         def start(self):
             self.target()
