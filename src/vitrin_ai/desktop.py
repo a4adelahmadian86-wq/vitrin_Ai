@@ -22,6 +22,10 @@ from . import __version__
 from .workflow import WorkflowEngine, WorkflowError
 from .operations import BusinessOperations, OperationsError
 from .web_handoff import WebAIHandoff, WebAIHandoffError
+from .chatgpt_web import (
+    ChatGPTWebAutomation, ChatGPTLoginRequired, ChatGPTPageUnsupported,
+    ChatGPTResponseTimeout, ChatGPTWebError,
+)
 from .ai_provider import AIConsent, AIProviderError, GroqAIProvider, WindowsDPAPISecretStore, PRIMARY_MODEL, FAST_MODEL, EVALUATION_ONLY_MODELS
 from .missions import MissionManager, MissionError, MISSION_SCOPES, SUPPORTED_MISSION_SCOPES
 from .mission_executor import GroqMissionExecutor, MissionExecutionError
@@ -421,8 +425,14 @@ class VitrinApp:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.root.title(f"ویترین | دستیار تولید و مدیریت محتوای کانال — {__version__}")
-        self.root.geometry("1280x820")
-        self.root.minsize(1024, 700)
+        screen_width = self.root.winfo_screenwidth()
+        screen_height = self.root.winfo_screenheight()
+        window_width = min(1360, max(980, screen_width - 64))
+        window_height = min(900, max(640, screen_height - 72))
+        left = max(0, (screen_width - window_width) // 2)
+        top = max(0, (screen_height - window_height) // 2)
+        self.root.geometry(f"{window_width}x{window_height}+{left}+{top}")
+        self.root.minsize(min(980, window_width), min(640, window_height))
         self.root.configure(bg=BG)
         database_path = app_data_dir() / "data" / "vitrin.sqlite3"
         try:
@@ -485,6 +495,9 @@ class VitrinApp:
         self._eitaa_connecting = False
         self._eitaa_connect_generation = 0
         self._eitaa_connect_buttons = []
+        self._chatgpt_web_running = set()
+        self._chatgpt_cancel_events = {}
+        self._ai_connection_check_running = False
         self._closing = False
         self.ai_provider_id = self.store.get_setting("ai_web_provider", DEFAULT_AI_PROVIDER)
         # Migrate the previous application-selected defaults to ChatGPT Web.
@@ -544,8 +557,14 @@ class VitrinApp:
                         foreground=TEXT, arrowcolor=ACCENT)
         style.map("TCombobox", fieldbackground=[("readonly", PANEL)],
                   foreground=[("readonly", TEXT)])
-        style.configure("TCheckbutton", background=BG, foreground=TEXT)
-        style.map("TCheckbutton", background=[("active", BG)])
+        style.configure("TCheckbutton", background=BG, foreground=TEXT, padding=(5, 6))
+        style.map("TCheckbutton", background=[("active", BG)], foreground=[("disabled", MUTED)])
+        style.configure("TEntry", padding=(10, 8), fieldbackground=PANEL, foreground=TEXT,
+                        bordercolor=BORDER, lightcolor=BORDER, darkcolor=BORDER)
+        style.map("TEntry", fieldbackground=[("disabled", "#F1F4F8")],
+                  foreground=[("disabled", MUTED)])
+        style.configure("TProgressbar", troughcolor="#E7EDF5", background=ACCENT,
+                        bordercolor="#E7EDF5", lightcolor=ACCENT, darkcolor=ACCENT, thickness=8)
         style.configure("Scope.TCheckbutton", background=PANEL, foreground=TEXT,
                         font=("Segoe UI", 10), padding=(6, 5))
         style.map("Scope.TCheckbutton", background=[("active", PANEL)],
@@ -695,12 +714,22 @@ class VitrinApp:
 
         status = ttk.Frame(self.home, style="Panel.TFrame", padding=12)
         status.pack(fill="x", pady=(0, 12))
+        status_row = ttk.Frame(status, style="Panel.TFrame")
+        status_row.pack(fill="x")
         self.mission_status = ttk.Label(
-            status,
+            status_row,
             text="وضعیت: آماده مدیریت محتوای کانال؛ اتصال هوش مصنوعی باید جداگانه آزموده شود.",
             style="PanelMuted.TLabel", justify="right", wraplength=1080,
         )
-        self.mission_status.pack(anchor="e", fill="x")
+        self.mission_status.pack(side="right", fill="x", expand=True)
+        self.mission_progress = ttk.Progressbar(
+            status_row, mode="indeterminate", length=150, style="TProgressbar"
+        )
+        self.mission_progress.pack(side="left", padx=(10, 0))
+        self.chatgpt_stop_button = ttk.Button(
+            status_row, text="توقف", command=self.cancel_chatgpt_web_execution, state="disabled"
+        )
+        self.chatgpt_stop_button.pack(side="left", padx=(8, 0))
 
         deliveries = ttk.Frame(self.home, style="Panel.TFrame", padding=12)
         deliveries.pack(fill="both", expand=True)
@@ -788,9 +817,12 @@ class VitrinApp:
                     else:
                         self._collect_public_research_before_approval(mission_id, for_groq=False)
                 else:
-                    self.mission_status.configure(
-                        text="این حوزه از قبل مأموریتی در انتظار بازگشت پاسخ دارد؛ همان مورد انتخاب شد و مأموریت تازه ساخته نشد."
-                    )
+                    if self._chatgpt_web_auto_send_enabled():
+                        self._dispatch_mission(mission_id)
+                    else:
+                        self.mission_status.configure(
+                            text="این حوزه از قبل مأموریتی در انتظار پاسخ ChatGPT دارد؛ همان مورد انتخاب شد. برای ادامه، حالت خودکار را فعال کن یا پاسخ را دستی ثبت کن."
+                        )
                 return
 
             try:
@@ -813,7 +845,8 @@ class VitrinApp:
                 self._collect_public_research_before_approval(mission_id, for_groq=False)
         finally:
             self._start_running = False
-            self.start_button.configure(state="normal")
+            if not self._chatgpt_web_running:
+                self.start_button.configure(state="normal")
 
 
     def _collect_public_research_before_approval(self, mission_id: str, *, for_groq: bool = True) -> None:
@@ -1044,8 +1077,222 @@ class VitrinApp:
         ttk.Button(window, text="ساخت نسخه اصلاحی و اجرا", command=submit,
                    style="Accent.TButton").pack(pady=14)
 
+
+    def _chatgpt_web_auto_send_enabled(self) -> bool:
+        return self.store.get_setting("chatgpt_web_auto_send", "0") == "1"
+
+    def _save_chatgpt_web_auto_send_consent(self):
+        enabled = bool(self.chatgpt_web_auto_send_var.get())
+        if enabled:
+            accepted = messagebox.askyesno(
+                "اجازه اجرای خودکار با ChatGPT Web",
+                "با فعال‌سازی این گزینه، ویترین متن مأموریت، مشخصات کانال، شواهد عمومی "
+                "و متن استخراج‌شده از مستنداتی را که خودت انتخاب کرده‌ای، از طریق صفحه قابل‌مشاهده "
+                "به حساب ChatGPT واردشده در Firefox ارسال می‌کند و پاسخ همان مأموریت را می‌خواند.\n\n"
+                "رمز، کوکی یا اطلاعات ورود مرورگر خوانده نمی‌شود. ویترین پیام خصوصی ایتا را نمی‌خواند؛ "
+                "اما متن هر سندی که خودت به مأموریت پیوست می‌کنی ارسال می‌شود. پیش از انتخاب، اطلاعات محرمانه و شخصی را حذف کن. "
+                "پاسخ فقط پیش‌نویس است؛ انتشار کانال همچنان تأیید نهایی تو را می‌خواهد.\n\n"
+                "این اجازه برای مأموریت‌های بعدی ذخیره شود؟",
+                parent=self.root,
+            )
+            if not accepted:
+                self.chatgpt_web_auto_send_var.set(False)
+                return
+        self.store.set_setting("chatgpt_web_auto_send", "1" if enabled else "0")
+        if not enabled:
+            for cancel_event in getattr(self, "_chatgpt_cancel_events", {}).values():
+                cancel_event.set()
+        if hasattr(self, "chatgpt_web_consent_status"):
+            self.chatgpt_web_consent_status.configure(
+                text=(
+                    "اجرای خودکار فعال است؛ هر مأموریت داخلی از حساب ChatGPT واردشده استفاده می‌کند."
+                    if enabled else
+                    "اجرای خودکار خاموش است؛ ارسال پرامپت و ثبت پاسخ به روش دستی انجام می‌شود."
+                )
+            )
+
+    def _set_chatgpt_busy(self, busy: bool) -> None:
+        progress = getattr(self, "mission_progress", None)
+        stop_button = getattr(self, "chatgpt_stop_button", None)
+        start_button = getattr(self, "start_button", None)
+        if progress is not None:
+            try:
+                progress.start(12) if busy else progress.stop()
+            except tk.TclError:
+                pass
+        if stop_button is not None:
+            try:
+                stop_button.configure(state="normal" if busy else "disabled")
+            except tk.TclError:
+                pass
+        if start_button is not None:
+            try:
+                start_button.configure(state="disabled" if busy else "normal")
+            except tk.TclError:
+                pass
+
+    def cancel_chatgpt_web_execution(self) -> None:
+        events = tuple(getattr(self, "_chatgpt_cancel_events", {}).values())
+        if not events:
+            return
+        for event in events:
+            event.set()
+        self.mission_status.configure(
+            text="درخواست توقف ثبت شد؛ پس از پایان درخواست جاری Firefox، اجرای ChatGPT متوقف می‌شود…"
+        )
+        if hasattr(self, "chatgpt_stop_button"):
+            self.chatgpt_stop_button.configure(state="disabled")
+
+    def _start_chatgpt_web_execution(self, mission_id: str, prompt: str) -> None:
+        if mission_id in getattr(self, "_chatgpt_web_running", set()):
+            self.mission_status.configure(text="این مأموریت هم‌اکنون در ChatGPT در حال اجراست.")
+            return
+        self._chatgpt_web_running.add(mission_id)
+        cancel_event = threading.Event()
+        self._chatgpt_cancel_events[mission_id] = cancel_event
+        self._set_chatgpt_busy(True)
+        self.mission_status.configure(
+            text="در حال اتصال به حساب ChatGPT در Firefox و آماده‌سازی ارسال مأموریت…"
+        )
+
+        def report(message: str) -> None:
+            if self._closing:
+                return
+            try:
+                self.root.after(
+                    0, lambda value=message: self.mission_status.configure(text=value)
+                )
+            except tk.TclError:
+                pass
+
+        def worker():
+            response = None
+            error = None
+            try:
+                response = ChatGPTWebAutomation(self.browser).run(
+                    prompt,
+                    cancel_event=cancel_event,
+                    progress_callback=report,
+                )
+            except Exception as exc:
+                error = exc
+
+            def finish():
+                self._chatgpt_web_running.discard(mission_id)
+                self._chatgpt_cancel_events.pop(mission_id, None)
+                if self._closing:
+                    return
+                self._set_chatgpt_busy(bool(self._chatgpt_web_running))
+                self.refresh_missions()
+                self.refresh()
+                if error is not None:
+                    if isinstance(error, ChatGPTLoginRequired):
+                        message = (
+                            "ورود به ChatGPT لازم است. در Firefox فقط خودت وارد حساب شو؛ "
+                            "سپس مأموریت منتظر را دوباره با دکمه «شروع» ادامه بده."
+                        )
+                        self.mission_status.configure(text=message)
+                        messagebox.showinfo("ورود به ChatGPT", message, parent=self.root)
+                    elif isinstance(error, ChatGPTPageUnsupported):
+                        message = (
+                            f"{error}\n\nهیچ ارسال تأییدنشده‌ای انجام نشد. "
+                            "می‌توانی پرامپت کپی‌شده را در Firefox به روش دستی ارسال و پاسخ را در ویترین ثبت کنی."
+                        )
+                        self.mission_status.configure(text="تعامل خودکار با صفحه ChatGPT ممکن نشد؛ مسیر دستی در دسترس است.")
+                        messagebox.showwarning("تعامل ChatGPT نیازمند بررسی", message, parent=self.root)
+                    else:
+                        self.mission_status.configure(text=f"اجرای ChatGPT کامل نشد: {error}")
+                        messagebox.showwarning(
+                            "اجرای مأموریت متوقف شد",
+                            f"{error}\n\nمأموریت در سوابق باقی مانده و انتشار کانال انجام نشده است.",
+                            parent=self.root,
+                        )
+                    return
+                try:
+                    # SQLite-backed handoff and library writes must stay on Tk's owner thread.
+                    delivery = self.web_handoff.deliver(mission_id, response)
+                    draft_id = self._save_delivery_to_content_library(mission_id, delivery)
+                    note = f"\nشناسه پیش‌نویس کتابخانه محتوا: {draft_id}"
+                except (WebAIHandoffError, MissionError, OperationsError, OSError, KeyError, ValueError) as exc:
+                    self.mission_status.configure(text=f"پاسخ دریافت شد، اما ثبت امن آن ناموفق بود: {exc}")
+                    messagebox.showerror("ثبت پاسخ ناموفق بود", str(exc), parent=self.root)
+                    return
+                self.mission_status.configure(
+                    text="پاسخ ChatGPT دریافت و ثبت شد؛ خروجی به‌صورت پیش‌نویس ذخیره شد و هنوز منتشر نشده است."
+                )
+                messagebox.showinfo(
+                    "پیش‌نویس آماده بازبینی است",
+                    f"پاسخ همان مأموریت از صفحه ChatGPT دریافت شد و فایل تحویل ثبت شد.\n"
+                    f"SHA-256: {delivery['artifact_sha256']}{note}\n\n"
+                    "این خروجی پیش‌نویس است؛ منابع و ادعاها را بررسی کن. هیچ پستی منتشر نشده است.",
+                    parent=self.root,
+                )
+
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                self._chatgpt_web_running.discard(mission_id)
+                self._chatgpt_cancel_events.pop(mission_id, None)
+
+        try:
+            threading.Thread(
+                target=worker,
+                name=f"Vitrin-ChatGPT-{mission_id[:8]}",
+                daemon=True,
+            ).start()
+        except RuntimeError as exc:
+            self._chatgpt_web_running.discard(mission_id)
+            self._chatgpt_cancel_events.pop(mission_id, None)
+            self._set_chatgpt_busy(bool(self._chatgpt_web_running))
+            self.mission_status.configure(text=f"شروع اجرای ChatGPT ناموفق بود: {exc}")
+
+    def check_chatgpt_web_connection(self) -> None:
+        if self._ai_connection_check_running:
+            return
+        self._ai_connection_check_running = True
+        self.ai_status.configure(
+            text="در حال بازکردن Firefox، بررسی نمایه امن و تشخیص کادر گفت‌وگوی واقعی ChatGPT…"
+        )
+
+        def worker():
+            try:
+                state = ChatGPTWebAutomation(self.browser).inspect_session()
+                detail = (
+                    "اتصال حساب ChatGPT آماده است؛ کادر گفت‌وگو در نمایه امن Firefox شناسایی شد. "
+                    "هنوز هیچ متنی ارسال نشده است."
+                )
+                error = None
+            except Exception as exc:
+                detail = str(exc)
+                error = exc
+
+            def finish():
+                self._ai_connection_check_running = False
+                if self._closing:
+                    return
+                self.ai_status.configure(
+                    text=("اتصال حساب تأیید شد — " if error is None else "اتصال حساب تأیید نشد — ")
+                    + detail
+                )
+
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                self._ai_connection_check_running = False
+
+        try:
+            threading.Thread(
+                target=worker, name="Vitrin-ChatGPT-Connection", daemon=True
+            ).start()
+        except RuntimeError as exc:
+            self._ai_connection_check_running = False
+            self.ai_status.configure(text=f"شروع آزمون اتصال ChatGPT ناموفق بود: {exc}")
+
     def _dispatch_mission(self, mission_id: str) -> bool:
-        """Prepare one supported channel mission for manual execution in the selected free web AI."""
+        """Prepare a supported channel mission for the selected free web AI."""
+        if mission_id in getattr(self, "_chatgpt_web_running", set()):
+            self.mission_status.configure(text="این مأموریت هم‌اکنون در ChatGPT در حال اجراست.")
+            return True
         mission = self.missions.get(mission_id)
         if not mission or mission["scope"] not in SUPPORTED_MISSION_SCOPES:
             messagebox.showwarning(
@@ -1056,9 +1303,6 @@ class VitrinApp:
             return False
         try:
             prompt = self.web_handoff.prepare(mission_id, self.ai_provider_id)
-            self.root.clipboard_clear()
-            self.root.clipboard_append(prompt)
-            self.root.update()
         except Exception as exc:
             messagebox.showerror("آماده‌سازی هوش مصنوعی ناموفق بود", str(exc), parent=self.root)
             return False
@@ -1066,7 +1310,20 @@ class VitrinApp:
             self.mission_tree.selection_set(mission_id)
             self.mission_tree.focus(mission_id)
             self.show_mission_detail()
+        if self._chatgpt_web_auto_send_enabled() and self.ai_provider_id == DEFAULT_AI_PROVIDER:
+            self._start_chatgpt_web_execution(mission_id, prompt)
+            return True
         if not self.open_browser(AI_WEB_PROVIDERS[self.ai_provider_id]["url"]):
+            return False
+        try:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(prompt)
+        except tk.TclError as exc:
+            messagebox.showerror(
+                "کپی پرامپت ناموفق بود",
+                f"صفحه باز شد، اما متن در حافظه موقت کپی نشد: {exc}",
+                parent=self.root,
+            )
             return False
         messagebox.showinfo(
             "پرامپت آماده است",
@@ -1074,7 +1331,7 @@ class VitrinApp:
             "۱) در سایت بازشده Ctrl+V را بزن و پیام را خودت ارسال کن.\n"
             "۲) پس از دریافت پاسخ کامل، پاسخ را کپی کن.\n"
             "۳) به ویترین برگرد و «ثبت پاسخ هوش مصنوعی» را بزن.\n\n"
-            "ویترین هیچ سایت خارجی را خودکار کنترل یا از آن پاسخ استخراج نمی‌کند.",
+            "حالت خودکار در تنظیمات و اتصال‌ها قابل فعال‌سازی است؛ در حالت دستی هیچ ارسالی بدون اقدام خودت انجام نمی‌شود.",
             parent=self.root,
         )
         return True
@@ -4539,9 +4796,9 @@ class VitrinApp:
             "مسیر اصلی هوش مصنوعی: ChatGPT Web با حساب رایگان شما در Firefox و نمایه ثابت Vitrin-AI. "
             "گفت‌وگوی متنی رایگان است؛ دسترسی مدل‌ها و ابزارها، سرعت و محدودیت‌ها ممکن است با ظرفیت و سیاست حساب تغییر کند. "
             "اگر محدودیت رایگان تمام شد، صبر کن تا بازنشانی شود؛ هیچ ارتقا، پرداخت یا گزینه پولی را فعال نکن.\n"
-            "ویترین ارسال یا استخراج خودکار پاسخ ChatGPT را انجام نمی‌دهد؛ این مسیر دستی است. "
+            "در حالت خودکارِ مجاز، ویترین پرامپت مأموریت را در صفحه قابل‌مشاهده ChatGPT وارد و ارسال می‌کند، پاسخ همان مأموریت را دریافت و به‌صورت پیش‌نویس ذخیره می‌کند. ورود به حساب همچنان با خودت است.\n"
             "مسیر API رایگان Groq جداگانه و تا تکمیل تأییدهای حریم خصوصی، ZDR، طرح رایگان و کلید محلی قفل می‌ماند. "
-            "آزمون دسترسی سایت فقط پاسخ صفحه را بررسی می‌کند و ورود حساب یا امکان ارسال پیام را تضمین نمی‌کند.\n"
+            "آزمون اتصال حساب، وجود کادر گفت‌وگو را بررسی می‌کند و تضمین سهمیه یا کیفیت پاسخ نیست.\n"
             "متن و فایل ارسالی به سرویس OpenAI می‌رود. اطلاعات محرمانه، پیام خصوصی مشتری، رمز یا داده مالی را بدون مجوز و بررسی تنظیمات حریم خصوصی وارد نکن."
         )
         ttk.Label(self.ai_services_tab, text=warning, justify="right", style="Muted.TLabel",
@@ -4557,7 +4814,7 @@ class VitrinApp:
         )
         self.ai_provider_combo.pack(side="right", padx=5)
         self.ai_provider_combo.bind("<<ComboboxSelected>>", self._save_ai_provider)
-        ttk.Button(selector, text="باز کردن سایت", command=self.open_selected_ai_provider,
+        ttk.Button(selector, text="اتصال و بررسی حساب ChatGPT", command=self.check_chatgpt_web_connection,
                    style="Accent.TButton").pack(side="right", padx=5)
         ttk.Button(selector, text="آزمون دسترسی همین اینترنت", command=self.probe_selected_ai_provider).pack(side="right", padx=5)
         self.ai_provider_info = ttk.Label(
@@ -4570,6 +4827,35 @@ class VitrinApp:
             style="Muted.TLabel", wraplength=980,
         )
         self.ai_status.pack(anchor="e", fill="x", pady=8)
+        consent_panel = ttk.LabelFrame(
+            self.ai_services_tab, text="اجرای خودکار مأموریت با ChatGPT Web", padding=12
+        )
+        consent_panel.pack(fill="x", pady=(8, 12))
+        self.chatgpt_web_auto_send_var = tk.BooleanVar(
+            value=self.store.get_setting("chatgpt_web_auto_send", "0") == "1"
+        )
+        ttk.Checkbutton(
+            consent_panel,
+            text="اجازه می‌دهم ویترین پرامپت مأموریت را در حساب ChatGPT من ارسال و پاسخ همان مأموریت را دریافت کند.",
+            variable=self.chatgpt_web_auto_send_var,
+            command=self._save_chatgpt_web_auto_send_consent,
+            style="Scope.TCheckbutton",
+        ).pack(anchor="e", fill="x")
+        self.chatgpt_web_consent_status = ttk.Label(
+            consent_panel,
+            text=(
+                "اجرای خودکار فعال است؛ هر مأموریت داخلی از حساب ChatGPT واردشده استفاده می‌کند."
+                if self.store.get_setting("chatgpt_web_auto_send", "0") == "1"
+                else "اجرای خودکار خاموش است؛ ارسال پرامپت و ثبت پاسخ به روش دستی انجام می‌شود."
+            ),
+            style="Muted.TLabel", justify="right", wraplength=950,
+        )
+        self.chatgpt_web_consent_status.pack(anchor="e", fill="x", pady=(6, 0))
+        ttk.Label(
+            consent_panel,
+            text="این اجازه یک‌باره است و برای مراحل داخلی تکرار نمی‌شود. متن مأموریت، مشخصات کانال، شواهد عمومی و متن استخراج‌شده از مستندات انتخابی به ChatGPT ارسال می‌شود. ورود به حساب را خودت انجام می‌دهی؛ هیچ کوکی یا رمز عبوری خوانده نمی‌شود. ویترین پیام خصوصی ایتا را نمی‌خواند؛ اما متن هر سندی که خودت پیوست می‌کنی ارسال می‌شود، پس اطلاعات محرمانه و شخصی را پیش از انتخاب حذف کن. پاسخ فقط پیش‌نویس است و انتشار کانال همچنان تأیید نهایی تو را می‌خواهد. اگر رابط ChatGPT تغییر کند یا ارسال/دریافت قابل‌تأیید نباشد، ویترین متوقف می‌شود و ادعای موفقیت نمی‌کند.",
+            style="Muted.TLabel", justify="right", wraplength=950,
+        ).pack(anchor="e", fill="x", pady=(6, 0))
         controls = ttk.Frame(self.ai_services_tab)
         controls.pack(anchor="e", pady=8)
         ttk.Button(controls, text="ثبت پاسخ مأموریت انتخاب‌شده",
@@ -4855,22 +5141,44 @@ class VitrinApp:
             messagebox.showerror("بازکردن سایت ناموفق بود", self.browser.last_error, parent=self.root)
 
     def probe_selected_ai_provider(self):
+        if self._ai_connection_check_running:
+            return
+        self._ai_connection_check_running = True
         self.ai_status.configure(text="در حال بررسی دسترسی سایت از اینترنت فعلی این رایانه…")
-        self.root.update_idletasks()
-        ok, detail = probe_ai_provider(self.ai_provider_id)
-        stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
-        status = "پاسخ دریافت شد" if ok else "دسترسی تأیید نشد"
-        self.ai_status.configure(
-            text=f"{status} — {detail} — زمان آزمون: {stamp}. "
-                 "این آزمون فقط دسترسی صفحه اصلی را می‌سنجد و VPN را تشخیص نمی‌دهد؛ "
-                 "برای آزمون بدون فیلترشکن، خودت VPN را خاموش نگه دار."
-        )
+
+        def worker():
+            ok, detail = probe_ai_provider(self.ai_provider_id)
+            stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
+            status = "پاسخ دریافت شد" if ok else "دسترسی تأیید نشد"
+            result = (
+                f"{status} — {detail} — زمان آزمون: {stamp}. "
+                "این آزمون فقط دسترسی صفحه اصلی را می‌سنجد و ورود حساب را تضمین نمی‌کند."
+            )
+
+            def finish():
+                self._ai_connection_check_running = False
+                if not self._closing:
+                    self.ai_status.configure(text=result)
+
+            try:
+                self.root.after(0, finish)
+            except tk.TclError:
+                self._ai_connection_check_running = False
+
+        try:
+            threading.Thread(
+                target=worker, name="Vitrin-AI-Reachability", daemon=True
+            ).start()
+        except RuntimeError as exc:
+            self._ai_connection_check_running = False
+            self.ai_status.configure(text=f"شروع آزمون دسترسی ناموفق بود: {exc}")
 
     def refresh_ai_status(self):
         if hasattr(self, "ai_status"):
             self.ai_status.configure(
-                text="مسیر فعلی: سرویس وب منتخب در Firefox؛ ارسال پرامپت و بازگرداندن پاسخ دستی است. "
-                     "آزمون دسترسی باید از شبکه واقعی داخل ایران و با VPN خاموش انجام شود."
+                text=("مسیر فعلی: ChatGPT Web در Firefox. پس از فعال‌کردن اجازه یک‌باره، "
+                      "ویترین می‌تواند پرامپت مأموریت را ارسال و پاسخ را به‌صورت پیش‌نویس وارد کند؛ "
+                      "در غیر این صورت مسیر دستی فعال است.")
             )
 
     def update_task_status(self, status: str):
@@ -4970,6 +5278,8 @@ class VitrinApp:
     def close(self):
         self._closing = True
         self._eitaa_connect_generation = getattr(self, "_eitaa_connect_generation", 0) + 1
+        for cancel_event in getattr(self, "_chatgpt_cancel_events", {}).values():
+            cancel_event.set()
         try:
             path = self.store.backup_snapshot(app_data_dir() / "backups")
             self.backup_scheduler.mark_completed(path)

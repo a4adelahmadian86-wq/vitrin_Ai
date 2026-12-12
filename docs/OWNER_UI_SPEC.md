@@ -2,11 +2,19 @@
 
 Status: target UI requirements. The earlier PWA/Cloudflare deployment proposal is superseded by the owner's later explicit decision for a local Windows desktop product using Python and the persistent Firefox profile Vitrin-AI. The requirements below remain product goals where compatible.
 
-## Current scope override — v0.3.66
+## Current scope override — v0.3.68
 
 This document originally described a broader business-operator product. The active owner-approved product is now the channel-content assistant only. Only channel management, channel content, content marketing and market research are selectable. Customer/order management, project execution, private inboxes and personal messages are not active navigation or execution features. Internal research, topic selection, drafting, QA and file preparation do not require approval; only the exact outbound channel publication requires explicit owner approval. v0.3.66 adds a dedicated one-click content-cycle action that moves from bounded public-channel analysis and research to a structured draft for review; it does not publish. The v0.3.66 importer rejects responses with multiple or duplicate structured-draft marker blocks.
 
 The current implementation and release acceptance state are maintained in `docs/ROADMAP.md`, `docs/PRODUCT_AUTONOMY_SPEC.md` and `docs/EITAA_INBOX_IMPLEMENTATION.md`. The legacy navigation and workflows below are historical and must not be treated as active scope.
+
+## v0.3.68 interaction and execution contract
+
+The owner-approved navigation and screen layout remain in place; this release focuses on making controls responsive and the advertised workflow operational. Window sizing adapts to the available screen, long-running work shows live progress, duplicate start actions are disabled while a mission is running, and the owner can request cancellation.
+
+ChatGPT Web is used through the visible Firefox profile, not an API. After the owner explicitly enables the one-time local consent in Settings, Vitrin can open the official ChatGPT page, verify that the Marionette session belongs to the Vitrin-AI profile, check for the visible composer, insert and submit the prepared mission prompt, and wait for the newly-created assistant response to stabilize before importing it as a draft. The owner signs in manually; Vitrin never reads cookies, passwords, browser storage or old conversation content. Only messages added after the recorded pre-send assistant-message count are considered for the current mission.
+
+If login is required, the page structure is unsupported, the send control is missing, the response does not complete, or the browser profile cannot be verified, the app must fail closed, keep the mission, explain the blocker and preserve the manual clipboard/import fallback. A successful ChatGPT response is only a draft; only the exact final Eitaa channel publication requires owner approval. Live ChatGPT UI behavior must still be accepted on the owner's Windows machine because CI cannot validate the owner's authenticated session or current remote page markup.
 
 For v0.3.66, Eitaa Web remains an owner-operated Firefox surface for login and limited public-page diagnostics. EitaaYar is the separate outbound channel-publication adapter only; it is not used for private messages or inbox access. Scheduling is blocked until a no-send check verifies the same configured public channel; verification is bound to the exact saved token fingerprint and settings generation and is rechecked immediately before both immediate and scheduled network sends. The local wall-clock time must be valid under the target date's system timezone rules. A successful no-send EitaaYar verification is tied to the exact saved token fingerprint and settings revision; after changing credentials or destination, the owner must verify again. Immediate sending, schedule creation and scheduled dispatch all enforce the same token-bound check. The latest preview EXE and exact verification evidence are recorded in `docs/ROADMAP.md`.
 

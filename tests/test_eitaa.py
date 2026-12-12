@@ -447,3 +447,16 @@ def test_marionette_session_records_profile_and_can_open_new_tab():
     assert calls[1] == ("WebDriver:NewWindow", {"type": "tab"})
     assert calls[2] == ("WebDriver:SwitchToWindow", {"handle": "tab-2"})
     client.end_session()
+
+
+def test_execute_script_passes_explicit_webdriver_arguments():
+    client = MarionetteClient()
+    client.session_id = "session-1"
+    calls = []
+    client.command = lambda name, params=None: calls.append((name, params)) or {"value": "ok"}
+
+    assert client.execute_script("return arguments[0]", ["safe prompt"]) == "ok"
+    assert calls == [(
+        "WebDriver:ExecuteScript",
+        {"script": "return arguments[0]", "args": ["safe prompt"], "newSandbox": True},
+    )]

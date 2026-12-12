@@ -196,3 +196,12 @@ The local desktop foundation includes the final 15-step specialist workflow and 
 W02 v0.3 contains 63 evidence records: 50 buyer-side project records across RGB, Karlancer and ParsCoders; five seller service pages and one category snapshot from Anjam Midam; seven context records. Project outcomes, payment, deduplication and field-validation work remain.
 
 Preview v0.3.5 is published from the explicit release commit only after CI and the Windows portable build complete successfully. Latest verified Linux CI (run 44939459540): 69 passed, 2 skipped. Latest verified Windows tests (run 44939459562): 71 passed; the packaged executable passed the Windows-runner startup smoke test. The release ZIP is 14,994,999 bytes. These checks validate CI and packaging, not the owner's actual Windows GUI behavior, Firefox profile/session, live Eitaa connectivity, AI-provider access, or notifications while the app is closed. Local execution stops when the PC is off or asleep. Vitrin is not yet the completed autonomous business robot.
+
+
+## v0.3.68 — interactive desktop and ChatGPT Web execution candidate
+
+- Candidate branch: `feat/chatgpt-web-execution-and-ui-polish`, commit `cd8b12441a919da15a18f2f9f0fe1a98a287545c` at the time of this record; 24 commits ahead of main, no commits behind.
+- Linux CI on that exact commit: 544 passed, 3 skipped ([run 48950062115](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/48950062115)).
+- Candidate adds visible Firefox/ChatGPT page automation behind explicit one-time consent, profile/origin/composer checks, stable response capture, cancellation, background connection checks, owner-thread SQLite delivery and regression tests.
+- Candidate also adjusts desktop interaction and sizing. This does not yet establish that the live authenticated ChatGPT DOM is compatible or that the owner's desktop feels polished; those require the Windows build and owner-machine acceptance.
+- Remaining release gates: Windows test suite, PyInstaller one-file build, 15-second EXE startup smoke, review of the final PR diff, and owner-machine ChatGPT/GUI acceptance. Do not tag or publish v0.3.68 before all repository gates pass.

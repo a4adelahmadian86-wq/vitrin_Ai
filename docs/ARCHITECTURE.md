@@ -1,6 +1,6 @@
 # Vitrin — current product and architecture baseline
 
-Last reconciled: 2026-12-04; source release: v0.3.66. This document describes the current channel-content product, not the earlier whole-business automation concept.
+Last reconciled: 2026-12-12; source candidate: v0.3.68. This document describes the current channel-content product, not the earlier whole-business automation concept.
 
 ## Product boundary
 
@@ -24,12 +24,12 @@ Private inbox reading, private-message classification, personal replies, direct 
 - Browser: installed Firefox with a dedicated `Vitrin-AI` profile. The owner signs in manually. Browser cookies, passwords, tokens and private profile storage must never be read or exported.
 - The app and local scheduler stop when the PC is off or asleep. No always-on host or 24/7 operation is claimed.
 - The cloud Worker/PWA scaffold is legacy exploration, not the selected runtime.
-- Current source/package version: `0.3.66` (preview). The published Windows asset is [Vitrin.exe v0.3.66](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.66/Vitrin.exe), 15,171,536 bytes; SHA-256 `eacaf842bccc8de4736c5d5ba392e173a59a354e679730b4041abd39d6fe0d0a`. Linux CI: 271 passed / 3 skipped ([run 47337200769](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47337200769)); Windows tests: 273 passed / 1 skipped, packaged-startup smoke test passed ([run 47337200702](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/47337200702)). These checks do not prove live account permissions or public post delivery.
+- Latest published release remains `0.3.67` ([Vitrin.exe](https://github.com/a4adelahmadian86-wq/vitrin_Ai/releases/download/v0.3.67/Vitrin.exe)); the `0.3.68` branch is an unpublished candidate. Its Linux CI currently reports 544 passed / 3 skipped ([run 48950062115](https://github.com/a4adelahmadian86-wq/vitrin_Ai/actions/runs/48950062115)). Windows tests, PyInstaller packaging and packaged-startup smoke are still required for the exact candidate commit. These checks do not prove live account permissions or public post delivery.
 
 ## AI provider paths
 
-### ChatGPT Web — manual path
-Vitrin prepares a task-specific prompt, copies it to the clipboard, and opens the visible ChatGPT Web page in the dedicated Firefox profile. The owner submits the prompt and imports the returned answer. This is human-mediated; Vitrin does not automate browser submission, scrape the page, or extract output programmatically.
+### ChatGPT Web — visible Firefox automation
+After one-time owner consent, Vitrin opens the official page in the dedicated profile, verifies profile identity and the visible composer, inserts and submits the task prompt, then waits for and imports only the newly-created assistant response for that mission. The owner signs in manually; no cookies, passwords, browser storage or previous conversation text are read. If selectors or send state are unsupported, Vitrin fails closed and offers the manual clipboard/import fallback. Owner review and final publication approval remain required.
 
 ### Groq API — optional gated path
 The Groq client is implemented as an optional API path. It requires four explicit confirmations: provider authorization, Free-tier/no-billing confirmation, ZDR confirmation, and acceptance of U.S. processing. The API key is stored locally using Windows DPAPI. Private/customer-confidential data classes are rejected. There is no paid-provider fallback or automatic billing setup.
