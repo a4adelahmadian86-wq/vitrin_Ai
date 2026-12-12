@@ -61,7 +61,7 @@ def test_approved_eitaayar_send_fails_closed_before_creating_worker(monkeypatch)
     assert workers == []
     assert app._publishing_approvals == set()
     assert notices and notices[0][0] == "انتشار ایتایار غیرفعال است"
-    assert "بررسی اتصال ایتایار" in notices[0][1]
+    assert "نوع مقصد API" in notices[0][1]
 
 
 def test_verified_owner_approved_publication_is_blocked_before_worker_or_network(monkeypatch):
@@ -86,7 +86,7 @@ def test_verified_owner_approved_publication_is_blocked_before_worker_or_network
 
     assert workers == []
     assert notices and notices[0][0] == "انتشار ایتایار غیرفعال است"
-\n\ndef test_immediate_publication_is_blocked_until_public_channel_is_verified(monkeypatch):
+\n\ndef test_immediate_publication_is_blocked_even_after_diagnostic_verification(monkeypatch):
     item = {
         "id": "approval-unverified",
         "status": "approved",
