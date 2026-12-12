@@ -2563,6 +2563,11 @@ class VitrinApp:
             controls, text="زمان‌بندی انتشار (موقتاً غیرفعال)",
             command=plan_schedule, state="disabled",
         ).pack(side="right", padx=4)
+        ttk.Label(
+            controls,
+            text="انتشار و زمان‌بندی ایتایار تا ارائه پیش‌آزمون امن، بدون ارسال و مستند غیرفعال است.",
+            style="Muted.TLabel", wraplength=420, justify="right",
+        ).pack(side="left", padx=6)
         ttk.Button(controls, text="افزودن رسانه", command=add_media).pack(side="right", padx=4)
         ttk.Button(controls, text="مشاهده رسانه انتخاب‌شده", command=preview_media).pack(side="right", padx=4)
         ttk.Button(controls, text="حذف رسانه", command=remove_media).pack(side="right", padx=4)
@@ -4250,8 +4255,8 @@ class VitrinApp:
                     style="Muted.TLabel", wraplength=700, justify="right",
                 ).pack(anchor="e", fill="x", pady=6)
             approval_note = (
-                "با تأیید، همین متنِ نمایش‌داده‌شده به شناسه کانال ثبت‌شده در ایتایار ارسال می‌شود. "
-                "این مرحله تنها تصمیم نهایی مالک است. "
+                "این درخواست برای بررسی نهایی مالک آماده شده است، اما انتشار ایتایار در این نسخه موقتاً غیرفعال است؛ "
+                "هیچ پیام یا فایلی ارسال نخواهد شد. "
             )
             if len(publication_drafts) == 1 and publication_drafts[0].get("claim_review_required") == 1:
                 approval_note += "کنترل ساختاری شواهد و خودبازبینی مدل انجام شده، اما خودبازبینی مستقل نیست. "
