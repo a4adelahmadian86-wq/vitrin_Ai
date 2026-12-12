@@ -4555,7 +4555,7 @@ class VitrinApp:
                 "برای جلوگیری از برداشت اشتباه، دکمه تأیید انتشار تا ارائه پیش‌آزمون امن و مستند غیرفعال می‌ماند. "
                 "زمان‌بندی خودکار نیز غیرفعال است."
             )
-            if not approval_ready:
+            if not approval_ready and EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED:
                 approval_note += (
                     " انتشار هنوز آماده نیست: "
                     + (
