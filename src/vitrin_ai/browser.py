@@ -141,8 +141,20 @@ class FirefoxProfile:
     @classmethod
     def from_store(cls, store) -> "FirefoxProfile":
         saved_name = str(store.get_setting("firefox_profile_name", "") or "").strip()
-        profile_name = saved_name or PROFILE_NAME
-        return cls(profile_name, create_if_missing=(profile_name == PROFILE_NAME))
+        if saved_name:
+            return cls(saved_name, create_if_missing=False)
+
+        # Reuse the owner's existing default Firefox profile so an already
+        # authenticated ChatGPT session is available. If Firefox has no
+        # unambiguous default (or no profiles at all), retain the isolated
+        # Vitrin-AI fallback rather than guessing between multiple profiles.
+        profiles = list_registered_profiles()
+        default_profile = next((profile for profile in profiles if profile.is_default), None)
+        if default_profile is None and len(profiles) == 1:
+            default_profile = profiles[0]
+        if default_profile is not None:
+            return cls(default_profile.name, create_if_missing=False)
+        return cls(PROFILE_NAME, create_if_missing=True)
 
     def set_profile(self, name: str) -> bool:
         profile = next((p for p in list_registered_profiles() if p.name == name), None)
