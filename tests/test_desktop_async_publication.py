@@ -257,7 +257,3 @@ def test_scheduled_publication_is_marked_failed_before_any_worker_or_network(mon
     assert failures[0][2] is False
     assert "هیچ درخواست شبکه‌ای ارسال نشد" in failures[0][1]
     assert workers == []
-from types import SimpleNamespace
-import hashlib
-
-from vitrin_ai import desktop
