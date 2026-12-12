@@ -135,6 +135,7 @@ def test_start_content_cycle_without_public_username_continues_without_snapshot(
 
 def test_start_content_cycle_reuses_active_mission_instead_of_creating_duplicate():
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.store = SimpleNamespace(get_setting=lambda key, default="": "0")
     app._public_channel_read_running = False
     app._api_mission_running = set()
     app._research_running = set()
@@ -164,7 +165,7 @@ def test_start_content_cycle_reuses_active_mission_instead_of_creating_duplicate
         ("select", "existing-mission"),
         ("focus", "existing-mission"),
         ("detail", None),
-        ("status", "یک مأموریت محتوایی هنوز ناتمام است؛ همان مأموریت انتخاب شد و چرخه تازه‌ای ساخته نشد."),
+        ("status", "این مأموریت منتظر پاسخ ChatGPT است؛ برای ادامه، پاسخ را دستی ثبت کن یا اجرای خودکار را فعال کن."),
     ]
 
 
