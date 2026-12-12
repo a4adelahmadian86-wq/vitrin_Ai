@@ -551,33 +551,42 @@ def test_verified_media_preview_rejects_non_mapping_manifest(monkeypatch):
     assert "مشخصات رسانه تأییدشده معتبر نیست" in errors[0][1]
 
 
-def test_desktop_has_no_reachable_eitaayar_send_call_sites():
-    source = Path(desktop.__file__).read_text(encoding="utf-8")
-    syntax = ast.parse(source)
-    calls = [
-        node for node in ast.walk(syntax)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr in {"send_message", "send_file"}
-    ]
-    assert calls == []
-
-
-def test_immediate_publication_handler_is_a_hard_stop():
+def test_desktop_send_call_sites_require_verified_username_and_one_shot_approval():
     import inspect
 
     source = inspect.getsource(desktop.VitrinApp._publish_approved_eitaayar)
-    assert "انتشار ایتایار غیرفعال است" in source
-    assert "showerror" in source
-    assert "Thread(" not in source
-    assert "send_message" not in source
-    assert "send_file" not in source
+    gate = source.index("self._require_verified_eitaayar_channel")
+    claim = source.index("self.store.claim_eitaayar_publication")
+    page_check = source.index("PublicEitaaChannelReader")
+    text_send = source.index("client.send_message")
+    file_send = source.index("client.send_file")
+    worker = source.index("threading.Thread")
+
+    assert gate < claim < worker
+    assert page_check < text_send
+    assert page_check < file_send
+    assert claim < text_send
+    assert claim < file_send
+    assert "verify_approval_payload" in source
+    assert "approved_assets" in source
 
 
-def test_owner_approval_handler_rejects_eitaayar_before_state_transition():
+def test_immediate_publication_handler_uses_documented_public_username_gate():
+    import inspect
+
+    source = inspect.getsource(desktop.VitrinApp._publish_approved_eitaayar)
+    assert "_require_verified_eitaayar_channel" in source
+    assert "PublicEitaaChannelReader" in source
+    assert "chat_type != \"public\"" in source
+    assert "chat_username.lstrip(\"@\")" in source
+    assert "claim_eitaayar_publication" in source
+
+
+def test_owner_approval_handler_checks_verification_before_state_transition():
     import inspect
 
     source = inspect.getsource(desktop.VitrinApp._popup_decide)
-    guard = source.index("انتشار ایتایار غیرفعال است")
+    guard = source.index("_eitaayar_verification_is_current")
     transition = source.index("self.store.decide_approval")
     assert guard < transition
+    assert "بررسی اتصال کانال لازم است" in source
