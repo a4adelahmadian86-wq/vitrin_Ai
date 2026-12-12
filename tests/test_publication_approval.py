@@ -54,6 +54,51 @@ def test_eitaayar_approval_is_blocked_without_current_channel_attestation(monkey
     assert warnings == ["اتصال کانال نیازمند بررسی است"]
 
 
+def test_final_owner_approval_starts_publication_once_for_attested_channel(monkeypatch):
+    item = {
+        "id": "approval-owner-approved",
+        "status": "pending",
+        "destination": "eitaayar:vitrin_Ai",
+        "message": "متن کامل پست",
+    }
+    decisions = []
+    publications = []
+    warnings = []
+
+    class Store:
+        def list_approvals(self):
+            return [item]
+
+        def decide_approval(self, approval_id, decision):
+            decisions.append((approval_id, decision))
+            item["status"] = decision
+
+    class Window:
+        destroyed = False
+        def destroy(self):
+            self.destroyed = True
+
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app.store = Store()
+    app.root = object()
+    app.refresh = lambda: None
+    app._require_verified_eitaayar_channel = lambda channel: channel
+    app._publish_approved_eitaayar = lambda approval_id: publications.append(approval_id)
+    window = Window()
+    monkeypatch.setattr(
+        desktop.messagebox, "showwarning",
+        lambda *args, **kwargs: warnings.append(args[0]),
+    )
+
+    app._popup_decide("approval-owner-approved", "approved", window)
+
+    assert decisions == [("approval-owner-approved", "approved")]
+    assert publications == ["approval-owner-approved"]
+    assert item["status"] == "approved"
+    assert window.destroyed is True
+    assert warnings == []
+
+
 def test_content_library_actions_stop_when_draft_save_fails():
     import ast
     import inspect
