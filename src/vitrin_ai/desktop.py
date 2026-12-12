@@ -5007,7 +5007,6 @@ class VitrinApp:
             text="تأیید مالک برای فعال‌سازی انتشار در این نسخه در دسترس نیست.",
             variable=self.eitaayar_channel_attestation_var,
             state="disabled",
-            wraplength=940,
             justify="right",
         ).pack(anchor="e", fill="x", pady=(8, 4))
         ttk.Label(
