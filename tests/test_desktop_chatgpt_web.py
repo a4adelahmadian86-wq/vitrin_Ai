@@ -126,7 +126,7 @@ def test_prior_automatic_submission_attempt_routes_to_manual_without_resending(m
     app.root = QueuedRoot()
     app.mission_tree = SimpleNamespace(exists=lambda mission_id: False)
     app.ai_provider_id = "chatgpt"
-    app.open_browser = lambda url: True
+    app.open_browser = lambda url, **kwargs: True
     app._confirm_chatgpt_web_auto_send_for_first_run = lambda mission_id: pytest.fail(
         "prior ambiguous attempt must bypass automatic send confirmation"
     )
@@ -151,7 +151,7 @@ def test_dispatch_keeps_manual_handoff_when_auto_consent_is_disabled(monkeypatch
     app.mission_tree = SimpleNamespace(exists=lambda mission_id: False)
     app._chatgpt_web_auto_send_enabled = lambda: False
     app.ai_provider_id = "chatgpt"
-    app.open_browser = lambda url: True
+    app.open_browser = lambda url, **kwargs: True
     messages = []
     monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *args, **kwargs: False)
     monkeypatch.setattr(desktop.messagebox, "showinfo", lambda *args, **kwargs: messages.append(args))
@@ -205,7 +205,7 @@ def test_declining_first_start_consent_keeps_the_manual_handoff(monkeypatch):
     app._chatgpt_web_auto_send_enabled = lambda: False
     app.ai_provider_id = "chatgpt"
     app.store = SimpleNamespace(set_setting=lambda *args: (_ for _ in ()).throw(AssertionError("consent must not persist")))
-    app.open_browser = lambda url: True
+    app.open_browser = lambda url, **kwargs: True
     monkeypatch.setattr(desktop.messagebox, "askyesno", lambda *args, **kwargs: False)
     monkeypatch.setattr(desktop.messagebox, "showinfo", lambda *args, **kwargs: None)
 
