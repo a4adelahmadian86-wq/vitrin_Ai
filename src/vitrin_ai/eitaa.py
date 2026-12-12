@@ -249,11 +249,18 @@ class MarionetteClient:
             )
 
     def navigate_public_page(self, url: str) -> None:
-        """Navigate only to a public HTTPS host; validate both target and final redirect."""
-        _validate_public_page_url(url)
-        self.command("WebDriver:Navigate", {"url": url})
-        current = self.execute_script("return window.location.href;")
-        _validate_public_page_url(str(current or ""))
+        """Fail closed: arbitrary web pages are not opened in the owner's Firefox profile.
+
+        A pre-navigation DNS check cannot constrain Firefox's independent DNS
+        resolution, redirects, scripts or subresource requests. Until a
+        request-enforcing network proxy is implemented, public search snippets
+        may be used but arbitrary result pages are not navigated.
+        """
+        raise ValueError(
+            "بازکردن صفحات عمومی دلخواه در Firefox فعلاً غیرفعال است؛ "
+            "بررسی اولیه DNS جلوی تغییرمسیر یا درخواست‌های داخلی صفحه را نمی‌گیرد. "
+            "تحقیق فقط از نتایج جست‌وجوی مجاز و متن‌های قابل‌مشاهده همان صفحه انجام می‌شود."
+        )
 
 
     def execute_script(self, script: str, args: list[Any] | None = None) -> Any:
