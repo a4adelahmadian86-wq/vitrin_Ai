@@ -157,6 +157,7 @@ def test_start_content_cycle_reuses_active_mission_instead_of_creating_duplicate
     )
     app.open_public_channel_overview = lambda **kwargs: selected.append(("unexpected-read", kwargs))
     app._create_channel_topic_mission_from_snapshot = lambda snapshot: selected.append(("unexpected-create", snapshot))
+    app._dispatch_mission = lambda mission_id: selected.append(("dispatch", mission_id)) or True
 
     app.start_content_cycle()
 
@@ -166,7 +167,7 @@ def test_start_content_cycle_reuses_active_mission_instead_of_creating_duplicate
         ("focus", "existing-mission"),
         ("detail", None),
         ("status", "یک مأموریت محتوایی ناتمام پیدا شد؛ همان مأموریت انتخاب شد و چرخه تازه‌ای ساخته نشد."),
-        ("status", "این مأموریت منتظر پاسخ ChatGPT است؛ برای ادامه، پاسخ را دستی ثبت کن یا اجرای خودکار را فعال کن."),
+        ("dispatch", "existing-mission"),
     ]
 
 
