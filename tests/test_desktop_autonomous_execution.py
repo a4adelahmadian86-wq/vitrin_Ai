@@ -10,13 +10,13 @@ from types import SimpleNamespace
 from vitrin_ai import desktop
 
 
-def test_groq_internal_content_execution_does_not_open_second_approval_dialog(monkeypatch):
+def test_groq_internal_content_execution_uses_worker_owned_database_connection(monkeypatch):
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     manifest = "approved-provider-consent-manifest"
     executed = {}
 
     class ImmediateThread:
-        def __init__(self, *, target, daemon):
+        def __init__(self, *, target, daemon, **kwargs):
             self.target = target
             self.daemon = daemon
 
@@ -31,9 +31,22 @@ def test_groq_internal_content_execution_does_not_open_second_approval_dialog(mo
         def after(self, delay, callback):
             callback()
 
+    class WorkerStore:
+        def __init__(self):
+            self.closed = False
+        def close(self):
+            self.closed = True
+
     class Executor:
+        output_root = "deliveries"
         def build_approval_manifest(self, mission_id):
             return manifest
+
+    class WorkerExecutor:
+        def __init__(self, missions, provider, output_root):
+            executed["worker_missions"] = missions
+            executed["worker_provider"] = provider
+            executed["output_root"] = output_root
 
         def execute(self, mission_id, *, approved_scope_sha256, progress_callback):
             executed["mission_id"] = mission_id
@@ -46,6 +59,10 @@ def test_groq_internal_content_execution_does_not_open_second_approval_dialog(mo
                 "artifact_sha256": "abc123",
             }
 
+    worker_store = WorkerStore()
+    worker_provider = object()
+    worker_missions = object()
+    app._open_worker_groq_provider = lambda: (worker_store, worker_provider)
     app.mission_tree = SimpleNamespace(selection=lambda: [])
     app.missions = SimpleNamespace(get=lambda mission_id: {
         "id": mission_id, "status": "waiting_for_executor", "scope": "channel_content"
@@ -58,6 +75,8 @@ def test_groq_internal_content_execution_does_not_open_second_approval_dialog(mo
     app.refresh = lambda: None
     app._save_delivery_to_content_library = lambda mission_id, result: "draft-1"
 
+    monkeypatch.setattr(desktop, "MissionManager", lambda store: worker_missions)
+    monkeypatch.setattr(desktop, "GroqMissionExecutor", WorkerExecutor)
     monkeypatch.setattr(desktop.threading, "Thread", ImmediateThread)
     monkeypatch.setattr(
         desktop.tk, "Toplevel",
@@ -67,10 +86,12 @@ def test_groq_internal_content_execution_does_not_open_second_approval_dialog(mo
 
     app.execute_selected_mission_with_groq("mission-1", _research_ready=True)
 
-    assert executed == {
-        "mission_id": "mission-1",
-        "digest": hashlib.sha256(manifest.encode("utf-8")).hexdigest(),
-    }
+    assert executed["mission_id"] == "mission-1"
+    assert executed["digest"] == hashlib.sha256(manifest.encode("utf-8")).hexdigest()
+    assert executed["worker_missions"] is worker_missions
+    assert executed["worker_provider"] is worker_provider
+    assert executed["output_root"] == "deliveries"
+    assert worker_store.closed is True
     assert app._api_mission_running == set()
 
 
