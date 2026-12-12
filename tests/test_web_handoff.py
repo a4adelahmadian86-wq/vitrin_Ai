@@ -414,7 +414,7 @@ def test_chatgpt_research_context_describes_pinned_search_snippets_without_pages
 
         assert "endpoint ثابت DuckDuckGo HTML" in prompt
         assert "DNS-pinned" in prompt
-        assert "Firefox هیچ صفحه نتیجه‌ای را باز نکرده است" in prompt
+        assert "در اجرای فعلی هیچ صفحه نتیجه‌ای در Firefox باز نشده است" in prompt
         assert "متن صفحه منبع در دسترس نیست" in prompt
         assert "هیچ ادعای factual، عدد، روند بازار یا نقل‌قول را فقط بر پایه snippet مطرح نکن" in prompt
         assert "نتایج قابل‌مشاهده جست‌وجوی عمومی Firefox ثبت شده‌اند" not in prompt
