@@ -73,15 +73,13 @@ def _safe_upload_filename(original_name: str) -> str:
 
 
 class EitaaYarClient:
-    """EitaaYar client for documented username-based channel delivery.
+    """Diagnostic-only EitaaYar client; outbound delivery is disabled.
 
-    The desktop verifies the exact public Eitaa username and bot identity before
-    an owner-approved send. The official API accepts a channel username without
-    '@' as chat_id; no undocumented getChat method is used.
-
-    Only the official HTTPS origin is used. Redirects are rejected, credentials
-    are never logged, and requests are never retried because a timeout can leave
-    the remote send outcome ambiguous.
+    The provider documents getMe and outbound send methods, but does not document
+    a no-send API operation that proves the destination is a public channel.
+    A username-shaped chat_id and a public webpage are not sufficient proof.
+    Only getMe is therefore allowlisted until an enforceable channel-only
+    transport or documented no-send preflight is available.
     """
 
     def __init__(self, token: str, *, timeout: float = 25.0, opener=None):
@@ -106,8 +104,10 @@ class EitaaYarClient:
         return normalized
 
     def _request(self, method: str, fields: dict[str, Any] | None = None) -> dict[str, Any]:
-        if method not in {"getMe", "sendMessage", "sendFile"}:
-            raise EitaaYarPreflightError("متد در این نسخه از اتصال ایتایار مجاز نیست.")
+        if method != "getMe":
+            raise EitaaYarPreflightError(
+                "در این نسخه فقط getMe برای بررسی تشخیصی مجاز است؛ متدهای ارسال پیش از شبکه مسدودند."
+            )
         url = f"{API_ORIGIN}/api/{self._token}/{method}"
         body = urllib.parse.urlencode({
             key: str(value) for key, value in (fields or {}).items() if value is not None
