@@ -9,7 +9,7 @@ This is an engineering candidate based on the released v0.3.69 Preview. It is no
 - Disables generic external-page navigation in the owner's Firefox profile. A Python-side DNS check cannot constrain Firefox's separate DNS resolution, redirects, scripts or subresource requests. Public research now uses a DNS-pinned HTTPS connection to the fixed search endpoint, rejects any redirect, and parses static HTML only; Firefox does not load search pages, result pages, scripts or subresources.
 - Keeps the ChatGPT Web path separate from generic browsing: only official ChatGPT/OpenAI origins are allowed, and a redirect outside those origins is rejected. The official OpenAI authentication host is recognized as a sign-in-required page.
 - If the owner declines automatic ChatGPT submission, Vitrin no longer opens Firefox for a background research phase first; it moves directly to the clearly labeled manual prompt handoff.
-- Uses the provider-documented channel username without `@` as EitaaYar `chat_id`. Before approval, the app verifies bot identity with `getMe` and matches the exact public Eitaa username; immediately before sending it rechecks the public page. The API response must return the same username and public type. No undocumented `getChat` call is made; scheduled publication remains disabled.
+- Treats EitaaYar `getMe` and public-page checks as diagnostics only. Since no documented no-send API method proves destination type, all text/file sends are blocked in both public and internal transport methods before network I/O. The owner-approval publication button and handler are disabled, and old scheduled records are failed locally before token access.
 - Updates the approval and connection UI to explain the documented username-based destination check, the bot-permission prerequisite, and the requirement for final owner approval.
 
 ## Verification required
@@ -23,6 +23,6 @@ This is an engineering candidate based on the released v0.3.69 Preview. It is no
 ## Explicit non-goals
 
 - No private-message or customer-project workflow is re-enabled.
-- No test post is sent during connection checks; actual publication requires the owner's final approval and manual inspection of the resulting channel post.
+- No test post or file is sent in this candidate. No owner-side publication test should be attempted until a documented no-send channel-type preflight or enforceable channel-only transport is implemented.
 - No unsafe generic web-page navigation is re-enabled.
 - No paid API or automatic billing path is added.
