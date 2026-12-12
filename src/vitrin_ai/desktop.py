@@ -1140,7 +1140,7 @@ class VitrinApp:
             self.chatgpt_stop_button.configure(state="disabled")
 
     def _start_chatgpt_web_execution(self, mission_id: str, prompt: str) -> None:
-        if mission_id in self._chatgpt_web_running:
+        if mission_id in getattr(self, "_chatgpt_web_running", set()):
             self.mission_status.configure(text="این مأموریت هم‌اکنون در ChatGPT در حال اجراست.")
             return
         self._chatgpt_web_running.add(mission_id)
