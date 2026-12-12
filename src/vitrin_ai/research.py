@@ -256,7 +256,7 @@ def collect_market_research_pinned(queries: list[str] | None = None) -> list[Sea
                 results.append(item)
     if not results:
         raise ResearchError(
-            "هیچ نتیجه عمومی قابل‌مشاهده و قابل‌استفاده‌ای از جست‌وجوی امن دریافت نشد؛ "
+            "هیچ نتیجه عمومی قابل‌مشاهده‌ای از جست‌وجوی امن دریافت نشد؛ هیچ نتیجه قابل‌استفاده‌ای ثبت نشده است؛ "
             "مأموریت باید کمبود شواهد زنده را صریح اعلام کند."
         )
     return results
