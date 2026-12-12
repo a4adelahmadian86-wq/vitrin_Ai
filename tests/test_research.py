@@ -101,7 +101,7 @@ def test_pinned_search_uses_public_ip_and_parses_static_result_html(monkeypatch)
     assert results[0].url == "https://example.com/report"
     assert "تأییدنشده" in results[0].snippet
     assert calls[0][1:3] == ("html.duckduckgo.com", "93.184.216.34")
-    assert calls[1][1:4] == ("GET", "/html/?q=موضوع+بازار", "html.duckduckgo.com")
+    assert calls[1][1:4] == ("GET", "/html/?q=%D9%85%D9%88%D8%B6%D9%88%D8%B9+%D8%A8%D8%A7%D8%B2%D8%A7%D8%B1", "html.duckduckgo.com")
 
 
 def test_pinned_search_rejects_private_dns_and_never_opens_connection(monkeypatch):
