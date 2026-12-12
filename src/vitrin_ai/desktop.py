@@ -3299,13 +3299,12 @@ class VitrinApp:
             detail = (
                 f"توکن و مقصد @{channel.lstrip('@')} ذخیره شده‌اند؛ ابتدا بررسی بدون ارسال getMe و صفحه عمومی را اجرا کن."
             )
-        elif not self._eitaayar_channel_attestation_is_current(channel):
+        elif not EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED:
             detail = (
-                f"اتصال و صفحه عمومی @{channel.lstrip('@')} فقط برای تشخیص بررسی شده‌اند؛ "
-                "تأیید مالک درباره ثبت همین کانال در پنل ایتایار ذخیره نشده است. "
-                "انتشار در این نسخه، حتی پس از تأیید مالک، غیرفعال می‌ماند."
+                f"getMe و صفحه عمومی @{channel.lstrip('@')} فقط برای تشخیص بررسی شده‌اند؛ "
+                "در این نسخه ارسال متن و فایل ایتایار غیرفعال است و تأیید مقصد مجوز انتشار ایجاد نمی‌کند."
             )
-        else:
+        elif not self._eitaayar_channel_attestation_is_current(channel):
             detail = (
                 f"بررسی getMe، صفحه عمومی و تأیید مالک برای @{channel.lstrip('@')} ثبت شده‌اند؛ "
                 "این موارد فقط تشخیصی‌اند و مجوز انتشار ایجاد نمی‌کنند. "
@@ -5126,13 +5125,13 @@ class VitrinApp:
             variable.set(False)
 
     def _build_eitaayar_controls(self):
-        panel = ttk.LabelFrame(self.eitaayar_tab, text="اتصال ایتایار و انتشار تأییدشده کانال", padding=12)
+        panel = ttk.LabelFrame(self.eitaayar_tab, text="اتصال تشخیصی ایتایار (انتشار غیرفعال)", padding=12)
         panel.pack(fill="x", pady=12)
         ttk.Label(
             panel,
             text="توکن را از پنل ایتایار دریافت کن و نام کاربری عمومی کانال را وارد کن. توکن فقط با DPAPI ویندوز برای همین کاربر رمزگذاری می‌شود. "
-                 "بررسی اتصال فقط getMe و صفحه عمومی را بدون ارسال می‌سنجد. باید در پنل ایتایار همین مقصد را به‌عنوان کانال ثبت کرده و این موضوع را تأیید کنی. "
-                 "هر پست و فایل فقط پس از نمایش مقصد و محتوای دقیق، با تأیید نهایی تو ارسال می‌شود؛ پیام خصوصی و ارسال خودکار مجاز نیست.",
+                 "بررسی اتصال فقط getMe و صفحه عمومی را بدون ارسال پیام می‌سنجد. در نسخه فعلی انتشار متن و فایل کاملاً غیرفعال است؛ "
+                 "این بررسی‌ها مجوز ارسال ایجاد نمی‌کنند و هیچ پست یا پیام خصوصی فرستاده نمی‌شود.",
             style="Muted.TLabel", justify="right", wraplength=950,
         ).pack(anchor="e", fill="x", pady=(0, 8))
         token_row = ttk.Frame(panel)
@@ -5147,25 +5146,20 @@ class VitrinApp:
         self.eitaayar_channel_var = tk.StringVar(value=self._default_eitaayar_channel_id())
         ttk.Entry(channel_row, textvariable=self.eitaayar_channel_var, width=40, justify="left").pack(side="right", padx=5)
         self.eitaayar_channel_var.trace_add("write", self._clear_eitaayar_attestation_after_edit)
-        self.eitaayar_channel_attestation_var = tk.BooleanVar(
-            value=self._eitaayar_channel_attestation_is_current(self._default_eitaayar_channel_id())
-        )
+        self.eitaayar_channel_attestation_var = tk.BooleanVar(value=False)
         ttk.Checkbutton(
             panel,
-            text=(
-                "تأیید می‌کنم همین نام کاربری در بخش «کانال‌ها»ی پنل ایتایار ثبت شده و مقصد، "
-                "کانال عمومی ویترین است؛ نه گروه و نه حساب شخصی. بات اجازه انتشار در این کانال را دارد."
-            ),
+            text="تأیید مالک برای فعال‌سازی انتشار در این نسخه در دسترس نیست.",
             variable=self.eitaayar_channel_attestation_var,
+            state="disabled",
             wraplength=940,
             justify="right",
         ).pack(anchor="e", fill="x", pady=(8, 4))
         ttk.Label(
             panel,
             text=(
-                "مستندات رسمی ایتایار chat_id را شناسه گروه/کانال ثبت‌شده در پنل معرفی می‌کند؛ "
-                "این تأیید مالک برای محدودکردن مقصد به کانال انتخاب‌شده لازم است. "
-                "هر پست و فایل همچنان پیش از ارسال در پنجره جداگانه نمایش داده و فقط با تأیید نهایی تو ارسال می‌شود."
+                "مستندات فعلی ایتایار روش مستند و بدون ارسال برای اثبات نوع دقیق مقصد ارائه نمی‌کند. "
+                "بنابراین توکن و صفحه عمومی فقط برای بررسی تشخیصی‌اند؛ انتشار متن و فایل تا رفع این محدودیت غیرفعال است."
             ),
             style="Muted.TLabel", justify="right", wraplength=940,
         ).pack(anchor="e", fill="x", pady=(0, 6))
@@ -5198,20 +5192,21 @@ class VitrinApp:
             elif not self.eitaayar_token_store.path.is_file():
                 raise EitaaYarError("ابتدا توکن ایتایار را وارد کن.")
             self.store.set_setting("eitaayar_channel_id", normalized_channel)
-            # Every save invalidates old checks. The explicit owner attestation,
-            # when checked, is rebound to this exact destination, revision and token.
-            revision = self._invalidate_eitaayar_verification()
-            attestation_var = getattr(self, "eitaayar_channel_attestation_var", None)
-            if attestation_var is not None and bool(attestation_var.get()):
-                current_token = self.eitaayar_token_store.load()
-                fingerprint = hashlib.sha256(current_token.encode("utf-8")).hexdigest()
-                self.store.set_setting("eitaayar_attested_channel", normalized_channel)
-                self.store.set_setting("eitaayar_attested_revision", str(revision))
-                self.store.set_setting("eitaayar_attested_token_sha256", fingerprint)
+            # Keep diagnostics separate from publication authorization. This build
+            # cannot establish a documented public-channel-only API destination.
+            self._invalidate_eitaayar_verification()
+            if hasattr(self, "eitaayar_channel_attestation_var"):
+                self.eitaayar_channel_attestation_var.set(False)
+            for key in (
+                "eitaayar_attested_channel",
+                "eitaayar_attested_revision",
+                "eitaayar_attested_token_sha256",
+            ):
+                self.store.set_setting(key, "")
             self.eitaayar_status.configure(
                 text=(
-                    "تنظیمات ذخیره شد؛ بررسی بدون ارسال getMe و صفحه عمومی را اجرا کن. "
-                    "انتشار فقط پس از تطبیق مقصد، تأیید ثبت کانال در پنل و تأیید نهایی هر پست انجام می‌شود."
+                    "تنظیمات تشخیصی ذخیره شد؛ getMe و صفحه عمومی را می‌توان بدون ارسال بررسی کرد. "
+                    "انتشار متن و فایل در این نسخه غیرفعال است."
                 )
             )
             self._refresh_eitaayar_channel_status()
