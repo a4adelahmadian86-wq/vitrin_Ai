@@ -124,7 +124,7 @@ def test_approval_popup_keeps_eitaayar_approval_disabled_in_diagnostic_only_buil
 
     source = inspect.getsource(desktop.VitrinApp._show_approval_popup)
     assert "EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED" in source
-    assert "دکمه تأیید انتشار تا ارائه پیش‌آزمون امن و مستند غیرفعال می‌ماند" in source
+    assert "دکمه تأیید انتشار عمداً غیرفعال می‌ماند" in source
     assert 'state="normal" if approval_ready else "disabled"' in source
     assert "هیچ پیام یا فایلی ارسال نخواهد شد" in source
 
