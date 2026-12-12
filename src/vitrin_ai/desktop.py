@@ -1286,7 +1286,7 @@ class VitrinApp:
 
     def _dispatch_mission(self, mission_id: str) -> bool:
         """Prepare a supported channel mission for the selected free web AI."""
-        if mission_id in self._chatgpt_web_running:
+        if mission_id in getattr(self, "_chatgpt_web_running", set()):
             self.mission_status.configure(text="این مأموریت هم‌اکنون در ChatGPT در حال اجراست.")
             return True
         mission = self.missions.get(mission_id)
