@@ -45,17 +45,17 @@ The active mission list contains only `channel_management`, `channel_content`, `
 
 ## Not verified / not supported
 
-- Live authenticated EitaaYar delivery has not been tested on the owner's token/channel; the first real post requires owner approval and manual inspection of the resulting public post.
+- Live authenticated EitaaYar delivery is not available in v0.3.70; all text/file sends and approval-triggered delivery are blocked before network I/O.
+- A future release must first provide an authoritative documented no-send destination-type check or a separately enforceable channel-only transport. Only after that implementation passes CI can a controlled owner-approved live delivery acceptance be planned.
 - The owner's channel permissions, provider account status, quotas, and public post delivery cannot be inferred from `getMe`.
 - Eitaa Web's authenticated channel selectors have not been accepted against the owner's live session.
 - Private-channel reading, full archive retrieval, multi-file albums, editing/deleting posts, private inbox reading, personal replies, and direct messages are not supported in the active product.
 - GitHub CI and Windows startup smoke tests do not replace owner-account/live-network acceptance.
 
-## Owner-side acceptance gates
+## Current owner-side diagnostic checks (no publication)
 
-1. Configure the bot in the EitaaYar panel for the exact public channel username and grant posting permission.
-2. Run the no-send getMe/public-page check; confirm the displayed username matches the intended channel.
-3. Review a harmless draft, exact destination, and media hash in the approval window.
-4. Give final approval only after checking the exact text and attachment.
-5. Inspect the resulting public post and compare it with the approved payload.
-6. Never repeat a send whose outcome is ambiguous; inspect the channel manually first.
+1. If desired, enter the EitaaYar token locally in Vitrin; never share it in chat, GitHub, screenshots, or documents.
+2. Run the diagnostic getMe/public-page check and confirm that the bot username and public page are displayed as diagnostics only.
+3. Confirm the UI states that outbound text, file and scheduled publication are disabled.
+4. Confirm no approval action, scheduled item or legacy send method can start a network request.
+5. Do not attempt a live post in this candidate. This is an engineering preview, not yet ready for owner acceptance.
