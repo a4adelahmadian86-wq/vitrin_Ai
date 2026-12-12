@@ -73,12 +73,14 @@ def _safe_upload_filename(original_name: str) -> str:
 
 
 class EitaaYarClient:
-    """Diagnostic-only EitaaYar client.
+    """EitaaYar client; desktop sends are gated by owner channel attestation and final approval.
 
-    Only getMe is allowed. Outbound text/file publication is intentionally
-    disabled until the provider documents a safe no-send destination preflight.
+    The provider API has no documented no-send destination-type method. The
+    desktop therefore requires a current getMe/public-page diagnostic plus an
+    explicit owner attestation for the exact panel-registered public channel.
+    Every payload is separately approved and claimed once before network I/O.
     """
-    OUTBOUND_PUBLICATION_ENABLED = False
+    OUTBOUND_PUBLICATION_ENABLED = True
 
     def __init__(self, token: str, *, timeout: float = 25.0, opener=None):
         token = self.validate_token(token)
