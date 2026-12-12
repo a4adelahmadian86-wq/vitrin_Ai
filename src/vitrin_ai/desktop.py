@@ -3033,15 +3033,10 @@ class VitrinApp:
             raise EitaaYarError("مقصد با کانال ذخیره‌شده در تنظیمات ایتایار یکسان نیست.")
         if not self._eitaayar_verification_is_current(normalized):
             raise EitaaYarError(
-                "آزمون بدون ارسال برای توکن و مقصد فعلی معتبر نیست؛ ابتدا بررسی اتصال را دوباره اجرا کن. "
-                "این بررسی فقط هویت بات و صفحه عمومی را می‌سنجد و مجوز انتشار ایجاد نمی‌کند."
+                "پیش‌آزمون بدون ارسال getChat برای توکن و مقصد فعلی موفق نیست؛ "
+                "ابتدا بررسی اتصال ایتایار را دوباره اجرا کن."
             )
-        raise EitaaYarError(
-            "انتشار ایتایار فعلاً غیرفعال است: بررسی getMe و مشاهده صفحه عمومی، "
-            "نوع مقصدی را که API دریافت می‌کند پیش از ارسال ثابت نمی‌کند. "
-            "تا زمانی که ایتایار یک روش مستند و بدون ارسال برای تأیید chat.type=public ارائه نکند، "
-            "هیچ پیام یا فایلی ارسال نخواهد شد."
-        )
+        return normalized
 
     def _refresh_eitaayar_channel_status(self):
         label = getattr(self, "channel_connection_status", None)
@@ -3055,10 +3050,16 @@ class VitrinApp:
             detail = "وضعیت انتشار: توکن ایتایار هنوز در این رایانه ثبت نشده است."
         elif not channel:
             detail = "توکن ایتایار ذخیره شده؛ نام کاربری عمومی کانال را ثبت کن."
+        elif self._eitaayar_verification_is_current(channel):
+            detail = (
+                f"پیش‌آزمون بدون ارسال getChat برای @{channel.lstrip('@')} و توکن فعلی موفق است. "
+                "انتشار فقط پس از تأیید نهایی متن و رسانه در پنجره مالک انجام می‌شود؛ زمان‌بندی همچنان غیرفعال است."
+            )
         else:
             detail = (
-                f"توکن و نام کاربری @{channel.lstrip('@')} ذخیره شده‌اند؛ getMe و صفحه عمومی فقط اتصال و وجود صفحه را نشان می‌دهند، "
-                "نه نوع مقصد API یا مجوز مدیریتی بات. انتشار و زمان‌بندی غیرفعال است و هیچ پیام آزمایشی ارسال نمی‌شود."
+                f"توکن و نام کاربری @{channel.lstrip('@')} ذخیره شده‌اند؛ getMe و صفحه عمومی به‌تنهایی نوع مقصد API را ثابت نمی‌کنند. "
+                "برای فعال‌شدن تأیید انتشار، پیش‌آزمون بدون ارسال getChat باید همان کانال عمومی را برگرداند. "
+                "اگر متد پشتیبانی نشود یا پاسخ مبهم باشد، ارسال مسدود می‌ماند."
             )
         label.configure(text=detail)
 
@@ -4274,9 +4275,15 @@ class VitrinApp:
                     text="منابع ثبت‌شده برای این پیش‌نویس:\n" + "\n".join(source_urls),
                     style="Muted.TLabel", wraplength=700, justify="right",
                 ).pack(anchor="e", fill="x", pady=6)
+            channel = str(item["destination"]).split(":", 1)[1]
+            channel_preflight_ok = self._eitaayar_verification_is_current(channel)
             approval_note = (
-                "این درخواست برای بررسی نهایی مالک آماده شده است، اما انتشار ایتایار در این نسخه موقتاً غیرفعال است؛ "
-                "هیچ پیام یا فایلی ارسال نخواهد شد. "
+                "پیش‌آزمون بدون ارسال getChat برای همین توکن و کانال موفق است؛ "
+                "با تأیید این پنجره فقط همین متن و رسانه به کانال نمایش‌داده‌شده ارسال می‌شود. "
+                "زمان‌بندی انتشار در این نسخه غیرفعال است. "
+                if channel_preflight_ok else
+                "پیش از تأیید انتشار باید بررسی اتصال ایتایار را اجرا کنی تا getChat بدون ارسال، "
+                "همین نام کاربری را به‌عنوان کانال عمومی تأیید کند. تا آن زمان هیچ پیامی ارسال نمی‌شود. "
             )
             if len(publication_drafts) == 1 and publication_drafts[0].get("claim_review_required") == 1:
                 approval_note += "کنترل ساختاری شواهد و خودبازبینی مدل انجام شده، اما خودبازبینی مستقل نیست. "
@@ -4313,12 +4320,19 @@ class VitrinApp:
         )
         approve_button.pack(side="right", padx=4)
         if str(item["destination"]).startswith("eitaayar:"):
-            approve_button.configure(state="disabled", text="انتشار موقتاً غیرفعال است")
-            ttk.Label(
-                controls,
-                text="تا وقتی ایتایار نوع کانال عمومی را پیش از ارسال به‌صورت مستند تأیید نکند، هیچ درخواستی ارسال نمی‌شود.",
-                style="Muted.TLabel", wraplength=480, justify="right",
-            ).pack(side="right", padx=8)
+            channel = str(item["destination"]).split(":", 1)[1]
+            preflight_ok = self._eitaayar_verification_is_current(channel)
+            can_approve = preflight_ok and len(publication_drafts) == 1
+            approve_button.configure(
+                state="normal" if can_approve else "disabled",
+                text="تأیید و انتشار همین پست" if can_approve else "ابتدا پیش‌آزمون بدون ارسال",
+            )
+            if not preflight_ok:
+                ttk.Label(
+                    controls,
+                    text="انتشار پس از بررسی موفق getChat و تأیید نهایی مالک فعال می‌شود؛ زمان‌بندی غیرفعال است.",
+                    style="Muted.TLabel", wraplength=480, justify="right",
+                ).pack(side="right", padx=8)
         ttk.Button(controls, text="رد درخواست",
                    command=lambda: self._popup_decide(item["id"], "rejected", window)).pack(side="right", padx=4)
         ttk.Button(controls, text="ویرایش",
@@ -4338,13 +4352,15 @@ class VitrinApp:
             self.refresh()
             return
         if decision == "approved" and str(item["destination"]).startswith("eitaayar:"):
-            messagebox.showwarning(
-                "انتشار موقتاً غیرفعال است",
-                "تا زمانی که ایتایار پیش‌آزمون مستند و بدون ارسال برای اثبات نوع کانال عمومی نداشته باشد، "
-                "تأیید انتشار ثبت نمی‌شود و هیچ پیامی ارسال نخواهد شد.",
-                parent=window,
-            )
-            return
+            channel = str(item["destination"]).split(":", 1)[1]
+            if not self._eitaayar_verification_is_current(channel):
+                messagebox.showwarning(
+                    "پیش‌آزمون کانال لازم است",
+                    "توکن یا مقصد از آخرین بررسی تغییر کرده، یا getChat کانال عمومی را تأیید نکرده است. "
+                    "ابتدا بررسی اتصال ایتایار را دوباره اجرا کن؛ هیچ پیامی ارسال نشد.",
+                    parent=window,
+                )
+                return
         # The approval window already displays the exact destination, full
         # message, and attachment hashes. Its explicit Approve/Reject button is
         # the owner's single final decision; do not add a second confirmation.
@@ -5014,21 +5030,24 @@ class VitrinApp:
 
         def worker():
             try:
-                bot = EitaaYarClient(token).get_me()
+                client = EitaaYarClient(token)
+                bot = client.get_me()
+                api_chat = client.get_chat(channel)
                 snapshot = PublicEitaaChannelReader().fetch(channel, max_pages=1)
                 if snapshot.username != channel or not snapshot.posts:
                     raise EitaaYarError("صفحه مقصد به‌عنوان کانال عمومی دارای پست تأیید نشد.")
+                if api_chat.username != channel or api_chat.chat_type != "public":
+                    raise EitaaYarError("پیش‌آزمون API همان کانال عمومی را تأیید نکرد.")
                 bot_identity = (
                     f"@{bot.username}" if bot.username
                     else f"شناسه {bot.bot_id or 'نامشخص'}"
                 )
                 detail = (
-                    f"هویت بات {bot_identity} با getMe پاسخ داد و صفحه عمومی "
-                    f"@{channel.lstrip('@')} دارای {len(snapshot.posts)} پست قابل مشاهده است. "
-                    "اما این نتیجه ثابت نمی‌کند مقصدی که API هنگام ارسال resolve می‌کند همان کانال عمومی است؛ "
-                    "نوع chat پیش از ارسال قابل تأیید نیست. انتشار همچنان غیرفعال می‌ماند."
+                    f"هویت بات {bot_identity} با getMe پاسخ داد؛ getChat بدون ارسال، مقصد API را به‌عنوان "
+                    f"کانال عمومی @{channel.lstrip('@')} تأیید کرد و صفحه عمومی نیز {len(snapshot.posts)} پست دارد. "
+                    "اکنون فقط انتشار فوریِ متن/رسانه پس از تأیید نهایی مالک مجاز است؛ زمان‌بندی غیرفعال می‌ماند."
                 )
-                verified = False
+                verified = True
             except Exception as exc:
                 detail = f"اتصال یا تشخیص کانال عمومی ناموفق بود: {exc}"
                 verified = False
