@@ -4365,16 +4365,6 @@ class VitrinApp:
                 parent=window,
             )
             return
-        if decision == "approved" and str(item["destination"]).startswith("eitaayar:"):
-            channel = str(item["destination"]).split(":", 1)[1]
-            if not self._eitaayar_verification_is_current(channel):
-                messagebox.showwarning(
-                    "بررسی اتصال کانال لازم است",
-                    "توکن یا مقصد از آخرین بررسی تغییر کرده، یا صفحه عمومی با نام کاربری تنظیم‌شده تطبیق ندارد. "
-                    "ابتدا بررسی اتصال را دوباره اجرا کن؛ هیچ پیامی ارسال نشد.",
-                    parent=window,
-                )
-                return
         # The approval window already displays the exact destination, full
         # message, and attachment hashes. Its explicit Approve/Reject button is
         # the owner's single final decision; do not add a second confirmation.
