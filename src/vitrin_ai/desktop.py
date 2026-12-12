@@ -4600,8 +4600,10 @@ class VitrinApp:
             # Persist the one-shot marker before starting network I/O. If the
             # process stops or the result becomes ambiguous, this approval can
             # never trigger an automatic duplicate send.
-            self.store._event("eitaayar.send_started", approval_id, item["payload_sha256"])
-            self.store.db.commit()
+            if not self.store.claim_eitaayar_publication(approval_id):
+                raise EitaaYarError(
+                    "این تأیید قبلاً برای یک تلاش انتشار رزرو شده است؛ برای جلوگیری از ارسال تکراری ادامه داده نشد."
+                )
         except (EitaaYarError, OSError, ValueError, KeyError) as exc:
             self._publishing_approvals.discard(approval_id)
             messagebox.showerror("انتشار متوقف شد", str(exc), parent=self.root)
