@@ -2780,7 +2780,7 @@ class VitrinApp:
         ).pack(side="right", padx=4)
         ttk.Label(
             controls,
-            text="انتشار و زمان‌بندی ایتایار تا ارائه پیش‌آزمون امن، بدون ارسال و مستند غیرفعال است.",
+            text="انتشار فوری فقط پس از بررسی اتصال، تأیید کانال در پنل ایتایار و تأیید نهایی مالک فعال است؛ زمان‌بندی خودکار غیرفعال است.",
             style="Muted.TLabel", wraplength=420, justify="right",
         ).pack(side="left", padx=6)
         ttk.Button(controls, text="افزودن رسانه", command=add_media).pack(side="right", padx=4)
@@ -3245,6 +3245,9 @@ class VitrinApp:
         except EitaaYarError:
             return False
         if normalized != configured:
+            return False
+        attestation_var = getattr(self, "eitaayar_channel_attestation_var", None)
+        if attestation_var is not None and not bool(attestation_var.get()):
             return False
         revision = str(self._eitaayar_verification_revision())
         if self.store.get_setting("eitaayar_attested_channel", "") != normalized:
@@ -5079,13 +5082,13 @@ class VitrinApp:
             variable.set(False)
 
     def _build_eitaayar_controls(self):
-        panel = ttk.LabelFrame(self.eitaayar_tab, text="بررسی تشخیصی اتصال ایتایار (بدون امکان انتشار)", padding=12)
+        panel = ttk.LabelFrame(self.eitaayar_tab, text="اتصال ایتایار و انتشار تأییدشده کانال", padding=12)
         panel.pack(fill="x", pady=12)
         ttk.Label(
             panel,
-            text="توکن را از پنل ایتایار دریافت کن و فقط نام کاربری عمومی کانال را وارد کن. توکن فقط با DPAPI ویندوز برای همین کاربر رمزگذاری می‌شود. "
-                 "بررسی اتصال فقط هویت بات با getMe و وجود صفحه عمومی را می‌سنجد؛ این دو بررسی نوع مقصد API را پیش از ارسال ثابت نمی‌کنند. "
-                 "بنابراین انتشار متن و فایل و زمان‌بندی در این نسخه کاملاً غیرفعال‌اند و هیچ درخواست ارسال شبکه‌ای انجام نمی‌شود.",
+            text="توکن را از پنل ایتایار دریافت کن و نام کاربری عمومی کانال را وارد کن. توکن فقط با DPAPI ویندوز برای همین کاربر رمزگذاری می‌شود. "
+                 "بررسی اتصال فقط getMe و صفحه عمومی را بدون ارسال می‌سنجد. باید در پنل ایتایار همین مقصد را به‌عنوان کانال ثبت کرده و این موضوع را تأیید کنی. "
+                 "هر پست و فایل فقط پس از نمایش مقصد و محتوای دقیق، با تأیید نهایی تو ارسال می‌شود؛ پیام خصوصی و ارسال خودکار مجاز نیست.",
             style="Muted.TLabel", justify="right", wraplength=950,
         ).pack(anchor="e", fill="x", pady=(0, 8))
         token_row = ttk.Frame(panel)
@@ -5125,7 +5128,7 @@ class VitrinApp:
         actions = ttk.Frame(panel)
         actions.pack(anchor="e", pady=5)
         ttk.Button(actions, text="ذخیره اتصال", command=self.save_eitaayar_settings).pack(side="right", padx=4)
-        ttk.Button(actions, text="بررسی اتصال (getMe و صفحه عمومی؛ بدون ارسال آزمایشی)",
+        ttk.Button(actions, text="بررسی اتصال (بدون ارسال آزمایشی)",
                    command=self.test_eitaayar_connection, style="Accent.TButton").pack(side="right", padx=4)
         ttk.Button(actions, text="حذف توکن", command=self.delete_eitaayar_token).pack(side="right", padx=4)
         self.eitaayar_status = ttk.Label(
@@ -5189,7 +5192,7 @@ class VitrinApp:
         except (EitaaYarError, OSError):
             return
         self.eitaayar_status.configure(
-            text="در حال بررسی هویت بات با getMe و تطبیق صفحه عمومی کانال؛ هیچ پیام آزمایشی ارسال نمی‌شود…"
+            text="در حال بررسی getMe و صفحه عمومی کانال؛ هیچ پیام آزمایشی ارسال نمی‌شود…"
         )
         verification_revision = self._eitaayar_verification_revision()
         token_fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()
@@ -5207,8 +5210,8 @@ class VitrinApp:
                 detail = (
                     f"هویت بات {bot_identity} با getMe پاسخ داد و صفحه عمومی @{channel.lstrip('@')} "
                     f"با {len(snapshot.posts)} پست به همان نام کاربری تطبیق دارد. این نتیجه فقط تشخیصی است؛ "
-                    "نوع مقصد API را پیش از ارسال ثابت نمی‌کند. انتشار متن و فایل در این نسخه غیرفعال است "
-                    "و هیچ درخواست ارسال شبکه‌ای انجام نمی‌شود."
+                    "این بررسی به‌تنهایی نوع مقصد API یا مجوز بات را ثابت نمی‌کند؛ "
+                    "انتشار فقط پس از تأیید مالک درباره ثبت کانال در پنل ایتایار و تأیید نهایی هر پست انجام می‌شود."
                 )
                 verified = True
             except Exception as exc:
