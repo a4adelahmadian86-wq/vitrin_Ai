@@ -1301,7 +1301,28 @@ class VitrinApp:
             self._chatgpt_web_running.discard(mission_id)
             self._chatgpt_cancel_events.pop(mission_id, None)
             self._set_chatgpt_busy(bool(self._chatgpt_web_running))
-            self.mission_status.configure(text=f"شروع اجرای ChatGPT ناموفق بود: {exc}")
+            retry_safe = False
+            try:
+                retry_safe = self.missions.release_chatgpt_submission_attempt(mission_id)
+            except MissionError:
+                retry_safe = False
+            prompt_copied = False
+            try:
+                self.root.clipboard_clear()
+                self.root.clipboard_append(prompt)
+                prompt_copied = True
+            except (tk.TclError, AttributeError):
+                pass
+            message = (
+                f"شروع پردازش پس‌زمینه ChatGPT ناموفق بود: {exc}\n\n"
+                + ("هیچ متنی ارسال نشد و می‌توانی پس از رفع مشکل دوباره «شروع» را بزنی. "
+                   if retry_safe else
+                   "رزرو تلاش قبلی قابل آزادسازی نیست؛ پیش از هر ارسال تازه، گفت‌وگو را بررسی کن. ")
+                + ("پرامپت مأموریت در حافظه موقت کپی شد." if prompt_copied else
+                   "متن مأموریت در سوابق باقی مانده است؛ آن را از جزئیات مأموریت بردار.")
+            )
+            self.mission_status.configure(text=message)
+            messagebox.showwarning("شروع اجرای ChatGPT ناموفق بود", message, parent=self.root)
 
     def check_chatgpt_web_connection(self) -> None:
         if self._ai_connection_check_running:
