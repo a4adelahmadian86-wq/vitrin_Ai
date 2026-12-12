@@ -278,6 +278,26 @@ def test_generic_public_page_navigation_is_disabled_before_any_browser_request()
     assert calls == []
 
 
+def test_chatgpt_navigation_allows_only_official_origins_and_rejects_redirects():
+    client = MarionetteClient()
+    calls = []
+    client.command = lambda *args, **kwargs: calls.append(args)
+    client.execute_script = lambda script: "https://chatgpt.com/"
+    client.navigate_ai_provider("https://chatgpt.com/")
+    assert calls == [("WebDriver:Navigate", {"url": "https://chatgpt.com/"})]
+
+    calls.clear()
+    client.execute_script = lambda script: "https://attacker.example/collect"
+    with pytest.raises(ValueError, match="دامنه رسمی خارج"):
+        client.navigate_ai_provider("https://chatgpt.com/")
+    assert calls == [("WebDriver:Navigate", {"url": "https://chatgpt.com/"})]
+
+    calls.clear()
+    with pytest.raises(ValueError, match="دامنه رسمی ChatGPT"):
+        client.navigate_ai_provider("https://chatgpt.com.evil.example/")
+    assert calls == []
+
+
 def test_eitaa_navigation_rejects_lookalike_and_userinfo_urls():
     client = MarionetteClient()
     calls = []
