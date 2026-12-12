@@ -5197,21 +5197,20 @@ class VitrinApp:
             elif not self.eitaayar_token_store.path.is_file():
                 raise EitaaYarError("ابتدا توکن ایتایار را وارد کن.")
             self.store.set_setting("eitaayar_channel_id", normalized_channel)
-            # Keep diagnostics separate from publication authorization. This build
-            # cannot establish a documented public-channel-only API destination.
-            self._invalidate_eitaayar_verification()
-            if hasattr(self, "eitaayar_channel_attestation_var"):
-                self.eitaayar_channel_attestation_var.set(False)
-            for key in (
-                "eitaayar_attested_channel",
-                "eitaayar_attested_revision",
-                "eitaayar_attested_token_sha256",
-            ):
-                self.store.set_setting(key, "")
+            # Every save invalidates old diagnostics. An explicit owner attestation,
+            # when checked, is rebound to this exact username, revision and token.
+            revision = self._invalidate_eitaayar_verification()
+            attestation_var = getattr(self, "eitaayar_channel_attestation_var", None)
+            if attestation_var is not None and bool(attestation_var.get()):
+                current_token = self.eitaayar_token_store.load()
+                fingerprint = hashlib.sha256(current_token.encode("utf-8")).hexdigest()
+                self.store.set_setting("eitaayar_attested_channel", normalized_channel)
+                self.store.set_setting("eitaayar_attested_revision", str(revision))
+                self.store.set_setting("eitaayar_attested_token_sha256", fingerprint)
             self.eitaayar_status.configure(
                 text=(
-                    "تنظیمات تشخیصی ذخیره شد؛ getMe و صفحه عمومی را می‌توان بدون ارسال بررسی کرد. "
-                    "انتشار متن و فایل در این نسخه غیرفعال است."
+                    "تنظیمات ذخیره شد؛ بررسی بدون ارسال getMe و صفحه عمومی را اجرا کن. "
+                    "انتشار فقط پس از تطبیق مقصد، تأیید ثبت کانال در پنل و تأیید نهایی هر پست انجام می‌شود."
                 )
             )
             self._refresh_eitaayar_channel_status()
