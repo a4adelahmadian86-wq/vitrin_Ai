@@ -4,9 +4,10 @@ Last reconciled: 2026-12-12.
 
 ## Important version gate
 
-- Current published build: `v0.3.68` Preview. Its repository CI, Windows tests, one-file PyInstaller build and 15-second startup smoke passed on commit `19d8b16920b11ea7b8eddf7652e673e94773daa6`.
-- This is not yet accepted as ready for owner testing: the automated checks do not establish live ChatGPT DOM compatibility, owner-machine UI responsiveness, the authenticated Firefox session, or EitaaYar publishing. The follow-up first-run consent UX fix is being developed separately.
+- Current release candidate: `v0.3.69` Preview. The Windows branch verification on PR head `9111fd131ccf060700d6c3ecf7a16fda14026ade` completed with 555 passed / 1 skipped; the one-file PyInstaller build succeeded and the packaged EXE remained running through the 15-second startup smoke. The main-branch release workflow must also complete successfully before downloading this version.
+- This is not yet owner-accepted product readiness. Automated checks do not establish live ChatGPT DOM compatibility, owner-machine UI responsiveness, the authenticated Firefox session, or EitaaYar publishing.
 - Automated tests simulate Marionette and ChatGPT page responses. They do not prove the owner's live Firefox session, authenticated ChatGPT page, current DOM selectors, EitaaYar permissions or public post delivery.
+
 
 ## 1. Launch and local persistence
 
@@ -27,7 +28,7 @@ Last reconciled: 2026-12-12.
 
 ## 3. Eitaa Web — visible connection and public reading
 
-1. Launch Firefox through Vitrin. On a fresh setup, confirm the existing default Firefox profile is selected automatically so an already authenticated ChatGPT session is retained. If the owner explicitly selected another profile, only that profile may be reused. If Firefox is already running on the Marionette port, confirm Vitrin reuses it only when the reported profile path matches; a different profile must be refused.
+1. Open Settings → AI → «اتصال Firefox» and confirm the existing default Firefox profile is selected automatically. If the owner explicitly saved another profile, only that profile may be reused. If the selected profile is already open in ordinary Firefox without Vitrin's Marionette bridge, close all Firefox windows for that profile once; Vitrin will reopen the same profile in controlled mode. A different profile must be refused.
 2. Sign in manually on the official Eitaa Web page if required. Do not give Vitrin a password, cookie or verification code.
 3. Run «بررسی اتصال و کانال». Confirm the UI distinguishes Firefox bridge status, login requirement and possible channel-page detection.
 4. Confirm diagnostics do not display private message text or composer contents.
@@ -36,14 +37,14 @@ Last reconciled: 2026-12-12.
 
 ## 4. ChatGPT Web connection and automatic mission execution
 
-1. Open Settings and connections → AI. Confirm the selected Firefox profile is the existing default profile unless the owner explicitly chose another.
+1. Open Settings → AI → «اتصال Firefox». Confirm the selected Firefox profile is the existing default profile unless the owner explicitly chose another.
 2. Select «اتصال و بررسی حساب ChatGPT». Vitrin should open the selected existing Firefox profile and verify the visible ChatGPT composer. If sign-in is required, complete it yourself in Firefox and repeat the check.
-3. On the first «شروع» action, Vitrin should show a clear one-time consent dialog. Accepting it stores consent and starts visible ChatGPT automation; declining it must leave the manual clipboard/import workflow active. The same setting remains available under AI settings.
+3. On the first «شروع» action, Vitrin should show a clear one-time consent dialog before opening Firefox for public research. Accepting it stores consent and starts visible ChatGPT automation; declining it must leave the manual clipboard/import workflow active. The same setting remains available under AI settings.
 4. Start one harmless public-topic channel mission. Confirm the progress indicator starts, duplicate starts are disabled, and after consent the prompt is inserted and submitted in the visible ChatGPT page without manual Ctrl+V.
 5. Wait for the answer to finish. Confirm Vitrin imports only the new response for that mission, saves a draft in the content library, and shows a clear success status. Confirm no channel post is published.
 6. Start another harmless mission and use «توقف» before submission; verify no prompt is sent. If stopping after submission, verify the visible generation is stopped and no partial response is imported.
 7. Disable automatic consent during a running task; verify the cancellation request is honored. With consent off, confirm the manual fallback remains available.
-8. If ChatGPT's UI changes or the composer/send control cannot be verified, confirm the app fails closed and does not claim success; the prompt remains available for manual submission/import.
+8. If Firefox cannot open the selected profile, confirm the mission stops before ChatGPT dispatch and gives the selected-profile recovery instruction; it must not open Firefox again and then show a second unrelated failure. If ChatGPT's UI changes or the composer/send control cannot be verified, confirm the app fails closed and does not claim success; the prompt remains available for manual submission/import.
 
 ## 5. Content creation and AI paths
 

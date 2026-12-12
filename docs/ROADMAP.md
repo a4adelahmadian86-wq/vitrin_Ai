@@ -1,3 +1,10 @@
+## Current release — 2026-12-12
+
+- PR [#154](https://github.com/a4adelahmadian86-wq/vitrin_Ai/pull/154) merged as `f08e1d447bb186f2393da6a1d16dd0320189bc16`: first-run ChatGPT consent now appears before Firefox research; existing default Firefox profile is reused when no explicit profile is saved; a visible Firefox profile settings tab is available; selected-profile launch failures stop safely before AI dispatch.
+- Package version advanced to `0.3.69`. Windows branch verification: 555 passed / 1 skipped; one-file PyInstaller build and 15-second startup smoke succeeded on PR head `9111fd131ccf060700d6c3ecf7a16fda14026ade`.
+- v0.3.69 is a Preview. Live authenticated ChatGPT DOM compatibility, owner-machine UI responsiveness, EitaaYar permissions, media upload and actual channel delivery remain unverified and must not be described as completed.
+- The CI workflow now cancels superseded runs per ref to conserve Actions capacity.
+
 # Current owner-approved scope override — 2026-12-05
 
 The earlier M0–M7 roadmap below is retained as historical planning context. It is **not** authorization to continue business/project-management, lead, order, customer-inbox, or personal-message features. The active product is the channel-content assistant only.
