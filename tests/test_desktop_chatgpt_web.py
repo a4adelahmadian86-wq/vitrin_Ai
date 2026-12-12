@@ -327,7 +327,7 @@ def test_chatgpt_connection_check_runs_in_background_and_reports_real_state(monk
 
 
 
-def test_connections_screen_exposes_firefox_profile_selection_and_refresh():
+def test_ai_settings_exposes_firefox_profile_controls_in_a_visible_tab():
     import ast
     from pathlib import Path
 
@@ -335,13 +335,13 @@ def test_connections_screen_exposes_firefox_profile_selection_and_refresh():
     tree = ast.parse(source)
     method = next(
         node for node in ast.walk(tree)
-        if isinstance(node, ast.FunctionDef) and node.name == "_connections_tab"
+        if isinstance(node, ast.FunctionDef) and node.name == "_ai_tab"
     )
     attributes = {
         node.attr for node in ast.walk(method)
         if isinstance(node, ast.Attribute)
     }
-    assert "profile_choice" in attributes
-    assert "profile_combo" in attributes
-    assert "_refresh_firefox_profiles" in attributes
-    assert "_save_firefox_profile" in attributes
+    assert "firefox_tab" in attributes
+    assert "settings_notebook" in attributes
+    assert "_build_firefox_profile_controls" in attributes
+

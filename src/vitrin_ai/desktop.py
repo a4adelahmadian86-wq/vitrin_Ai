@@ -3154,49 +3154,6 @@ class VitrinApp:
         self.channel_connection_status.pack(anchor="e", fill="x", pady=(10, 0))
         self._refresh_eitaayar_channel_status()
 
-        profile_panel = ttk.LabelFrame(
-            self.connections, text="نمایه Firefox مورد استفاده ویترین", padding=12
-        )
-        profile_panel.pack(fill="x", pady=(18, 8))
-        ttk.Label(
-            profile_panel,
-            text=(
-                "برای حفظ نشست واردشده، نمایه پیش‌فرض فعلی Firefox به‌صورت پیش‌فرض انتخاب می‌شود. "
-                "می‌توانی هر نمایه ثبت‌شده دیگری را هم انتخاب کنی. اگر Firefox با نمایه انتخابی باز است "
-                "ولی کنترل‌گر ویترین فعال نیست، ابتدا همه پنجره‌های همان نمایه را ببند و سپس اتصال را دوباره بزن. "
-                "ویترین فقط صفحه قابل‌مشاهده را کنترل می‌کند و کوکی، رمز یا توکن مرورگر را نمی‌خواند."
-            ),
-            style="Muted.TLabel", justify="right", wraplength=900,
-        ).pack(anchor="e", fill="x", pady=(0, 8))
-        profile_row = ttk.Frame(profile_panel)
-        profile_row.pack(fill="x", pady=4)
-        ttk.Label(profile_row, text="نمایه ثبت‌شده Firefox:").pack(side="right", padx=5)
-        self.profile_choice = tk.StringVar(value=self.browser.profile_name)
-        self.profile_combo = ttk.Combobox(
-            profile_row, textvariable=self.profile_choice, state="readonly",
-            width=38, justify="left",
-        )
-        self.profile_combo.pack(side="right", padx=5)
-        profile_actions = ttk.Frame(profile_panel)
-        profile_actions.pack(anchor="e", pady=4)
-        ttk.Button(
-            profile_actions, text="به‌روزرسانی فهرست",
-            command=self._refresh_firefox_profiles,
-        ).pack(side="right", padx=4)
-        ttk.Button(
-            profile_actions, text="ثبت نمایه انتخاب‌شده",
-            command=self._save_firefox_profile, style="Accent.TButton",
-        ).pack(side="right", padx=4)
-        ttk.Button(
-            profile_actions, text="مدیر نمایه‌های Firefox",
-            command=self._open_firefox_profile_manager,
-        ).pack(side="right", padx=4)
-        self.profile_status = ttk.Label(
-            profile_panel, text="", style="Muted.TLabel",
-            justify="right", wraplength=900,
-        )
-        self.profile_status.pack(anchor="e", fill="x", pady=(6, 0))
-        self._refresh_firefox_profiles()
 
     def _default_eitaayar_channel_id(self) -> str:
         configured = self.store.get_setting("eitaayar_channel_id", "")
@@ -4875,8 +4832,10 @@ class VitrinApp:
         self.settings_notebook.pack(fill="both", expand=True)
         self.ai_services_tab = ttk.Frame(self.settings_notebook, padding=12)
         self.eitaayar_tab = ttk.Frame(self.settings_notebook, padding=12)
+        self.firefox_tab = ttk.Frame(self.settings_notebook, padding=12)
         self.settings_notebook.add(self.ai_services_tab, text="هوش مصنوعی")
         self.settings_notebook.add(self.eitaayar_tab, text="اتصال ایتایار")
+        self.settings_notebook.add(self.firefox_tab, text="اتصال Firefox")
         ttk.Label(self.ai_services_tab, text="مسیرهای هوش مصنوعی و وضعیت اتصال",
                   style="Section.TLabel").pack(anchor="e", pady=(4, 12))
         warning = (
@@ -4950,6 +4909,52 @@ class VitrinApp:
         self._show_ai_provider_info()
         self._build_groq_controls()
         self._build_eitaayar_controls()
+        self._build_firefox_profile_controls(self.firefox_tab)
+
+    def _build_firefox_profile_controls(self, parent):
+        panel = ttk.LabelFrame(
+            parent, text="نمایه Firefox مورد استفاده ویترین", padding=12
+        )
+        panel.pack(fill="x", pady=(8, 8))
+        ttk.Label(
+            panel,
+            text=(
+                "برای حفظ نشست واردشده، نمایه پیش‌فرض فعلی Firefox به‌صورت پیش‌فرض انتخاب می‌شود. "
+                "می‌توانی هر نمایه ثبت‌شده دیگری را هم انتخاب کنی. اگر Firefox با نمایه انتخابی باز است "
+                "ولی کنترل‌گر ویترین فعال نیست، ابتدا همه پنجره‌های همان نمایه را ببند و سپس اتصال را دوباره بزن. "
+                "ویترین فقط صفحه قابل‌مشاهده را کنترل می‌کند و کوکی، رمز یا توکن مرورگر را نمی‌خواند."
+            ),
+            style="Muted.TLabel", justify="right", wraplength=900,
+        ).pack(anchor="e", fill="x", pady=(0, 8))
+        profile_row = ttk.Frame(panel)
+        profile_row.pack(fill="x", pady=4)
+        ttk.Label(profile_row, text="نمایه ثبت‌شده Firefox:").pack(side="right", padx=5)
+        self.profile_choice = tk.StringVar(value=self.browser.profile_name)
+        self.profile_combo = ttk.Combobox(
+            profile_row, textvariable=self.profile_choice, state="readonly",
+            width=38, justify="left",
+        )
+        self.profile_combo.pack(side="right", padx=5)
+        profile_actions = ttk.Frame(panel)
+        profile_actions.pack(anchor="e", pady=4)
+        ttk.Button(
+            profile_actions, text="به‌روزرسانی فهرست",
+            command=self._refresh_firefox_profiles,
+        ).pack(side="right", padx=4)
+        ttk.Button(
+            profile_actions, text="ثبت نمایه انتخاب‌شده",
+            command=self._save_firefox_profile, style="Accent.TButton",
+        ).pack(side="right", padx=4)
+        ttk.Button(
+            profile_actions, text="مدیر نمایه‌های Firefox",
+            command=self._open_firefox_profile_manager,
+        ).pack(side="right", padx=4)
+        self.profile_status = ttk.Label(
+            panel, text="", style="Muted.TLabel",
+            justify="right", wraplength=900,
+        )
+        self.profile_status.pack(anchor="e", fill="x", pady=(6, 0))
+        self._refresh_firefox_profiles()
 
     def _build_groq_controls(self):
         panel = ttk.LabelFrame(self.ai_services_tab, text="اتصال API با کنترل حریم خصوصی", padding=12)
