@@ -577,20 +577,36 @@ def test_public_research_uses_pinned_https_without_opening_firefox(monkeypatch):
             AssertionError("public research must not open Firefox")
         )
     )
+    calls = []
     app.missions = SimpleNamespace(
-        get=lambda mission_id: {"id": mission_id, "scope": "channel_content"}
+        get=lambda mission_id: calls.append("mission-read") or {
+            "id": mission_id, "scope": "channel_content"
+        }
     )
-    app.operations = SimpleNamespace(get_channel_profile=lambda: {"channel_name": "ویترین"})
+    app.operations = SimpleNamespace(
+        get_channel_profile=lambda: calls.append("profile-read") or {"channel_name": "ویترین"}
+    )
     app.root = SimpleNamespace(after=lambda delay, callback: callback())
+    app._sync_mission_activity = lambda: None
     dispatched = []
     app._dispatch_mission = lambda mission_id: dispatched.append(mission_id)
     app.execute_selected_mission_with_groq = lambda *args, **kwargs: None
 
-    monkeypatch.setattr(desktop, "collect_market_research_pinned", lambda queries: [])
+    def build_queries(profile, *, scope):
+        calls.append("queries-built")
+        return ["query-1"]
+
+    def collect(queries):
+        calls.append(("network-worker", tuple(queries)))
+        return []
+
+    monkeypatch.setattr(desktop, "build_channel_research_queries", build_queries)
+    monkeypatch.setattr(desktop, "collect_market_research_pinned", collect)
     monkeypatch.setattr(desktop, "persist_research_results", lambda *args: (0, ""))
 
     class ImmediateThread:
-        def __init__(self, *, target, daemon):
+        def __init__(self, *, target, daemon, **kwargs):
+            assert calls == ["mission-read", "profile-read", "queries-built"]
             self.target = target
         def start(self):
             self.target()
@@ -600,6 +616,7 @@ def test_public_research_uses_pinned_https_without_opening_firefox(monkeypatch):
 
     app._collect_public_research_before_approval("mission-pinned-research", for_groq=False)
 
+    assert ("network-worker", ("query-1",)) in calls
     assert dispatched == ["mission-pinned-research"]
     assert app._research_running == set()
     assert "Firefox" not in app.mission_status.text
