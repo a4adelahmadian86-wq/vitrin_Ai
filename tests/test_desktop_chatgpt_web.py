@@ -265,7 +265,7 @@ def test_start_resumes_existing_web_mission_when_auto_consent_is_enabled():
     app.start_button = SimpleNamespace(configure=lambda **kwargs: None)
     app.missions = SimpleNamespace(list_runs=lambda: [{
         "id": "waiting-mission",
-        "scope": "channel_management",
+        "scope": "channel_content",
         "status": "waiting_for_web_response",
     }])
     app.mission_tree = SimpleNamespace(
