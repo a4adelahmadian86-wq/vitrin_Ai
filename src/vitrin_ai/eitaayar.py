@@ -409,7 +409,8 @@ class EitaaYarClient:
             and not raw_returned_username.startswith("@@")
             else raw_returned_username
         )
-        chat_type = str(chat.get("type") or "").strip().lower()
+        raw_chat_type = str(chat.get("type") or "").strip().lower()
+        chat_type = "public" if raw_chat_type in {"public", "channel"} and returned_username else raw_chat_type
         if chat_type != "public" or returned_username != destination:
             raise EitaaYarError(
                 "پاسخ API مقصد فایل را به‌عنوان همان کانال عمومی تأییدشده مشخص نکرد؛ "
