@@ -22,16 +22,16 @@ class ChatGPTWebError(RuntimeError):
     """A safe, user-facing error in the visible ChatGPT Web workflow."""
 
 
-class ChatGPTSubmissionNotAttempted(ChatGPTWebError):
+class ChatGPTPageUnsupported(ChatGPTWebError):
+    """The visible ChatGPT page does not expose a supported composer."""
+
+
+class ChatGPTSubmissionNotAttempted(ChatGPTPageUnsupported):
     """A failure known to have occurred before the send command was issued."""
 
 
 class ChatGPTLoginRequired(ChatGPTSubmissionNotAttempted):
     """The owner must sign in to ChatGPT in the visible Firefox window."""
-
-
-class ChatGPTPageUnsupported(ChatGPTWebError):
-    """The visible ChatGPT page does not expose a supported composer."""
 
 
 class ChatGPTResponseTimeout(ChatGPTWebError):
