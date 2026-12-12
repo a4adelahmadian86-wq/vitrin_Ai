@@ -220,49 +220,32 @@ def test_editing_channel_or_token_field_clears_uncommitted_attestation():
     assert values["value"] is False
 
 
-@pytest.mark.parametrize(
-    ("token_saved", "configured", "verified", "requested", "attested"),
-    [
-        (True, "my_channel", "my_channel", "@my_channel", True),
-        (True, "my_channel", "my_channel", "@my_channel", False),
-        (True, "my_channel", "", "@my_channel", True),
-        (True, "other_channel", "my_channel", "@my_channel", True),
-        (True, "my_channel ", "my_channel", "@my_channel", True),
-        (True, "my_channel", "my_channel ", "@my_channel", True),
-        (False, "my_channel", "my_channel", "@my_channel", True),
-    ],
-)
-def test_publication_requires_matching_diagnostic_and_owner_channel_attestation(
-    token_saved, configured, verified, requested, attested
-):
+@pytest.mark.parametrize("requested", ["@my_channel", "my_channel", "other_channel"])
+def test_publication_remains_blocked_even_with_legacy_diagnostic_and_attestation_markers(requested):
     from vitrin_ai.eitaayar import EitaaYarError
 
     settings = {
-        "eitaayar_channel_id": configured,
-        "eitaayar_diagnostic_channel": verified,
+        "eitaayar_channel_id": "my_channel",
+        "eitaayar_diagnostic_channel": "my_channel",
         "eitaayar_verification_revision": "1",
-        "eitaayar_diagnostic_revision": "1" if verified == "my_channel" else "",
-        "eitaayar_diagnostic_token_sha256": hashlib.sha256(b"local-token").hexdigest()
-        if verified == "my_channel" else "",
-        "eitaayar_attested_channel": "my_channel" if attested else "",
-        "eitaayar_attested_revision": "1" if attested else "",
-        "eitaayar_attested_token_sha256": hashlib.sha256(b"local-token").hexdigest()
-        if attested else "",
+        "eitaayar_diagnostic_revision": "1",
+        "eitaayar_diagnostic_token_sha256": hashlib.sha256(b"local-token").hexdigest(),
+        "eitaayar_attested_channel": "my_channel",
+        "eitaayar_attested_revision": "1",
+        "eitaayar_attested_token_sha256": hashlib.sha256(b"local-token").hexdigest(),
     }
     app = desktop.VitrinApp.__new__(desktop.VitrinApp)
     app.store = SimpleNamespace(
         get_setting=lambda key, default="": settings.get(key, default)
     )
     app.eitaayar_token_store = SimpleNamespace(
-        path=SimpleNamespace(is_file=lambda: token_saved),
+        path=SimpleNamespace(is_file=lambda: True),
         load=lambda: "local-token",
     )
 
-    if token_saved and configured == "my_channel" and verified == "my_channel" and attested:
-        assert app._require_verified_eitaayar_channel(requested) == "my_channel"
-    else:
-        with pytest.raises(EitaaYarError):
-            app._require_verified_eitaayar_channel(requested)
+    assert desktop.EitaaYarClient.OUTBOUND_PUBLICATION_ENABLED is False
+    with pytest.raises(EitaaYarError, match="انتشار ایتایار در این نسخه غیرفعال است"):
+        app._require_verified_eitaayar_channel(requested)
 
 
 def test_invalid_saved_channel_does_not_crash_verification_status():
@@ -301,7 +284,7 @@ def test_verified_channel_is_invalidated_if_saved_token_changes():
         path=SimpleNamespace(is_file=lambda: True),
         load=lambda: token["value"],
     )
-    with pytest.raises(EitaaYarError, match="بررسی بدون ارسال"):
+    with pytest.raises(EitaaYarError, match="انتشار ایتایار در این نسخه غیرفعال است"):
         app._require_verified_eitaayar_channel("@my_channel")
 
 
