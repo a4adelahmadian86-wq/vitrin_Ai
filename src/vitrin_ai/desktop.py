@@ -1195,17 +1195,33 @@ class VitrinApp:
                 self.refresh_missions()
                 self.refresh()
                 if error is not None:
+                    # Preserve a usable manual fallback when the live ChatGPT DOM
+                    # differs from the selectors supported by this build.
+                    prompt_copied = False
+                    try:
+                        self.root.clipboard_clear()
+                        self.root.clipboard_append(prompt)
+                        prompt_copied = True
+                    except tk.TclError:
+                        pass
+                    fallback_note = (
+                        "پرامپت همین مأموریت در حافظه موقت کپی شد؛ می‌توانی آن را در صفحه رسمی ChatGPT دستی جای‌گذاری کنی. "
+                        if prompt_copied else
+                        "کپی خودکار پرامپت ممکن نشد؛ متن مأموریت در ویترین باقی مانده و می‌توانی آن را از جزئیات مأموریت برداری. "
+                    )
                     if isinstance(error, ChatGPTLoginRequired):
                         message = (
                             "ورود به ChatGPT لازم است. در Firefox فقط خودت وارد حساب شو؛ "
-                            "سپس مأموریت منتظر را دوباره با دکمه «شروع» ادامه بده."
+                            "سپس مأموریت منتظر را دوباره با دکمه «شروع» ادامه بده.\n\n"
+                            + fallback_note
                         )
                         self.mission_status.configure(text=message)
                         messagebox.showinfo("ورود به ChatGPT", message, parent=self.root)
                     elif isinstance(error, ChatGPTPageUnsupported):
                         message = (
                             f"{error}\n\nهیچ ارسال تأییدنشده‌ای انجام نشد. "
-                            "می‌توانی پرامپت کپی‌شده را در Firefox به روش دستی ارسال و پاسخ را در ویترین ثبت کنی."
+                            + fallback_note
+                            + "پس از دریافت پاسخ کامل، آن را در ویترین ثبت کن."
                         )
                         self.mission_status.configure(text="تعامل خودکار با صفحه ChatGPT ممکن نشد؛ مسیر دستی در دسترس است.")
                         messagebox.showwarning("تعامل ChatGPT نیازمند بررسی", message, parent=self.root)
@@ -1213,7 +1229,7 @@ class VitrinApp:
                         self.mission_status.configure(text=f"اجرای ChatGPT کامل نشد: {error}")
                         messagebox.showwarning(
                             "اجرای مأموریت متوقف شد",
-                            f"{error}\n\nمأموریت در سوابق باقی مانده و انتشار کانال انجام نشده است.",
+                            f"{error}\n\n{fallback_note}مأموریت در سوابق باقی مانده و انتشار کانال انجام نشده است.",
                             parent=self.root,
                         )
                     return
