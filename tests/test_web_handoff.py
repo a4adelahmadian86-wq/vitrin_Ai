@@ -597,6 +597,42 @@ def test_manual_channel_handoff_requires_all_evidence_and_review_blocks(tmp_path
         store.close()
 
 
+def test_search_snippet_only_handoff_can_deliver_nonfactual_draft_with_limitations(tmp_path):
+    from vitrin_ai.research import SearchResult
+
+    store, manager, mission_id = make_mission(tmp_path)
+    try:
+        source = SearchResult(
+            query="موضوع کانال",
+            engine="duckduckgo",
+            title="سرنخ عمومی",
+            url="https://example.com/lead",
+            snippet="یک سرنخ عمومی تأییدنشده",
+            collected_at="2026-12-12T10:00:00+00:00",
+        )
+        manager.save_research_sources(mission_id, [source])
+        handoff = ChatGPTWebHandoff(store, tmp_path / "deliveries")
+        handoff.prepare(mission_id)
+        response = structured_post_response(
+            source_urls=[],
+            claims=[],
+            research_reviews=[],
+            assertions=[],
+            unmapped_assertions=[],
+            draft_title="یک راهنمای کاربردی برای شروع",
+            draft_body="یک راهنمای کاربردی برای شروع\n\nچند گام ساده برای برنامه‌ریزی محتوای بهتر.",
+            visual_brief="",
+        )
+        result = handoff.deliver(mission_id, response)
+
+        assert result["claim_evidence_status"] == "traceable_review_required"
+        assert result["research_review_status"] == "not_required"
+        assert result["final_draft_review_status"] == "no_factual_assertions_review_required"
+        assert manager.get(mission_id)["status"] == "completed"
+    finally:
+        store.close()
+
+
 def test_manual_channel_handoff_validates_claims_against_pages_and_records_self_review(tmp_path):
     from vitrin_ai.research import PageEvidence, SearchResult
 
