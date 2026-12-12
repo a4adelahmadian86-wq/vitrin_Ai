@@ -1,9 +1,9 @@
-"""Owner-supervised Eitaa Web inbox primitives over the installed Firefox.
+"""Legacy Eitaa Web DOM and connection primitives over the installed Firefox.
 
-This module never reads browser profile files, cookies, passwords or tokens.
-It only inspects the currently visible DOM in a Firefox session explicitly
-started with Marionette enabled. Eitaa's live DOM selectors must be validated
-against the owner's current Eitaa Web version before enabling ingestion.
+The current channel-content workflow uses only controlled page diagnostics and
+public-channel reading. Private inbox/message-ingestion helpers remain for
+backward compatibility but are not exposed or invoked by the active product
+scope. No browser profile files, cookies, passwords or tokens are read.
 """
 from __future__ import annotations
 
@@ -173,7 +173,7 @@ class MarionetteClient:
             self.close()
             raise EitaaConnectionError(
                 "به کنترل‌گر داخلی Firefox متصل نشدیم. Firefox باید با قابلیت Marionette "
-                "و فقط با نمایه Vitrin-AI اجرا شده باشد."
+                "و نمایه انتخاب‌شده در تنظیمات ویترین اجرا شده باشد."
             ) from exc
         if not isinstance(greeting, dict) or greeting.get("applicationType") != "gecko":
             self.close()
@@ -288,7 +288,7 @@ class MarionetteClient:
         raise ValueError(
             "بازکردن صفحات عمومی دلخواه در Firefox فعلاً غیرفعال است؛ "
             "بررسی اولیه DNS جلوی تغییرمسیر یا درخواست‌های داخلی صفحه را نمی‌گیرد. "
-            "تحقیق فقط از نتایج جست‌وجوی مجاز و متن‌های قابل‌مشاهده همان صفحه انجام می‌شود."
+            "در این نسخه فقط متن کوتاه نتایج جست‌وجوی مجاز استفاده می‌شود؛ صفحات نتیجه باز نمی‌شوند."
         )
 
 
