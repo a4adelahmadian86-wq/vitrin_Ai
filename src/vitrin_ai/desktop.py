@@ -1379,8 +1379,35 @@ class VitrinApp:
             self.mission_tree.selection_set(mission_id)
             self.mission_tree.focus(mission_id)
             self.show_mission_detail()
+        auto_submission_attempted = False
         if self.ai_provider_id == DEFAULT_AI_PROVIDER:
-            if self._confirm_chatgpt_web_auto_send_for_first_run(mission_id):
+            has_attempt = getattr(self.missions, "has_event", None)
+            try:
+                auto_submission_attempted = bool(
+                    has_attempt(mission_id, "mission.chatgpt_web_submission_attempted")
+                ) if callable(has_attempt) else False
+            except MissionError as exc:
+                messagebox.showerror("بررسی سابقه ارسال ناموفق بود", str(exc), parent=self.root)
+                return False
+            if (
+                not auto_submission_attempted
+                and self._confirm_chatgpt_web_auto_send_for_first_run(mission_id)
+            ):
+                record_attempt = getattr(self.missions, "record_event", None)
+                if callable(record_attempt):
+                    try:
+                        record_attempt(
+                            mission_id,
+                            "mission.chatgpt_web_submission_attempted",
+                            "Automatic visible ChatGPT submission attempt reserved before browser interaction.",
+                        )
+                    except MissionError as exc:
+                        messagebox.showerror(
+                            "ثبت ایمن تلاش ارسال ناموفق بود",
+                            f"{exc}\nهیچ متنی به ChatGPT ارسال نشد.",
+                            parent=self.root,
+                        )
+                        return False
                 self._start_chatgpt_web_execution(mission_id, prompt)
                 return True
         if not self.open_browser(AI_WEB_PROVIDERS[self.ai_provider_id]["url"]):
@@ -1395,13 +1422,19 @@ class VitrinApp:
                 parent=self.root,
             )
             return False
+        duplicate_warning = (
+            "یک تلاش خودکار قبلی برای همین مأموریت ثبت شده است. پیش از هر ارسال تازه، در گفت‌وگوی باز بررسی کن "
+            "آیا همین پرامپت قبلاً ثبت شده است؛ اگر ثبت شده، آن را دوباره نفرست و پاسخ موجود را ثبت کن.\n\n"
+            if auto_submission_attempted else ""
+        )
         messagebox.showinfo(
             "پرامپت آماده است",
             f"پرامپت مأموریت برای {AI_WEB_PROVIDERS[self.ai_provider_id]['label']} در حافظه موقت کپی شد و صفحه در نمایه ثابت Firefox باز شد.\n\n"
-            "۱) در سایت بازشده Ctrl+V را بزن و پیام را خودت ارسال کن.\n"
+            + duplicate_warning
+            + "۱) در سایت بازشده Ctrl+V را بزن و فقط اگر پیام قبلاً ثبت نشده، آن را ارسال کن.\n"
             "۲) پس از دریافت پاسخ کامل، پاسخ را کپی کن.\n"
             "۳) به ویترین برگرد و «ثبت پاسخ هوش مصنوعی» را بزن.\n\n"
-            "حالت خودکار در تنظیمات و اتصال‌ها قابل فعال‌سازی است؛ در حالت دستی هیچ ارسالی بدون اقدام خودت انجام نمی‌شود.",
+            "در حالت دستی هیچ ارسالی بدون اقدام خودت انجام نمی‌شود.",
             parent=self.root,
         )
         return True
