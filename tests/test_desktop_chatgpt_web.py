@@ -41,6 +41,45 @@ class QueuedRoot:
         self.callbacks = []
         self.callback_ready = threading.Event()
 
+class FakeButton:
+    def __init__(self):
+        self.state = ""
+
+    def configure(self, **kwargs):
+        self.state = kwargs.get("state", self.state)
+
+
+def test_background_research_keeps_start_disabled_and_progress_visible():
+    app = desktop.VitrinApp.__new__(desktop.VitrinApp)
+    app._chatgpt_web_running = set()
+    app._research_running = {"mission-1"}
+    app._api_mission_running = set()
+    app._public_channel_read_running = False
+    app.mission_progress = FakeProgress()
+    app.start_button = FakeButton()
+    app.chatgpt_stop_button = FakeButton()
+
+    app._sync_mission_activity()
+
+    assert app.mission_progress.started is True
+    assert app.start_button.state == "disabled"
+    assert app.chatgpt_stop_button.state == "disabled"
+
+    app._research_running.clear()
+    app._sync_mission_activity()
+
+    assert app.mission_progress.started is False
+    assert app.start_button.state == "normal"
+
+    app._chatgpt_web_running.add("mission-2")
+    app._sync_mission_activity()
+
+    assert app.mission_progress.started is True
+    assert app.start_button.state == "disabled"
+    assert app.chatgpt_stop_button.state == "normal"
+
+
+
     def clipboard_clear(self):
         pass
 
